@@ -1,4 +1,4 @@
-//! Subagent session bottom status bar (`packages/app/src/session/composer/subagent-bar.tsx`).
+//! Subagent session bottom status bar.
 //!
 //! A subagent session takes no prompts, so its composer slot is one quiet status line on the
 //! timeline's own surface: the run's state and duration, the agent, provider / model and variant,
@@ -30,21 +30,20 @@ pub fn composer_empty(host: &dyn SubagentsHost) -> bool {
     subagent_page(host).is_some() && host.composer_is_empty()
 }
 
-/// Esc on a subagent's page: back to the session that started it
-/// (`packages/app/src/session/composer/region.tsx:201-205`).
+/// Esc on a subagent's page: back to the session that started it.
 pub fn esc(host: &mut dyn SubagentsHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
     let m = ev.mods;
     ev.key == Key::Escape && !m.cmd && !m.ctrl && !m.alt && !m.shift && subagent_page(host).is_some() && open_parent(host, tx)
 }
 
-/// The bar's words (`subagent-bar.tsx`): 12 on 16 at 440, tabular, faint.
+/// The bar's words: 12 on 16 at 440, tabular, faint.
 const BAR: TextStyle = TextStyle::new(12.0, 440.0).lh(16.0).tracking(-0.04).features("\"tnum\"");
 /// The back button's label (`Button size="small"`): 13 on 20 at 530.
 const BACK: TextStyle = TextStyle::new(13.0, 530.0).lh(20.0).tracking(-0.04);
-/// A keycap's label (`keybind-v2`): 11 at 530, upper case.
+/// Text style for uppercase `keybind-v2` labels: 11 pt, weight 530.
 const KEY: TextStyle = TextStyle::new(11.0, 530.0).lh(11.0).tracking(0.05);
 
-/// Subagent status bar in the composer dock slot (`packages/app/src/session/composer/subagent-bar.tsx`):
+/// Subagent status bar in the composer dock slot:
 /// status icon, status & duration, agent, provider / model & variant, and `Main session` (`Esc`).
 /// Only what is known shows, with one `·` separator between neighbours.
 pub fn status_line<H: SubagentsHost + 'static>(host: &H, p: &Pal, id: &str) -> Option<El> {
@@ -75,7 +74,7 @@ fn build_back_shell(p: &Pal, show_esc: bool) -> El {
         .press(p.pressed)
         .hover_motion(INSTANT, INSTANT)
         .child(text(highstate_i18n::t!("session.child.backToParent")).font(BACK).color(p.faint))
-        // The key shows only in a window at least 640 wide (`hidden sm:block`, `subagent-bar.tsx:110`).
+        // Show the Esc keycap only when the window is at least 640 px wide.
         .children(show_esc.then(|| row().key("esc").h(14.0).min_w(14.0).px(4.0).center().radius(2.0).fill(p.layer3).child(text("ESC").font(KEY).color(p.muted))))
 }
 
@@ -84,11 +83,11 @@ fn model_view(p: &Pal, m: SubagentModel) -> El {
     if let Some(prov) = m.provider.filter(|s| !s.trim().is_empty()) {
         span = span
             .child(text(prov).key("provider").font(BAR).color(p.faint).single_line())
-            // `Slash gap={4}` (`subagent-bar.tsx:89`): 4 px each side less glyph side bearings.
+            // `Slash gap={4}`: 4 px each side less glyph side bearings.
             .child(text("/").key("slash").font(BAR).color(p.icon_faint).ml(3.25).mr(3.16));
     }
     span = span.child(text(m.name).key("model").font(BAR).color(p.faint).truncate().shrink().min_w(0.0));
-    // Like message metadata: variant follows the name, dimmer, with no separator (`subagent-bar.tsx:96-101`).
+    // Like message metadata: variant follows the name, dimmer, with no separator.
     if let Some(var) = m.variant.filter(|v| !v.trim().is_empty() && v != "default") {
         span = span.child(text(model::capitalize(&var)).key("variant").font(BAR).color(p.faint).opacity(0.66).ml(4.0).single_line());
     }
@@ -103,7 +102,7 @@ fn build_status_line(host: &dyn SubagentsHost, p: &Pal, id: &str, back: El) -> O
     } else {
         match info.outcome.as_deref() {
             Some("succeeded") => (Some(&ic::CHECK), Some(highstate_i18n::t!("session.child.status.succeeded"))),
-            // Official `subagent-bar.tsx:53-55` uses `close` for both failed and interrupted runs.
+            // Failed and interrupted runs share the close icon; the label distinguishes them.
             Some("failed") => (Some(&ic::OUTLINE_XMARK), Some(highstate_i18n::t!("session.child.status.failed"))),
             Some("interrupted") => (Some(&ic::OUTLINE_XMARK), Some(highstate_i18n::t!("session.child.status.interrupted"))),
             _ => (None, None),

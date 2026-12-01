@@ -102,10 +102,9 @@ pub fn poll(host: &mut dyn ReviewHost, tx: &mut Tx) -> bool {
     changed
 }
 
-/// Ends the wait of the sessions whose folder the server has listed since (Desktop's
-/// `context.changed` from `waiting` to `ready`, `machine.ts:196-216`). The routed session's
-/// changes are asked for at once; another session's are asked for when it next shows them, so it
-/// can't take the one request in flight from the page on screen.
+/// Releases waiting sessions once their directories are known. Fetches changes immediately for
+/// the current session; other sessions fetch when shown so they do not displace the visible
+/// session's request.
 fn ask_known(host: &mut dyn ReviewHost) {
     let known: Vec<String> = host
         .review()
@@ -126,8 +125,7 @@ fn ask_known(host: &mut dyn ReviewHost) {
     }
 }
 
-/// Opens the review tab, and the side region with it (Desktop's `show`): added to the strip
-/// when it isn't there, selected, focused, and its changes read.
+/// Opens the side region, adds the Review tab if needed, selects and focuses it, and requests the session's changes.
 pub fn show(host: &mut dyn ReviewHost, sid: &str, tx: &mut Tx) {
     host.show_review_tab(sid, true, tx);
     ensure_session(host, sid);
@@ -163,9 +161,7 @@ pub fn note_event(host: &mut dyn ReviewHost, ty: &str, data: &Value) -> bool {
     host.review_mut().refresh.step(RefreshEvent::Immediate) == RefreshEffect::WakeNow
 }
 
-/// Prefetches `/api/vcs` for `directory` without blocking diff loads, matching Desktop's
-/// `location.vcs.sync({ directory })` (`packages/app/src/session/timeline/message-timeline.tsx:194`,
-/// `packages/client/src/solid/data.ts:1596`).
+/// Prefetches `/api/vcs` for `directory` independently of diff loading.
 pub fn prefetch_vcs(host: &mut dyn ReviewHost, directory: &str) {
     if directory.is_empty() {
         return;
@@ -221,9 +217,7 @@ pub fn note_branch_updated(host: &mut dyn ReviewHost, directory: &str, branch: O
     }
 }
 
-/// Refreshes `sid` when the Review panel opens or reopens: already-loaded diffs stay painted
-/// immediately while a background refresh runs (`packages/gui-plugins/src/review/model.ts:427-443`,
-/// `machine.ts:116-117, 228`).
+/// Refreshes the session when Review opens or reopens, keeping loaded diffs visible while the request runs.
 pub fn refresh_on_open(host: &mut dyn ReviewHost, sid: &str) {
     let needs_bump = {
         let review = host.review();
@@ -243,10 +237,8 @@ pub fn ensure_session(host: &mut dyn ReviewHost, session_id: &str) {
     let directory = host.session_directory(session_id).unwrap_or_default().to_owned();
     let wrap = host.wrap_lines();
     let live_server = host.live_server().cloned();
-    // Desktop's `waiting` (`packages/gui-plugins/src/review/machine.ts:22-28, 50, 92`): a session
-    // the server hasn't listed yet (a subagent's page at launch) has no folder to ask about, and
-    // the server answers a request without one for its own folder. It stays loading; `poll`
-    // asks once its folder is known.
+    // Keep the session loading until `poll` finds its directory. A request without a directory
+    // would return changes for the server's own folder.
     if live_server.is_some() && directory.is_empty() {
         let review = host.review_mut();
         review.refresh.step(RefreshEvent::Clear);
@@ -254,9 +246,7 @@ pub fn ensure_session(host: &mut dyn ReviewHost, session_id: &str) {
         review.waiting.insert(session_id.to_owned());
         return;
     }
-    // Listed since it began to wait. The source it last chose is kept under its folder, so what
-    // was read before found none: it's read now, before anything is asked (Desktop asks for
-    // nothing until the stored state is in, `packages/gui-plugins/src/review/model.ts`).
+    // The saved source mode is keyed by directory. Read it now that the directory is known, before requesting changes.
     if host.review_mut().waiting.remove(session_id)
         && let Some(mode) = host.saved_mode(session_id)
         && host.review().sessions.get(session_id).is_some_and(|sr| sr.mode != mode)
@@ -458,8 +448,7 @@ fn apply_fetched_diffs(host: &mut dyn ReviewHost, fetched: FetchedDiffs) -> Opti
         }
         return None;
     }
-    // Desktop drops the answer of a target it no longer waits for (`machine.ts:137, 212`): a
-    // folder's changes aren't the session's once the session is in another folder, or unlisted.
+    // Discard folder changes if the session has moved to another folder or is no longer listed.
     let other_folder = fetched.mode != ChangeMode::Turn
         && host.session_directory(&fetched.session_id).is_none_or(|d| dir_key(d) != dir_key(&fetched.directory));
     if other_folder {

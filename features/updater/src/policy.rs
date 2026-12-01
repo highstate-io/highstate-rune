@@ -31,10 +31,8 @@ pub enum Decision {
     /// Windowed harness run (`--harness-writes` + `RUNE_DIRS_ROOT`) without explicit opt-in.
     HarnessWindowSuppressed,
     /// Isolated scratch-root run (`RUNE_DIRS_ROOT` without `--harness-writes`) without opt-in.
-    /// Suppressed because windowed proof and perf scripts (`rune-launch.ts --live`, `harness/perf`,
-    /// `behaviour-suite.ts`) run under `RUNE_DIRS_ROOT` without `--harness-writes`; leaving the
-    /// updater on would let a publisher-signed copy self-replace its folder on quit or show native
-    /// OS update dialogs on the owner's desktop.
+    /// Suppress the updater so windowed proof and perf runs cannot make a publisher-signed copy
+    /// replace its folder on quit or show native OS update dialogs on the owner's desktop.
     ScratchRootSuppressed,
     /// Scratch-root or harness-window run that explicitly opted in to running the updater.
     OptedIn,

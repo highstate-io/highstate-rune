@@ -1,6 +1,6 @@
 --!strict
--- Capture heap snapshots (`heap-machine.ts`): one capture at a time, each with its attempt; the
--- command is off while one runs. And the bar's FOCUS toggle (`focus-machine.ts`). Each step
+-- Capture heap snapshots: one capture at a time, each with its attempt; the
+-- command is off while one runs. And the bar's FOCUS toggle. Each step
 -- returns the effects to run.
 
 local machine = {}
@@ -42,7 +42,7 @@ function machine.heap(state: Heap, event: HeapEvent): (Heap, { HeapEffect })
     return idle, { { type = "toast-saved", path = event.path } }
 end
 
--- The bar's FOCUS toggle (`focus-machine.ts`). `changing` waits for the host to apply `target`;
+-- The bar's FOCUS toggle. `changing` waits for the host to apply `target`;
 -- `desired` is the user's latest click, so a click while the call runs flips it, and the
 -- follow-up call starts once this one settles. `attempt` fences call results.
 export type Focus =

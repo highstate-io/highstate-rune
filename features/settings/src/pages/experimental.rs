@@ -1,5 +1,4 @@
-//! Settings › Experimental (`settings/experimental/experimental.tsx`): Organize vertical sidebar,
-//! New question UI and Smooth timeline; then the host's Developer section (Rewind).
+//! Experimental settings and the host-provided Developer section.
 
 use highstate_i18n::t;
 use highstate_ui::popup::PopupHost;
@@ -97,7 +96,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
     page(p, "settings-experimental-page", header(p, t!("settings.tab.experimental"), t!("settings.experimental.description")), body)
 }
 
-/// Organize vertical sidebar's select (`experimental.tsx:32-45`): the choices this build offers.
+/// Offer the sidebar organization modes available in this build.
 fn organize<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
     let options = Organize::options().iter().map(|o| (o.name().to_owned(), o.label().to_owned())).collect();
     let current = s.settings().sidebar_organize.effective().name();

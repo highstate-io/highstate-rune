@@ -38,7 +38,7 @@ pub fn view<H: SettingsHost + 'static>(s: &H, p: &Pal) -> El {
         .cursor(Cursor::Pointer)
         .hover_group_focus()
         .hover(p.layer2)
-        // The ring follows the hover fill, which reaches past the label (`settings.css`, opencode#65215).
+        // Include the full hover area in the keyboard focus ring.
         .focus_default(p)
         .on_press_tx(move |s: &mut H, tx: &mut Tx| copy_version(s, &copy, tx))
         .child(text(label).font(BODY).color(p.muted).group_color(p.text));

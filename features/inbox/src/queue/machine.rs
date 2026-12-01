@@ -1,13 +1,12 @@
-//! One session's queue, after Desktop's `session/composer/queue-machine.ts`. A queued prompt can
-//! open in the composer for an edit (`editing`); changes run one at a time, in the order they
-//! were asked for (`active`, then `pending`), each with its attempt, and an edit, steer or
-//! removal leaves the composer free, so a row can be edited while one runs
-//! (`editing-while-mutating`). A steered or removed row leaves the strip at once and comes back
-//! if the server refuses; an edit shows its words, pending, in the original's place; a reorder
-//! keeps its rows where they were dropped until the whole rewrite settles; an undone row stays,
-//! pending, until the server lets the prompt go, and only then do its words go into the
-//! composer. Rows the server confirmed gone stay hidden until its events catch up (`gone`), each
-//! for at most `GONE_SECS`.
+//! Per-session queue state. Changes run one at a time in request order, each with its own
+//! attempt. The composer can open a row for editing while an edit, steer, or removal is in
+//! flight.
+//!
+//! Steering or removing a row hides it immediately; rejection restores it. A submitted edit
+//! displays the new text in the original row while pending. Reordered rows retain their dropped
+//! positions until the rewrite settles. Undo keeps the row pending and restores its text to the
+//! composer only after the server confirms cancellation. Confirmed removals stay hidden until
+//! server events catch up or [`GONE_SECS`] elapses.
 
 use highstate_kit::client::PathAttachment;
 use highstate_kit::model::{Attachment, Delivery, InboxItem};
@@ -18,7 +17,7 @@ use highstate_ui::prompt_history::Entry;
 /// `QUEUE_MUTATION_TIMEOUT_MS`: bounds every change, a steer or removal too, so a reply that
 /// never comes can't hold the queue changing for good.
 pub const MUTATION_TIMEOUT_SECS: f64 = 60.0;
-/// How long a confirmed row stays hidden waiting for the server's event (`queue.ts:181`).
+/// How long a confirmed row stays hidden waiting for the server's event.
 pub const GONE_SECS: f64 = 30.0;
 /// How long an undo whose cancel failed waits for the server to say it cancelled the prompt.
 pub const UNDO_DOUBT_SECS: f64 = 60.0;
@@ -93,7 +92,7 @@ pub enum Operation {
     /// A pending steer goes (its menu's Delete).
     Delete { id: String },
     Edit(Box<EditOp>),
-    /// A waiting queue-first request (`first` in `queue-machine.ts`); activates into [`Self::Reorder`].
+    /// Queue-first request waiting to run. Becomes [`Self::Reorder`] when activated.
     First { id: String, after: Vec<String> },
     /// The queue rewritten in `kind`'s order. Its rows keep their keys and order until the whole
     /// rewrite settles, so admissions and cancellations can't grow or shrink the strip.
@@ -642,7 +641,7 @@ impl Queue {
         let active = Active { attempt, operation: operation.clone(), due };
         let mut effects = Effects::none();
         // A non-concurrent change (reorder, queue-first, undo) can replace the row being edited,
-        // so any open edit closes first and restores its draft (`queue-machine.ts:701-751`).
+        // so any open edit closes first and restores its draft.
         self.state = match std::mem::take(&mut self.state) {
             State::Editing { edit } | State::EditingWhileMutating { edit, .. } if concurrent => {
                 State::EditingWhileMutating { edit, active, pending }

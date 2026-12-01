@@ -1,7 +1,6 @@
-//! A worksheet's selection as Desktop's grid keeps it (`spreadsheet.tsx`, `sheet-cells.ts`, and
-//! `@betteroffice/xlsx` 0.3.0's headless selection): an anchor and a focus cell, grown over the
-//! merged cells it touches, moved by Excel's keys around merged cells and past hidden rows and
-//! columns. The viewer is read-only: keys that would edit do nothing.
+//! Worksheet selection and keyboard navigation. The anchor and focus define a range that
+//! expands to include any merged cells it touches. Navigation accounts for merged cells and
+//! skips hidden rows and columns. Editing keys have no effect in the read-only viewer.
 
 use office_preview::xlsx::{LAST_CELL, Range};
 use rune::{Key, Mods};
@@ -130,7 +129,7 @@ pub enum KeyMove {
     None,
 }
 
-/// `selectionKeyReducer` of `@betteroffice/xlsx` 0.3.0, as Desktop calls it, with no data: the
+/// `selectionKeyReducer` of `@betteroffice/xlsx` 0.3.0 with no data: the
 /// arrows step (Shift extends), with Cmd/Ctrl they go to the edge of `limits`; Enter steps down
 /// and Shift+Enter up; Home goes to the row's first cell and Ctrl+Home to A1; End to its last
 /// and Ctrl+End to the last cell; Page Up and Down step a page; Ctrl+A selects all of `limits`.

@@ -1,9 +1,8 @@
-//! Previous and Next message (⌥⌘[ and ⌥⌘], Ctrl+Alt+[ and ] elsewhere), as Desktop's
-//! `navigateMessage` steps (`session/timeline/interaction.ts:89-120, 205-222`): from the prompt
-//! last stepped to while the reader hasn't scrolled since, else from the prompt whose turn
-//! crosses a line 100 below the timeline's top, to the prompt before or after it, its top at the
-//! timeline's top (`cursor.ts:124-134`); past the last prompt the timeline returns to its end and
-//! follows it again.
+//! Previous and Next message (⌥⌘[ and ⌥⌘] on macOS, Ctrl+Alt+[ and Ctrl+Alt+] elsewhere) step
+//! from the last selected prompt if the reader hasn't scrolled since. Otherwise they step from
+//! the prompt whose turn crosses a line 100 points below the timeline's top. The previous or next
+//! prompt is aligned with the timeline's top. Stepping past the last prompt returns the timeline
+//! to its end and resumes following it.
 
 pub mod jump;
 
@@ -18,7 +17,7 @@ use session_view::timeline::{Projection, RowContent, turn_of, turn_words};
 
 pub use jump::{JUMP_OVERLAY_ID, JumpState};
 
-/// Desktop reads the prompt in view at this line under the timeline's top (`promptInView`).
+/// Distance below the top of the timeline used to identify the turn in view.
 const LINE: f32 = 100.0;
 
 /// Object-safe host boundary for session timeline message navigation (Previous/Next message
@@ -95,16 +94,15 @@ pub trait MessageNavHost: highstate_kernel::AppEnv + highstate_kernel::AppOverla
 pub struct MessageNav {
     /// The timeline region's rect in window points, from its last layout.
     pub view: Option<[f32; 4]>,
-    /// The session page's rect, from its last layout: Desktop's timeline scroll view runs under
-    /// the composer to the page's bottom, and Find centres a match in that (`find::seek_active`).
+    /// Session page bounds from the last layout. Find uses the full viewport height, including
+    /// the area behind the composer, to center a match.
     pub page: Option<[f32; 4]>,
     pub cursor: Cursor,
     /// The open timeline's scroll offset, as its viewport last reported it.
     offset: Rc<Cell<f32>>,
 }
 
-/// The prompt a step chose: Desktop's `TimelineCursorState` (`session/timeline/cursor-machine.ts:
-/// 15-50`) without the route hash's `applying` and `pending`, which Rune's routes don't carry.
+/// The prompt selected by a navigation step, if any.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum Cursor {
     /// `none`.
@@ -294,9 +292,9 @@ fn jump_by(host: &mut dyn MessageNavHost, sid: &str, current: Option<String>, of
     tx.wake_after(Duration::ZERO);
 }
 
-/// The session's prompts top to bottom (Desktop's `visibleUserMessages`), each with the row a
-/// step lands on (its images over its bubble, else the bubble), and each row's prompt: the one
-/// whose turn it's in. Steers still waiting aren't prompts yet.
+/// Returns prompts in timeline order with their navigation targets, plus a map from each row
+/// to the prompt that began its turn. Navigation lands on the prompt’s images if present,
+/// otherwise on its bubble. Pending steers are excluded.
 fn prompts(host: &dyn MessageNavHost, sid: &str) -> (Vec<(String, String)>, HashMap<String, String>) {
     let Some(t) = host.transcript(sid) else { return Default::default() };
     let Some(rows) = host.timeline_rows(sid) else { return Default::default() };
@@ -346,9 +344,9 @@ pub fn poll(host: &mut dyn MessageNavHost, tx: &mut Tx) -> bool {
         return false;
     }
     let offset = host.message_nav().offset.get();
-    // Under the sticky header and its 16 pt fade (`session-identity-header.tsx:56` `pb-4`: 48 + 16,
-    // `cursor.ts:128-131`'s `sticky.offsetHeight`). Placing `u-{id}/bubble` there lands the first
-    // prompt at `scrollTop = 0` and later prompts directly below the fade regardless of turn gap.
+    // On wide layouts, align the bubble below the sticky header and its 16 pt fade. This keeps the
+    // first prompt at scroll offset zero and later prompts clear of the fade regardless of turn
+    // spacing.
     let inset = if host.is_narrow() { 0.0 } else { session_view::style::HEADER_H + 16.0 };
     let effects = step(&mut host.message_nav_mut().cursor, Event::Frame { offset });
     let mut changed = false;

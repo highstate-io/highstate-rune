@@ -13,7 +13,7 @@ use crate::ui::{self, BODY, LABEL};
 use crate::{AuthHost, ConnectHost};
 
 const MONO: TextStyle = TextStyle::new(12.0, 440.0).mono().lh(18.0);
-/// The older field's value in code type, and its label (`text-field.css`).
+/// The older field's value in code type, and its label.
 const FIELD: TextStyle = TextStyle::new(14.0, 440.0).mono().lh(21.0);
 const FIELD_LABEL: TextStyle = TextStyle::new(13.0, 530.0).lh(18.0);
 
@@ -53,8 +53,8 @@ fn toggle_paste(host: &mut dyn ConnectHost, locked: bool, shown: bool, tx: &mut 
     }
 }
 
-/// The code to check against the browser: the URL's `user_code`, or the device code after a colon
-/// (`providers/connect/dialog.tsx:518-525`: prose instructions without `:` are not a code).
+/// The code to check against the browser: the URL's `user_code`, or the device code after a
+/// colon. Prose instructions without `:` are not a code.
 pub(super) fn confirmation_code(c: &Conn) -> Option<String> {
     let auth = conn::authorization(c)?;
     let user = auth
@@ -84,10 +84,9 @@ fn open_browser<H: ConnectHost + 'static>(p: &Pal) -> El {
         .key("connect-open-browser")
 }
 
-/// The older `TextField` read-only and copyable, in code type (`components/text-field.css` with
-/// `font-mono`): an `input-base` box in a 1 px `border-base` border that takes its room, the
-/// value 12 pt in, Copy at its end; its visible `label` above (when shown), `aria_label` for
-/// screen readers when no visible label is shown, and optional `description` below.
+/// Read-only, copyable monospace field with a 1 px border that takes up space. The value is
+/// inset 12 pt, with Copy at the end. Show `label` above when present; otherwise use
+/// `aria_label` for screen readers. Show the optional `description` below.
 pub(super) fn copy_field<H: ConnectHost + 'static>(
     p: &Pal,
     key: &str,
@@ -272,7 +271,6 @@ pub(super) fn browser<H: ConnectHost + 'static>(s: &H, p: &Pal) -> El {
                 _ => (true, true, None),
             };
             let toggle = highstate_i18n::t!("provider.connect.oauth.paste.toggle");
-            // `border-y border-v2-border-border-muted` (`dialog.tsx:1068`, `#63829`).
             let mut block = col()
                 .w_full()
                 .child(el().w_full().h(0.5).fill(p.border_muted))
@@ -347,7 +345,7 @@ pub(super) fn command<H: ConnectHost + 'static>(s: &H, p: &Pal) -> El {
     };
     let mut e = col().key("connect-command").px(8.0).gap(16.0);
     if !output.is_empty() {
-        // `max-h-60 overflow-auto`: a plain box's bar (`providers/connect/dialog.tsx:751`).
+        // Command output scrolls with a standard scrollbar when it exceeds the 240 pt height limit.
         let viewport = col().w_full().max_h(240.0).px(12.0).py(8.0).radius(6.0).fill(p.layer3);
         e = e.child(
             highstate_ui::scroller::scroller("connect-command-output")

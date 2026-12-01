@@ -1,6 +1,5 @@
-//! The question dock (`session_view::dock::question`, Desktop's `session-question-dock.tsx`):
-//! object-safe [`QuestionHost`] boundary, reply state machine ([`reply`]), and long-question
-//! fixtures ([`long`]).
+//! The question dock (`session_view::dock::question`): object-safe [`QuestionHost`] boundary,
+//! reply state machine ([`reply`]), and long-question fixtures ([`long`]).
 
 use rune::{KeyEvent, Transition, Tx};
 use rune_knobs::Knobs;

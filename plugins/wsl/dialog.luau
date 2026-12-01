@@ -1,10 +1,7 @@
 --!strict
--- The window's side of Add WSL server: the dialog machine (Desktop's `dialog-machine.ts`: which
--- view shows, and the call to the app half it waits for, claimed on the click so the dialog is
--- busy before the app half's state says so) and the probe machine (`probe-machine.ts`: the
--- probes the dialog runs for what it shows, one at a time; a failed one runs again only once the
--- user asks to check again), and the controller that runs their effects as requests to the app
--- half's `wsl` contract.
+-- Controls the Add WSL server dialog through the app’s `wsl` contract. The dialog marks a
+-- request busy on click, before shared state reflects it. It runs the probes needed for the
+-- current view one at a time and retries a failed probe only when the user asks to check again.
 
 local model = require("./model")
 
@@ -193,7 +190,7 @@ end
 -- nil), the services it uses, the catalog's search editor and `changed`, fired whenever what
 -- the dialog shows moves.
 function dialog.controller(env: any)
-    -- Disposed until the dialog opens, as Desktop's dialog component mounts with it.
+    -- Start both the dialog and probe states as disposed until the dialog opens.
     local self = { state = { status = "disposed", issued = 0 } :: DialogState, probes = { status = "disposed", issued = 0, failed = {} } :: ProbeState }
     local runs: { [number]: { call: number, timer: thread } } = {}
     local probeRuns: { [number]: { call: number, timer: thread } } = {}

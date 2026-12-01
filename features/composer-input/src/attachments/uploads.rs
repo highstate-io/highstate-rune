@@ -1,10 +1,7 @@
-//! Files copying to a remote server before a send can name them, Desktop's `transitionUploads`
-//! (`packages/app/src/composer/attachments/upload-machine.ts`): each upload has its own id and the
-//! attempt it started with, so an answer for an upload that was cancelled changes nothing. An
-//! upload is `queued` until its body starts moving, `sending` while it moves, and `sent` once all
-//! of it has gone and it waits on the server's answer. Only `sending` can stall: a body that
-//! stops advancing for [`STALL`] fails instead of holding sends back. While any is listed,
-//! sending waits.
+//! Tracks remote uploads and holds sends until the upload list is empty. An upload is `queued`
+//! before transfer, `sending` while its body transfers, and `sent` while awaiting the server
+//! response. Only `sending` can time out after [`STALL`] without progress. Attempt IDs keep late
+//! responses from affecting cancelled uploads.
 
 use rune::machine::{Attempt, Effects, Seq};
 

@@ -1,13 +1,11 @@
-//! Dragging a queued prompt to a new place, as Desktop's queue does with dnd-kit's sortable list
-//! (`queue-panel.tsx:102-123`, `@dnd-kit/dom` 0.5). The pointer lifts a row 4 pt after a press on
-//! its handle (`PointerActivationConstraints.Distance({ value: 4 })`); the row follows it up and
-//! down inside the list (`RestrictToVerticalAxis`, `RestrictToElement`) at 60% (`opacity-60`),
-//! the rows it passes step aside over 250 ms (`defaultSortableTransition`), and a drop puts it
-//! there at once (`dropAnimation: null`). The keys do the same from the focused handle
-//! (`KeyboardSensor`, `SortableKeyboardPlugin`): Space or Enter lifts it, Up and Down move it a
-//! slot, Space, Enter or Tab drops it, and Escape puts it back.
+//! Reorders queued prompts by pointer or keyboard. Moving the handle 4 pt lifts the row. It
+//! follows the pointer vertically within the list at 60% opacity while neighboring rows move
+//! aside over 250 ms. Dropping places it immediately.
+//!
+//! With the handle focused, Space or Enter lifts the row, Up and Down move it one slot, Space,
+//! Enter, or Tab drops it, and Escape restores its original position.
 
-/// The row's pitch: 32 tall and 1 below (`h-8 mb-px`).
+/// The row's pitch: 32 tall and 1 below.
 pub const PITCH: f32 = 33.0;
 /// Points the pointer travels before a press on the handle becomes a drag.
 const SLOP: f32 = 4.0;

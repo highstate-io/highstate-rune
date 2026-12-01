@@ -58,32 +58,29 @@ pub fn field<H: SessionMenuHost + 'static>(s: &H, p: &Pal, target: &Target, styl
     })
 }
 
-/// Delete's confirmation (`home/sessions/controller.tsx:502-522`): Desktop's `<Dialog fit>` over
-/// its scrim, the title group in its header and a ghost Cancel beside the danger button in its
-/// footer.
+/// Show the delete confirmation over a scrim, with the session details in the header and Cancel beside Delete in the footer.
 pub fn confirm<H: SessionMenuHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> Vec<El> {
     let Some(asked) = s.menus().asked() else {
         return vec![];
     };
     let name = asked.title.clone();
     let k = kit(p);
-    // Delete closes the dialog at once (the delete waits for its undo toast), so its buttons are
-    // never off waiting for the server, as Desktop's are.
+    // Delete closes the dialog at once and defers deletion until the undo toast expires, so the
+    // buttons never wait for the server.
     let cancel = button(t!("common.cancel"), ButtonVariant::Ghost)
         .on_press_tx(|s: &mut H, tx: &mut Tx| crate::cancel_delete(s, tx))
         .build(k)
         .key("delete-cancel")
         .autofocus();
-    // `danger` (`button.css:102-106`): the neutral surface and its elevation, in the danger ink.
-    // Dark's neutral fill is `alpha-light-6`, which Chromium lays over the dialog's `layer-01`,
-    // where the theme's token is flattened over `bg-base`. Opaque, as the elevation's ring and
-    // drop would show through a translucent fill.
+    // The danger button uses a raised neutral surface with danger-colored text. In the default
+    // dark theme, its opaque fill blends 6% white over the dialog surface so the ring and
+    // shadow do not show through.
     let delete = button(t!("session.delete.button"), ButtonVariant::Danger)
         .on_press_tx(|s: &mut H, tx: &mut Tx| crate::delete_session(s, tx))
         .build(k)
         .key("delete-confirm");
     let delete = if p.dark && p.theme == 0 { delete.fill(flat(Color::WHITE.alpha(0.06), p.layer1)) } else { delete };
-    // `<Dialog fit>` (`shell/titlebar/project-session-row.tsx`): the normal size, 6 pt corners on `layer-01` with the
+    // `<Dialog fit>`: the normal size, 6 pt corners on `layer-01` with the
     // overlay elevation; a 16 pt header with the title (15/20 at 530) 4 over the description
     // (13/20 at 440, muted), and a 16 pt footer, its buttons 8 apart at its end.
     let card = col()
@@ -94,8 +91,8 @@ pub fn confirm<H: SessionMenuHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> Vec<
         .fill(p.layer1)
         .elevate(p.overlay)
         .clip_soft(0.0)
-        // Rune's modal: Tab stays inside, Escape and a press outside cancel, Cancel opens focused
-        // (`autofocus` in `controller.tsx`) and closing hands focus back.
+        // Focus starts on Cancel, stays inside the dialog while it is open, and returns on close.
+        // Escape or a press on the scrim cancels.
         .modal_tx(true, |s: &mut H, tx: &mut Tx| crate::cancel_delete(s, tx))
         .child(
             col()

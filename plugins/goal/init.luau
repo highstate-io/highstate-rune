@@ -1,15 +1,15 @@
 --!strict
--- Desktop's built-in Goal plugin (`packages/gui-plugins/src/goal`): the session's `/goal` as a
--- pill above its composer with its own glyph, Following goal, Goal paused or Goal reached, and a
--- popover with the objective, the last reason and the actions that apply. The server's goal
--- plugin owns the goal and serves it over its RPC (`opencode.goal`): `get` reads it, `changed`
--- keeps it current, and the actions run `/goal pause|resume|clear` as the session's command.
+-- The Goal plugin shows the session's `/goal` in a pill above the composer, with a glyph and a
+-- status: Following goal, Goal paused or Goal reached. Its popover shows the objective, the last
+-- reason and the actions that apply. The server's goal plugin owns the goal and serves it over
+-- its RPC (`opencode.goal`): `get` reads it, `changed` keeps it current, and the actions run
+-- `/goal pause|resume|clear` as the session's command.
 
 local plugin = require("@opencode/plugin")
 local ui = require("@opencode/ui")
 local machine = require("@self/machine")
 
--- The pill and the popover's status line of each goal status (`renderer.tsx`). The glyphs are the
+-- The pill and the popover's status line of each goal status. The glyphs are the
 -- plugin's own `icons/*.svg`, tinted by `tone`.
 local VIEWS: { [machine.Status]: { label: string, status: string, icon: string, tone: Tone, color: Color } } = {
     active = { label = "active", status = "statusActive", icon = "active", tone = "accent", color = "text-interactive" },
@@ -17,7 +17,7 @@ local VIEWS: { [machine.Status]: { label: string, status: string, icon: string, 
     complete = { label = "reached", status = "statusFinished", icon = "complete", tone = "success", color = "status-success" },
 }
 
--- `goal.css`: the objective and reason in 13 pt body text, the status line in 12 pt.
+-- The objective and reason use 13 pt body text; the status line uses 12 pt.
 local BODY = table.freeze({ size = 13, lineHeight = 20, tracking = -0.04, color = "text-chrome", dir = "auto", wrap = true } :: UiTextProps)
 local STATUS = table.freeze({ size = 12, lineHeight = 18, tracking = 0.05 } :: UiTextProps)
 -- The host popover is 320 wide inside a 0.5 hairline, with a 4 pt inset; the panel pads 8 more.
@@ -161,7 +161,7 @@ return plugin.defineWindow(function(ctx)
             local view = VIEWS[goal.status]
             return { label = I18n:T(view.label), icon = view.icon, tone = view.tone }
         end,
-        -- The popover is all the plugin's (`renderer.tsx`, `goal.css`): the objective, then,
+        -- The popover is all the plugin's: the objective, then,
         -- once the goal has a reason, a hairline and the colored status over the reason, then
         -- Pause or Resume beside a red Clear, or only Dismiss once the goal is reached, each
         -- waiting while one runs.

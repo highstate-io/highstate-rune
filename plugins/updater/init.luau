@@ -1,11 +1,8 @@
 --!strict
--- Desktop's built-in Updater plugin (`packages/gui-plugins/src/updater`, `renderer.tsx`): the
--- Update pill in the titlebar or the sidebar's footer while an update is ready or installing,
--- Preferences > Updates (Release notes, Check for updates), the hidden Check for Updates…
--- command, and the checking, up-to-date, Update Ready, Update Available and Request failed
--- toasts of a check the user asked for (`actions.tsx`), Settings > What's new in builds that
--- carry their notes, and What's New after an update. The host's updater does the work
--- (`Updater`); this window's own requests follow `machine.luau` (`window-machine.ts`).
+-- Connects this window’s update controls to the host updater: the titlebar or sidebar Update
+-- pill, Preferences > Updates, and the hidden Check for Updates… command. User-requested
+-- checks report results through toasts. Builds with bundled notes also offer Settings >
+-- What’s New; after an update, the window can show release highlights.
 
 local plugin = require("@opencode/plugin")
 local machine = require("@self/machine")
@@ -86,7 +83,7 @@ return plugin.defineWindow(function(ctx)
         end
         installedVersion = version
     end
-    -- `actions.tsx` `check`: a loading toast while it runs, then what it found.
+    -- Keep the loading toast visible until the check returns, then show its result.
     local function check()
         local checking = Toast:Show({ title = I18n:T("action.checking"), variant = "loading", persistent = true })
         local state = Updater:CheckAsync()
@@ -102,8 +99,7 @@ return plugin.defineWindow(function(ctx)
                 variant = "success",
             })
         elseif state.phase == "ready" or state.phase == "download-required" then
-            -- Desktop confirms its one download-required case (Beta moving to Stable) in a
-            -- dialog; here it is Linux's every update, so it toasts like a ready one.
+            -- Every Linux update requires a download, so show the offer in a toast like a ready update.
             showOffer(state.version or "", state.phase == "ready")
         elseif state.phase == "error" then
             requestFailed(state.error)
@@ -140,8 +136,8 @@ return plugin.defineWindow(function(ctx)
         dispatchWindow({ type = "action.requested", action = name, available = Updater:State() ~= nil })
     end
 
-    -- `renderer.tsx`'s TitlebarItem: shown while an update is ready, offered as a download or
-    -- installing, until the user installs it; its title names what a click does.
+    -- Show the titlebar item while an update is ready, offered as a download or
+    -- installing. Its title names what a click does.
     ctx:AddTitlebarItem({
         id = "update",
         show = function()
@@ -221,7 +217,7 @@ return plugin.defineWindow(function(ctx)
         end,
     })
 
-    -- The app menu's Check for Updates… checks in the focused window (`main.ts`'s beta path).
+    -- Only the focused window handles checks requested from the beta app menu.
     local focused = true
     ctx.FocusChanged:Connect(function(f: boolean)
         focused = f
@@ -280,7 +276,7 @@ return plugin.defineWindow(function(ctx)
         end,
     })
 
-    -- What's New after an update (`whats-new-machine.ts`).
+    -- What's New after an update.
     local previous = asTable(seen:Get())
     local whatsState, startEffects = whatsnew.init({
         version = App.Version,

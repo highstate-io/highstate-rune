@@ -1,4 +1,4 @@
-//! Rail search input and result list views for Settings search (`settings/search.tsx`, `search.css`).
+//! Search field and grouped results in the settings navigation rail.
 
 use highstate_i18n::t;
 use highstate_ui::focus::FocusExt;
@@ -44,7 +44,7 @@ fn hover_result(s: &mut dyn SettingsHost, id: &str, inside: bool, tx: &mut Tx) {
     }
 }
 
-/// The rail's field (`.settings-search`): 28 pt, transparent until hovered, focused or typed in.
+/// Rail search field. Show its background on hover, focus or when it contains text.
 pub fn field<H: SettingsHost + 'static>(s: &H, p: &Pal, narrow: bool) -> El {
     let q = &s.settings_pages().find.query;
     let lit = q.focused || !q.text.is_empty();
@@ -73,8 +73,7 @@ pub fn field<H: SettingsHost + 'static>(s: &H, p: &Pal, narrow: bool) -> El {
         .hover(p.hover);
     let field = if q.focused { field.border(1.0, p.v2.border_focus) } else { field };
     field
-        // `search.css`: the page rows below inset their icons 6; the other 2 goes after the icon,
-        // so the text still starts where it did.
+        // Align the result labels with navigation labels while allowing for the icon inset.
         .child(el().pl(6.0).pr(2.0).child(icon(&ic::MAGNIFYING_GLASS, 16.0).color(p.icon_muted)))
         .child(
             highstate_ui::style::field(q, if narrow { NARROW_INPUT } else { ROW })

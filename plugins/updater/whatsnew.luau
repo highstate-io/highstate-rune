@@ -1,9 +1,8 @@
 --!strict
--- What's New after an update (`whats-new-machine.ts`, `whats-new.tsx`): at startup an unchanged
--- version shows nothing; the first run and disabled release notes only remember the version;
--- otherwise the channel's notes load: on beta those the build carries since the commit seen last,
--- elsewhere the changelog's desktop highlights since the version seen last. It only moves
--- forward, so results match on the phase.
+-- An unchanged version needs no startup action. On first run or with release notes disabled,
+-- record the version without opening a dialog. After an update, beta builds use bundled notes
+-- since the last recorded commit; other builds use desktop changelog highlights since the last
+-- recorded version. Phases only advance, so each result can be matched to its expected phase.
 
 local whatsnew = {}
 

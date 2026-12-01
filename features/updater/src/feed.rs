@@ -24,7 +24,7 @@ pub const WINDOWS_SERVICE_URL: &str = DEFAULT_SERVICE_URL;
 
 /// The first check waits this long after launch, so it never competes with the first frames.
 pub const INITIAL_DELAY: Duration = Duration::from_secs(10);
-/// Then every ten minutes (Desktop's `machine.ts`, `Effect.sleep("10 minutes")`).
+/// Time between automatic update checks after the initial check.
 pub const INTERVAL: Duration = Duration::from_secs(600);
 
 /// The release target this build installs.

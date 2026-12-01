@@ -1,5 +1,5 @@
 --!strict
--- The Usage dialog view (`usage/dialog.tsx`, `usage/dialog.css`): Usage header, OpenCode Go
+-- The Usage dialog view: Usage header, OpenCode Go
 -- windows and Console budgets in bordered panels with spend and track bars, danger callout when
 -- paid models are paused, model-switch action row, and footer with reset time and View details.
 
@@ -9,7 +9,6 @@ local machine = require("./machine")
 
 local view = {}
 
--- Typography matching Desktop's `usage/dialog.css`.
 local LINE = table.freeze({
     size = 13,
     weight = "regular" :: FontWeight,
@@ -110,7 +109,7 @@ local function line(dir: TextDirection, words: string, style: UiTextProps, color
     return ui.text(words, style, { color = color, dir = dir, truncate = true, shrink = true, minW = 0 })
 end
 
--- `Panel`: 8 pt corners, a 0.5 `border-base` edge on `bg-base`, 16 above and below.
+-- Use 8 pt corners, a 0.5 `border-base` edge on `bg-base`, and 16 pt of padding above and below.
 local function panel(gap: number, children: { UiNode }): UiNode
     return ui.frame({
         w = "full",

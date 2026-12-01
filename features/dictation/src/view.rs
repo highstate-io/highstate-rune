@@ -45,10 +45,9 @@ fn toolbar_button(host: &dyn DictationHost, p: &Pal) -> Option<(El, bool)> {
         .motion(still)
         .motion_intent(MotionIntent::CUT)
         .preserve_focus_on_press(true)
-        // Desktop's composer has no Tab stop after its variant select: Tab goes on to the
-        // titlebar, so the mic keeps out of the Tab order (its shortcut still toggles it).
+        // Tab moves from the variant select to the titlebar, skipping the mic. Its shortcut still toggles it.
         .tab_index(-1)
-        // Inside the composer's clip its keyboard ring sits 2 in (`editor.css:70-73`).
+        // Inside the composer's clip its keyboard ring sits 2 in.
         .focus_inset(p);
     b = match &d.phase {
         Phase::Idle | Phase::Failed(_) => b

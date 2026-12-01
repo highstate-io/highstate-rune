@@ -1,13 +1,11 @@
-//! Full text (better-search.md tier 2): message text kept on this device, searched by the storage
-//! lane's tables (`highstate_storage::native::search`, STORAGE-4). They hold the copy of each
-//! recently shown session (its last 200 messages), every tab's draft and the queued prompts, and
-//! answer a query with up to 250 of the newest rows that match; `highstate_search::fulltext` ranks
-//! them, two at most a session. The palette and Home's search each keep one, which asks for a
-//! query of two characters or more; the newest question wins (`SearchSurface`).
+//! Local full-text search for Home and the palette. Native storage searches the last 200 messages
+//! of each recently shown session, tab drafts and queued prompts. It returns up to 250 recent
+//! matching rows; `highstate_search::fulltext` ranks them and keeps at most two per session.
 //!
-//! A profile without the tables (schema 2 off, `RUNE_STORAGE_V2`; storage in memory; the browser)
-//! answers each question with an error: the palette and Home then search what official's do
-//! (titles; Home's projects too), so they announce nothing.
+//! Each search surface starts at two characters and uses only its latest query. If the search
+//! tables are unavailable (schema v2 disabled, in-memory storage or browser), the lookup returns
+//! an error. The palette and Home silently fall back to title search; Home also matches project
+//! names.
 
 use std::sync::{Arc, Mutex};
 

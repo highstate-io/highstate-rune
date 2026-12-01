@@ -1,5 +1,4 @@
-//! What the machine's platform effects run (Desktop's `platform.ts`): blocking, on the updater's
-//! worker thread.
+//! Blocking platform operations for the update state machine. These run on the updater's worker thread.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -28,8 +27,7 @@ pub trait Platform: Send + Sync + 'static {
         false
     }
 
-    /// Whether quitting with an update staged installs it on the way out (`platform.ts:30`:
-    /// `autoInstallOnAppQuit = process.platform === "darwin"` — macOS only).
+    /// A staged update installs on ordinary quit only on macOS.
     fn installs_on_quit(&self) -> bool {
         false
     }

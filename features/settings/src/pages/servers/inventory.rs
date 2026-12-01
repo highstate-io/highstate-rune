@@ -1,5 +1,4 @@
-//! The servers Settings lists (`settings/servers/inventory.ts`): every server reported by
-//! [`SettingsHost::servers_inventory`], with its name, connection, health, and availability.
+//! Server names, connections, health and availability from [`SettingsHost::servers_inventory`].
 
 use highstate_kit::servers::{HttpBase, ServerKey};
 use highstate_servers::ServerConn;

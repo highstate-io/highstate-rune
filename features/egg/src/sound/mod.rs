@@ -1,4 +1,4 @@
-//! The egg's sounds (Desktop's `new-session/pin-sound.ts`): stone sounds synthesised from
+//! The egg synthesises stone sounds from
 //! filtered noise, a few with a low thud, through a small room and a limiter. Nothing is loaded.
 //!
 //! The graph renders on its own thread into the system's default output (`wasapi.rs` on
@@ -6,8 +6,8 @@
 //! held, once the last one's echo has died away. A browser plays the same graph with Web Audio (`web.rs`).
 //!
 //! `--egg-audio <file.wav>` renders what would be played into the file instead, on the window's
-//! own clock (virtual in a headless run), and plays nothing: how the sounds are proved without a
-//! speaker. Its random numbers are the egg's (`--egg-seed` seeds them for a proof run).
+//! own clock (virtual in a headless run), without playing it aloud. Use `--egg-seed`
+//! for a reproducible capture.
 
 #[cfg(not(target_arch = "wasm32"))]
 mod dsp;
@@ -39,8 +39,8 @@ pub enum Cue {
     Slot { column: f64, columns: f64, x: f64, width: f64 },
 }
 
-/// A sound to play, with the random numbers Desktop's `pin-sound.ts` draws for it: `random` replays
-/// them; `tables` replays the first sound's, which made the room and the noise.
+/// A sound with its captured random state: `random` replays its draws; `tables` replays
+/// the draws used to generate the room and noise.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sound {
     pub cue: Cue,
@@ -65,14 +65,13 @@ thread_local! {
 }
 
 /// Whether sounds play (the interface-sounds setting, a window with a person at it or a capture).
-/// Off, a sound draws nothing, as Desktop's `sound()` gate skips the call.
+/// Disabled sounds consume no random values.
 pub fn enable(on: bool) {
     GATE.with_borrow_mut(|g| g.on = on);
 }
 
-/// Desktop's `PinSound` call at `now` (seconds): its random numbers come out of the egg's stream
-/// here, in its order, so the pins' next numbers are the ones Desktop's draw. None when sounds are
-/// off or a burst is capped (`allow`).
+/// Request a sound at `now` (seconds), taking its random values from the shared stream.
+/// Return None when sounds are off or the burst limit is reached.
 pub fn ask(cue: Cue, now: f64) -> Option<Sound> {
     GATE.with_borrow_mut(|g| {
         if !g.on {

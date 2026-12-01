@@ -1,9 +1,8 @@
-//! Per-workspace terminal persistence, one row per workspace in the app's database (`plugin.terminal`),
-//! matching OpenCode Desktop's `packages/gui-extensions/src/terminal/state.ts` & `model.ts`:
-//! `active`, `all` tabs (`id`, `title`, `titleNumber`, `customTitle`, `cols`, `rows`, `scrollY`,
-//! `cursor`, and 2,000-row serialized VT `buffer`), lazy workspace hydration, and saves captured and
-//! written on a thread of their own, a second after the first change. The UI thread reads and writes
-//! nothing.
+//! Terminal state is stored in one `plugin.terminal` database row per workspace and loaded on first
+//! access. Each row records the active tab and all tabs' IDs, titles, title numbers, custom titles,
+//! grid sizes, scroll positions, cursors, and up to 2,000 rows of serialized VT output.
+//!
+//! A background thread captures and writes a save one second after the first change. Database I/O stays off the UI thread.
 
 use std::cell::Cell;
 use std::collections::HashSet;
@@ -17,7 +16,7 @@ use crate::{
     ops, workspace_key,
 };
 
-/// The storage namespace the workspaces live in (Desktop's terminal plugin's), one row each.
+/// Database namespace for terminal state, with one row per workspace.
 pub const NAMESPACE: &str = "plugin.terminal";
 
 /// Background-thread callback that replaces every row of `namespace` starting with `prefix`:
@@ -453,9 +452,9 @@ pub fn queue_terminal_save(host: &mut dyn TerminalSurfaceHost) {
     save(Snapshot { server: server_base, unhydrated, live, empty, writer });
 }
 
-/// Loads a workspace on first dock access: on a live server, the session's running
-/// terminals in the order this window last kept them (others the server has join at the
-/// end, as in Desktop's strip); elsewhere, the stored recordings.
+/// Loads the workspace on first dock access. With a live server, restores running
+/// terminals in this window's saved order and appends any others the server reports.
+/// Otherwise, loads the saved recordings.
 pub fn ensure_terminal_workspace_hydrated(host: &mut dyn TerminalSurfaceHost, ws_key: &str) -> bool {
     if host.terminal().workspaces.contains_key(ws_key) {
         return false;

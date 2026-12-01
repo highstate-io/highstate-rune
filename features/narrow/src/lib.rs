@@ -1,11 +1,9 @@
-//! Desktop's narrow window (below 768 CSS px): the session's conversation goes edge to edge
-//! under a Session / Changes / More switcher, the side panel and the bottom pane fold into it,
-//! the side-tabs and inbox sidebar hide, and the titlebar's tabs become one trigger that opens
-//! a drawer of them (`shell.tsx`, `titlebar.tsx`, `session/screen.tsx`, `runtime/plugin/mobile.tsx`).
+//! Below 768 CSS px, the conversation fills the window width beneath the Session / Changes / More
+//! switcher. The switcher provides access to the side and bottom panels. Side tabs and the inbox
+//! sidebar are hidden, and a titlebar button opens the tabs drawer.
 //!
-//! The machines live in [`machine`]; every handler operates on non-generic `&dyn NarrowHost` /
-//! `&mut dyn NarrowHost`, keeping thin `H: NarrowHost + 'static` wrappers strictly on `rune::El`
-//! view callbacks in [`sheet`], [`session`], and [`tabs`].
+//! [`machine`] defines the state transitions. Handlers use `dyn NarrowHost`; only the `rune::El`
+//! callbacks in [`sheet`], [`session`], and [`tabs`] need generic host wrappers.
 
 #![forbid(unsafe_code)]
 
@@ -54,8 +52,8 @@ pub struct Narrow {
 }
 
 impl Narrow {
-    /// Hears the shell's width (window points over zoom) from the view, as Desktop's media
-    /// query does, and says whether the window is narrow.
+    /// Records the shell width in CSS pixels (window points divided by zoom), queues any
+    /// breakpoint crossing, and returns whether the window is narrow.
     pub fn measure(&self, width: f32) -> bool {
         self.width.set(width);
         let (mode, effect) = self.mode.get().step(ModeEvent::Measured { width });
@@ -73,15 +71,14 @@ impl Narrow {
         self.width.get()
     }
 
-    /// The window is at least 640 wide: Tailwind's `sm:` (`min-width: 640px`); below it the
-    /// `max-width: 639px` rules apply. Before the first layout it counts as wide.
+    /// The window counts as wide at 640 CSS px or more, and before the first layout.
     pub fn sm(&self) -> bool {
         let w = self.width.get();
         w <= 0.0 || w >= 640.0
     }
 }
 
-/// The window is below Desktop's 768 px breakpoint (and no Storybook stage covers it).
+/// Returns true below 768 CSS px unless a Storybook stage is active.
 pub fn narrow(host: &dyn NarrowHost) -> bool {
     host.narrow_state().is_narrow() && !host.stage_active()
 }
@@ -112,10 +109,9 @@ pub fn select_narrow_view(host: &mut dyn NarrowHost, session: &str, view: &str, 
     }
 }
 
-/// An open of tab `key` in `session` while the window is narrow (`host-apis.tsx` `place`):
-/// picks its panel's narrow view instead of opening the side region or bottom pane.
-/// Returns `true` when the window is narrow (so the caller restores the side/bottom pane
-/// visibility from before opening `key`).
+/// In a narrow window, opening `key` selects the corresponding panel view for `session`
+/// when one exists. Returns true whenever the window is narrow so the caller can restore
+/// the previous side and bottom pane visibility.
 pub fn place_narrow(host: &mut dyn NarrowHost, session: &str, key: &str) -> bool {
     if !narrow(host) {
         return false;
@@ -271,7 +267,7 @@ pub fn key(host: &mut dyn NarrowHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
 }
 
 /// The timeline's column in a narrow window: the panel edge to edge, 1 px in from each side,
-/// less the rows' 16 px padding (`px-4`, no `md:max-w-session`).
+/// less the rows' 16 px padding on each side.
 pub fn content_width(host: &dyn NarrowHost) -> Option<f32> {
     narrow(host).then(|| (host.narrow_state().width() - 2.0 - 32.0).max(0.0))
 }

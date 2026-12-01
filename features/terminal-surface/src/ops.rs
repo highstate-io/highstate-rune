@@ -64,11 +64,8 @@ pub fn terminal_waker(host: &dyn TerminalSurfaceHost) -> Waker {
     })
 }
 
-/// The workspace session `session_id`'s terminals are in: its side panel's (`AppEnv::panel_root`),
-/// so a subagent's page shows its root's terminals, as it shows the rest of its root's strip
-/// (opencode#65957). Desktop's terminal model loads the routed session's own terminals
-/// (`packages/gui-plugins/src/terminal/model.ts` `load`), which on a subagent's page drops the
-/// root's terminal tabs from the shared strip: not copied.
+/// Returns the workspace key for the session's panel root. Subagent pages share their root's side
+/// panel, so they must also share its terminal tabs.
 pub fn terminal_workspace_key_for_session(host: &dyn TerminalSurfaceHost, session_id: &str) -> String {
     workspace_key(server_id_str(host), host.panel_root(session_id))
 }
@@ -87,8 +84,7 @@ pub fn select_session_terminal(host: &mut dyn TerminalSurfaceHost, sid: &str, id
     side_ops::on_focus(host, sid, id, !focus);
 }
 
-/// Loads a session's terminals and, when it has none, starts one, as opening Desktop's
-/// terminal panel does. A read-only window only shows the ones the server already has.
+/// Loads the session's terminals and starts one if none exist. Read-only windows show only existing terminals.
 pub fn ensure_workspace_ready(host: &mut dyn TerminalSurfaceHost, ws_key: &str, after: calls::After) {
     persist::ensure_terminal_workspace_hydrated(host, ws_key);
     let empty = host
@@ -229,7 +225,7 @@ pub fn close_terminal_tab(host: &mut dyn TerminalSurfaceHost, ws_key: &str, tab_
         }
     }
 
-    // Closing a tab ends its shell on the server, as Desktop's close does.
+    // Closing a server-backed tab in a writable window also ends its shell.
     if let Some((_, false)) = live_terminals(host)
         && tab_id.starts_with("pty_")
     {

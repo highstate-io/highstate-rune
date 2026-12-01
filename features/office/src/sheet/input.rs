@@ -1,5 +1,5 @@
-//! The grid's pointer and keys (`spreadsheet.tsx` `press`, `move`, `release`, `key`, `copy`), and
-//! what the window does once the workbook's thread answered (a copy, a toast, a scroll).
+//! Handles worksheet pointer and keyboard input and applies clipboard, toast, and scroll effects
+//! when the workbook thread responds.
 
 use rune::{Drag, El, KeyEvent, Phase, Tx};
 

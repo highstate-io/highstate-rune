@@ -96,7 +96,7 @@ pub fn poll_files(host: &mut dyn FilesHost, tx: &mut Tx) -> bool {
             watch::shown(host, &sid);
         }
     }
-    // A file tab that comes to show arms its watch again (Desktop's tab `focus` syncs it).
+    // Rearm the watch when a file tab becomes visible again.
     let shown = host.active_file_tab().and_then(|(sid, path)| Some((sid, path?)));
     // It counts as shown once its watch could be asked (its session's folder may come later).
     if shown != host.files().shown {
@@ -169,10 +169,10 @@ pub fn poll_files(host: &mut dyn FilesHost, tx: &mut Tx) -> bool {
     changed
 }
 
-/// A read that came back (`content`): shown in place of what showed, keeping where the view is,
-/// unless a newer read superseded it. A refresh that fails keeps the text that shows, with no
-/// error, and reads again on the next ask (Desktop's `stale`); a failure or a missing file that
-/// a later change already outdated isn't shown at all: the next read is on its way.
+/// A completed read (`content`) replaces the displayed text without moving the view, unless a
+/// newer read superseded it. A failed refresh keeps the displayed text without showing an error
+/// and retries on the next request. If a later change already superseded a failure or a missing
+/// file result, don't show it: the next read is on its way.
 fn land_read(host: &mut dyn FilesHost, landed: content::Landed, tx: &mut Tx) -> bool {
     let (sid, path) = (landed.sid.clone(), landed.path.clone());
     let again = match host.files_mut().reads.land(&landed) {

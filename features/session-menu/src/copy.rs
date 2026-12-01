@@ -1,5 +1,4 @@
-//! Copy submenu for session context menus (`packages/app/src/session/session-copy-menu.tsx`,
-//! `opencode#66576`): copies Session ID, Session title (when non-fallback), or Project ID.
+//! Copy submenu for session context menus: copies Session ID, Session title (when non-fallback), or Project ID.
 
 use highstate_kit::servers::ServerKey;
 use highstate_ui::popup::{self, Menu};
@@ -12,8 +11,7 @@ pub const COPY_ID: &str = "copy:id";
 pub const COPY_TITLE: &str = "copy:title";
 pub const COPY_PROJECT_ID: &str = "copy:project-id";
 
-/// Recognizes missing and historical timestamped root/child fallback titles
-/// (`packages/util/src/session-title-fallback.ts:3,24`):
+/// Recognizes missing and historical timestamped root/child fallback titles:
 /// `^(New session|Child session) - YYYY-MM-DDTHH:MM:SS.sssZ$`.
 pub fn is_fallback_title(title: &str) -> bool {
     if title.is_empty() {
@@ -43,8 +41,7 @@ pub fn is_fallback_title(title: &str) -> bool {
         && b[23] == b'Z'
 }
 
-/// Builds the `Copy >` submenu for `(server, id)` when the session is known
-/// (`packages/app/src/session/session-copy-menu.tsx:40-87`).
+/// Builds the `Copy >` submenu for `(server, id)` when the session is known.
 pub fn submenu(host: &dyn SessionMenuHost, server: &ServerKey, id: &str) -> Option<Line> {
     let (title, project_id) = host.session_copy_info(server, id)?;
     let mut sub = Menu::new(highstate_i18n::t!("session.copy"))
@@ -64,7 +61,7 @@ pub fn submenu(host: &dyn SessionMenuHost, server: &ServerKey, id: &str) -> Opti
 }
 
 /// Executes one item from [`submenu`], reading the live session on `server` so titles renamed
-/// since the row snapshot stay current (`session-copy-menu.tsx:17-21`).
+/// since the row snapshot stay current.
 pub fn run(host: &mut dyn SessionMenuHost, server: &ServerKey, id: &str, item: &str, tx: &mut Tx) -> bool {
     match item {
         COPY_ID => {

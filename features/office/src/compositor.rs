@@ -1,8 +1,6 @@
-//! Draws the window, and Office pages into their effect slots: each page's Vello scene renders on
-//! the window's GPU into a texture the size the slot shows it at on the display, so a page is as
-//! sharp at 1x, 1.5x and 2x, and at any zoom, as the rest of the window. Desktop paints the same
-//! display lists into a canvas at the device pixel ratio (`pages.tsx`). A window with no page on
-//! screen draws exactly as Rune's default frame does.
+//! Composites Office pages into the window. Each page's Vello scene renders on the window's GPU
+//! into a texture sized to its on-screen slot, accounting for display scale and zoom. Frames with
+//! no visible pages use Rune's default rendering.
 
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -13,8 +11,7 @@ use vello::wgpu;
 
 use super::registry;
 
-/// A page's texture holds at most this many pixels, about a 4K screen's twice over, as Desktop
-/// caps a slide's bitmap (`maxBitmapPixels`); past it the page renders at a lower density.
+/// Maximum pixel count per page texture. Larger pages render at a lower density.
 const MAX_PIXELS: f64 = 4096.0 * 4096.0;
 
 #[derive(Default)]

@@ -9,19 +9,19 @@ use crate::McpHost;
 
 /// `dialog-title`: 15 on 20 at 530.
 pub(crate) const TITLE: TextStyle = TextStyle::new(15.0, 530.0).lh(20.0).tracking(-0.13);
-/// Desktop's body copy in its views: 13 on 20 at 440, tracking -0.04.
+/// Body text: 13 pt type on a 20 pt line, weight 440, tracking −0.04.
 pub(crate) const BODY: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0).tracking(-0.04);
 /// 13 on 16 at 530 (`line-height-compact`).
 pub(crate) const LABEL: TextStyle = TextStyle::new(13.0, 530.0).lh(16.0).tracking(-0.04);
 
-/// The dialog's own close cross (`overlays/dialog/dialog.tsx`): a 1 pt stroke corner to corner.
+/// The dialog's own close cross: a 1 pt stroke corner to corner.
 pub(crate) static DIALOG_CLOSE: Icon = Icon {
     name: "dialog-close",
     view: 16.0,
     body: r#"<path d="M12.4446 3.55469L3.55566 12.4436M3.55566 3.55469L12.4446 12.4436" stroke="currentColor" stroke-linejoin="round"/>"#,
 };
 
-/// `button-v2` at size normal: 28 tall, 11 in from each side, 6 pt corners, tabular numerals.
+/// Normal `button-v2`: 28 pt tall with 11 pt horizontal padding, 6 pt corner radii, and tabular numerals.
 #[allow(deprecated)]
 pub(crate) fn button(label: impl Into<String>, variant: ButtonVariant) -> Button {
     let label = label.into();
@@ -31,7 +31,7 @@ pub(crate) fn button(label: impl Into<String>, variant: ButtonVariant) -> Button
         .label_with(move |font, ink| text(label).key("label").font(font.features("\"tnum\"")).color(ink))
 }
 
-/// Desktop's `Loader` beside muted words: a sign-in or check under way.
+/// Shows a spinner and muted status text while sign-in or a check is in progress.
 pub(crate) fn status_row(p: &Pal, key: &str, label: &str) -> El {
     row()
         .key(key.to_owned())
@@ -43,7 +43,7 @@ pub(crate) fn status_row(p: &Pal, key: &str, label: &str) -> El {
         .child(text(label.to_owned()).font(BODY).color(p.muted))
 }
 
-/// `--v2-elevation-overlay` on a dialog surface.
+/// Applies the palette's overlay elevation to the dialog surface.
 pub(crate) fn overlay(p: &Pal, e: El) -> El {
     e.elevate(p.overlay)
 }
@@ -70,8 +70,8 @@ pub(crate) fn fixed_modal(key: &str, p: &Pal, size: DialogSize, win: [f32; 2], c
     modal(key, p, card.w(size.width(win[0])).h(size.height(win[1])), None)
 }
 
-/// A status dot's colour (`.mcp-status-dot`): Desktop's v1 `icon-success-base`,
-/// `icon-critical-base` and `icon-warning-base`, or a chosen theme's v2 state colours.
+/// Status dot color. The default theme uses fixed success and critical colors; custom
+/// themes use their palette equivalents. Authentication uses the warning icon color.
 pub fn status_ink(p: &Pal, status: &str) -> Color {
     let v1 = |light: &str, dark: &str, or: Color| if p.theme == 0 { rune::color::hex(if p.dark { dark } else { light }).unwrap_or(or) } else { or };
     match status {
@@ -82,8 +82,8 @@ pub fn status_ink(p: &Pal, status: &str) -> Color {
     }
 }
 
-/// The MCP status dot (`.mcp-status-dot`): filled green, red or amber, a ring when disabled,
-/// faint while connecting.
+/// The MCP status dot uses a green, red, or amber fill according to status. Disabled servers
+/// use a ring; connecting servers use a faint dot.
 pub fn status_dot(p: &Pal, status: &str) -> El {
     let ink = status_ink(p, status);
     let dot = el().key("mcp-status-dot").size(6.0, 6.0).radius(3.0);

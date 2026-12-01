@@ -1,14 +1,13 @@
 --!strict
--- Desktop's built-in terminal plugin (`packages/gui-plugins/src/terminal`): one tab per terminal of
--- the session (`terminal:<pty id>`), titled as Desktop titles them, Toggle terminal (Ctrl+`) and
--- New terminal (Ctrl+Alt+T), the + menu's Terminal row, and the narrow window's Terminal view.
--- The shells, their screens and their keys are the host's terminal engine's (`Terminal`).
+-- Expose one session tab per terminal (`terminal:<pty id>`), the Toggle terminal and New terminal
+-- commands, the Terminal menu entry, and the narrow-window Terminal view. The host's `Terminal`
+-- engine manages shells, screens, and keyboard input.
 
 local plugin = require("@opencode/plugin")
 local ui = require("@opencode/ui")
 
--- Default titles, including those of releases that created them in the interface language
--- (title.ts): "Terminal 2" reads as the language's own.
+-- Default titles, including those of releases that created them in the interface language:
+-- "Terminal 2" reads as the language's own.
 local NUMBERED: { { string } } = {
     { "Terminal ", "" },
     { "محطة طرفية ", "" },
@@ -102,7 +101,7 @@ return plugin.defineWindow(function(ctx)
                 Terminal:Select(props.sessionId, props.instance, props.restored ~= true)
             end
         end,
-        -- Closing a terminal's tab ends its shell, as Desktop's does.
+        -- Closing the tab also ends its shell.
         onClose = function(props)
             local session = if props.instance then Terminal:Attach(props.instance) else nil
             if session then

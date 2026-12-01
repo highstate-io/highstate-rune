@@ -1,9 +1,6 @@
-//! Deleting worktrees from Settings › Worktrees, as Desktop's `settings/workspaces/delete-machine.ts`:
-//! one confirmation or one batch at a time. A single worktree's confirmation first checks its
-//! git status and sessions and deletes with force once that passes; Delete all and Delete
-//! without sessions check each worktree as they reach it and skip one that is active, linked to
-//! sessions or dirty, with a toast. A deleted row collapses over 150 ms, then stays hidden
-//! (`removed`) until the inventory drops it.
+//! Run one confirmation or batch deletion at a time. The single-worktree dialog checks
+//! status and sessions before removal. Batch operations check each target and skip active,
+//! session-linked or dirty worktrees. Keep deleted rows hidden until inventory catches up.
 
 use std::collections::BTreeSet;
 

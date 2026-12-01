@@ -1,7 +1,6 @@
-//! The connect dialog's effects against the server (Desktop's `providers/connect/controller.ts`):
-//! each request runs as a [`ConnectJob`] and its answer comes back as a [`ConnectReply`] applied
-//! via [`apply_reply`]. A window that can't write answers a write with the read-only message
-//! instead.
+//! Executes connect-dialog effects against the server. Each request runs as a [`ConnectJob`];
+//! [`apply_reply`] handles the resulting [`ConnectReply`]. A read-only window answers write
+//! requests with the read-only message.
 
 use std::time::Duration;
 
@@ -201,10 +200,10 @@ pub fn execute_request(srv: &Server, request: ConnectRequest) -> ConnectReply {
                 MethodKind::External => srv.connect_external(&provider, dir.as_deref(), &method_id, answer.as_ref()).map(|()| Answer::ExternalSaved { attempt }),
                 _ => srv.oauth_connect(&provider, dir.as_deref(), &method_id, answer.as_ref()).map(|mut auth| {
                     if console {
-                        // The Console names the desktop app, and its return link would focus the window
-                        // that started the sign-in. That link is on OpenCode Desktop's scheme
-                        // (`opencode://console/authorized?window=`), which Rune doesn't take, so it opens
-                        // OpenCode Desktop if installed; the sign-in itself completes either way.
+                        // Console uses `client_id` to name the app and `return_window` to focus the
+                        // window that started sign-in. The return link uses
+                        // `opencode://console/authorized?window=`, which Rune doesn't handle. Following
+                        // it opens OpenCode Desktop if installed; sign-in completes either way.
                         let ret = if window_id.is_empty() { String::new() } else { format!("&return_window={}", encode_query(&window_id)) };
                         let join = if auth.url.contains('?') { '&' } else { '?' };
                         auth.url = format!("{}{join}client_id=opencode-desktop{ret}", auth.url);

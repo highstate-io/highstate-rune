@@ -1,7 +1,6 @@
-//! The location dialog's steps, as Desktop's machine runs them (`new-session/location/machine.ts`):
-//! Projects, Other projects and a project's worktrees, each entered from another step that it
-//! returns to intact (`history`), with the row that was lit there. A worktree step the dialog
-//! opened on (`direct`) closes on Escape (`machine.ts:167-168`).
+//! Navigation for the Projects, Other projects, and Worktrees steps. History preserves each step's
+//! query and highlighted row when navigating back. Escape closes a dialog opened directly on
+//! Worktrees.
 
 use highstate_kit::servers::ServerKey;
 use rune::machine::Effects;

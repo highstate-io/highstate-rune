@@ -1,6 +1,4 @@
-//! Experimental side tab groups (Settings › Experimental › Tab groups;
-//! `packages/app/src/shell/titlebar/tab-groups.ts`, `tab-groups-ui.tsx`,
-//! `tab-group-drag-machine.ts`, #64407).
+//! Experimental side tab groups, enabled under Settings › Experimental › Tab groups.
 
 #![forbid(unsafe_code)]
 

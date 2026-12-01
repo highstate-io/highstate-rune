@@ -1,21 +1,18 @@
-//! The updater's lifecycle (`gui-plugins/src/updater/machine.ts`): one machine per app process
-//! that every window asks to check or install. Callers waiting on a check or an install are
-//! listed by waiter id in the phase that will answer them; `issued` and each phase's `attempt`
-//! fence platform results, so a stale result never moves the machine.
+//! One updater state machine handles check and install requests from all windows in a process.
+//! Each phase tracks the callers awaiting its result. Attempt IDs let the machine ignore results
+//! from older operations.
 //!
-//! Updates come in Desktop's two modes (`UpdateTarget`): `Restart`, which downloads and stages
-//! the release then restarts into it (macOS, Windows), and `External`, a release this install
-//! can't put in place by itself, whose download the user opens (`download-required`; Linux, where
-//! the AppImage, `.deb` and `.rpm` update by hand).
+//! The machine starts in `Starting` while a worker checks the install and its signature to
+//! determine whether it supports updates. Check requests received during startup run once that
+//! determination is complete.
 //!
-//! The machine starts in `Starting` while the worker thread finds out whether this build updates
-//! at all (Desktop knows that at build time; here it reads the install and its signature, which
-//! stays off the UI thread). Checks asked meanwhile run once it's up.
+//! A [`Target`] describes how to proceed: restart into an update already installed, stage a
+//! release for installation, or offer an external download when this copy cannot replace itself.
 
 pub type Waiter = u64;
 pub type Attempt = u64;
 
-/// What a check found newer than the running build (`machine.ts` `UpdateTarget`).
+/// What a check found newer than the running build.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Target {
     /// Already published at the install path; this process still runs the previous image.

@@ -1,5 +1,5 @@
 --!strict
--- `SessionContextUsage` (indicator.tsx): the session header's button (its context ring, its token
+-- `SessionContextUsage`: the session header's button (its context ring, its token
 -- count and, when anything costs, its spend), which opens the Context tab; in a narrow header
 -- only the ring, which opens the usage menu; and the ring that leads the tab's title.
 
@@ -36,7 +36,7 @@ function indicator.usage(env: Env, s: Session): Usage
         end
     end
     -- Spend anywhere in the family shows the cost, even on a free model; an unknown model too,
-    -- except OpenCode Go at zero spend (`indicator.tsx`).
+    -- except OpenCode Go at zero spend.
     local provider, model = s.providerId, s.modelId
     if model == nil or model == "" then
         provider, model = s.usageProviderId, s.usageModelId
@@ -55,7 +55,7 @@ function indicator.usage(env: Env, s: Session): Usage
     return { total = total, percent = percent, cost = s.cost, showCost = showCost }
 end
 
--- The ring at `percent`: Desktop's ProgressCircle, the header's look or the tab's.
+-- Use the header or tab style for the same context usage percentage.
 local function ring(percent: number, indicatorLook: boolean): ui.Node
     if indicatorLook then
         return ui.progressCircle({
@@ -129,7 +129,7 @@ function indicator.header(env: Env, view: View, props: SlotProps): ui.Node?
                 key = key,
                 value = value,
                 text = words,
-                -- The count sits in a `button-v2`, which sets figures at one width (`button.css:21`).
+                -- Use fixed-width digits.
                 tabular = true,
                 size = 13,
                 weight = "regular",

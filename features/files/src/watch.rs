@@ -1,12 +1,11 @@
-//! Asks the server to watch each open file, as Desktop's file model does
-//! (`packages/app/src/workspaces/files/model.tsx`, `watch` and `unwatch`): when a file tab opens
-//! and each time one shows (the server keeps a watch 24 hours from the latest ask), for every
-//! open file tab when the stream connects or comes back (a restarted server forgets its
-//! watches), and no more when the last tab holding it closes or its session is dropped. The
-//! server then publishes `filesystem.changed` for it. A server keeps at most 256 watches a
-//! folder and drops the one that would expire first for a new one: that file hears nothing
-//! more until its tab shows again. Errors are ignored, as Desktop's are (an older server has no
-//! such route). Live servers only; a path outside the session's folder isn't watched.
+//! Ask the server to watch a file when its tab opens and each time it is shown. Each request
+//! renews the watch for 24 hours. Request watches for all open file tabs when the stream
+//! connects or reconnects, since a restarted server forgets its watches. Stop requesting a watch
+//! when the last tab holding the file closes or its session is dropped. The server publishes
+//! `filesystem.changed` for watched files. It keeps at most 256 watches per folder, dropping the
+//! one that would expire first to make room for a new one. The dropped file gets no further
+//! events until its watch is requested again. Ignore errors: older servers have no such route.
+//! Watch only files inside the session's folder on live servers.
 
 use std::collections::BTreeSet;
 
@@ -76,13 +75,10 @@ pub fn connected(host: &mut dyn FilesHost) {
     }
 }
 
-/// `filesystem.changed`: an open file changed on disk (Desktop's `invalidateFromWatcher`,
-/// `packages/app/src/workspaces/files/watcher.ts`), read again at once, keeping the view, for
-/// each session holding it: in the session on screen whether its tab shows or not, in one off
-/// screen when that session shows (`reload`). Matched by its absolute path inside each session's
-/// folder, whatever the separators (Desktop compares them as they come, so on Windows a file in
-/// a folder never matches). `.git` isn't a file anyone opens. A file gone (`unlink`) from a
-/// folder the tree has listed lists that folder again, as Desktop's does.
+/// Handle `filesystem.changed` for each session containing the changed path, comparing paths
+/// independently of separator style. Reload open files in the active session immediately,
+/// preserving the view; defer other sessions’ reads until activation. On unlink, refresh the
+/// parent directory if the tree has already listed it.
 pub fn changed(host: &mut dyn FilesHost, data: &serde_json::Value) {
     let Some(file) = data["file"].as_str() else { return };
     let mut reads = Vec::new();

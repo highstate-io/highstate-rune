@@ -1,10 +1,6 @@
-//! What the palette's list shows while its searches run. Desktop drops a search's rows the moment
-//! the query changes (`search.ts`), so each key blanks the list to "Loading" until the server
-//! answers. This one never blanks between keys, as VS Code's quick open, Raycast and Linear don't:
-//! the typed query's local matches (commands, sessions, the files already found) show in the key's
-//! frame; when nothing local matches yet, the last rows stay until the searches answer, and their
-//! rows replace them in one frame. "Loading" is a quiet line, and only once a search has shown
-//! nothing for [`LOADING_AFTER`]; "No results" only once the searches finish empty.
+//! Show local matches immediately as the query changes. If none match, keep the previous rows
+//! until the pending searches resolve. An empty list shows Loading only after [`LOADING_AFTER`],
+//! and No results only when all searches finish empty.
 
 /// How long a search with nothing to show waits before it says "Loading".
 pub const LOADING_AFTER: f64 = 0.25;

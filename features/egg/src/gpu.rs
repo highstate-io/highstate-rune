@@ -1,9 +1,7 @@
-//! The egg's GPU side: its three effect slots on the new-session page and what draws in them. The
-//! pins render into offscreen layers as Desktop's two canvases do (`pin-quads.ts`, MAX-blended
-//! shadows first), then composite into their slots: `BACK` under everything on the panel with the
-//! paddle over it, `FRONT` for the pins popped toward the viewer, under the composer. `MID` is the
-//! wordmark's box: the flat letters, their shimmer and the lodger. Everything is built while the
-//! egg moves, from its state, without the view running; nothing exists while it doesn't.
+//! The new-session page uses three GPU effect slots. Pin shadows and pins render into
+//! offscreen layers. `BACK` composites the rear layer and draws the paddle over it;
+//! `FRONT` composites the raised pins below the composer. `MID` draws the lodger over
+//! the wordmark. The view renders “Highstate” as text.
 
 use std::cell::Cell;
 use std::collections::HashMap;

@@ -116,8 +116,8 @@ pub enum StorageNotice {
     Saving,
     /// Writes to the database fail: changes stay in memory until a write succeeds.
     NotSaving { full: bool, why: String },
-    /// Some Official Desktop drafts could not be migrated (missing chunk/attachment blob); Official's
-    /// folder was not modified and still holds them at `official_dir`.
+    /// `count` drafts could not be imported because a chunk or attachment blob was missing. The
+    /// original drafts remain untouched in `official_dir`.
     SeedDroppedDrafts { count: usize, official_dir: String },
 }
 
@@ -140,8 +140,8 @@ impl WorkingPlacement {
     }
 }
 
-/// The inbox's disclosures, as Desktop's `sidebar.inbox` (`inbox.tsx`): Working open, Recent
-/// showing its first ten, Archived shut, Working on its shelf; and Home's automation folds, shut.
+/// Sidebar inbox settings and Home automation disclosures. By default, Working is expanded on its
+/// shelf, Recent shows ten sessions, and Archived and the automation sections are collapsed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct InboxUi {
     pub working_expanded: bool,
@@ -259,8 +259,7 @@ pub(crate) fn organize_expanded_sorted(expanded: &HashSet<String>) -> Vec<&Strin
     ids
 }
 
-/// The organized sidebar's state as Desktop's `sidebar.organize` keeps it: Projects shut,
-/// the projects open to their sessions and the projects' order.
+/// Encodes the Projects section's collapsed state, expanded projects, and per-server project order as `sidebar.organize`.
 pub fn organize_json(collapsed: bool, expanded: &HashSet<String>, order: &BTreeMap<String, Vec<String>>) -> Value {
     // `expanded`: `Record<"<server>:<project>", boolean>`; `order`: `Record<server, id[]>`.
     let expanded_map: serde_json::Map<String, Value> = organize_expanded_sorted(expanded)
@@ -270,7 +269,7 @@ pub fn organize_json(collapsed: bool, expanded: &HashSet<String>, order: &BTreeM
     json!({ "projectsCollapsed": collapsed, "expanded": expanded_map, "order": order })
 }
 
-/// Decodes Desktop's `sidebar.organize` JSON (including legacy pre-mixed-server plain lists).
+/// Decodes `sidebar.organize`, treating legacy project lists without server keys as sidecar projects.
 pub fn parse_organize(v: &Value) -> OrganizeState {
     let strings = |v: &Value| v.as_array().into_iter().flatten().filter_map(|s| Some(s.as_str()?.to_owned())).collect::<Vec<_>>();
     // Saved before servers mixed: plain lists, of the app's own server's projects.

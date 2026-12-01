@@ -1,8 +1,7 @@
 --!strict
 -- An MCP sign-in that also accepts the redirect URL pasted from the browser, for when the browser
--- cannot reach the machine running the server (`@opencode/ui/overlays/mcp-sign-in/machine.ts`).
--- Requests take attempt numbers from `issued`, so a result whose attempt the state no longer
--- holds is stale.
+-- cannot reach the machine running the server. Requests take attempt numbers from `issued`, so a
+-- result whose attempt the state no longer holds is stale.
 
 local signin = {}
 

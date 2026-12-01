@@ -1,7 +1,6 @@
 --!strict
--- WSL's commands and what they print (Desktop's `runtime.ts`, `remote-cli.ts`): `wsl.exe`'s
--- arguments, the scripts run inside a distro, and the parsers for `--list --verbose`,
--- `--list --online` and `opencode --version`.
+-- Builds `wsl.exe` arguments and in-distro scripts, and parses output from `--list --verbose`,
+-- `--list --online`, and `opencode --version`.
 
 local runtime = {}
 

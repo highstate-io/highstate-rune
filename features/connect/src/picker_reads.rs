@@ -1,8 +1,7 @@
-//! The composer's catalogs: server-wide providers/config/models plus per-location agents
-//! (`/api/agent?location[directory]=…`, matching `packages/client/src/solid/data.ts:1067` and
-//! `packages/app/src/providers/models/selection.tsx:324-336`). Refresh on the stream's new
-//! handshake, not by replaying the launch (which also restores tabs and sessions). Each list
-//! recovers alone.
+//! Loads server-wide providers, configuration, and models for the composer pickers. Agents
+//! are scoped to a directory through `/api/agent?location[directory]=…`. A new stream
+//! handshake refreshes the catalogs without rerunning tab and session restoration. Each list
+//! recovers independently.
 
 use std::collections::HashMap;
 use std::time::Duration;
@@ -15,8 +14,7 @@ use serde_json::Value;
 
 use crate::{ConnectHost, ConnectJob, ConnectReply, ConnectRequest};
 
-/// Trailing debounce window for SSE `*.updated` bursts (seconds; matches official `settleMs` in
-/// `packages/client/src/solid/data.ts:346-356`).
+/// Seconds to wait after the last SSE `*.updated` event in a burst.
 const SETTLE_SECS: f64 = 0.25;
 /// Minimum interval between SSE-triggered refetches for the same catalog list (seconds).
 const MIN_GAP_SECS: f64 = 1.0;
@@ -543,7 +541,7 @@ pub fn refresh(host: &mut dyn ConnectHost) {
 
 /// Coalesces an SSE `*.updated` notification for a single catalog list: multiple events within
 /// [`SETTLE_SECS`] (or within [`MIN_GAP_SECS`] of the prior SSE-triggered read) collapse into one
-/// HTTP GET without bumping generation mid-flight (`packages/client/src/solid/data.ts:346-356,1460-1528`).
+/// HTTP GET without bumping generation mid-flight.
 pub fn schedule(host: &mut dyn ConnectHost, list: PickerList, now: f64) {
     let Some(global) = list.global() else {
         on_agent_updated(host, None, None, now);

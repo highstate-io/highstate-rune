@@ -1,14 +1,13 @@
 --!strict
--- What the Updater plugin draws: Preferences > Updates (`section.tsx`) and the release
--- highlights after an update (`whats-new.tsx`).
+-- What the Updater plugin draws: Preferences > Updates and the release
+-- highlights after an update.
 
 local ui = require("@opencode/ui")
 local whatsnew = require("./whatsnew")
 
 local view = {}
 
--- Preferences > Updates: Release notes, desktop opt-in Install updates on quit (opencode#66501),
--- and Check for updates with the one action the state offers.
+-- Show release note preferences, the desktop install-on-quit option, and the action available in the current updater state.
 function view.section(
     i18n: I18n,
     v: View,
@@ -78,8 +77,7 @@ function view.highlights(i18n: I18n, v: View, input: { highlights: { whatsnew.Hi
     local feature = input.highlights[index]
     local last = index >= total
     local dots: { UiNode } = {}
-    -- `bg-icon-strong-base` and `bg-icon-weak-base`, Desktop's v1 icon tokens, which no semantic
-    -- token names: as its default theme resolves them in each scheme.
+    -- The semantic palette has no equivalent page indicator colors. Use explicit light and dark colors.
     local strong = if input.dark then ui.hex("#ede8e4") else ui.hex("#1d1917")
     local weak = if input.dark then ui.hex("#343434") else ui.hex("#c7c7c7")
     if total > 1 then
@@ -93,14 +91,13 @@ function view.highlights(i18n: I18n, v: View, input: { highlights: { whatsnew.Hi
             )
         end
     end
-    -- The feature's picture or video, edge to edge on the right (`whats-new.tsx` media): on the
-    -- faint surface tint, covering its box, its outer corners rounded 12.
+    -- Fill the right pane with the feature image or video, rounding only the dialog’s outer corners.
     local media: { UiNode } = {}
     if feature and feature.media then
         local m = feature.media
         local label = m.alt or feature.title or i18n:T("releaseNotes.media.alt")
-        -- `bg-surface-base`: Desktop's `--surface-base`, 3.1 % black, or white in dark
-        -- (`theme.css:99`, `:370`), which no semantic token names.
+        -- Tint the media background with 3.1% black in light mode or 3.1% white in dark
+        -- mode. There is no equivalent semantic token.
         local tint = if input.dark then ui.hex("#ffffff08") else ui.hex("#00000008")
         media = {
             ui.box({ key = `release-media-{index}`, grow = 1, minW = 0, h = "full", fill = tint, clip = true, corners = { 0, 12, 12, 0 } }, {
@@ -110,7 +107,7 @@ function view.highlights(i18n: I18n, v: View, input: { highlights: { whatsnew.Hi
             }),
         }
     end
-    -- `text-16-medium` and `text-14-regular`: 180 % line height.
+    -- The 16 pt title and 14 pt description both use 180% line height.
     local text = ui.col({ key = "release-text", grow = 1, minW = 0, h = "full", pad = 32 }, {
         ui.col({ gap = 8, pt = 88 }, {
             ui.text(if feature then feature.title else "", { size = 16, weight = 530, lineHeight = 28.8, color = "text-strong", wrap = true }),
@@ -120,7 +117,7 @@ function view.highlights(i18n: I18n, v: View, input: { highlights: { whatsnew.Hi
         ui.col({ gap = 48 }, {
             ui.col({ gap = 12, align = "start" }, {
                 -- One button that becomes Get started on the last page, so the focus it takes as
-                -- the dialog opens stays on it (`whats-new.tsx:239-247`, opencode#66340).
+                -- the dialog opens stays on it.
                 ui.button({
                     key = "release-primary",
                     text = i18n:T(if last then "releaseNotes.action.getStarted" else "releaseNotes.action.next"),
@@ -141,8 +138,7 @@ function view.highlights(i18n: I18n, v: View, input: { highlights: { whatsnew.Hi
         }),
     })
     table.insert(media, 1, text)
-    -- Desktop's dialog is `size="large"` (`whats-new.tsx`): the text and the picture share its
-    -- width (`flex-1 p-8` beside `flex-1`) and fill its height.
+    -- The text and media panes split the large dialog’s width evenly and fill its height.
     return ui.row({ key = "release-notes", w = "full", h = "full", clip = true }, media)
 end
 

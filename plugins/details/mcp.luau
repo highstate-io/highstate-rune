@@ -1,8 +1,6 @@
 --!strict
--- A location's MCP servers as Session details drives them (`server-panel.tsx`'s MCP controller):
--- connects, disconnects and sign-ins through `machine.mcp`, the error dialog the MCP rows open
--- (`McpErrorDialog`), and the sign-in dialog that also takes the redirect URL pasted from the
--- browser (`McpSignInDialog`, driven by `signin`).
+-- Manage MCP connections for the current location and show error and sign-in dialogs. The
+-- sign-in dialog also accepts a redirect URL pasted from the browser.
 
 local ui = require("@opencode/ui")
 local machine = require("./machine")

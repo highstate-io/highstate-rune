@@ -1,5 +1,5 @@
 --!strict
--- The side questions of every session (`machine.ts`): one chat per tab, each asked once and
+-- The side questions of every session: one chat per tab, each asked once and
 -- retried on demand. `step` takes an event and returns the effects to run against the server and
 -- the session store; chats this window never touched are read from the store.
 
@@ -13,7 +13,7 @@ export type ChatModel = { providerID: string, id: string, variant: string? }
 -- What a chat was asked with: its question, when, and the agent and model then.
 export type Info = { question: string, created: number?, agent: string?, model: ChatModel? }
 
--- One chat as the session store keeps it (Desktop's `Chats` schema).
+-- Persisted chat format, shared with Desktop's `Chats` schema.
 export type Saved = {
     id: string,
     question: string,

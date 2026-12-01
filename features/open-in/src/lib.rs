@@ -1,12 +1,8 @@
-//! Open a file or folder in an external editor or terminal, reveal it in the file manager, or
-//! open an external URL, as Desktop's file panel does (`gui-plugins/src/file/open-in-app.tsx`,
-//! `desktop/src/main/files`).
+//! Opens local files and folders in an editor, terminal, or file manager, and opens external URLs.
 //!
-//! Each platform lists Desktop's apps for it (macOS's editors and terminals; on Windows VS Code,
-//! Cursor, Zed, PowerShell, Windows Terminal, and beyond Desktop's PowerShell 7, then Sublime
-//! Text), only those installed (checked once, off the UI thread), with the file manager first
-//! (Finder, File Explorer). The choice is kept across launches and defaults to the file manager,
-//! as Desktop's does. Nothing shows unless the server shares this machine's files.
+//! The app picker is available when the server shares the local filesystem. Installed apps are
+//! detected once off the UI thread. The file manager appears first and is the default until the
+//! user chooses another app. The choice persists across launches.
 
 #![cfg_attr(not(target_os = "windows"), forbid(unsafe_code))]
 
@@ -30,7 +26,7 @@ pub const STORAGE_KEY: &str = "openInApp";
 pub struct OpenApp {
     pub id: &'static str,
     pub label: highstate_i18n::Key,
-    /// Desktop's mark for it (`AppIcon`'s id).
+    /// `AppIcon` identifier for this app.
     pub icon: &'static str,
     /// What the platform finds and opens it by: a bundle ID on macOS, a command elsewhere.
     pub open_with: &'static str,
@@ -40,7 +36,7 @@ const fn app(id: &'static str, label: highstate_i18n::Key, icon: &'static str, o
     OpenApp { id, label, icon, open_with }
 }
 
-/// Desktop's macOS list, in its order.
+/// macOS apps in menu order, identified by bundle ID.
 #[cfg(target_os = "macos")]
 pub const APPS: &[OpenApp] = &[
     app("vscode", highstate_i18n::key!("plugin.file.open.app.vscode"), "vscode", "com.microsoft.VSCode"),
@@ -57,7 +53,7 @@ pub const APPS: &[OpenApp] = &[
     app("sublime-text", highstate_i18n::key!("plugin.file.open.app.sublimeText"), "sublime-text", "com.sublimetext.4"),
 ];
 
-/// Desktop's Windows list (`WINDOWS_OPEN_APPS`), in its order, by the commands it opens them with.
+/// Windows apps in menu order, identified by their launch commands.
 #[cfg(target_os = "windows")]
 pub const APPS: &[OpenApp] = &[
     app("vscode", highstate_i18n::key!("plugin.file.open.app.vscode"), "vscode", "code"),
@@ -65,12 +61,12 @@ pub const APPS: &[OpenApp] = &[
     app("zed", highstate_i18n::key!("plugin.file.open.app.zed"), "zed", "zed"),
     app("powershell", highstate_i18n::key!("plugin.file.open.app.powershell"), "powershell", "powershell"),
     app("windows-terminal", highstate_i18n::key!("plugin.file.open.app.windowsTerminal"), "windows-terminal", "wt"),
-    // Not Desktop's: PowerShell 7, what Windows developers open now.
+    // PowerShell 7 uses `pwsh`.
     app("pwsh", highstate_i18n::key!("rune.openIn.powershell7"), "powershell", "pwsh"),
     app("sublime-text", highstate_i18n::key!("plugin.file.open.app.sublimeText"), "sublime-text", "Sublime Text"),
 ];
 
-/// Desktop's Linux list (and wasm32 fallback).
+/// Linux app list, also used as the fallback on wasm32.
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
 pub const APPS: &[OpenApp] = &[
     app("vscode", highstate_i18n::key!("plugin.file.open.app.vscode"), "vscode", "code"),
@@ -650,7 +646,7 @@ pub fn open_app_as(host: &mut dyn OpenInHost, app: &str, rel: &str, remember: bo
     let Ok(verified) = browser_policy::verify_local_path(&path) else {
         return;
     };
-    // Desktop's toolbar opens its panel's folder in the file manager; a file (or macOS bundle)
+    // The toolbar opens the panel's folder in the file manager; a file (or macOS bundle)
     // shows selected in its folder instead of opening in its default app.
     let reveal = reveal || !verified.is_dir || browser_policy::is_macos_bundle(&verified.path);
     host.open_in_mut().launch(app, verified.path, reveal && app == FINDER);

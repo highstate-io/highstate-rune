@@ -1,5 +1,5 @@
 --!strict
--- Usage dialog state machine (`usage/machine.ts`): `loading`, `refreshing` (shows cached limits
+-- Usage dialog state machine: `loading`, `refreshing` (shows cached limits
 -- while the fresh read runs), `ready`, `signed-out`, and `failed`. Every in-flight read and its
 -- 15 s timeout carry an attempt number so stale answers are dropped.
 

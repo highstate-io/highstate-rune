@@ -1,10 +1,6 @@
-//! Settings search (`settings/search.tsx`, `search-index.ts`, `search-results.ts`,
-//! `search-machine.ts`): the rail's field finds pages, every row of every page, the servers and
-//! their projects, and what plugins' manifests and pages declare. Its results take the page
-//! list's place in the rail, grouped under sticky headers; opening one shows its page, scrolls
-//! its row to the middle and lights it for 1.8 s, while the results stay beside it. ⌘F
-//! (`settings.search.focus`) focuses the field; Escape clears it, then leaves Settings. The same
-//! index answers the command palette's Settings results ([`palette`], [`reveal`]).
+//! Find settings pages, rows, servers, projects and plugin entries. Selecting a result
+//! opens its page and highlights the target row. The same index serves the settings
+//! rail and the command palette ([`palette`], [`reveal`]).
 
 use highstate_i18n::{key, t};
 use highstate_kit::servers::ServerKey;
@@ -356,7 +352,7 @@ fn plugin_entries(s: &dyn SettingsHost, out: &mut Vec<Entry>) {
     }
 }
 
-/// Desktop's rows, by page (`search-catalog.ts`).
+/// Built-in searchable settings rows by page.
 type Row = (Page, &'static str, highstate_i18n::Key, Option<highstate_i18n::Key>, Option<highstate_i18n::Key>, &'static str);
 
 const TIMELINE: Option<highstate_i18n::Key> = Some(key!("settings.timeline.title"));

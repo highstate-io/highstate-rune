@@ -1,12 +1,9 @@
-//! Choosing a folder on a server (`workspaces/selection/picker.tsx`, `dialog.tsx`, `domain.ts`):
-//! this computer's folder dialog for the app's own server (and one on its loopback port), and
-//! for any other server, whose folders aren't this computer's (WSL, SSH, another machine),
-//! Desktop's `DirectoryPickerDialog`: a path field with suggestions, ~ / Root / Parent, the
-//! server's recent projects, and its folders as a tree read through `/api/fs/list`, then Select
-//! folder. The dialog closes, cancelling the pick, if its server goes.
+//! Folder selection uses the native dialog for the app's own server and servers on its loopback
+//! port. Other servers use a picker with path suggestions, recent projects, and a directory tree
+//! loaded from `/api/fs/list`.
 //!
-//! The dialog is a state machine ([`Tree`], [`Suggest`]): every listing carries its attempt, and
-//! an answer for another changes nothing.
+//! [`Tree`] and [`Suggest`] track request attempts so stale replies cannot replace current
+//! results. Removing the server closes the picker and cancels selection.
 
 pub mod view;
 
@@ -117,7 +114,7 @@ pub struct Dir {
     pub absolute: String,
 }
 
-/// The folder tree (`tree-machine.ts`): where the server is, then a root and its folders.
+/// The folder tree: where the server is, then a root and its folders.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Tree {
     /// Asking the server for its home and location.
@@ -126,7 +123,7 @@ pub enum Tree {
     Failed,
 }
 
-/// The path field's suggestions (`combobox-machine.ts`).
+/// The path field's suggestions.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Suggest {
     #[default]
@@ -186,8 +183,8 @@ pub fn pick_settling(host: &mut dyn ProjectsHost, server: &ServerKey, title: Str
     };
     let (recent, git) = on_server(host, server, |h| {
         let mut seen = BTreeSet::new();
-        // `[...projects.list(), ...sync.data.project]`: the server's projects in its own order, most
-        // recently active first, then by id (`desc(time_active), asc(id)`, `sync.tsx:136-138`).
+        // Match the server's project order before deduplicating directories: most recently active
+        // first, then ascending ID for ties.
         let mut all: Vec<&Project> = h.projects().iter().collect();
         all.sort_by(|a, b| b.active.cmp(&a.active).then_with(|| a.id.cmp(&b.id)));
         let recent: Vec<Project> = all
@@ -579,7 +576,7 @@ pub fn close(host: &mut dyn ProjectsHost, tx: &mut Tx) {
     }
 }
 
-/// Each poll: a picker whose server left the list closes (`picker.tsx:61-63`).
+/// Each poll: a picker whose server left the list closes.
 pub fn poll(host: &mut dyn ProjectsHost, tx: &mut Tx) -> bool {
     let Some(key) = host.remote_picker().open().map(|o| o.server.clone()) else { return false };
     if !host.is_live() || host.server_is_listed_in_runtime(&key) {

@@ -1,5 +1,4 @@
-//! OSC 8 terminal hyperlink confirmation modal (`packages/gui-plugins/src/terminal/terminal.tsx:325`,
-//! `hover-label.ts`). When an OSC 8 hyperlink's target URI differs from the visible cell text shown
+//! OSC 8 terminal hyperlink confirmation modal. When an OSC 8 hyperlink's target URI differs from the visible cell text shown
 //! in the terminal (or uses a non-web scheme), the user confirms the real target before anything
 //! opens — preventing ANSI hyperlink spoofing.
 

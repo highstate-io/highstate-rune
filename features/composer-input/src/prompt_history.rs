@@ -88,7 +88,7 @@ impl PromptHistory {
         }
     }
 
-    /// Drops a prompt whose send failed and returned to the composer (`removeHistoryEntry`, `entry.ts:67-76`).
+    /// Removes a prompt from history when its send fails and it returns to the composer.
     pub fn remove(&mut self, entry: &Entry, shell: bool) {
         if let Phase::Waiting { sent, .. } = &mut self.phase {
             sent.retain(|(e, sh)| !(*sh == shell && e == entry));

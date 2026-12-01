@@ -1,8 +1,7 @@
 --!strict
--- Desktop's built-in WSL plugin (`packages/gui-plugins/src/wsl`), the window half
--- (`renderer.tsx`): each WSL server's row in Settings › Servers, Add WSL server (`server.add`),
--- Retry start (`server.row`) and the add dialog. The app half (`app.luau`) runs the servers and
--- answers through the `wsl` contract.
+-- Window side of the WSL plugin. Registers the Settings › Servers rows, Retry start (`server.row`),
+-- and the Add WSL server action (`server.add`) and dialog. `app.luau` manages the servers and
+-- responds through the `wsl` contract.
 
 local plugin = require("@opencode/plugin")
 local dialog = require("@self/dialog")

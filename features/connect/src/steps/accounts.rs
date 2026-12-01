@@ -134,7 +134,7 @@ pub(super) fn view<H: ConnectHost + 'static>(s: &H, p: &Pal) -> El {
         }
         if *action == AccountAction::Renaming(a.id.clone()) {
             let credential = a.id.clone();
-            // `account-name.tsx`'s InlineInput is `dir="auto"`.
+            // Infer text direction from the account name.
             let field = TextInput::new(&o.rename)
                 .label(highstate_i18n::t!("settings.providers.account.name"))
                 .width(None)

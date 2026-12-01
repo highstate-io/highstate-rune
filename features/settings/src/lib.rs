@@ -1,12 +1,8 @@
-//! Settings (⌘, or the palette's Open settings): Desktop's routed two-pane screen
-//! (`settings/shell.tsx`, `navigation.tsx`, `settings.css`): a 328 pt rail of grouped pages
-//! beside a 720 pt column with the open page, the whole screen scrolling under each page's
-//! sticky header. Preferences persist through host-configured storage in Desktop's `settings.v3`
-//! shape where they share a name.
+//! Settings navigation, controls and persistence. The host supplies storage; shared
+//! preferences use the `settings.v3` format described in [`stored`].
 //!
-//! All state transitions, search indexing, key handlers, job execution, and poll loops operate on
-//! non-generic `&dyn SettingsHost` / `&mut dyn SettingsHost`. Generic bounds appear strictly on
-//! thin `rune::El` view callbacks delegating in one line to non-generic functions.
+//! State transitions, search indexing, key handling, jobs and polling use the
+//! non-generic SettingsHost interface. Typed view callbacks delegate to it.
 
 #![forbid(unsafe_code)]
 
@@ -79,13 +75,13 @@ pub struct Settings {
     pub fold_user: bool,
     /// The pane a new terminal opens in: `"side"` (default) or `"bottom"`.
     pub terminal_placement: DockPlacement,
-    /// Which events post a system notification, with Desktop's defaults.
+    /// Event types that post system notifications.
     pub notify: NotifyKinds,
-    /// Answer every permission request "once" as it arrives (Desktop's `permissions.autoApprove`).
+    /// Answer incoming permission requests with a one-time approval (`permissions.autoApprove`).
     pub auto_accept: bool,
     /// Projects whose own Auto-accept permissions overrides that default, by project id.
     pub project_auto_accept: BTreeMap<String, bool>,
-    /// Desktop's colour theme id (`highstate_ui::themes`); `oc-2` is OpenCode's own.
+    /// Built-in or plugin-provided colour theme ID.
     pub theme: String,
     pub reduce_motion: ReduceMotion,
     /// Appearance › Text rendering: how Rune rasterises text ([`TextRenderer`]).
@@ -95,28 +91,23 @@ pub struct Settings {
     /// Indexes into [`UI_FONTS`] and [`CODE_FONTS`], saved by name.
     pub ui_font: usize,
     pub code_font: usize,
-    /// An installed family typed into a font field that none of its choices is (Desktop's font
-    /// rows take any name), which then stands before the default; empty for a choice.
+    /// Custom installed font family typed into the field. Empty for a predefined choice.
     pub ui_font_name: String,
     pub code_font_name: String,
     pub terminal_font_name: String,
     /// Rune records the last minute of frames for ⌘⇧⌥R (`glitch`); on by default.
     pub record_glitches: bool,
-    /// Desktop's Interface layout (`appearance.tabLayout`): top tabs unless changed. The shell
-    /// renders [`Settings::effective_tab_layout`].
+    /// Saved tab position (`appearance.tabLayout`); the shell uses [`Settings::effective_tab_layout`].
     pub tab_layout: TabLayout,
-    /// The navigation prototype's Tabs or List (`appearance.navigation`, #64668).
+    /// Tabs or List in consolidated navigation (`appearance.navigation`).
     pub navigation: Navigation,
-    /// The navigation prototype's Group tabs (`appearance.tabGrouping`, anomalyco/opencode#66350).
-    /// The shell reads [`Settings::tab_grouping`].
+    /// Saved tab grouping (`appearance.tabGrouping`); see [`Settings::tab_grouping`].
     pub tab_grouping: TabGrouping,
-    /// One side panel open state for every session tab instead of one per tab (`general.sharedSidePanel`, #64950).
+    /// Share side panel open state across session tabs (`general.sharedSidePanel`).
     pub shared_side_panel: bool,
-    /// Questions answer from the composer instead of Classic (Desktop's `general.questionComposer`,
-    /// Settings › Experimental › New question UI, `opencode#66825`). Only local and dev builds offer
-    /// it, on by default there.
+    /// Override the build default for answering questions in the composer (`general.questionComposer`).
     pub question_composer: Option<bool>,
-    /// Experimental side tab groups (`general.tabGroups`, #64407): opt-in (`false` by default).
+    /// Opt in to experimental side tab groups (`general.tabGroups`).
     pub tab_groups: Option<bool>,
     /// Experimental › Sidebar sections (`rune.settings`): opt-in.
     pub sidebar_sections: Option<bool>,
@@ -130,8 +121,7 @@ pub struct Settings {
     /// The shells the terminal starts with prompt marks ([`TerminalMarkShell::id`]),
     /// each turned on by the user; none by default.
     pub terminal_marks: Vec<String>,
-    /// The display language Settings picked (Desktop's `language` store), an `highstate_i18n`
-    /// locale id; `None` follows the system's languages.
+    /// Display locale ID in the `language` store. None follows the system language preferences.
     pub language: Option<String>,
     /// Where a new session starts (`workspaces.startIn`).
     pub start_in: StartIn,
@@ -144,22 +134,21 @@ pub struct Settings {
     pub follow_up: FollowUp,
     /// The key that moves a question dock on or submits it (`general.questionSubmitKey`).
     pub question_submit: QuestionSubmitKey,
-    /// Ctrl-scroll and trackpad pinches zoom the window (Desktop's `pinchZoom`); off by default.
+    /// Zoom with Ctrl-scroll or a trackpad pinch (`pinchZoom`); off by default.
     pub pinch_zoom: bool,
-    /// Underline misspelt words while typing (Desktop's `spellcheck`); on by default.
+    /// Underline misspelt words while typing (`spellcheck`); on by default.
     pub spellcheck: bool,
-    /// Keep background service running after quit (`keep-running.ts`, opencode#66499); default true.
+    /// Keep the background service running after quit; on by default.
     pub keep_service_running: bool,
-    /// First-quit background-service notice answered/skipped (`background-notice-machine.ts`).
+    /// Whether the first-quit background service notice has been handled.
     pub background_notice_shown: bool,
-    /// The dictionaries a text field's Spellcheck Languages menu chose (Desktop's
-    /// `spellcheckLanguages`); none follows the system languages.
+    /// Spellcheck dictionaries chosen in a text field. An empty list follows system languages.
     pub spellcheck_languages: Vec<String>,
     /// A narrow window's diffs wrap long lines rather than scroll (the review plugin's `mobileDiff.wrap`).
     pub mobile_diff_wrap: bool,
     /// Where a narrow window keeps its titlebar (`general.mobileTitlebarPosition`).
     pub mobile_titlebar: TitlebarPosition,
-    /// The ChatGPT plan welcome has shown (Desktop's `chatgpt-plan-welcome.v1`).
+    /// Whether the ChatGPT plan welcome has been shown.
     pub chatgpt_welcome_seen: bool,
     /// Experimental › Organize vertical sidebar (`general.sidebarOrganize`).
     pub sidebar_organize: Organize,
@@ -185,8 +174,6 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Settings {
-            // Desktop shows the composer's agent picker by default (`settings/model.tsx:308`,
-            // `showCustomAgents: true`).
             show_agent: true,
             scheme: Scheme::default(),
             fold_user: false,
@@ -225,7 +212,6 @@ impl Default for Settings {
             keep_service_running: true,
             background_notice_shown: false,
             spellcheck_languages: Vec::new(),
-            // The Review plugin's store starts wrapping (`gui-plugins/src/review/index.ts:46-48`).
             mobile_diff_wrap: true,
             mobile_titlebar: TitlebarPosition::default(),
             chatgpt_welcome_seen: false,
@@ -262,8 +248,7 @@ impl Settings {
         self.sidebar_sections.unwrap_or(false)
     }
 
-    /// Experimental › Tab groups (`general.tabGroups`, #64407): opt-in (`false` by default) in
-    /// every build while preserving any explicit `Some(true)` / `Some(false)` saved by the user.
+    /// Side tab groups are opt-in. Honor an explicit saved preference in any build.
     pub fn tab_groups(&self) -> bool {
         self.tab_groups.unwrap_or(false)
     }
@@ -335,8 +320,8 @@ impl Settings {
             text_renderer: TextRenderer::parse(v["textRenderer"].as_str()),
             terminal_font: v["terminalFont"].as_u64().map_or(3, |i| (i as usize).min(TERMINAL_FONTS.len() - 1)),
             ui_font: font_index(&UI_FONTS, v["uiFont"].as_str()),
-            // Previous versions wrote the old default names into `settings.json` even when
-            // untouched; migrate them to the new default OpenMono (`opencode#64797`).
+            // Older settings files stored these default font names even for untouched fields.
+            // Treat them as unset so the current defaults apply.
             code_font: font_index(&CODE_FONTS, v["codeFont"].as_str().filter(|&s| s != "IBM Plex Mono")),
             ui_font_name: custom_name(&UI_FONTS, v["uiFont"].as_str()),
             code_font_name: custom_name(&CODE_FONTS, v["codeFont"].as_str().filter(|&s| s != "IBM Plex Mono")),
@@ -347,8 +332,7 @@ impl Settings {
                 .unwrap_or("")
                 .to_owned(),
             record_glitches: v["developer"]["rewind"].as_bool().unwrap_or(true),
-            // Files from before the setting read as Desktop's default; Desktop nests it under
-            // `appearance`, which here is the colour scheme.
+            // Read the flat layout keys or the nested appearance keys from imported settings.
             tab_layout: TabLayout::parse(v["tabLayout"].as_str().or_else(|| v["appearance"]["tabLayout"].as_str())),
             navigation: Navigation::parse(v["navigation"].as_str().or_else(|| v["appearance"]["navigation"].as_str())),
             tab_grouping: TabGrouping::parse(v["tabGrouping"].as_str().or_else(|| v["appearance"]["tabGrouping"].as_str())),
@@ -413,24 +397,23 @@ impl Settings {
         }
     }
 
-    /// Experimental › Organize vertical sidebar › Consolidated (`navigationPrototype`, `settings/model.tsx`).
+    /// Whether the effective vertical sidebar layout is Consolidated.
     pub fn navigation_prototype(&self) -> bool {
         self.sidebar_organize.effective() == Organize::Consolidated
     }
 
-    /// The navigation prototype's List, else Tabs (`navigation`, `settings/model.tsx`).
+    /// Session navigation mode for the consolidated sidebar.
     pub fn navigation(&self) -> Navigation {
         if self.navigation_prototype() { self.navigation } else { Navigation::Tabs }
     }
 
-    /// How open tabs are grouped: only under Consolidated, else not at all (`tabGrouping`,
-    /// `settings/model.tsx:538-540`).
+    /// Use the saved grouping only with the consolidated sidebar.
     pub fn tab_grouping(&self) -> TabGrouping {
         if self.navigation_prototype() { self.tab_grouping } else { TabGrouping::None }
     }
 
-    /// The shell layout (`tabLayout`, `settings/model.tsx`): List always uses the sidebar, and the
-    /// prototype has no Inbox, so both resolve to side tabs.
+    /// Resolve the saved tab layout for the active navigation mode. List uses side tabs;
+    /// consolidated navigation also maps Inbox to side tabs.
     pub fn effective_tab_layout(&self) -> TabLayout {
         let forced = self.navigation_prototype() && (self.navigation == Navigation::List || self.tab_layout == TabLayout::Inbox);
         if forced { TabLayout::Vertical } else { self.tab_layout }
@@ -475,8 +458,7 @@ pub fn families(settings: &Settings) -> (String, String) {
     )
 }
 
-/// A saved theme id: one of Desktop's, or a plugin's (`<plugin>:<id>`), kept as written since
-/// plugins register their themes after the settings load.
+/// Keep built-in theme IDs and qualified plugin IDs; plugins can register themes after load.
 fn theme_id(id: &str) -> String {
     if id.contains(':') {
         return id.to_owned();
@@ -485,8 +467,7 @@ fn theme_id(id: &str) -> String {
     all.get(highstate_ui::themes::index(id)).map_or_else(|| highstate_ui::themes::DEFAULT.to_owned(), |t| t.id.clone())
 }
 
-/// The preferences, from memory (the boot packet before the first frame): Desktop's
-/// `settings.v3` and `language`, and Rune's own `rune.settings` ([`stored`]).
+/// Read preferences from the boot snapshot using the shared and app-specific records in [`stored`].
 pub fn load() -> Settings {
     stored::load()
 }
@@ -501,7 +482,7 @@ pub fn open_settings(host: &mut dyn SettingsHost) {
     open_settings_at(host, pages::Page::General);
 }
 
-/// Opens Settings on `page`, as Desktop's `layout.settings(tab)` does.
+/// Open Settings at the requested page.
 pub fn open_settings_at(host: &mut dyn SettingsHost, page: pages::Page) {
     open_settings_inner(host, page, None);
 }
@@ -642,11 +623,11 @@ pub fn poll(host: &mut dyn SettingsHost, _now: f64, tx: &mut Tx) -> bool {
     changed
 }
 
-/// `.settings-section-title`: 13 on 16 at 530.
+/// Section heading style.
 const SECTION: TextStyle = TextStyle::new(13.0, 530.0).lh(16.0);
-/// `settings-row-description`: 13 on 20 at 440.
+/// Description text in a settings row.
 const BODY: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0);
-/// `settings-row-title`: 13 on 16 at 530, -0.04 tracking.
+/// Title text in a settings row.
 const ROW_TITLE: TextStyle = TextStyle::new(13.0, 530.0).lh(16.0).tracking(-0.04);
 
 /// The Settings screen in a panel `size` points large (0 when not measured yet).
@@ -654,7 +635,7 @@ pub fn page<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, size: (f32, f
     shell::view(s, p, size)
 }
 
-/// `.settings-section`: its title, 16 above its list.
+/// Show a heading above its list of settings.
 pub fn section(p: &Pal, title: &str, list: El) -> El {
     col().w_full().gap(16.0).child(text(title.to_owned()).font(SECTION).color(p.text)).child(list)
 }
@@ -663,9 +644,7 @@ pub fn settings_card<'a, K: AsRef<str>, D: AsRef<str>>(p: &Pal, key: &str, items
     list(p, key, items.into_iter().map(|(k, title, description, control)| setting(p, k.as_ref(), title, description.as_ref(), control)).collect())
 }
 
-/// `[data-component="settings-list"]`: a `layer-01` card with 8 pt corners, 20 pt in from each
-/// side and a 0.5 pt `border-muted` ring inside; its rows split by `settings-row`'s 0.5 px
-/// `border-base` bottom border, which takes a device pixel.
+/// Group rows in a card with inset sides and dividers between adjacent rows.
 pub fn list(p: &Pal, key: &str, rows: Vec<El>) -> El {
     let n = rows.len();
     rows.into_iter().enumerate().fold(
@@ -674,28 +653,25 @@ pub fn list(p: &Pal, key: &str, rows: Vec<El>) -> El {
     )
 }
 
-/// `SettingsRow`: its title and description beside its control, the control centred on them.
+/// A labelled setting with its control centered beside the description.
 pub fn setting(p: &Pal, key: &str, title: &str, description: &str, control: El) -> El {
     setting_at(p, key, title, description, control, true)
 }
 
-/// A row; its control centred on the text, or at its top (`SettingsRow align="start"`). A row
-/// settings search can reveal carries its `data-action` as `setting-<key>`.
+/// Place the control beside the label and description. Use a stable row key for search results.
 pub fn setting_at(p: &Pal, key: &str, title: &str, description: &str, control: El, centred: bool) -> El {
     let about = (!description.is_empty()).then(|| text(description.to_owned()).key(format!("setting-{key}-about")).font(BODY).color(p.muted).wrap());
     setting_row(p, key, title, about, control, centred)
 }
 
 thread_local! {
-    /// The page is 520 pt or narrower (`@container settings-panel (max-width: 520px)`): each
-    /// row's control wraps under its words, at the row's end.
+    /// Whether row controls wrap below their labels.
     static ROWS_WRAP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-    /// The screen is under 800 pt (`@container settings-screen (max-width: 799px)`).
+    /// Whether the host is using the compact settings layout.
     static COMPACT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-/// Notes the page's width (`.settings-panel`'s, 0 at full size) for the rows this frame builds,
-/// and whether the window is at least 640 wide.
+/// Update row layout from the available panel width and the host’s window size class.
 pub(crate) fn note_panel_width(width: f32, sm: bool) {
     ROWS_WRAP.set((width > 0.0 && width <= 520.0) || !sm);
     COMPACT.set(width > 0.0);
@@ -735,8 +711,7 @@ fn setting_row(p: &Pal, key: &str, title: &str, about: Option<El>, control: El, 
             .child(row().key("control").w_full().justify_end().child(control));
     }
     let r = row().key(format!("setting-{key}")).w_full().gap(16.0).py(20.0);
-    // `data-align="start"` is `align-items: flex-start` (`settings.css:819`): the control keeps
-    // its own height beside a taller description rather than stretching to it.
+    // Align the control to the top without stretching it to match a taller description.
     let r = if centred { r.center_y() } else { r.items_start() };
     r.child(copy).child(row().key("control").justify_end().child(control))
 }
@@ -746,7 +721,7 @@ pub fn about(p: &Pal, words: &str) -> El {
     text(words.to_owned()).font(BODY).color(p.muted)
 }
 
-/// `a.settings-link`: accent, its hover ink under the pointer, opening `url`.
+/// Open an external URL from a settings text link.
 pub fn link<H: SettingsHost + 'static>(p: &Pal, key: &str, words: &str, url: &'static str) -> El {
     text(words.to_owned())
         .key(key.to_owned())
@@ -760,22 +735,20 @@ pub(crate) fn open_external(host: &mut dyn SettingsHost, url: &str, tx: &mut Tx)
     host.open_external(url, tx);
 }
 
-/// Desktop's switch in a settings row (`switch.css`, compact, as the web draws it), with the 4 pt
-/// padding a row gives it, named by the row's `title` and described by `about`.
+/// Compact switch for a settings row; the row supplies its accessible name and description.
 pub fn switch(p: &Pal, key: &str, on: bool) -> El {
     Switch::new(on).web().build(kit(p)).key(key.to_owned()).padding(4.0).labelled_by("title").described_by("about")
 }
 
-/// `--v2-elevation-button-neutral`: a drop and the 0.5px ring outside the button, and in dark the
-/// 0.5px lit top edge (`theme.css`).
+/// Button shadow with an outer ring and a highlighted top edge in dark mode.
 pub(crate) fn neutral_lift(p: &Pal) -> [Shadow; 4] {
     let (y, blur) = if p.dark { (1.0, 2.0) } else { (1.0, 1.5) };
     let top = if p.dark { Shadow { y: -0.5, color: Color::WHITE.alpha(0.1), ..Shadow::default() } } else { Shadow::default() };
     [Shadow { y, blur, color: p.q.neutral_shadow, ..Shadow::default() }, Pal::ring_out(p.q.neutral_ring), top, Shadow::default()]
 }
 
-/// `--v2-elevation-input` (`packages/ui/src/styles/tokens/theme.css:115-117, 235-238`): identical
-/// to `neutral_lift` in light; in dark, zero drop shadow, a 16% light 0.5px ring, and a 6% light top edge.
+/// Input elevation matches the neutral button in light mode. Dark mode uses an outer
+/// ring and a top highlight without the drop shadow.
 pub(crate) fn input_lift(p: &Pal) -> [Shadow; 4] {
     if !p.dark {
         return neutral_lift(p);

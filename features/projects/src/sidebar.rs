@@ -1,7 +1,7 @@
 //! Sidebar state held on [`crate::ProjectsState`]:
 //! - [`Customize`], [`Grouping`], [`Ordering`], [`Status`], [`Show`], [`Filters`]: Customize
-//!   sidebar view, filters, and per-group Show more counts (`sidebar-customized.tsx`).
-//! - [`Recent`]: Recent sidebar pins (`sidebar.recent`) and revealed count (`recent-sessions.tsx`).
+//!   sidebar view, filters, and per-group Show more counts.
+//! - [`Recent`]: Recent sidebar pins (`sidebar.recent`) and revealed count.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::hash::{Hash, Hasher};

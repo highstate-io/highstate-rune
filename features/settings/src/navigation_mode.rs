@@ -1,6 +1,5 @@
-//! Settings › Preferences › Navigation (`interface-mode.tsx`'s `NavigationSetting`,
-//! `interface-mode.css`'s `navigation-mode`, #64668): under Experimental › Consolidated, two
-//! 120 pt radio cards (Tabs and List), plus Tab position (`Top tabs` / `Side tabs`) when Tabs is chosen.
+//! Navigation preferences for the consolidated sidebar: Tabs or List, with a position
+//! picker when Tabs is selected.
 
 use highstate_i18n::t;
 use highstate_ui::palette::Pal;
@@ -47,8 +46,7 @@ pub(crate) fn pick_position(host: &mut dyn SettingsHost, id: &str, tx: &mut Tx) 
     host.set_tab_layout(TabLayout::parse(Some(id)), tx);
 }
 
-/// Group tabs choices (`settings-tab-grouping`, `interface-mode.tsx:42-52`): None, By project,
-/// By server.
+/// Group open tabs by project, by server or not at all.
 pub(crate) fn groupings() -> Vec<(String, String)> {
     crate::TabGrouping::ALL.iter().map(|g| (g.name().to_owned(), g.label().to_owned())).collect()
 }

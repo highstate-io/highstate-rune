@@ -1,5 +1,4 @@
-//! The location dialog across servers (`new-session/project/controller.ts`, `selector.tsx`,
-//! `location/dialog.tsx`): once more than one server is listed, its projects are every ready
+//! The location dialog across servers: once more than one server is listed, its projects are every ready
 //! server's, used ones first then by recent activity, each tagged with its server unless it's the
 //! app's own; a query also matches a server's name; and Add project first asks which server
 //! (the Servers step). Picking another server's project moves the new session there.
@@ -48,8 +47,8 @@ impl Listed {
     }
 }
 
-/// The ready servers that aren't down, read through the host when more than one is listed
-/// (`controller.ts:48-64`); none with one server.
+/// The ready servers that aren't down, read through the host when more than one is listed;
+/// none with one server.
 pub fn read(host: &mut dyn ProjectSwitcherHost) -> Vec<Listed> {
     let drilled = match host.project_switcher().mode() {
         Some(StepMode::Worktrees { project, .. } | StepMode::Branches { project, .. }) => Some(project.clone()),
@@ -98,7 +97,7 @@ pub fn project_rows(host: &dyn ProjectSwitcherHost, q: &str, others: bool) -> Ve
         all.extend(l.used.iter().map(|p| (l, p, true)));
         all.extend(l.others.iter().map(|p| (l, p, false)));
     }
-    // Used first, then by recent activity (`selector.tsx:60-66`).
+    // Used first, then by recent activity.
     all.sort_by(|a, b| b.2.cmp(&a.2).then(b.1.active.cmp(&a.1.active)));
     let other_count = all.iter().filter(|(_, _, used)| !used).count();
     let mut out: Vec<SwitcherRow> = all
@@ -176,8 +175,7 @@ pub fn project<'a>(host: &'a dyn ProjectSwitcherHost, server: &ServerKey, id: &s
     host.project_switcher().servers().iter().find(|l| l.key == *server).and_then(|l| l.project(id))
 }
 
-/// `ServerTag`: a subtle badge with the server's icon and name, for any server but the app's own
-/// (`dialog.tsx:540-552`, `.new-session-location-tag`).
+/// Show the server's icon and name on projects outside the current server.
 pub fn tag(host: &dyn ProjectSwitcherHost, p: &Pal, server: &ServerKey) -> Option<El> {
     let l = host.project_switcher().servers().iter().find(|l| l.key == *server).filter(|l| l.kind != Kind::Current)?;
     Some(

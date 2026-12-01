@@ -1,12 +1,10 @@
-//! Links in Markdown (replies, and files rendered in the viewer): web and app links open as
-//! before; a file link opens the file in the side file viewer, as Desktop's file `LinkHandler`
-//! does (`gui-plugins/src/file/renderer.tsx`, `resolve-link.ts`).
+//! Markdown links in replies and rendered files open as follows:
 //!
 //! | Link | Opens |
 //! | --- | --- |
 //! | `https:`, `mailto:`, `highstate-rune:`, any scheme but `file:` | The browser or the app that owns it (live runs only) |
-//! | `docs/plan.md`, `./x.md`, `../x.md`, `/abs/in/folder`, `~/…`, `file://…` | The file's tab, at `#L12`, `#L12-L20`, `:12` or `:12-20`; a `#heading` scrolls a rendered file to it |
-//! | An HTML file in the session's folder, on the app's own server with the browser on and the window wide | A page in the browser pane (`fileOrPage`, [`FilesHost::opens_as_page`]) |
+//! | `docs/plan.md`, `./x.md`, `../x.md`, `/abs/in/folder`, `~/…`, `file://…` | The file's tab in the side viewer, at `#L12`, `#L12-L20`, `:12` or `:12-20`; a `#heading` scrolls a rendered file to it |
+//! | An HTML file in the session's folder, on the app's own server with the browser on and the window wide | A page in the browser pane ([`FilesHost::opens_as_page`]) |
 //! | A file outside the session's folder | Revealed in the file manager on a local fixed drive (never executed; UNC/device paths refused before touching disk) |
 //! | `skill://<id>/<file>`, a skill's virtual file | The file's tab, read through the server, at `:12` or `:12-20` |
 //! | A file that isn't there | A toast naming it |
@@ -31,9 +29,8 @@ pub enum Link {
     Inside { path: String, lines: Option<(u32, u32)>, heading: Option<String> },
     /// A file outside the session's folder, absolute (or as written, when there's no folder).
     Outside { path: String },
-    /// A skill's virtual file, `skill://<id>/<file>` (`data::is_virtual_skill`): read through
-    /// the server and shown in the viewer as any file (official
-    /// `gui-plugins/src/file/resolve-link.ts:27-29`, `:109-120`).
+    /// A virtual `skill://<id>/<file>` path, read through the server and opened in the file
+    /// viewer, optionally at a line range.
     Skill { path: String, lines: Option<(u32, u32)> },
 }
 
@@ -50,9 +47,8 @@ pub fn classify(href: &str, base: &str, directory: &str, home: &str) -> Link {
         return Link::Skill { path: format!("skill://{}", collapse(&decode(raw.get(8..).unwrap_or_default()))), lines };
     }
     let file_url = href.get(..7).is_some_and(|s| s.eq_ignore_ascii_case("file://"));
-    // A relative link in a skill's own file names another file of that skill. Official joins the
-    // two into `skill:/<id>/...`, one slash (`gui-plugins/src/file/artifact.ts:123-143` from
-    // `renderer.tsx:708`), which reads as no skill's file: not copied.
+    // Resolve relative links within the same skill, preserving both slashes in `skill://` so the
+    // server recognizes the virtual path.
     if let Some(skill) = base.get(..8).filter(|s| s.eq_ignore_ascii_case("skill://")).map(|_| &base[8..])
         && !file_url
         && !scheme(href)
@@ -240,8 +236,7 @@ pub fn link_directory(host: &dyn FilesHost, sid: &str) -> String {
         .to_owned()
 }
 
-/// What a left click on a file link in the timeline does (Settings › Timeline › Open file links
-/// in, Rune's own: official always opens the viewer, `gui-plugins/src/file/renderer.tsx`).
+/// Destination for a left-click on a timeline file link, configured under Settings › Timeline › Open file links in.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ReplyFileClick {
     /// Opens the file in the side panel's viewer.
@@ -436,12 +431,9 @@ pub fn open_link(host: &mut dyn FilesHost, sid: &str, from: Option<&str>, href: 
     }
 }
 
-/// A file outside the session's folder opens in the viewer as Desktop's does (`file/renderer.tsx`
-/// `open` -> `openSource`): read through the server with its own folder as the Location, so it
-/// works on a remote server too and nothing is handed to the OS. Refused before the server is
-/// asked anything: a UNC or device path, and one `~` could not expand; an HTML file gets
-/// Desktop's words (`preview.outside`). A video stays with the file manager, where a file
-/// outside the folder plays.
+/// Open an outside file through the server using its containing folder as the location, including
+/// on remote servers. Reject UNC, device, and unresolved paths before making a request. Outside
+/// HTML files get the preview warning; videos use the file manager.
 fn open_outside_file(host: &mut dyn FilesHost, sid: &str, path: &str, tx: &mut Tx) {
     let drive = path.as_bytes().get(1) == Some(&b':');
     if !is_absolute(path) || browser_policy::is_unc_or_device_path_for(path, drive) {

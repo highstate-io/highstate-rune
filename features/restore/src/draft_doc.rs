@@ -1,13 +1,10 @@
-//! A draft's document: all of it, not only its words. Its text (a plain string when that's all
-//! it holds, as before), shell mode, caret, `@` pills, files named by path, context lines,
-//! quotes and comment cards, and its images and files by content hash: their bytes go once into
-//! the database's `blob` table (hashed on the storage thread, never the UI's) and the document
-//! names them as Desktop's drafts do (`{ blob: { id } }`, which the blob sweep counts as
-//! referenced). Desktop keeps the same pieces in its `ComposerStore`; Rune kept only the words.
+//! Persists composer drafts. Text-only drafts remain plain strings. Structured drafts preserve
+//! shell mode, caret position, mentions, path attachments, context lines, quotes, and comment
+//! cards. Embedded images and files use `{ blob: { id } }` references so the database can
+//! deduplicate their bytes and retain referenced blobs.
 //!
-//! A restored draft's files read their bytes back on the storage thread and land in the draft
-//! (shown or parked) when they arrive; until then their entries are written through unchanged,
-//! so nothing a write makes in between drops them.
+//! The storage thread hashes attachments on save and reads their bytes on restore. Until those
+//! reads finish, writes preserve the original references in both visible and parked drafts.
 
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;

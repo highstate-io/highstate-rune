@@ -1,4 +1,4 @@
-//! The lodger's timed moves, frame by frame (`wordmark.tsx` `dragOut` through `hop`).
+//! The lodger’s timed moves, from the initial pull to the hop home.
 
 use super::super::sound::Cue;
 use super::super::wordmark::{Event, Phase, State};

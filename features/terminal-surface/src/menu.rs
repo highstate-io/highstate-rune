@@ -1,6 +1,6 @@
-//! The terminal's context menu (right-click on its output, when the program doesn't read the
-//! mouse): copy, paste, select all, find, quote into the composer, clear the scrollback. Desktop's
-//! terminal has none; every native terminal does.
+//! Right-clicking terminal output opens a context menu when the running program does not handle
+//! mouse input. The menu supports copy, paste, select all, find, quoting a selection in the
+//! composer, and clearing scrollback.
 
 use highstate_i18n::t;
 use rune::{PointerPress, Tx};

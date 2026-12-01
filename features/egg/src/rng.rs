@@ -1,11 +1,6 @@
-//! `Math.random` for the egg: one stream for the whole egg, as Desktop's pin board, lodger, game
-//! and sounds all draw from the page's one `Math.random`. A sound's random numbers come out of it
-//! at the moment it's asked for (`sound::ask`), so what the pins draw next is what Desktop's draw.
-//!
-//! It's xorshift64*, seeded from the clock the first time the egg wakes (a headless run's clock is
-//! virtual, so a run plays the same every time). `--egg-seed <n>` (proof runs) makes it the
-//! harness's seeded `Math.random` instead (`harness/egg/official.ts`: xorshift32 from `n`), so the
-//! two apps draw the same numbers.
+//! The pin board, lodger, game and sounds share a random stream. A sound draws its
+//! values when requested so playback timing cannot affect the next draw. The default
+//! stream uses xorshift64*; `--egg-seed <n>` selects xorshift32 for reproducible runs.
 
 use std::cell::Cell;
 
@@ -51,7 +46,7 @@ thread_local! {
     static DRAWN: Cell<u64> = const { Cell::new(0) };
 }
 
-/// How many numbers the stream has given (a proof run's trace compares it with Desktop's).
+/// Number of draws recorded by the frame trace.
 pub fn drawn() -> u64 {
     DRAWN.with(Cell::get)
 }

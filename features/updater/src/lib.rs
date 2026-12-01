@@ -6,12 +6,12 @@
 //! - **macOS** (`mac.rs`): team builds (`io.highstate.rune`) download and verify a signed
 //!   bundle (code signature, signing team, Gatekeeper) into a private folder under
 //!   `~/Library/Caches/io.highstate.rune/Updates`, and swap it in atomically on Restart to
-//!   update, or on quit when the opt-in "Install updates on quit" setting is on (`opencode#66501`).
+//!   update, or on quit when the opt-in "Install updates on quit" setting is on.
 //!   Local dev bundles and bare `cargo` binaries never update.
 //! - **Windows** (`windows.rs`): a per-user install verifies the download (size, SHA-256,
 //!   Authenticode), stages it beside the install folder, and swaps the folders once the app exits
 //!   (`apply.rs`, the app's own executable as the helper) on Restart to update, or without
-//!   relaunching on quit when the opt-in "Install updates on quit" setting is on (`opencode#66501`).
+//!   relaunching on quit when the opt-in "Install updates on quit" setting is on.
 //! - **Linux** (`linux.rs`): AppImage, `.deb` and `.rpm` builds update in-app from the release
 //!   feed (downloading and verifying size and SHA-256 into a private `0700` staging directory,
 //!   then atomically replacing the AppImage or elevating `dpkg`/`apt`/`zypper`/`dnf`/`yum`/`rpm`
@@ -23,9 +23,8 @@
 //! writable, non-translocated team bundle; Windows: the setup's `install.json` receipt); any
 //! other copy keeps checking and links to the download. An administrator's `DisableUpdates`
 //! (macOS defaults key; Windows `SOFTWARE\Policies\Highstate\Rune`) and source builds never
-//! check. The Updater plugin
-//! (`plugins/updater`) draws it, as Desktop's updater plugin does: the titlebar's Update pill while
-//! an update is ready, Settings > Updates, the toasts of a check the user asked for, and What's
+//! check. The Updater plugin (`plugins/updater`) shows the titlebar's Update pill while
+//! an update is ready, Settings > Updates, toasts for user-requested checks, and What's
 //! new. It reaches the service through the `Updater` Luau service, whose state, checks and
 //! installs this crate answers ([`state_data`], [`check_async`], [`install_async`]).
 
@@ -257,7 +256,7 @@ impl Updater {
     }
 
     /// This window closes. When it's the last, the app quits, and a ready update installs on the
-    /// way out on macOS (`platform.ts:30`).
+    /// way out on macOS.
     pub fn closing(&mut self) {
         let LifecycleEffect::Detach(service) = step(&mut self.state, LifecycleEvent::Closing) else { return };
         let left = WINDOWS.get().saturating_sub(1);
@@ -269,9 +268,7 @@ impl Updater {
     }
 }
 
-/// Opt-in preference: install a downloaded update automatically when the app quits
-/// (`packages/gui-plugins/src/updater/{contract,main,platform,section}.ts`, `opencode#66501`).
-/// Defaults to `false`.
+/// Whether to install a downloaded update when the app quits. Defaults to `false`.
 static INSTALL_ON_QUIT_PREF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Updates whether a downloaded update installs automatically when the app quits.
@@ -295,7 +292,7 @@ fn install_on_quit(platform: std::sync::Arc<dyn platform::Platform>) {
 }
 
 /// Set when an explicit update handoff initiates a quit or relaunch (so the background service
-/// stays alive for the replacement app, matching `endsApp` in `lifecycle/machine.ts:107`).
+/// stays alive for the replacement app).
 static HANDOFF_QUIT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Whether this quit installs an update (its helper replaces the app once this process exits).

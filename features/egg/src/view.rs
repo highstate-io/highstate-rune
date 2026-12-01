@@ -10,7 +10,7 @@ use super::lodger::{HOLE, Stage};
 use super::wordmark::{self, Grip, State};
 use super::{EggHost, Geo, gpu};
 
-/// The drop hint: the composer gives a little under the carried lodger (`wordmark.css:31-37`).
+/// The composer sinks slightly when the carried lodger is over it.
 pub const SINK: Easing = Easing::cubic(0.34, 1.56, 0.64, 1.0);
 
 struct WordmarkParts {
@@ -65,22 +65,16 @@ fn wordmark_parts(s: &dyn EggHost, p: &Pal, width: f32, top: Option<f32>, dark: 
             .key("egg-grip")
             .absolute(at[0] + gx as f32 * k, at[1] + gy as f32 * k)
             .size(gw as f32 * k, gh as f32 * k)
-            // The keyboard's way in, where the pointer's is: in the tab order (Desktop's egg is
-            // the pointer's alone), Enter or Space plays it as a hand would.
+            // The grip is also a button: Tab to it and press Enter or Space to play.
             .role("button")
             .label(highstate_i18n::t!("rune.egg.play"))
             .focusable(true)
-            // A pull with the pointer leaves the composer focused, as Desktop's grip (its
-            // `pointerdown` prevents the default) doesn't take focus.
+            // Pulling with the pointer preserves the current keyboard focus.
             .preserve_focus_on_press(true)
-            // Desktop's grip is inside the panel that hears the pointer (`wordmark.tsx:1177-1179`):
-            // over it the eyes still follow, and the pointer hasn't left. Here it's a layer over
-            // the "e"'s reach and the panel's surface: hover passes through it to them, and it
-            // sends on the moves it takes (`wordmark`).
+            // Pass hover to the area underneath so the eyes keep tracking the pointer over the grip.
             .hover_passes_below()
-            // No `.cursor`: the arrow stays over the grip and through a pull, by the owner's word
-            // (25 Nov). Desktop shows a hand (`cursor-grab active:cursor-grabbing`, `wordmark.tsx:295`).
-            // `touch-none` (`wordmark.tsx:295`): a finger pulls the lodger from where it lands.
+            // The grip keeps the default arrow on hover and during a pull.
+            // A touch starts dragging immediately at the point of contact.
             .touch_drags_at_once();
         (el, [gx, gy])
     });
@@ -92,10 +86,8 @@ fn wordmark_row(boxed: El, lifted: bool) -> El {
     row().key("wordmark-row").w_full().justify_center().paint_order(if lifted { 1 } else { 0 }).child(boxed)
 }
 
-/// The new-session wordmark (`view.tsx:105-113`): its box spans 80% of up to 720 pt at the logo's
-/// 234:42; the logo inside is 78x14 whole-point pitches, `max(3, round(box / 78))`, its origin
-/// rounded in the panel (`fitStage`). `width` and `height` are the panel's, from the last layout;
-/// `top` is the box's top in the panel.
+/// Place the text wordmark and the lodger's interaction areas in the same scaled stage.
+/// `width` is the panel width; `top` is the wordmark box's top within the panel.
 pub fn wordmark<H: EggHost + 'static>(s: &H, p: &Pal, width: f32, top: Option<f32>, dark: bool) -> El {
     let WordmarkParts { mut boxed, geo, stage, near, grip, lifted } = wordmark_parts(s, p, width, top, dark);
     if let Some((near, zone)) = near {
@@ -207,7 +199,7 @@ pub fn composer_part(s: &dyn EggHost, part: El) -> El {
 fn over_parts(s: &dyn EggHost, p: &Pal) -> Option<(El, El)> {
     let live = s.egg().live.as_deref()?;
     let g = live.game.as_deref()?;
-    // Tailwind's `transition-*` with `duration-300`: its default curve.
+    // Spare-life pills animate opacity and offset over 300 ms with a cubic Bézier curve (0.4, 0.0, 0.2, 1.0).
     let css = || Anim::new(Curve::tween(0.3, Easing::cubic(0.4, 0.0, 0.2, 1.0)));
     let pills = (0..super::brick::machine::LIVES - 1).map(|i| {
         let left = i < g.spares;
@@ -234,15 +226,14 @@ fn over_parts(s: &dyn EggHost, p: &Pal) -> Option<(El, El)> {
         .role("group")
         .label(highstate_i18n::t!("rune.egg.help"))
         .cursor(if live.page.cursor_hidden { Cursor::Hidden } else { Cursor::Default })
-        // It holds the keyboard while the game plays, as Desktop's window-wide key listener does.
+        // Keep keyboard input on the game surface during play.
         .focusable(true)
         // A finger steers the paddle from where it lands, and holding it still keeps steering.
         .touch_drags_at_once();
     Some((hud, surface))
 }
 
-/// Brick Breaker's surface over the panel (it takes every press, as Desktop's capture-phase
-/// listener does) and its HUD (`brick-breaker.tsx:56-86`).
+/// Brick Breaker’s panel-wide input surface and score display.
 pub fn over<H: EggHost + 'static>(s: &H, p: &Pal) -> Vec<El> {
     let Some((hud, surface)) = over_parts(s, p) else { return Vec::new() };
     let surface = surface

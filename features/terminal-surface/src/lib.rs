@@ -63,7 +63,7 @@ pub const MAX_TERMINAL_WORKSPACES: usize = 20;
 /// Default workspace key used by Storybook terminal stages.
 pub const STORY_WORKSPACE_KEY: &str = "story\0/workspace/lumen";
 
-/// Tab title style matching Desktop's tabular panel strip (`tabs.css:313`).
+/// Tab titles use tabular digits so equal-length numbers occupy the same width.
 pub const TAB_UI: TextStyle = highstate_ui::style::UI.features("\"tnum\"");
 
 pub const TERM_FONT: Knob = Knob::choice(
@@ -76,7 +76,7 @@ pub const TERM_FONT: Knob = Knob::choice(
     "Kit's Ghostty Commit Mono face",
     "System IBM Plex Mono face (falls back to OpenMono)",
     "macOS SF Mono system face",
-    "Desktop's bundled OpenMono with Nerd Fonts icons",
+    "Bundled OpenMono with Nerd Fonts icons",
 ]);
 
 pub const TERM_SIZE: Knob = Knob::new("Font size", 11.0, 18.0, 14.0)
@@ -333,7 +333,7 @@ impl StoryStage {
     }
 }
 
-/// Pending keyboard-focus handoff to `grid::SCREEN_KEY` (`gui-plugins/src/terminal/focus-machine.ts`).
+/// Pending keyboard-focus handoff to `grid::SCREEN_KEY`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum FocusClaim {
     #[default]
@@ -381,7 +381,7 @@ pub struct TerminalTab {
     pub drag: mount::TextDrag,
     /// While a drag selecting text is held at the text's top or bottom edge.
     pub edge_scroll: Option<mount::EdgeScroll>,
-    /// Whether it has an attachment (`surface-machine.ts`).
+    /// Whether it has an attachment.
     pub mount: mount::Mount,
     pub(crate) fit: Cell<mount::Fit>,
     /// What the input method composes at the cursor, while it composes.
@@ -418,7 +418,7 @@ impl TerminalTab {
     }
 }
 
-/// One session's terminals (Desktop keeps them per session, on the server).
+/// Terminal tabs and active-tab selection for one session.
 #[derive(Default)]
 pub struct TerminalWorkspace {
     /// Where the session's shells start.
@@ -465,7 +465,7 @@ pub struct TerminalPane {
     pub story: StoryStage,
     /// The tab whose title is a field (`TerminalTabLabel`'s inline rename).
     pub renaming: rename::Renames,
-    /// The server's connections so far: each reconnect starts the next (`machine.ts` `connections`).
+    /// The server's connections so far: each reconnect starts the next.
     pub connections: u32,
     /// Takes an edit that lands after its find/rename bar closed: a field's `on_edit` needs somewhere to write.
     pub spare_field: TextEdit,

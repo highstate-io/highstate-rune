@@ -17,7 +17,7 @@ pub fn filename(path: &str) -> &str {
     highstate_kit::path::basename(path)
 }
 
-/// A file's lines sent as context without a mention (`request.ts:187-196`):
+/// A file's lines sent as context without a mention:
 /// `file://<path>?start=<a>&end=<b>`.
 pub fn context_input(directory: &str, path: &str, start: u32, end: u32) -> FileInput {
     FileInput {
@@ -93,7 +93,7 @@ pub fn wire<S: AsRef<str>>(text: &str, pills: &[(Range<usize>, S)], directory: &
                 mention,
                 ..Default::default()
             }),
-            // A reference is its folder, named as it was picked (`composer/model.ts:190-198`).
+            // A reference is its folder, named as it was picked.
             "reference" => out.files.push(FileInput {
                 uri: format!("file://{}", encode_path(&absolute(directory, value))),
                 name: shown.trim_start_matches('@').to_owned(),
@@ -103,9 +103,8 @@ pub fn wire<S: AsRef<str>>(text: &str, pills: &[(Range<usize>, S)], directory: &
             }),
             // Session mentions are already encoded inline as `@session:<id>` in `out.text` above.
             "session" => {}
-            // Official decodes a closed `ContentPart` schema union and leaves non-matching parts
-            // as plain text in `text` (`packages/app/src/composer/request.ts:126-154`); log any
-            // unrecognized pill kind here so a malformed/unprefixed pill never vanishes silently.
+            // Leave unrecognized pill kinds as plain text in `text` and log them so a malformed
+            // or unprefixed pill never vanishes silently.
             other => {
                 eprintln!("opencode-mentions: unrecognized mention pill kind {other:?} (id={id:?}, text={shown:?}); sent as plain text");
             }

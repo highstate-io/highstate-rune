@@ -19,7 +19,7 @@ use super::worker::{self, Job, Reply, Scene, SheetFrame};
 /// Effect-slot marks of Office pages share this upper half; the lower half numbers the page.
 const MARK_TAG: u32 = 0x4F46 << 16;
 
-/// Pages either side of the ones on screen that keep their scenes (Desktop's `keptAround`).
+/// Number of page scenes to retain on each side of the visible pages.
 const KEPT_AROUND: usize = 10;
 
 thread_local! {
@@ -77,7 +77,7 @@ pub struct OpenAnswer {
 
 type OpenCallback = Box<dyn FnOnce(OpenAnswer)>;
 
-/// A file's lifecycle (`office-worker.ts`'s `worker-machine.ts`): opening, then open or failed.
+/// Document state during opening, after opening, or after an opening or rendering failure.
 enum State {
     Opening { waiters: Vec<(OpenCallback, usize)> },
     Open(Box<Open>),
@@ -110,8 +110,7 @@ struct Sheet {
     /// The device pixels per CSS px the sheet last drew at, which frames snap their lines to.
     ratio: f64,
     ticket: u64,
-    /// Its selection, pointer gesture, screen readers' cells, copy and scroll into view; each
-    /// sheet's grid starts fresh, as Desktop gives each sheet its own.
+    /// Per-sheet grid state: selection, pointer gesture, accessible cells, and pending copy and scroll requests.
     grid: Grid,
     /// The cell a link on another sheet goes to, selected once this sheet's layout arrives.
     target: Option<Cell>,
@@ -410,9 +409,8 @@ pub fn show_sheet(id: u64, viewport: [f64; 4]) {
     });
 }
 
-/// The compositor drew `mark` at `ratio` device pixels per CSS px: a sheet whose frame snapped its
-/// lines to another ratio asks for the frame again at this one, as Desktop's canvas paints at
-/// the device pixel ratio.
+/// Records the draw scale in device pixels per CSS pixel. If a sheet frame was rendered at a
+/// different scale, request a new frame so its lines align with device pixels.
 pub fn drawn_at(mark: u32, ratio: f64) {
     REGISTRY.with_borrow_mut(|r| {
         let Some((id, Target::Sheet)) = r.marks.get(&mark).copied() else { return };
@@ -508,7 +506,7 @@ pub fn scrolled(id: u64, scroll: [f32; 2], size: [f32; 2], header_w: f32, frozen
         let grid = &mut open.sheet.grid;
         let resized = grid.view.size != size || grid.view.header_w != header_w;
         grid.view = super::sheet::state::View { scroll, size, header_w, frozen };
-        // Half a screen from the scroll area's end it grows by a screen, as Desktop's does.
+        // Within half a screen of the scroll area's end, the grid grows by a screen.
         let cells = [size[0] - header_w, size[1] - super::sheet::HEADER_H];
         let layout = open.sheet.layout.as_ref().map_or([0.0; 2], |l| [l.width as f32, l.height as f32]);
         let near = (0..2).any(|i| scroll[i] + cells[i] > layout[i].max(grid.reach[i]) + cells[i] / 2.0);

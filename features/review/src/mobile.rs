@@ -1,7 +1,6 @@
-//! The narrow window's Changes view (`gui-plugins/src/review/mobile.tsx`, `SessionReview` with
-//! `changeSummary`, `session-review.css`, `accordion.css`): a 40 pt header with the change
-//! scope, the totals in its middle and Expand all / Collapse all at its end, over every changed
-//! file as one accordion. A file's row opens to its `+N -M` and Open file over its unified diff.
+//! Changes view for narrow windows. The 40 pt header shows the selected scope, change totals,
+//! and an action to expand or collapse all files. Each file expands to show its counts and an
+//! Open file action above its unified diff.
 
 use std::rc::Rc;
 
@@ -152,7 +151,7 @@ pub fn open_file(host: &mut dyn ReviewHost, path: &str, tx: &mut Tx) {
 
 /// `DiffChanges` standard: the mono face at 14 / 21, regular.
 const COUNT: TextStyle = TextStyle::new(14.0, 440.0).mono().lh(21.0);
-/// `button-v2` small: 13 / 20 at 530.
+/// Small `button-v2` typography: 13 px text, 20 px line height, weight 530.
 const BUTTON: TextStyle = TextStyle::new(13.0, 530.0).lh(20.0);
 /// An accordion trigger: `font-size-small` at 440 on `line-height-large`.
 const ROW: TextStyle = TextStyle::new(13.0, 440.0).lh(19.5);
@@ -232,7 +231,7 @@ fn header_shell(p: &Pal, has: bool, adds: u32, dels: u32, scope: El, toggle: Opt
         .child(side(row().w_full().justify_end().children(toggle)))
 }
 
-/// `button-v2` neutral's ring and drop (`--v2-elevation-button`'s two shadows).
+/// Ring and drop shadow for a neutral button.
 fn neutral_ring(p: &Pal) -> [Shadow; 4] {
     let ring = Shadow { spread: 0.5, color: p.q.neutral_ring, ..Shadow::default() };
     let drop = Shadow { y: 1.0, blur: 2.0, color: p.q.neutral_shadow, ..Shadow::default() };
@@ -245,7 +244,6 @@ fn counts(p: &Pal, adds: u32, dels: u32) -> El {
         .key("counts")
         .gap(8.0)
         .center_y()
-        // `--text-diff-add-base` and `-delete-base`, which Desktop's theme points at `state-fg-*`.
         .child(text(format!("+{adds}")).dir(Direction::Ltr).font(COUNT).color(p.success))
         .child(text(format!("-{dels}")).dir(Direction::Ltr).font(COUNT).color(p.danger))
 }
@@ -273,8 +271,7 @@ fn list_container(p: &Pal, id: &str, items: El) -> El {
         .scroll_bar_styled(bar)
 }
 
-/// The accordion, edge to edge: 1 px `border-base` rules between rows, none at its ends. Files
-/// keep the server's order, as Desktop's narrow list does.
+/// Shows files in server order, with a 1 px divider between adjacent rows and no outer border.
 fn list<H: ReviewHost + 'static>(
     s: &H,
     p: &Pal,
@@ -316,10 +313,7 @@ fn trigger_shell(p: &Pal, m: &ReviewFileMeta, open: bool, last: bool) -> El {
         .center_y()
         .fill(p.bg_base)
         .border_sides([0.0, 0.0, if last { 0.0 } else { 1.0 }, 0.0], p.border)
-        // `simple-overlay-hover` under the pointer, eased in and out over 0.15 s
-        // (`accordion.css`'s `transition: background-color 0.15s ease`). Desktop's selected file
-        // (`session-review.css:53-57`) never fills: Kobalte's item overwrites the
-        // `session-review-accordion-item` slot that rule needs.
+        // The hover background fades in and out over 0.15 s. Selection alone adds no fill.
         .hover(p.hover)
         .hover_motion(HOVER_FADE, HOVER_FADE)
         .child(
@@ -346,7 +340,7 @@ fn trigger_shell(p: &Pal, m: &ReviewFileMeta, open: bool, last: bool) -> El {
         return r;
     }
     // `session-review-diff-chevron`: chevron-down at small (14) in icon-weaker, turned
-    // -90deg while shut (`session-review.css:163-172`); the press lands at once.
+    // -90deg while shut; the press lands at once.
     r.child(
         icon(&ic::CHEVRON_DOWN, 14.0)
             .key("chevron")
@@ -355,8 +349,9 @@ fn trigger_shell(p: &Pal, m: &ReviewFileMeta, open: bool, last: bool) -> El {
     )
 }
 
-/// An accordion trigger: 32 tall, `8 12` in, the file's icon, its folder in `text-base` (v1)
-/// and its name in `text-strong`, 12 apart; the chevron at its end turns down while open.
+/// An accordion trigger: 32 tall, with 8 vertical and 12 horizontal padding and 12 between items.
+/// It shows the file's icon, its folder in regular text and its name in stronger text;
+/// the chevron at its end points down while open.
 fn trigger<H: ReviewHost + 'static>(p: &Pal, id: &str, m: &ReviewFileMeta, open: bool, last: bool) -> El {
     let r = trigger_shell(p, m, open, last);
     if m.additions + m.deletions == 0 {

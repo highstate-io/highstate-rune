@@ -1,7 +1,6 @@
 --!strict
--- The Copy link button (Desktop's `copy-machine.ts`). Every phase but `idle` names the link it
--- copied, so a code that replaces the link never shows "Copied" or the copy error for it.
--- `attempt` is the last copy handed out.
+-- Each non-idle copy state belongs to a specific link so a replacement link never inherits its
+-- success or error feedback. `attempt` identifies the most recent copy request.
 
 local copy = {}
 

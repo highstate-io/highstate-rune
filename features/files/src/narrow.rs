@@ -1,4 +1,4 @@
-//! The narrow window's Files view (`gui-plugins/src/file/mobile.tsx`): a 40 pt header with All
+//! The narrow window's Files view: a 40 pt header with All
 //! files and a tab per open file, over the file tree at the panel's full width while browsing,
 //! or the open file.
 
@@ -42,9 +42,9 @@ impl NarrowFiles {
     }
 }
 
-/// `button-v2` small: 13 / 20 at 530.
+/// Small `button-v2` label: 13 pt text, 20 pt line height, weight 530.
 const BUTTON: TextStyle = TextStyle::new(13.0, 530.0).lh(20.0);
-/// `tabs-v2-trigger`: 13 / 16 at 440, -0.04 tracking.
+/// Tab label: 13 pt text, 16 pt line height, weight 440, tracking −0.04.
 const TAB: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0).tracking(-0.04);
 
 fn on_all_files_press(host: &mut dyn FilesHost, sid: &str, tx: &mut Tx) {
@@ -101,8 +101,8 @@ pub fn view<H: FilesHost + PopupHost + 'static>(
         .child(col().key("narrow-files-body").w_full().grow(1.0).min_h(0.0).child(body))
 }
 
-/// `session-mobile-files-header`: All files (`Button` small ghost, `mx-2`), then the open files
-/// as line tabs, under the strip's 1 px `border-base` rule.
+/// Narrow files header: a small ghost All files button, then the open files as line tabs,
+/// under the strip's 1 px rule.
 fn header<H: FilesHost + 'static>(p: &Pal, sid: &str, opened: &[String], selected: Option<&str>) -> El {
     let all = {
         let sid = sid.to_owned();

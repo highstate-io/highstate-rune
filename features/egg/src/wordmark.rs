@@ -1,11 +1,9 @@
-//! The new-session wordmark and the lodger that lives in its final "e", Desktop's
-//! `new-session/wordmark-machine.ts` state for state. `Board` is the static pin board (Desktop's
-//! Storybook `pins` start; never shown in the app) with no lodger. Pulling the lodger out (`Drag`)
-//! either snaps it back (`Snap`) or pops the pin board out (`Show`); from its perch (`Idle`) it can
+//! States of the wordmark and its lodger. `Board` is a static board without a lodger.
+//! A pull (`Drag`) either snaps it back (`Snap`) or pops the pin board out (`Show`); from its perch (`Idle`) it can
 //! be carried (`Carry`) back into the hole (`Pack`), dropped on the composer to play Brick Breaker
 //! (`Game`), or let go to hop home (`Hop`, `Return`).
 //!
-//! `board` says the pin board is mounted (Desktop holds its handle while it is). `cue` counts the
+//! `board` says whether the pin board is mounted. `cue` counts the
 //! timed steps of an animation already run, so each runs once. In `Game`, `ball` follows the ball
 //! after Brick Breaker ends: it flies home (`Returning`), then waits there (`Landed`) until Brick
 //! Breaker finishes its exit and unmounts.

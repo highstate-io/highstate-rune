@@ -1,4 +1,4 @@
-//! Session search from Home (`home/sessions/search.ts`, `home/sessions/view.tsx`):
+//! Session search from Home:
 //! - ⌘F on Home (and ⌘B opening Home from a session) focuses Home's session search.
 //! - Typing filters Home's sessions by title and project name, and looks up a pasted `ses_…` id
 //!   on the focused server (`GET /api/session/:id`), which heads the results while it's found.
@@ -13,7 +13,7 @@ use highstate_search::query::{Highlight, cycle};
 use rune::machine::{Attempt, Effects, Seq};
 use rune::{Key, KeyEvent, Latest, TextEdit, Tx, Waker};
 
-/// Home lists at most this many sessions (`HOME_SESSION_LIMIT`, `home/sessions/index.ts`).
+/// Home lists at most this many sessions.
 pub const HOME_SESSION_LIMIT: usize = 64;
 
 /// `HOME_SESSION_LOOKUP_TIMEOUT_MS`.
@@ -24,7 +24,8 @@ pub fn is_automation(title: &str) -> bool {
     title.starts_with("flow:")
 }
 
-/// The list's order against the pointer (Kit's design; Desktop's list reorders under it).
+/// Controls whether Home can reorder rows. While the pointer is over the list, preserve
+/// each row's position and day group so it stays under the pointer.
 #[derive(Default)]
 pub enum HomeHold {
     /// The rows sit in their own order.
@@ -58,7 +59,7 @@ pub trait HomeSearchHost: highstate_kernel::AppEnv {
     fn settings_open(&self) -> bool {
         false
     }
-    /// Whether Home search filters the list in place rather than opening a results panel (#64668).
+    /// Whether Home search filters the list in place rather than opening a results panel.
     fn search_inline(&self) -> bool {
         false
     }
@@ -74,7 +75,7 @@ pub trait HomeSearchHost: highstate_kernel::AppEnv {
     fn push_session(&mut self, session: SessionInfo);
     fn search_session(&self, id: &str) -> Option<&SessionInfo>;
     fn project_for_session(&self, session: &SessionInfo) -> Option<&Project>;
-    /// Whether `session` belongs to `project` (`packages/app/src/home/sessions/records.ts:24-58`).
+    /// Whether `session` belongs to `project`.
     fn session_in_project(&self, session: &SessionInfo, project: &Project) -> bool {
         self.project_for_session(session).is_some_and(|p| p.id == project.id)
     }
@@ -107,8 +108,7 @@ pub trait HomeSearchHost: highstate_kernel::AppEnv {
     }
 }
 
-/// Home's session search: Desktop's `HomeSessionSearchState` (`home/sessions/search-machine.ts:
-/// 6-24`). Its value is the field's text (`App::search`), its highlight SM-7's [`Highlight`].
+/// Home's session search state. `App::search` holds the query text; [`Highlight`] tracks the active result.
 #[derive(Clone, Debug, Default)]
 pub struct Search {
     /// The server and project the results belong to: an exact match from another is never shown.
@@ -278,7 +278,7 @@ pub struct HomeSearch {
     active: Highlight,
     /// The Home row under the pointer: it shows its worktree and branch (`HomeSessionLocation`).
     pub hovered: Option<String>,
-    /// Alt is held: every row shows its worktree and branch (`alt-hold.ts`, Desktop only).
+    /// Show each row's worktree and branch while Alt is held.
     pub alt_held: bool,
     /// The list's order while the pointer is on it (`view::home::list`).
     pub hold: HomeHold,
@@ -315,13 +315,13 @@ impl HomeSearch {
         self.active.set(id);
     }
 
-    /// The query changed: the first result lights (search-machine.ts:87).
+    /// The query changed: the first result lights.
     pub fn query_changed(&mut self) {
         self.active.clear();
     }
 }
 
-/// Desktop's `looksLikeSessionID`: `value.length > 20 && value.startsWith("ses_")`.
+/// Whether the input looks like a session ID and should trigger an exact lookup.
 pub fn looks_like_session_id(s: &str) -> bool {
     s.len() > 20 && s.starts_with("ses_")
 }
@@ -378,14 +378,13 @@ fn home_search_step(host: &mut dyn HomeSearchHost, event: Event<'_>, tx: &mut Tx
     }
 }
 
-/// A person's root sessions Home lists for `selected` project, newest first: at most
-/// `HOME_SESSION_LIMIT` (64, `home/sessions/index.ts`). An automation's sessions
-/// fold away (`view::home::list`). Search never narrows them; it shows its matches in its own panel.
+/// Return the selected project's non-automation root sessions, newest first, up to
+/// `HOME_SESSION_LIMIT`. Search displays matches in a separate panel and leaves this list intact.
 pub fn home_sessions<'a>(host: &'a dyn HomeSearchHost, selected: Option<&Project>) -> Vec<&'a SessionInfo> {
     home_roots(host, selected).filter(|s| !is_automation(&s.title)).take(HOME_SESSION_LIMIT).collect()
 }
 
-/// The search panel's results (`search.ts`): sessions whose `"{title} {project}"` holds the
+/// The search panel's results: sessions whose `"{title} {project}"` holds the
 /// trimmed query, after the session a typed id found when it isn't one of them.
 pub fn home_search_results<'a>(host: &'a dyn HomeSearchHost, selected: Option<&Project>) -> Vec<&'a SessionInfo> {
     let q = host.search_input().text.trim();
@@ -475,8 +474,8 @@ pub fn home_search_loading(host: &dyn HomeSearchHost) -> bool {
         || (!host.search_input().text.trim().is_empty() && host.session_search_building())
 }
 
-/// The highlighted result while the panel shows: the one last pointed or stepped to, else
-/// the first (`search.ts`'s `active`).
+/// Return the last result highlighted by pointer or keyboard, falling back to the first
+/// match. A closed or empty panel has no active result.
 pub fn home_search_active(host: &dyn HomeSearchHost, ids: &[String]) -> Option<String> {
     if !home_search_open(host) || ids.is_empty() {
         return None;

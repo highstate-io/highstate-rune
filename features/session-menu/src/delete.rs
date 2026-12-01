@@ -1,13 +1,10 @@
-//! Delete: Desktop's confirmation (`session/delete-machine.ts`, `home/sessions/controller.tsx:
-//! 423-524`) stays, since once the server has deleted a session its copy is gone for good. Beyond
-//! Desktop, which sends the delete at once and waits with both buttons off, Delete in the dialog
-//! closes it and takes the session and its subagents off the list at once, and a toast offers it
-//! back for its 8 s: only when the toast goes is the delete sent (at once when the app quits).
-//! Undo puts the sessions back, nothing sent. Once sent, the server decides: they go with their
-//! tabs when it has deleted them, and come back with Desktop's failure toast if it refuses or
-//! hasn't answered in 15 s. Killed before the toast goes, nothing was sent: the session is still
-//! there next launch. The session is on its own server, whichever one the window works against
-//! (`ProjectSessionRow`'s `ctx()`).
+//! Session deletion with confirmation and an eight-second undo window. Confirming hides the
+//! session and its subagents immediately. Undo restores them before any request is sent.
+//!
+//! When the toast expires or the app quits normally, the app sends the delete to the session's
+//! own server. If the app is killed during the undo window, the session remains on the server.
+//! Server confirmation removes the associated tabs. A refusal or a 15-second timeout restores the
+//! sessions and shows an error toast.
 
 use highstate_kit::client::Write;
 use highstate_kit::model::SessionInfo;

@@ -1,7 +1,6 @@
-//! Right-click menus on sessions and renaming them in place, as Desktop has them (`tab-nav.tsx`,
-//! `home/sessions/view.tsx`, `message-timeline.tsx`). The menus are native on macOS and drawn
-//! elsewhere (`highstate_ui::popup`); the actions go through the same calls Desktop's do
-//! (`PATCH /api/session/:id` with `{ title }`, `DELETE`, the Export JSON).
+//! Right-click menus for sessions and in-place renaming. The menus are native on macOS and drawn
+//! elsewhere (`highstate_ui::popup`). Rename sends `PATCH /api/session/:id` with `{ title }`,
+//! Delete sends `DELETE`, and Export saves JSON.
 //!
 //! | Where | Items |
 //! | --- | --- |
@@ -12,8 +11,8 @@
 //! | Inbox card, project sidebar row | Rename (a dialog: `rename_dialog`), Export…, Mark as read or unread, Archive (the inbox), —, Delete… |
 //!
 //! Rename edits the title where it stands: ⏎ saves, Esc cancels, a click elsewhere saves (the
-//! Home row cancels, as Desktop's does). Double-clicking a tab and clicking a root session's
-//! header title start it, and ⌃R does for the open session. Delete asks first.
+//! Home row cancels). Double-clicking a tab and clicking a root session's header title start it,
+//! and ⌃R does for the open session. Delete asks first.
 
 #![forbid(unsafe_code)]
 
@@ -58,9 +57,8 @@ pub enum Spot {
     Header,
 }
 
-/// What a menu is about: a session (a draft, for a draft's tab) on its server. Its actions run
-/// on that server whichever one the window works against, as Desktop's run on the tab's or
-/// row's own server context (`tab-nav.tsx:103-104`).
+/// Identifies the session (or draft tab), its server, and where the menu opened. Actions use
+/// the target's server even if the window's active server changes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Target {
     pub id: String,
@@ -90,7 +88,7 @@ impl Target {
     }
 }
 
-/// Display title for `s`: its title, or Desktop's localized untitled fallback when empty.
+/// Returns the session title, or the localized untitled label if the title is empty.
 pub fn title_of(s: &SessionInfo) -> String {
     if s.title.is_empty() {
         highstate_i18n::t!("rune.session.untitled").into()
@@ -190,7 +188,7 @@ pub struct Item {
     pub id: &'static str,
     pub title: String,
     pub enabled: bool,
-    /// Destructive: Desktop's critical ink.
+    /// Whether to use the destructive action text color.
     pub danger: bool,
 }
 
@@ -208,22 +206,22 @@ fn item(id: &'static str, title: impl Into<String>, enabled: bool) -> Line {
     Line::Item(Item { id, title: title.into(), enabled, danger: false })
 }
 
-/// A word with Desktop's trailing ellipsis for an item that asks first ("Delete…").
+/// Appends an ellipsis to a menu label when the action needs more input, as in “Delete…”.
 fn asks(word: &str) -> String {
     format!("{word}\u{2026}")
 }
 
 /// The tabs Close other tabs and Close tabs below count and close for tab `t`: the ones its strip
-/// shows, in the strip's order (`tab-strip.tsx:946-954`), or every tab when the strip does not
+/// shows, in the strip's order, or every tab when the strip does not
 /// show `t` itself.
 fn closable(host: &dyn SessionMenuHost, t: &Target) -> Vec<TabSummary> {
     let shown = host.strip_tabs();
     if shown.iter().any(|x| t.matches_tab(x)) { shown } else { host.tabs() }
 }
 
-/// The menu for `t`, as Desktop lists it. A tab's Rename and Delete wait for its session to
-/// load, and its Close other tabs and Close tabs to the right for tabs to close; a subagent's
-/// header has no menu.
+/// Returns the menu items for `t` in display order. On tabs, Rename and Delete require a
+/// loaded session, and bulk close commands require at least one eligible tab. Subagent
+/// headers have no menu.
 pub fn lines(host: &dyn SessionMenuHost, t: &Target) -> Vec<Line> {
     // The session is known once its own server has it: live on the server the window works
     // against, as of its last checkout on another (`props.session` from the tab's server).
@@ -258,7 +256,7 @@ pub fn lines(host: &dyn SessionMenuHost, t: &Target) -> Vec<Line> {
             let close = [
                 item("close", highstate_i18n::t!("common.closeTab"), true),
                 item("close-others", highstate_i18n::t!("common.closeOtherTabs"), shown.iter().any(|x| x.uid != uid)),
-                // Side tabs run down the sidebar; horizontal tabs invert under RTL (`TabCloseMenuItems`, `tab-nav.tsx:52-58`).
+                // Later tabs appear below the target in a sidebar and to its left in a horizontal RTL layout.
                 item(
                     "close-right",
                     if host.layout_has_sidebar() {
@@ -277,7 +275,6 @@ pub fn lines(host: &dyn SessionMenuHost, t: &Target) -> Vec<Line> {
                 let sep = (!extra.is_empty()).then_some(Line::Sep);
                 return extra.into_iter().chain(sep).chain(close).collect();
             }
-            // `tab-nav.tsx:667-686` (opencode#66576): Rename, extras, Mark read/unread, ---, Copy >, Export..., ---, Close..., ---, Delete...
             let copy_sub = copy::submenu(host, &t.server, &t.id);
             std::iter::once(item("rename", highstate_i18n::t!("common.rename"), known))
                 .chain(extra)
@@ -300,8 +297,7 @@ pub fn lines(host: &dyn SessionMenuHost, t: &Target) -> Vec<Line> {
         .into_iter()
         .collect(),
         Spot::Row => {
-            // `home/sessions/view.tsx:924-936`, `project-session-row.tsx:214-226` (opencode#66576):
-            // Rename, Mark read/unread, ---, Copy >, Export..., ---, Delete...
+            // Home and project rows share this menu order.
             let copy_sub = copy::submenu(host, &t.server, &t.id);
             std::iter::once(item("rename", highstate_i18n::t!("common.rename"), true))
                 .chain(read_item)
@@ -327,19 +323,18 @@ pub fn menu(lines: &[Line]) -> Menu {
     })
 }
 
-/// Opens `t`'s menu at `at`, marking its row until it closes. A Home row being renamed keeps
-/// the plain field, as Desktop keeps the native menu there.
+/// Opens the menu for `t` at `at` and marks its row until the menu closes. A Home row being
+/// renamed keeps the field's native context menu.
 pub fn open(host: &mut dyn SessionMenuHost, t: Target, at: impl Into<PopupAnchor>, tx: &mut Tx) {
     open_at(host, t, at.into(), false, tx);
 }
 
-/// [`open`], its Rename opening the Rename dialog (`RenameDialog`) where Desktop's does.
+/// Like [`open`], but Rename opens the rename dialog.
 pub fn open_dialog(host: &mut dyn SessionMenuHost, t: Target, at: impl Into<PopupAnchor>, tx: &mut Tx) {
     open_at(host, t, at.into(), true, tx);
 }
 
-/// [`open`] for a Home row: Open and Open in background lead the menu (`home/sessions/view.tsx`
-/// `HomeSessionRow`, upstream #65209 and #65212).
+/// Opens a Home row's menu with Open and Open in background before the standard actions.
 pub fn open_home(host: &mut dyn SessionMenuHost, t: Target, at: impl Into<PopupAnchor>, tx: &mut Tx) {
     let lead = vec![
         item("open", highstate_i18n::t!("common.open"), true),
@@ -389,13 +384,12 @@ fn open_with(host: &mut dyn SessionMenuHost, t: Target, at: PopupAnchor, dialog:
     finish_rename(host, true);
     host.menus_mut().on = Some(t.clone());
     tx.instant();
-    // The header's "…" opens 6 under it (`message-timeline.tsx`: `gutter={6}`), as wide as its
-    // rows (`w-max`, `min-width: 0`), each 30 from its end (`session-identity-header.css:1`).
+    // The header menu opens 6 px below the ellipsis button. Its rows set the menu width and have 30 px of end padding.
     let dots = t.spot == Spot::Header && matches!(at, PopupAnchor::Key(_));
     let built = if dots {
         menu(&items).gap(6.0).item_end(30.0).min_width(0.0).hug()
     } else if t.spot == Spot::Row && !dialog {
-        // home/sessions/view.tsx: Menu.Trigger is a size-px span placed at the press.
+        // Home anchors the menu to a 1 px trigger at the press location.
         menu(&items).pointer_trigger()
     } else {
         menu(&items)
@@ -426,7 +420,7 @@ pub fn on_home<H: SessionMenuHost + 'static>(e: El, t: Target) -> El {
     e.on_secondary_press(move |s: &mut H, press: PointerPress, tx: &mut Tx| open_home(s, t.clone(), press, tx))
 }
 
-/// [`on`] for a project sidebar's session row (`project-session-row.tsx:185-197`): Rename opens
+/// [`on`] for a project sidebar's session row: Rename opens
 /// the dialog.
 pub fn on_dialog<H: SessionMenuHost + 'static>(e: El, t: Target) -> El {
     e.on_secondary_press(move |s: &mut H, press: PointerPress, tx: &mut Tx| open_dialog(s, t.clone(), press, tx))
@@ -467,9 +461,8 @@ pub fn run(host: &mut dyn SessionMenuHost, t: &Target, id: &str, tx: &mut Tx) {
                 .filter(|(i, x)| Some(x.uid.as_str()) != keep && (id == "close-others" || *i > at))
                 .map(|(_, x)| x.uid.clone())
                 .collect();
-            // The page's own tab is among the closed: the page goes to the tab the menu was on
-            // (official `packages/app/src/shell/tabs/tabs.tsx:671-680`), not to a neighbour of
-            // each closed tab in turn, which may be a tab the strip does not show.
+            // If the displayed tab will close, switch to the menu's target first. Otherwise,
+            // closing tabs one by one could select a neighbour outside the visible strip.
             if let Some(keep) = keep
                 && host.shown_tab().is_some_and(|shown| gone.contains(&shown))
             {
@@ -552,10 +545,7 @@ pub fn session_write_replied(host: &mut dyn SessionMenuHost, data: &serde_json::
         _ => {}
     }
     match (error, data["kind"].as_str()) {
-        // Desktop's title for a refused rename, archive or restore is `common.requestFailed`, the
-        // server's words under it (`shell/titlebar/tab-nav.tsx:354-357`, `project-session-row.tsx:
-        // 276-279`, `session/timeline/controller.tsx:480-482`,
-        // `session/commands/use-session-commands.tsx:367`, `:383`).
+        // For rename, archive, and restore failures, show the server error below the `common.requestFailed` title.
         (Some(e), Some("rename" | "archive" | "unarchive")) => host.toast_wire_error_titled(highstate_i18n::t!("common.requestFailed"), e),
         (Some(e), _) => host.toast_wire_error(e),
         (None, _) => {}
@@ -594,8 +584,7 @@ pub fn key(host: &mut dyn SessionMenuHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
         tx.instant();
         return true;
     }
-    // Off macOS ⌃R is Ctrl+R, the Browser's reload; a focused pane keeps it, as Desktop's
-    // `session.rename` skips plugin panes.
+    // Off macOS, Rename shares Ctrl+R with browser reload. Let a focused side pane handle that shortcut.
     let pane_owns = host.side_focused() && BROWSER_RELOAD_PAGE.matches(ev);
     if !Bind::Rename.matches_tx(ev, tx) || pane_owns || host.stage_active() {
         return false;

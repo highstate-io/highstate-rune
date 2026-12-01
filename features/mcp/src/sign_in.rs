@@ -1,7 +1,7 @@
-//! An MCP server's sign-in that also takes the redirect URL pasted from the browser
-//! (`DialogMcpSignIn`, `mcp-sign-in/machine.ts`), for when the browser can't reach the machine
-//! running the server. It polls the attempt until the server says how it went, sends a pasted
-//! URL, reloads the server list once signed in, and ends an attempt still open when it closes.
+//! An MCP server's sign-in also accepts a redirect URL pasted from the browser when the
+//! browser can't reach the machine running the server. It polls the attempt until the server
+//! says how it went, sends a pasted URL, reloads the server list once signed in, and ends any
+//! open attempt when the dialog closes.
 
 use std::time::Duration;
 
@@ -475,7 +475,7 @@ pub fn dialog<H: McpHost + 'static>(s: &H, p: &Pal, win: [f32; 2]) -> Vec<El> {
 
     let card = build_card(x, p, Controls { close_btn, open_btn, retry_btn, paste_controls })
         .modal(true, |s: &mut H| close(s, &mut Tx::default()));
-    // `<Dialog size="normal">` (`providers/connect/mcp-sign-in.tsx`).
+    // `<Dialog size="normal">`.
     ui::fixed_modal("mcp-sign-in", p, DialogSize::Normal, win, card)
 }
 

@@ -1,5 +1,4 @@
-//! The background shells in the running-work list (`activity-chips.tsx`): each shell's row, and
-//! the panel a row opens in place (`session-activity-shell-*`, `activity-chips.css:135-236`).
+//! Each background shell has a row in the running-work list that opens its panel in place.
 
 use rune::{El, Key, KeyEvent, Tx, col, icon, row, text};
 use rune_knobs::Knobs;
@@ -33,9 +32,8 @@ pub fn row_of<H: SubagentsHost + 'static>(host: &H, p: &Pal, sh: &Shell, span: f
         .on_key(move |s: &mut H, ev: &KeyEvent, tx: &mut Tx| stop_on_delete(s, &stop_key, Kind::Shell, ev, tx))
 }
 
-/// A background Code Mode script's row: the code mark, its first line across the agent and task
-/// columns, and its run time, which hover swaps for a stop button. Selecting it does nothing
-/// (a script has nowhere to open, `activity-chips.tsx`'s `row`).
+/// Show the script’s first line across the agent and task columns. Hovering replaces its
+/// elapsed time with a stop button. The row has no detail view.
 pub fn script_row<H: SubagentsHost + 'static>(host: &H, p: &Pal, sc: &Script, span: f32, time_w: f32) -> El {
     let stop_key = sc.id.clone();
     let end_el = end(host, p, &sc.id, Kind::Script, (sc.started > 0).then(|| panel_clock(host) - sc.started), time_w);
@@ -43,7 +41,7 @@ pub fn script_row<H: SubagentsHost + 'static>(host: &H, p: &Pal, sc: &Script, sp
         .on_key(move |s: &mut H, ev: &KeyEvent, tx: &mut Tx| stop_on_delete(s, &stop_key, Kind::Script, ev, tx))
 }
 
-/// Pressing Delete or Backspace on a focused activity row stops it (`activity-chips.tsx:129-134`).
+/// Pressing Delete or Backspace on a focused activity row stops it.
 pub(crate) fn stop_on_delete(host: &mut dyn SubagentsHost, key: &str, kind: Kind, ev: &KeyEvent, tx: &mut Tx) -> bool {
     if !matches!(ev.key, Key::Delete | Key::Backspace) {
         return false;
@@ -88,7 +86,7 @@ pub fn panel<H: SubagentsHost + 'static>(host: &H, p: &Pal) -> Option<El> {
         }
     };
     let (header, output_box, output_inner) = build_panel_sections(host, p, sh, phase, read, back, status);
-    // `session-activity-shell-output`: a plain `overflow-y: auto` box's bar (`activity-chips.css:207-212`).
+    // `session-activity-shell-output`: a plain `overflow-y: auto` box's bar.
     let output = session_view::scroller::scroller("shell-output").stick_bottom().build::<H>(p, output_box, output_inner);
     Some(build_panel_frame(host.knobs(), p, header, output).on_press(|_: &mut H| {}))
 }

@@ -1,11 +1,9 @@
-//! Which terminals keep an attachment, as Desktop's `gui-plugins/src/terminal/surface-machine.ts`
-//! (`Surface`): a terminal mounts once it shows and stays mounted, so switching tabs keeps its
-//! screen. One whose socket ended stays to say why while it shows and leaves once it doesn't, so
-//! showing it again mounts a new attachment; one that ended under an older server connection
-//! (before a restart) mounts again once the newer connection lists it. Like the TUI, a terminal
-//! never reconnects by itself.
+//! A terminal mounts when first shown and keeps its attachment across tab switches to preserve
+//! its screen. If the socket closes, the terminal shows the reason until hidden. Showing it again
+//! creates a fresh attachment. A newer server connection can also remount an ended terminal when
+//! the server lists it again. Socket closure alone does not trigger a reconnect.
 //!
-//! The grid the pane last asked for, and a press selecting text, are explicit too.
+//! This module also tracks the last requested grid size and pointer presses that select text.
 
 use rune::machine::Effects;
 
@@ -54,8 +52,7 @@ impl Mount {
     }
 }
 
-/// The grid the pane last asked its session for: none until the pane first measures
-/// (`pane-machine.ts` `PaneSizing.size`).
+/// The grid size most recently requested by the pane. It stays `Unmeasured` until the first layout measurement.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Fit {
     #[default]

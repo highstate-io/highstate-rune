@@ -1,14 +1,12 @@
-//! System notifications, as OpenCode Desktop posts them (`shell/notifications/notification.tsx` and
-//! the desktop platform's `notify`): when an agent finishes (off by default), when a permission is
-//! asked (on), when the agent asks a question or an MCP server asks for input (on) and when a run
-//! fails (off), for a session with an open tab, and only while the window isn't focused. A click
-//! brings the app forward and opens that session. At most 40 stay in the system's list; posting
-//! another takes the oldest out.
+//! System notifications for sessions with open tabs while the window is unfocused. Permission
+//! requests, agent questions and MCP input requests are enabled by default; run completions and
+//! failures are opt-in. Clicking a notification brings the app forward and opens its session.
+//! Posting beyond the 40-notification limit removes the oldest entry.
 //!
-//! Only a live window with a person at it posts (`NotificationsHost::persists`), through
-//! `rune_notify`: Notification Center on macOS, toasts on Windows (`identify` gives the app its
-//! name and icon there), and `org.freedesktop.Notifications` on Linux. Where
-//! `rune_notify::available()` is `false`, platform calls are safe no-ops.
+//! Only live, interactive windows post notifications (see [`highstate_kernel::AppEnv::persists`]).
+//! `rune_notify` uses Notification Center on macOS, Windows toasts with the app's registered
+//! identity, and `org.freedesktop.Notifications` on Linux. Platform calls are no-ops when
+//! `rune_notify::available()` is false.
 
 #![forbid(unsafe_code)]
 
@@ -26,7 +24,7 @@ pub use actions::{Ask, Choice, Outcome};
 pub use host::{NotificationReply, NotificationsHost};
 pub use highstate_runtime::{NotifyKind, NotifyKind as Kind, NotifyKinds, NotifyKinds as Kinds};
 
-/// Desktop's `MAX_ACTIVE_NOTIFICATIONS`.
+/// Maximum number of session notifications retained in the system list.
 pub const CAP: usize = 40;
 /// Permission requests already posted, so a repeated `permission.asked` doesn't post twice.
 const ASKED: usize = 500;
@@ -38,7 +36,7 @@ pub struct Note {
     /// repeat replaces it and an answer anywhere takes it out ([`answered`]).
     pub id: String,
     pub kind: Kind,
-    /// Desktop's title for what asked: usually `kind`'s, "Input requested" for an MCP server's form.
+    /// Notification title, usually the request kind's title. MCP forms use “Input requested”.
     pub title: &'static str,
     pub body: String,
     pub session: String,
@@ -117,10 +115,9 @@ pub(crate) static CLICKS: Mutex<Vec<rune_notify::Click>> = Mutex::new(Vec::new()
 /// Every window's waker, so a click wakes the one it's for.
 static WAKERS: Mutex<Vec<Waker>> = Mutex::new(Vec::new());
 
-/// What every window and every server's events share, as Desktop's one `NotificationCoordinator`
-/// for all its servers (`shell/notifications/coordinator.ts`, `runtime/server/runtime.tsx:55`):
-/// the requests already posted, claimed as `<server>\0<request id>`, and the notifications
-/// posted this run, oldest first, at most [`CAP`] in the system's list.
+/// Notification state shared across windows and servers. Request keys combine the server and
+/// request ID with a NUL separator to suppress duplicates. Session notifications posted this run
+/// are tracked oldest first and limited to [`CAP`].
 #[derive(Default)]
 pub struct Coordinator {
     /// Posted ids, oldest first, with the server they're from.
@@ -134,10 +131,9 @@ pub struct Coordinator {
     ext_evicted: Vec<(String, String, String)>,
 }
 
-/// Browser-extension toasts the app keeps in the system's list at once, across all extensions.
-/// Official sets none (`extension-api/notifications.ts`: one Electron `Notification` each, the OS
-/// keeps them); here they share the app's list with permission and question toasts, so they get a
-/// quarter of `CAP`: room for a few extensions to have a couple each.
+/// Maximum browser-extension toasts in the system's list at once, across all extensions.
+/// They share the app's list with permission and question toasts, so they get a quarter of `CAP`:
+/// room for a few extensions to have a couple each.
 pub const EXT_CAP: usize = 10;
 
 thread_local! {
@@ -312,8 +308,8 @@ pub fn extension_notifications_allowed(host: &dyn NotificationsHost) -> bool {
     host.notifier().shows() && (prefs.agent || prefs.permissions || prefs.questions || prefs.errors)
 }
 
-/// Posts a browser-extension OS notification through the app's native notification sink
-/// (`extension-api/notifications.ts:24-50`), respecting Settings > Notifications and the
+/// Posts a browser-extension OS notification through the app's native notification sink,
+/// respecting Settings > Notifications and the
 /// extensions' own cap (`EXT_CAP`, apart from OpenCode's toasts; the oldest extension toast goes,
 /// for its window to report closed: [`take_extension_evicted`]). Answers whether it was shown.
 pub fn post_extension(
@@ -361,7 +357,7 @@ pub fn clear_extension(host: &mut dyn NotificationsHost, os_id: &str) {
 
 /// What `ty` posts, if anything: the kind, its title, the session a click opens and the body.
 fn decide(host: &dyn NotificationsHost, ty: &str, data: &Value, sid: &str, running_child: bool) -> Option<(Kind, &'static str, String, String)> {
-    // A muted session, or one under a muted root, posts nothing (`notification.tsx`'s `muted`).
+    // A muted session, or one under a muted root, posts nothing.
     if host.is_session_silenced(sid) {
         return None;
     }
@@ -405,8 +401,8 @@ fn decide(host: &dyn NotificationsHost, ty: &str, data: &Value, sid: &str, runni
     }
 }
 
-/// A request's kind, title and asking session (Desktop's `handleRequest`): a permission, or a
-/// form that is a question, an MCP server's elicitation or a web search provider's permission.
+/// Returns the notification kind, title and requesting session for a permission request, agent
+/// question, MCP input request or web search permission form.
 fn request(ty: &str, data: &Value, sid: &str) -> Option<(Kind, &'static str, String)> {
     let form = if data["form"].is_object() { &data["form"] } else { data };
     let session = form["sessionID"].as_str().or(data["sessionID"].as_str()).unwrap_or(sid).to_owned();

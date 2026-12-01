@@ -1,7 +1,6 @@
-//! The terminal as a side panel (Desktop's terminal plugin, `renderer.tsx`): one tab per
-//! terminal of the session in the side region's shared strip, grouped so the view stays mounted
-//! between them; key and IME dispatch to the terminal that has the keyboard, and the server's
-//! `pty.*` events.
+//! Terminal integration for the side panel. Each session terminal has a tab in the shared
+//! strip. The tabs are grouped so switching between them keeps the view mounted. Keyboard and
+//! IME events go to the focused terminal; server `pty.*` events update terminal state.
 
 use highstate_kit::persistent_pty::parse_persistent_pty_info;
 use highstate_ui::keymap::Bind;
@@ -17,8 +16,8 @@ use crate::{
 /// Every terminal tab's key starts so: `terminal:{pty id}`.
 pub const PLUGIN: &str = "terminal";
 
-/// A terminal's label (`TerminalTabLabel`): Desktop's prompt glyph, then its title, at most 160
-/// wide; a double-click on the title or the label's own menu renames it in a field over it.
+/// A terminal's label shows the prompt glyph, then its title, and is at most 160 wide.
+/// Double-click the title or use the label's menu to rename it in place.
 pub fn tab_label<H: TerminalSurfaceHost + 'static>(
     s: &H,
     p: &Pal,
@@ -36,14 +35,13 @@ pub fn tab_label<H: TerminalSurfaceHost + 'static>(
         .center_y()
         .min_w(0.0)
         .on_secondary_press(move |s: &mut H, press: PointerPress, tx: &mut Tx| rename::menu(s, &menu_id, press, tx))
-        // At the strip's narrowest the glyph gives way with the title, each by its share of
-        // their width, as Desktop's `<Icon>` and `truncate` span shrink in their flex row: a
-        // 72-wide tab shows a dot and "C…".
+        // Let the icon and title shrink in proportion to their widths. At a tab width of 72,
+        // the icon becomes a dot and the title can still show “C…”.
         .child(icon(&grid::TERMINAL_ICON, 16.0).shrink().min_w(0.0).color(if active { p.icon } else { p.icon_muted }))
         .child(
             text(title.to_owned())
                 .key("terminal-tab-title")
-                // `terminal-tab-title` is tabular too (`tabs.css:313`).
+                // `terminal-tab-title` is tabular too.
                 .font(TAB_UI)
                 .color(if active { p.text } else { p.muted })
                 .truncate()
@@ -51,8 +49,7 @@ pub fn tab_label<H: TerminalSurfaceHost + 'static>(
                 .shrink()
                 .opacity(if field.is_some() { 0.0 } else { 1.0 })
                 .on_double_press_tx(move |s: &mut H, tx: &mut Tx| rename::start(s, &rename_id, rename::Source::Pointer, tx))
-                // The title takes the press for its double-click, so it carries the tab's drag too:
-                // the whole tab drags, as Desktop's does.
+                // The title handles presses for double-click renaming, so it needs the tab's drag handler too.
                 .on_drag(move |s: &mut H, d: &mut Drag, tx: &mut Tx| s.side_tab_gesture(&drag_key, &drag_title, true, shown, d, tx)),
         )
         .children(field)
@@ -108,11 +105,10 @@ pub fn key_terminal(host: &mut dyn TerminalSurfaceHost, ev: &KeyEvent, tx: &mut 
     let Some((wk, id)) = terminal_focus(host) else { return false };
     host.speech_terminal_key(&wk, &id);
 
-    // ⌘W closes the terminal (Desktop's scoped `terminal.close`); the strip's tab keys stay the strip's.
+    // With the terminal focused, ⌘W closes its tab. The strip handles its own tab shortcuts.
     if Bind::TabClose.matches_tx(ev, tx) {
         host.close_side_tab(&panel_key(&id), tx);
-        // The keyboard stays somewhere: on the terminal the pane shows next, else back in the
-        // prompt, as Desktop's composer takes focus when its terminal closes.
+        // Keep focus on the next visible terminal, or return it to the prompt.
         let h: &dyn TerminalSurfaceHost = &*host;
         match terminal_focus(h).filter(|(_, next)| h.side_tab_visible(&panel_key(next))) {
             Some(_) => tx.focus(grid::SCREEN_KEY, tx.focus_visible()),
@@ -236,8 +232,8 @@ pub fn first_terminal(host: &mut dyn TerminalSurfaceHost, tx: &mut Tx) {
     }
 }
 
-/// Starts a terminal in the routed session and opens its tab, in `pane` or beside its other
-/// terminals (Desktop's `create`).
+/// Start a terminal in the routed session. Open its tab in `pane` if supplied, otherwise
+/// alongside the session's other terminals.
 pub fn create_terminal_tab(host: &mut dyn TerminalSurfaceHost, pane: Option<PaneTarget>, tx: &mut Tx) {
     let Some(sid) = host.active_session_id().map(str::to_owned) else { return };
     if ops::waits_for_folder(host, &sid) {

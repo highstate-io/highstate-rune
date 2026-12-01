@@ -1,15 +1,12 @@
-//! The branch picker's search, as Desktop's typeahead machine runs it (`ui/src/forms/typeahead/machine.ts`):
-//! a cached or empty query answers at once, a typed one waits for typing to pause (100 ms in
-//! the branch picker, `selector.tsx:202`) and then asks the server. While one is pending the
-//! rows narrow to what's typed, or stay on screen dimmed (`stale`) when nothing would remain,
-//! so speculative rows never flash. Only the current query's failure is `Failed`; a request
-//! that doesn't answer in 15 s fails (`TYPEAHEAD_REQUEST_TIMEOUT_MS`).
+//! Branch search answers empty or cached queries immediately and debounces uncached queries. While waiting,
+//! it filters the previous results locally. If none match, it keeps the old rows visible but dimmed. Only a
+//! failure for the current query puts the picker in `Failed`; unanswered requests time out after 15 seconds.
 
 use std::collections::HashMap;
 
 use rune::machine::Effects;
 
-/// `delay={100}` in `new-session/workspace/selector.tsx`.
+/// Time in seconds to wait after the last edit before requesting branches.
 pub(crate) const DEBOUNCE: f64 = 0.1;
 /// `TYPEAHEAD_REQUEST_TIMEOUT_MS`.
 pub(crate) const TIMEOUT: f64 = 15.0;

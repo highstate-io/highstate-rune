@@ -1,7 +1,6 @@
-//! A provider's steps in the connect dialog (`ProviderSteps` in `providers/connect/dialog.tsx`):
-//! the methods, a method's form, the API key and code entries, the browser and command waits,
-//! failures, the accounts list, Claude Agent's setup, the Console's sign-in and the models to
-//! start with.
+//! A provider's steps in the connect dialog: the methods, a method's form, the API key and code
+//! entries, the browser and command waits, failures, the accounts list, Claude Agent's setup,
+//! the Console's sign-in and the models to start with.
 
 mod accounts;
 mod auth;
@@ -23,7 +22,7 @@ use crate::machine::{self as conn, Event as Input, Screen, State as Conn};
 use crate::ui::{self, BODY, BODY_MED};
 use crate::ConnectHost;
 
-/// Console device code digit (`console.tsx:34`, `#63829`): `font-mono text-[28px] font-[530]`.
+/// Console device code digit: 28 pt monospace, weight 530.
 const CODE_DIGIT: TextStyle = TextStyle::new(28.0, 530.0).mono().lh(32.0);
 
 /// Which step the inputs belong to: a new one starts them empty.
@@ -128,9 +127,9 @@ pub fn body<H: ConnectHost + 'static>(s: &H, p: &Pal, frame: Frame) -> El {
         Body::Screen(Screen::Browser) => auth::browser(s, p),
         Body::Picker => col(),
     };
-    // Every step fits its content and scrolls in it past the dialog's height
-    // (`provider-connect-content`: `flex min-h-0 flex-1 flex-col overflow-y-auto`, `dialog.tsx`),
-    // with a plain `overflow-y-auto` box's bar and `pb-2` for non-methods provider steps.
+    // Each step fits its content and scrolls vertically with a visible scrollbar when the content
+    // exceeds the dialog height. Non-account Console steps have 16 pt of bottom padding; other
+    // non-methods provider steps have 8 pt.
     let body = col().w_full().child(content.w_full());
     let pad = if console && frame != Frame::Accounts {
         16.0
@@ -159,7 +158,7 @@ fn methods<H: ConnectHost + 'static>(s: &H, p: &Pal) -> El {
     let rows = list.into_iter().enumerate().map(|(at, m)| {
         let title = m.title();
         let glyph = method_icon(m.kind);
-        // `MethodSelection` (`dialog.tsx:844-859`, `#63829`): 32 pt row, method icon, bold label,
+        // `MethodSelection`: 32 pt row, method icon, bold label,
         // trailing chevron revealed on hover/focus, inset focus ring.
         row()
             .key(format!("connect-method-{at}"))
@@ -183,7 +182,7 @@ fn methods<H: ConnectHost + 'static>(s: &H, p: &Pal) -> El {
     col().key("connect-methods").child(step_text(p, description).px(8.0).pb(12.0)).children(rows)
 }
 
-/// `ErrorRow` (`dialog.tsx:903-916`, `#63829`): ban sign, error message, right-aligned retry.
+/// The error row shows a ban sign, the error message, and a right-aligned retry button.
 fn failed<H: ConnectHost + 'static>(s: &H, p: &Pal, console: bool) -> El {
     let error = match current(s) {
         Conn::Failed(_, e, _) => e.clone(),
@@ -216,7 +215,7 @@ fn build_failed_layout(p: &Pal, console: bool, error: String, retry: El) -> El {
         .child(ui::step_actions().child(retry))
 }
 
-/// The Console's device sign-in (`console.tsx`).
+/// The Console's device sign-in.
 fn console_sign_in<H: ConnectHost + 'static>(s: &H, p: &Pal, copied: Option<bool>) -> El {
     let c = current(s);
     let failed = matches!(c, Conn::Waiting(_, conn::Signin::Browser { failed: true, .. }));

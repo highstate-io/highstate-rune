@@ -1,6 +1,5 @@
-//! `SettingsServerUnavailable` (`settings/servers/unavailable.tsx`): a per-server page while its
-//! server can't be reached keeps its header and the switcher, and shows instead of its body
-//! "Can't reach <server>", Retry and Edit server.
+//! Keep the page header and switcher visible when a server is unavailable. Offer Retry
+//! and Edit server in place of its settings.
 
 use highstate_i18n::t;
 use highstate_servers::settings::{self, RetryEffect, RetryEvent};

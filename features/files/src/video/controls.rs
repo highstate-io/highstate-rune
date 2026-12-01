@@ -30,8 +30,8 @@ const TIME: TextStyle = TextStyle::new(14.0, 400.0)
 pub fn stage<H: FilesHost + 'static>(s: &H, p: &Pal, session_id: &str, path: &str, v: &FileVideo) -> El {
     let [w, h] = s.files().stage_size.get();
     let (nw, nh) = v.player.natural_size().unwrap_or((16, 9));
-    // `w-full` in the `p-6` frame, its height from the clip's shape, at most the frame's
-    // (`max-height: 100%` with `object-fit: contain`).
+    // The video box fills the frame's width inside 24 pt padding. Its height follows the clip's
+    // aspect ratio up to the available height; the picture fits inside without cropping.
     let box_w = (w - 48.0).max(0.0);
     let box_h = (box_w * nh as f32 / nw.max(1) as f32).min((h - 48.0).max(0.0)).round();
     let shown = v.controls_shown();
@@ -88,7 +88,7 @@ pub fn stage<H: FilesHost + 'static>(s: &H, p: &Pal, session_id: &str, path: &st
         .on_hover_change(move |s: &mut H, inside, tx| on_stage_hover_change(s, &hover_sid, &hover_path, inside, tx))
         .child(frame)
         .children(loading.then(|| {
-            // `MediaLoading`: Desktop's Loader at 16 pt in `text-weak`, over the stage.
+            // Center a muted 16 pt loading indicator over the video stage.
             el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
                 .center()
                 .inert()
@@ -142,7 +142,7 @@ fn controls<H: FilesHost + 'static>(sid: &str, path: &str, v: &FileVideo, w: f32
                 |v| v.player.set_muted(!v.player.muted()),
             ),
         })
-        // Chromium's fullscreen button keeps its place, hidden; Desktop's expand button lies over it.
+        // Reserve the fullscreen slot for the expand button drawn over the controls.
         .child(el().w(BUTTON).h(BUTTON))
         .child(button::<H>(sid, path, "media-more", &MORE, "Show more media controls", |_| {}));
     let bar = el()
@@ -285,9 +285,9 @@ fn timeline<H: FilesHost + 'static>(sid: &str, path: &str, v: &FileVideo, w: f32
         })
 }
 
-/// Desktop's expand button (`artifact-video-fullscreen`): a 48 pt hit area 96 in from the clip's
-/// right and 72 up from its bottom, where Chromium's fullscreen button sits, with a 36 pt disc
-/// that darkens to `rgb(0 0 0 / 0.55)` under the pointer and the white `outline-expand` glyph.
+/// The expand button (`artifact-video-fullscreen`) has a 48 pt hit area 96 pt in from the clip's
+/// right edge and 72 pt up from its bottom edge. Its 36 pt disc carries the white
+/// `outline-expand` glyph and darkens to `rgb(0 0 0 / 0.55)` under the pointer.
 fn expand_button(p: &Pal, shown: bool) -> El {
     let _ = p;
     el().key("artifact-video-fullscreen")

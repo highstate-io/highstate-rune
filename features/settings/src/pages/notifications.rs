@@ -1,6 +1,5 @@
-//! Settings › Notifications (`settings/notifications/notifications.tsx`): Desktop notifications
-//! (Agent, Permissions, Questions, Errors) and Sound effects (a sound or None for each, and the
-//! interface's sounds).
+//! System notifications and sounds for agent, permission, question and error events.
+//! The sound picker previews an option before it is selected.
 
 use highstate_i18n::t;
 use highstate_ui::popup::PopupHost;
@@ -143,7 +142,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
     page_with(p, "settings-notifications-page", header(p, t!("settings.tab.notifications"), t!("settings.notifications.description")), body, true)
 }
 
-/// Picks sound `id` (or none) for an event and plays it, as Desktop previews a pick.
+/// Save the selected sound for this event and play it. Selecting None clears the sound.
 fn set_sound(s: &mut dyn SettingsHost, which: fn(&mut prefs::Sounds) -> &mut Option<String>, id: &str, _tx: &mut Tx) {
     let value = (id != "none").then(|| id.to_owned());
     change_settings(s, |x| *which(&mut x.sounds) = value.clone());

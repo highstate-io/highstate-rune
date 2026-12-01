@@ -1,7 +1,6 @@
 //! Mentions as badges: one rounded chip per `@` mention, in the composer (Rune's `Mark::Pill`
-//! atoms) and in a sent prompt's bubble (static pills over its text). Desktop colours agent and
-//! file mentions' text (`syntax-type`, `syntax-property`, `syntax-keyword` for references) and
-//! gives session mentions a raised chip; here every kind gets a chip, tinted by its colour.
+//! atoms) and in a sent prompt's bubble (static pills over its text). Each chip is tinted by
+//! mention kind.
 
 use std::borrow::Cow;
 use std::ops::Range;

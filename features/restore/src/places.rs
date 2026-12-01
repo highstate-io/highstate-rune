@@ -1,15 +1,13 @@
-//! Where each of the window's sessions was being read, and which rows its reader opened or shut,
-//! kept in the window's own rows (`rune.timeline`) so a relaunch draws them there in the session's
-//! first frame, never as a jump after it: the rows are in the boot record, read as the window is
-//! built ([`crate::restore_ui`]), and the place is put back in the first commit whose transcript
-//! has its row (`Ends::land`): the boot preview's, which starts at the place's turn when it fits
-//! ([`crate::preview`]), or a page's, the timeline holding its loading look until then
-//! (`session_view::returning`).
+//! Persists each session's scroll position and expanded or collapsed rows in the window's `rune.timeline` record.
 //!
-//! Written once a change has held still for [`SETTLE`] (a scroll writes when it stops, not per
-//! frame), through the kill-safe tier like every window row. A session read at its end keeps no
-//! place. The disclosures keep the [`OPENED`] most recently toggled. Desktop keeps a detached
-//! timeline only while the app runs (`session/timeline/cache.ts`).
+//! [`crate::restore_ui`] reads the record during window creation. `Ends::land` restores the
+//! position in the first transcript commit containing the target row. [`crate::preview`] starts at
+//! the saved turn when it fits; otherwise `session_view::returning` keeps the loading view visible
+//! until the relevant page arrives.
+//!
+//! Changes use the same kill-safe storage as other window settings and are written after
+//! [`SETTLE`] without further changes. Sessions at the end of the transcript have no saved
+//! position. Only the [`OPENED`] most recently toggled rows retain their disclosure state.
 
 use std::collections::HashMap;
 

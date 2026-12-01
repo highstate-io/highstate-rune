@@ -78,7 +78,7 @@ pub fn at(snap: &TerminalSnapshot, col: u16, row: u16) -> Option<Target> {
 }
 
 /// Whether (`col`, `row`) sits on an OSC 8 hyperlink or a plain web/file URL (the links
-/// Shift+click opens without Ctrl/⌘, matching Official `terminal-key-event.ts:44-56`).
+/// Shift+click opens without Ctrl/⌘).
 pub fn is_url_at(snap: &TerminalSnapshot, col: u16, row: u16) -> bool {
     let linked = snap
         .screen_rows
@@ -265,7 +265,7 @@ fn percent_decode(s: &str) -> String {
 /// link (with confirmation when the target differs from the visible text or uses a non-web scheme),
 /// else what [`at`] finds (plain URLs for Shift+click; URLs and file references for Ctrl/⌘-click).
 /// Plain web URLs route through [`TerminalSurfaceHost::open_web_link`] with `shift` so Shift+click
-/// opens in the system browser (`terminal-key-event.ts:51`) and Ctrl/⌘-click obeys browser policy.
+/// opens in the system browser and Ctrl/⌘-click obeys browser policy.
 pub fn follow(host: &mut dyn TerminalSurfaceHost, wk: &str, tid: &str, col: u16, row: u16, tx: &mut Tx) {
     let Some((osc8, osc8_visible, plain, folder)) = crate::ops::terminal_tab_mut(host, wk, tid).map(|t| {
         let snap = t.session.snapshot();

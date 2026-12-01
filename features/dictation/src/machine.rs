@@ -1,5 +1,5 @@
 //! Explicit dictation state machine (`Idle` → `Starting` → `Listening` → `Finishing` → `Idle`
-//! or `Failed`), matching the iOS composer dictation phases.
+//! or `Failed`).
 
 use std::sync::mpsc::Sender;
 
@@ -9,13 +9,12 @@ use rune::machine::Attempt;
 use crate::watch::Backend;
 use crate::{Dictation, FINISH_LIMIT, HOLD, PREPARING_AFTER, SubmitKind};
 
-/// Where a dictation is, the machine every press, key and word from Hex goes through ([`step`]).
-/// A press goes `Idle` (or `Failed`) → `Starting` → `Listening` → `Finishing` → `Idle` with the
-/// words at the caret; Esc goes back to `Idle` from any of the three, and Hex or the microphone
-/// refusing goes to `Failed`. Desktop has no dictation of its own; the phases are the iOS
-/// app's, and each carries only what it needs: a recording's attempt fences what an earlier
-/// one's thread still says, and a held shortcut's press time lives only while the microphone
-/// is open.
+/// Dictation state managed by [`step`]. A shortcut press from `Idle` or `Failed` starts
+/// recording. A successful attempt moves through `Starting`, `Listening`, and `Finishing`,
+/// inserts the transcript at the caret, and returns to `Idle`. Esc cancels any active phase; Hex
+/// or microphone errors lead to `Failed`.
+///
+/// Each recording carries an attempt ID so late worker events from an earlier recording can be ignored.
 pub(crate) enum Phase {
     Idle,
     /// Pressed: Hex is starting, or taking the microphone. `slow` once that has taken

@@ -1,9 +1,8 @@
-//! A session's title edited in place, as Desktop's tab rename machine runs it
-//! (`shell/titlebar/tab-rename-machine.ts`): `Arming` makes the title editable while focus
-//! settles (the closing menu or the double-click still move it, so a blur then doesn't end the
-//! edit), `Editing` ends on Enter, Escape or a blur. A changed title saves; while saves overlap
-//! only the latest decides, and one that fails or takes longer than 15 s puts back the title the
-//! server last accepted (`confirmed`) and says so.
+//! Edits a session title in place. `Arming` makes the title editable while focus settles,
+//! ignoring blur from the closing menu or double-click. `Editing` ends on Enter, Escape or blur.
+//! A changed title saves. If saves overlap, only the latest result counts. If that save fails or
+//! takes longer than 15 s, the editor restores the title the server last accepted (`confirmed`)
+//! and reports the failure.
 
 use highstate_kit::client::Write;
 use highstate_kit::servers::ServerKey;
@@ -250,16 +249,14 @@ pub(crate) fn dispatch(host: &mut dyn SessionMenuHost, event: Event<'_>, why: Wh
             }
             // `poll_rename` keeps the save's deadline.
             Effect::WakeAt(_) => {}
-            // One toast for a failed save, Desktop's (`tab-rename-machine.ts:274-283`,
-            // `tab-nav.tsx:354-357`: `common.requestFailed`, the error's words under it).
+            // A failed save shows one `common.requestFailed` toast with the error message below it, if available.
             Effect::Failed => match why {
-                // No answer in time: no words under it (`tab-rename-machine.ts:282`).
+                // No answer in time: no words under it.
                 Why::Unsaid => {
                     host.menus_mut().gave_up = waiting.clone();
                     host.toast_fail(highstate_i18n::t!("common.requestFailed"), "");
                 }
-                // Not sent: Desktop takes the description from `error.message`
-                // (`tab-nav.tsx:354-357`); ours has a real cause, no connection to a server.
+                // The request could not be sent, so use the connection error as the description.
                 Why::NotSent => host.toast_fail(highstate_i18n::t!("common.requestFailed"), highstate_i18n::t!("rune.send.disconnected")),
                 // A read-only build is ours alone: it says what any write says there.
                 Why::ReadOnly => host.toast_fail(highstate_i18n::t!("rune.send.nothingSent"), highstate_i18n::t!("rune.jobs.readOnly")),
@@ -269,9 +266,9 @@ pub(crate) fn dispatch(host: &mut dyn SessionMenuHost, event: Event<'_>, why: Wh
     }
 }
 
-/// Desktop's rename from a dialog or a palette command: the trimmed title, unless it's empty
-/// or the same, goes to `session.update`. The list and the tab show it at once; the server's
-/// event confirms it.
+/// Renames a session from a dialog or palette command. Empty or unchanged titles are ignored
+/// after trimming. The list and tab show the new title immediately; the server event
+/// confirms it.
 pub fn rename_session(host: &mut dyn SessionMenuHost, id: &str, title: &str) -> bool {
     let title = title.trim();
     let Some(current) = host.session(id).map(|s| s.title.as_str()) else {
@@ -290,9 +287,8 @@ pub fn rename_session(host: &mut dyn SessionMenuHost, id: &str, title: &str) -> 
     true
 }
 
-/// The field's focus and the save's deadline: focus arms the edit, and losing it afterwards
-/// is a click away (Home's row cancels, the tab and the header save, as Desktop's blur
-/// handlers do).
+/// Checks field focus and the save deadline. After the field gains focus, blur cancels a
+/// Home row edit but saves a tab or header edit.
 pub fn poll_rename(host: &mut dyn SessionMenuHost, now: f64, tx: &mut Tx) -> bool {
     let before = host.menus().renaming();
     let focused = host.menus().edit.focused;

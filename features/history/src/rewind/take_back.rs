@@ -1,11 +1,9 @@
-//! Stop before the model has answered takes the prompt back into the composer, as Desktop's
-//! does (opencode#65505: `packages/app/src/session/composer/adapter.ts:57-70`,
-//! `session/revert.ts:289-309`). Each session's is a [`TakeBack`] machine
-//! (`highstate_runtime::machines::take_back`); this carries out what it asks.
+//! Stopping before the model has answered takes the prompt back into the composer. Each session
+//! has a [`TakeBack`] machine (`highstate_runtime::machines::take_back`); this module carries
+//! out its effects.
 //!
-//! Desktop waits for the run to settle and then reads the session's messages. Here the run's own
-//! end on the event stream is that moment: every event before it has been applied, so what the
-//! prompt was answered with is all there. The commit still waits on the server first.
+//! When the run ends on the event stream, every earlier event has been applied, so the session
+//! already shows whether the prompt was answered. The commit still waits on the server first.
 
 use highstate_kit::client::{Ticket, TicketKind, Write};
 use highstate_kit::model::{Message, NoticeKind, Part};
@@ -18,7 +16,7 @@ pub type TakeBack = highstate_runtime::machines::take_back::TakeBack<SavedDraft>
 
 /// The latest prompt (its id and text), unless the model has already answered it with text or a
 /// tool call, or something else has run since: a shell command, a compaction and a synthetic
-/// prompt each start a run of their own (`session-domain.ts:7-27` `selectUnansweredPrompt`).
+/// prompt each start a run of their own.
 pub fn unanswered(messages: &[Message]) -> Option<(&str, &str)> {
     let at = messages.iter().rposition(|m| matches!(m, Message::User { .. }))?;
     let Message::User { id, text } = &messages[at] else { return None };
@@ -38,8 +36,7 @@ pub fn unanswered(messages: &[Message]) -> Option<(&str, &str)> {
 }
 
 /// Stop was asked for in `session`: it takes the prompt back only from an empty composer with
-/// nothing queued or pending, since a draft or a waiting prompt means the user has moved on
-/// (`adapter.ts:61-64`).
+/// nothing queued or pending, since a draft or a waiting prompt means the user has moved on.
 pub fn stopped(host: &mut dyn RewindHost, session: &str) {
     let waiting = host.inbox(session).is_some_and(|i| !i.items.is_empty() || i.compaction.is_some());
     let clear = !waiting && host.capture_draft(session).is_empty();
@@ -87,7 +84,7 @@ fn step(host: &mut dyn RewindHost, session: &str, event: Event<SavedDraft>) {
     for effect in effects {
         match effect {
             Effect::Commit { attempt, message } => commit(host, session, attempt, message),
-            // `revert.ts` `restore`: the prompt replaces the draft.
+            // Replace the draft with the withdrawn prompt.
             Effect::Restore { prompt } => {
                 host.exit_shell();
                 host.apply_draft(session, prompt.draft);

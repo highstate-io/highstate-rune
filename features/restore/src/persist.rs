@@ -17,8 +17,7 @@ use highstate_runtime::composer_mode::Mode;
 use crate::state::organize_expanded_sorted;
 use crate::{GLOBAL, RestoreHost, RestoreRoute, doc, draft_doc, hydrate_restore, hydrated, parked, show_draft, undo};
 
-/// The page as Desktop's last active URL keeps it (`route-storage.ts`): Settings, while open, is
-/// the page (`/settings?tab=`), whatever it was opened over.
+/// Returns the URL to persist as the active page. While Settings is open, its URL takes precedence over the underlying route.
 fn page_href(host: &dyn RestoreHost) -> String {
     if host.settings_open() {
         return Page::Settings(Some(host.settings_page_id().to_owned())).href();
@@ -35,10 +34,9 @@ fn route_href(route: &RestoreRoute) -> String {
     .href()
 }
 
-/// The window's own rows (Desktop's `opencode.window.<id>.dat` keys) as they stand. The side
-/// panels of sessions with a tab open here are `side` (in the boot record, the first frame
-/// draws them); every other session's are `side.rest`, read after it, so the record doesn't
-/// grow with every session ever opened (3,600 sessions made it 1.2 MB).
+/// Builds the window's `opencode.window.<id>.dat` rows. The boot record uses `side` for open
+/// tabs and the routed session so their panels appear on the first frame. Other sessions'
+/// panels load later from `side.rest`, keeping startup data bounded by current use.
 fn window_keys(host: &dyn RestoreHost) -> [(&'static str, Value); 6] {
     let routed = host.routed_child();
     let key = routed
@@ -52,9 +50,8 @@ fn window_keys(host: &dyn RestoreHost) -> [(&'static str, Value); 6] {
         .last_project()
         .map(|(server, directory)| json!({ "server": server, "directory": directory }));
     let mut recent = json!({ "key": key, "target": target });
-    // A subagent's page: the session routed in that tab, as Desktop keeps it on the tab itself
-    // (`routeSessionId`, `packages/app/src/shell/tabs/tabs.tsx`). Without it `key` may be the tab
-    // Home returns to, which says nothing of the page: a launch takes a page's tab from here only.
+    // Save the routed child session as `routeSessionId` so startup can reopen the subagent page.
+    // The tab key alone may identify Home's return tab rather than the visible page.
     if let (Some((_, session)), true) = (routed, key.is_some()) {
         recent["routeSessionId"] = json!(session);
     }
@@ -71,8 +68,7 @@ fn window_keys(host: &dyn RestoreHost) -> [(&'static str, Value); 6] {
     ]
 }
 
-/// Every window's rows this one shares (Desktop's global `layout` sidebar, `sidebar.inbox`,
-/// `sidebar.organize`, `sidebar.view`, `sidebar.recent`).
+/// Returns the sidebar settings shared by all windows.
 fn global_keys(host: &dyn RestoreHost) -> [(&'static str, Value); 5] {
     [
         ("layout.sidebar", json!({ "opened": host.sidebar_open(), "width": host.sidebar_width() })),

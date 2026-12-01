@@ -115,9 +115,8 @@ pub fn poll_undo(host: &mut dyn RestoreHost, now: f64, tx: &mut Tx) {
             SettleEffect::None => return,
         }
     }
-    // The JSON (the document, and the newest step however large) is made on a worker: a
-    // 1.7 MB paste's history took 2-3 ms of the frame that closed its step. The field's copy
-    // shares its steps, so only its words are copied here.
+    // The clone shares undo steps. Serialize the document and its newest step on a worker
+    // so large pastes do not block the frame that closes the step.
     let edit = host.composer().clone();
     let waker = host.waker();
     let (write, done) = {

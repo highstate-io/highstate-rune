@@ -1,13 +1,12 @@
-//! The searches behind an open `@` list, Desktop's `transitionMentionSearch`
-//! (`packages/app/src/composer/editor/mention-search-machine.ts`): the server's file search
-//! for the query, 100 ms after the last keystroke, and its session search for the query's
-//! first word, at once. Each carries the attempt it started with, so an answer to an earlier
-//! query, or one that comes after the list closed, changes nothing; one that never comes
-//! settles empty after 10 s. While the next file search waits or runs, the last one's rows
-//! stay listed, so the list keeps its height, but they can't be highlighted or picked.
+//! Searches for an open `@` list. File search uses the full
+//! query after 100 ms without a keystroke. Session search starts immediately with the first
+//! word. Attempt IDs prevent stale responses from updating a changed or closed list. A
+//! search that times out after 10 s yields no results.
 //!
-//! The directory's subagents and skills ([`Catalog`]) are read once per directory, as
-//! Desktop's location data is, and again on an opening after a failed read.
+//! Previous file rows remain visible to preserve list height while the next file search is
+//! pending. They cannot be highlighted or selected during that time.
+//!
+//! [`Catalog`] caches subagents and skills per directory and retries failed reads the next time the list opens.
 
 use rune::machine::{Attempt, Effects, Seq};
 
@@ -252,7 +251,7 @@ pub enum CatalogEvent<'a> {
     Wanted { directory: &'a str, opened: bool },
     Answered { attempt: Attempt, failed: bool },
     /// `agent.updated` or `skill.updated` arrived for `directory` (`None` = locationless
-    /// deferred plugin registration, `packages/client/src/solid/data.ts:1522-1540`, `opencode#66813`).
+    /// deferred plugin registration).
     Invalidated { directory: Option<&'a str> },
 }
 

@@ -1,9 +1,5 @@
-//! A project's own settings (`settings/shell.tsx`'s `ProjectSettings`, `workspaces/project.tsx`):
-//! the rail's Back to projects over General, Worktrees and Extensions. General reads the
-//! project's avatar and name over its menu, then Project name (saved when the field loses
-//! focus), Icon (an image chosen or dropped, or the custom one taken off), Color (while no image
-//! is set), Auto-accept permissions (the default, On or Off for this project) and the Worktree
-//! startup script; a save that fails says so under its field with Retry.
+//! Project settings for identity, permissions and the worktree startup script. Field edits
+//! save on blur; a failed save offers Retry beside the affected field.
 
 use highstate_i18n::t;
 use highstate_kit::model::{Project, project_meta};
@@ -79,8 +75,7 @@ pub struct State {
     /// A Projects row being renamed in place, by folder, and its field.
     pub renaming: Option<String>,
     pub rename: TextEdit,
-    /// Whether the server reported `LocationNotFoundError` for the loaded project's folder
-    /// (`workspaces/location.tsx:63-77`, works on both local and remote servers).
+    /// Whether the server reported the loaded project’s folder missing.
     pub missing: bool,
     pub extensions: super::project_extensions::State,
 }
@@ -135,8 +130,7 @@ const COPY: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0);
 const TITLE: TextStyle = TextStyle::new(13.0, 530.0).lh(16.0);
 const FAILED: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0);
 const HINT_CODE: TextStyle = TextStyle::new(12.0, 440.0).lh(20.0).mono();
-/// Narrow no-break spaces flanking an inline `<code>` span, matching `rune_kit::markdown`
-/// (`inline_code_pad = 4.0` for `project.css:382` `padding-inline: 4px`).
+/// Narrow no-break spaces provide padding on both sides of inline code.
 const INLINE_CODE_PAD: &str = "\u{202f}\u{202f}";
 
 fn inline_code_pad_size(font: TextStyle, pad: f32) -> f32 {
@@ -156,7 +150,7 @@ fn inline_code_pad_size(font: TextStyle, pad: f32) -> f32 {
     size
 }
 
-/// Desktop's avatar colours, in its order (`PROJECT_AVATAR_VARIANTS`).
+/// Project avatar colours in picker order.
 const COLORS: [&str; 9] = ["orange", "yellow", "cyan", "green", "red", "pink", "blue", "purple", "gray"];
 
 fn color_name(name: &str) -> &'static str {
@@ -184,8 +178,7 @@ fn variant(color: &str) -> usize {
 
 fn tile(p: &Pal, letter: &str, v: usize, size: f32, font: f32) -> El {
     let (bg, ring) = p.avatars[v];
-    // `project-avatar.css:24-26`: top-to-bottom `alpha-light-16` sheen applies to all 9 colour
-    // variants including `gray` (`v == 8`).
+    // Apply the vertical sheen to every avatar colour, including grey.
     let t = el()
         .size(size, size)
         .radius(6.0)
@@ -207,8 +200,7 @@ fn avatar(s: &dyn SettingsHost, p: &Pal, x: &Project) -> El {
     tile(p, name.chars().next().map(String::from).as_deref().unwrap_or(""), variant(&x.icon.color), 32.0, 16.0)
 }
 
-/// `ProjectFolderMissing` (`project-folder-missing.tsx`, `project.css:105-140`): shown at the
-/// top of Project › General and Project › Extensions when the project's folder is gone on disk.
+/// Missing-folder notice shared by the project General and Extensions pages.
 pub fn folder_missing(p: &Pal, dir: &str) -> El {
     let copy = col()
         .grow(1.0)
@@ -275,8 +267,7 @@ fn general<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, x: &Project) -
             rune_kit::TextInput::new(&st.name)
                 .placeholder(folder)
                 .label(t!("project.settings.name.title"))
-                // `.project-settings-name { width: min(280px, 100%); }` inside `width: auto`
-                // `[data-slot="settings-row-control"]` resolves to the `<input>`'s intrinsic width (195 px at 1x).
+                // Allow the name field to take the available width when controls wrap.
                 .width(if crate::rows_wrap() { None } else { Some(195.0) })
                 .spellcheck(s.settings().spellcheck)
                 .text_style(super::NAME_REGULAR)
@@ -460,8 +451,8 @@ fn colors<H: SettingsHost + 'static>(p: &Pal, x: &Project) -> El {
             .radius(6.0)
             .focus_default(p)
             .on_press_tx(move |s: &mut H, tx: &mut Tx| pick_color(s, &id, i, selected, tx));
-        // Selection is a neutral ring and focus the shared outline, so the two stay apart (`project.css`, opencode#64909);
-        // unselected swatches fade in the `border-strong` double ring on hover over 120 ms (`project.css:341-346`).
+        // Distinguish a selected swatch’s ring from keyboard focus. Unselected swatches
+        // reveal their double ring on hover.
         let swatch = if selected {
             ring(p.v2.border_inverse).into_iter().rev().fold(swatch, El::box_shadow)
         } else {
@@ -565,11 +556,8 @@ fn startup<H: SettingsHost + 'static>(s: &H, p: &Pal) -> El {
         .child(input)
         .child(resize_grip::<H>());
     let field = if failed { field.box_shadow(Pal::ring_out(p.danger)) } else { field };
-    // `workspaces/project.tsx:189-192,262-265` + `project.css:373-389` + `tokens/theme.css:143`:
-    // `13px / 20px` muted copy containing an inline `12px` mono `<code>` span (`padding-inline: 4px`,
-    // `border-radius: 4px`, `bg-layer-02`, `text-base`). Rendering as real inline `rich` text lets
-    // Rune's font-metric `Span::bg` box (`ascent.round() + descent.round()`) match Chromium across
-    // every scale factor (1x, 1.25x, 1.5x, 2x) with zero hardcoded row or pill heights.
+    // Keep the environment variable in the hint’s text flow. Size its inline background
+    // and padding from font metrics so it follows the surrounding text at any zoom.
     let pad_sz = inline_code_pad_size(COPY, 4.0);
     let hint = |sentence: &'static str| {
         let at = sentence.find('$').unwrap_or(sentence.len());
@@ -643,7 +631,7 @@ fn save_failed<H: SettingsHost + 'static>(p: &Pal, field: Field) -> El {
         )
 }
 
-/// A field left with a change saves it (Desktop saves on `blur`).
+/// Save a changed field when it loses focus.
 pub fn poll(s: &mut dyn SettingsHost, tx: &mut Tx) -> bool {
     if !matches!(s.settings_pages().page, Page::Project(..)) || !s.settings_open() {
         return false;

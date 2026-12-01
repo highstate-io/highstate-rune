@@ -304,7 +304,7 @@ pub fn execute_request(srv: &Server, request: SettingsRequest) -> SettingsReply 
             let missing = match srv.get(&path) {
                 Ok(_) => Some(false),
                 Err(WireError { kind: WireKind::Status { tag: Some(tag), .. }, .. }) if tag == "LocationNotFoundError" => Some(true),
-                // Generic errors / timeouts / offline do not prove the folder is missing (`location-machine.ts:86`).
+                // Timeouts, offline errors and other failures do not establish that the folder is missing.
                 Err(_) => None,
             };
             SettingsReply::ProjectLocationChecked { dir, missing }
@@ -575,7 +575,7 @@ pub fn apply_reply(host: &mut dyn SettingsHost, reply: SettingsReply, tx: &mut T
                     Err(reason) => worktrees::Event::DeleteSkipped { attempt, reason },
                 },
             );
-            // The deleted row closes up on its own curve (`.settings-workspaces-row-motion`).
+            // Let the removed worktree row finish its collapse animation.
             if host.settings_pages().worktrees.delete.row(&key).1 {
                 tx.animated();
                 tx.motion_curve(worktrees::COLLAPSE);

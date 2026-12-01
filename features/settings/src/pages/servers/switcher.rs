@@ -1,6 +1,5 @@
-//! `SettingsServerSwitcher` (`settings/servers/switcher.tsx`): on the pages that show one
-//! server's settings, while Settings lists more than one server, the outline button with the
-//! server's health, "Server" and its name.
+//! Server picker for settings pages scoped to one server. Show the selected server’s
+//! name and health when more than one server is available.
 
 use highstate_i18n::t;
 use highstate_kit::servers::ServerKey;

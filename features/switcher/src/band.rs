@@ -1,7 +1,5 @@
-//! Which of the palette's rows are built: those within a row or two of the scroll view, and
-//! the highlighted one wherever it is (A11Y's contract, `notes\a11y-status.md`). The rest are
-//! spacers of their exact height, so the list scrolls as it did and only ~17 rows are built
-//! for a new query instead of ~50.
+//! Build rows near the viewport and always keep the highlighted row available to assistive
+//! technology. Equal-height spacers preserve the scroll geometry for the remaining rows.
 //!
 //! The scroll view reports where it is from layout (`on_scroll_offset`), which can't change
 //! state: the band keeps it in a cell, and when the view leaves the rows built it wakes the

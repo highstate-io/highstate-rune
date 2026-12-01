@@ -1,5 +1,5 @@
 --!strict
--- The update action this window asked for (`window-machine.ts`). The host's updater state says
+-- The update action this window asked for. The host's updater state says
 -- what the app is doing; this says what the window is doing about it, so a second request joins
 -- the first instead of showing a second "Checking…" toast and result.
 -- - `idle`: nothing asked; `issued` is the last attempt handed out.

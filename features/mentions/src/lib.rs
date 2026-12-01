@@ -1,10 +1,7 @@
-//! `@` in the composer: Desktop's context popover (`composer/editor/interaction.ts`,
-//! `suggestions/machine.ts`, `composer/model.ts`). Typing `@` after a space or at the start
-//! opens a list of skills, subagents, sessions and the server's file search; picking one puts
-//! an atomic pill in the text, and sending turns the pills into the prompt's `agents`, `skills`
-//! and `files` and session tokens (`composer/request.ts`, `prompt-parts.ts`). Whether the list
-//! is open, and its query and highlight, are owned by the host's suggestion machine; the server's
-//! searches for it are [`search`]'s.
+//! Composer `@` mentions. Typing `@` at the start of the text or after a space opens the context
+//! popover. Selecting a row inserts an atomic mention pill. On send, pills become prompt agents,
+//! skills, files, or session tokens. The host's suggestion machine owns popover visibility, the
+//! query, and the highlighted row; [`search`] manages server searches.
 
 #![forbid(unsafe_code)]
 
@@ -36,7 +33,7 @@ pub use wire::{Wire, context_input, wire};
 
 use list::{Row, Spec, data_list, popup, upsert_sessions};
 
-/// Session rows: Desktop shows at most 5 (`composer/model.ts:405`).
+/// Maximum session suggestions to show.
 pub(crate) const SESSIONS: usize = 5;
 /// The server's default `limit` for `/api/fs/find`.
 pub(crate) const FILE_LIMIT: usize = 50;
@@ -61,11 +58,11 @@ pub struct Item {
     pub description: String,
     /// The pill's text.
     pub content: String,
-    /// A file open in the session's side tabs (Desktop's `recent`), which the query filters.
+    /// Whether this file is open in the session's side tabs and should be filtered by the query.
     pub recent: bool,
 }
 
-/// `/api/reference`'s shown references (`composer/model.ts:181-200`).
+/// `/api/reference`'s shown references.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Reference {
     pub name: String,
@@ -288,7 +285,7 @@ impl Mentions {
     }
 
     /// Marks the cached `/api/agent` + `/api/skill` catalog stale when `agent.updated` or
-    /// `skill.updated` arrives (`packages/client/src/solid/data.ts:1522-1540`, `opencode#66813`).
+    /// `skill.updated` arrives.
     pub fn invalidate_catalog(&mut self, dir: Option<&str>) {
         search::step_catalog(&mut self.seq, &mut self.catalog, search::CatalogEvent::Invalidated { directory: dir });
     }
@@ -303,7 +300,7 @@ pub fn title_of(s: &SessionInfo) -> String {
     }
 }
 
-/// `/api/agent`'s subagents: Desktop offers agents that aren't hidden or primary.
+/// Returns mentionable agents from `/api/agent`, excluding hidden and primary agents.
 fn subagents(v: &Value) -> Vec<(String, String)> {
     data_list(v)
         .filter(|a| a["hidden"].as_bool() != Some(true) && a["mode"].as_str() != Some("primary"))
@@ -311,9 +308,8 @@ fn subagents(v: &Value) -> Vec<(String, String)> {
         .collect()
 }
 
-/// A found path as a row and its pill say it: the server's path as it comes, separators and all,
-/// as Desktop's `path.normalize` keeps them (`workspaces/files/path.ts:91-121`), so a folder
-/// on Windows reads `src/util\` there too; a `./` before it goes.
+/// Display path for a file suggestion and its pill. Strip one leading `./` or `.\`, preserving
+/// all other separators, including a folder's trailing separator.
 pub fn shown_path(path: &str) -> String {
     path.strip_prefix("./").or_else(|| path.strip_prefix(".\\")).unwrap_or(path).to_owned()
 }
@@ -541,8 +537,7 @@ pub fn poll(host: &mut dyn MentionsHost, tx: &mut Tx) -> bool {
         let m = host.mentions_mut();
         let mut changed = indexed;
         if let Some((attempt, agents, skills, references)) = catalog {
-            // A failed read keeps what was there, as Desktop's location data does, rather than
-            // settling on an empty list.
+            // Keep the previous entries for each catalog read that failed. A successful empty read clears those entries.
             let failed = agents.is_none() || skills.is_none() || references.is_none();
             if matches!(&m.catalog, search::Catalog::Reading { attempt: a, .. } if *a == attempt) {
                 if let Some(agents) = agents {
@@ -602,7 +597,7 @@ pub fn mention_wire(host: &dyn MentionsHost) -> Wire {
 // ---------------------------------------------------------------------------------------------
 // View
 
-/// A row's mark (`editor.tsx:1740-1755`): 16 pt `comment` (session) and `post-skill` (skill),
+/// A row's mark: 16 pt `comment` (session) and `post-skill` (skill),
 /// 14 pt `brain` (`size="small"`, `icon-info-active`), 16 pt colour file/folder badges.
 fn row_icon(p: &Pal, item: &Item) -> El {
     let ink = if p.dark { rune::Color::WHITE } else { rune::Color::BLACK };

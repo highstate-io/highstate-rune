@@ -1,8 +1,5 @@
-//! Settings › Worktrees (`settings/workspaces/workspaces.tsx`): every worktree the server keeps
-//! for the projects, each with its folder, how many sessions it holds and in which project, when
-//! its latest session was last active, its sessions, and Delete; the toolbar's ⋯ menu deletes
-//! those without sessions, or all of them. Deleting runs through `delete`'s machine, its
-//! confirmations in `dialog`.
+//! Worktrees grouped by project with linked sessions and recent activity. Single and
+//! batch deletion use the state machine in [`delete`] and confirmations in [`dialog`].
 
 pub mod delete;
 mod dialog;
@@ -29,10 +26,10 @@ use crate::jobs::{SettingsJob, SettingsRequest};
 
 const BODY: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0).tracking(-0.04);
 const NAME: TextStyle = TextStyle::new(13.0, 530.0).lh(16.0).tracking(-0.04);
-/// `.settings-workspaces-empty` (`settings.css:2122-2137`): 13 on 16 at 440/530 with normal tracking (0).
+/// Text styles for the empty worktree list.
 const EMPTY_TITLE: TextStyle = TextStyle::new(13.0, 530.0).lh(16.0);
 const EMPTY_BODY: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0);
-/// `.settings-workspaces-active`: 11 on 11 at 440.
+/// Text style for the active worktree label.
 const ACTIVE: TextStyle = TextStyle::new(11.0, 440.0).lh(11.0);
 
 #[derive(Default)]
@@ -53,8 +50,7 @@ pub enum Filter {
     Project(String),
 }
 
-/// `.settings-workspaces-row-motion`: a deleted row closes to nothing over 150 ms and fades
-/// over 120 ms, both ease-out.
+/// Collapse and fade a removed worktree row.
 pub(crate) const COLLAPSE: rune::Anim = rune::Anim::new(rune::Curve::tween(delete::COLLAPSE_MS as f32 / 1000.0, rune::Easing::EASE_OUT));
 const FADE: rune::Anim = rune::Anim::new(rune::Curve::tween(0.12, rune::Easing::EASE_OUT));
 
@@ -158,13 +154,11 @@ pub fn view_for<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, only: Opt
             worktree_row(s, p, w, active.as_deref(), i + 1 < n, divided, selected.is_some())
         })
         .collect();
-    // Keep the empty-state wrapper mounted so deleting the last worktree smoothly animates it
-    // open over 150 ms ease-out while fading opacity over 120 ms (`settings.css:1967-1999`).
+    // Keep the empty-state wrapper mounted so the transition runs when the last row disappears.
     let empty_content = col()
         .key("settings-workspaces-empty")
         .w_full()
         .gap(4.0)
-        // `.settings-workspaces-empty` (`settings.css:2122-2137`): 13/16 with normal tracking (0).
         .child(text(t!("settings.workspaces.empty")).font(EMPTY_TITLE).color(p.text).wrap())
         .child(text(t!("settings.workspaces.empty.description")).font(EMPTY_BODY).color(p.muted).wrap());
     let empty_motion = col()
@@ -549,7 +543,7 @@ pub(crate) fn inspect_on_server(srv: &Server, directory: &str, active: Option<&s
     Some(Inspection { active: active.is_some_and(|a| contains(directory, a)), linked, dirty: working || branch })
 }
 
-/// `getRelativeTime` (`shell/time.ts`): "Just now", "5m ago", "3h ago", "2d ago", then local date.
+/// Show recent activity as elapsed time and older activity as a local date.
 pub fn relative_time(now: i64, then: i64) -> String {
     let s = (now - then).div_euclid(1000);
     let m = s.div_euclid(60);

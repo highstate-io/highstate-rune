@@ -223,7 +223,7 @@ impl Platform for Mac {
         false
     }
 
-    /// Opt-in install-on-quit (`packages/gui-plugins/src/updater/platform.ts`, `opencode#66501`).
+    /// Opt-in install-on-quit.
     /// Because Rune swaps the signed bundle directly at quit (no Squirrel.Mac), turning the
     /// setting off mid-session always disarms quit-install cleanly.
     fn installs_on_quit(&self) -> bool {
@@ -392,15 +392,9 @@ fn check_replaceable(app: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// macOS checks a new executable file the first time a process is made from it, before that
-/// process's `main`: 1,074,000 to 1,097,000 µs for the 179 MB bundles of dev-473 and dev-474 on
-/// an M4, and more for a larger bundle. It is once per file, not per signature (a second unpack
-/// of the same build pays it again), and `codesign --verify` and `spctl --assess` don't take it.
-/// The swap renames the staged files into place, so the staged executable runs once here
-/// (`--version` prints and exits before anything else starts), and the version the app
-/// restarts into is one macOS has checked: its `main` came 27,273 µs after its start instead of
-/// 1,095,137. A run that fails, or is ended after 20 s, changes nothing: the update is staged
-/// either way.
+/// Run the staged executable with `--version` before the swap, so macOS can perform
+/// first-launch checks on the file that will be renamed into place. Best effort:
+/// failure or timeout does not block staging.
 fn first_run(exe: &Path) {
     use std::time::{Duration, Instant};
     let Ok(mut child) = Command::new(exe).arg("--version").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn() else { return };

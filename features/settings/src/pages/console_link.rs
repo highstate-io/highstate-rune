@@ -1,6 +1,4 @@
-//! OpenCode Console extension sources and link components for Settings › Extensions and
-//! Project › Extensions (`packages/app/src/settings/providers/console-link.tsx`,
-//! `anomalyco/opencode#63125`).
+//! OpenCode Console sources and links shared by server and project extension settings.
 
 use highstate_i18n::t;
 use highstate_kit::model::{ConsoleMcp, ConsoleMcpLinks, ConsoleWorkspace, SkillInfo, console_mcp_links, console_skill_link, console_workspace};
@@ -13,7 +11,7 @@ use rune_kit::{ButtonVariant, ControlSize};
 use super::{BODY, NAME, NAME_REGULAR};
 use crate::host::SettingsHost;
 
-/// `packages/ui/src/icons/catalog.ts` `"arrow-up-right"`.
+/// External link glyph.
 pub(crate) static ARROW_UP_RIGHT: Icon = Icon {
     name: "arrow-up-right",
     view: 16.0,
@@ -71,7 +69,7 @@ impl ConsoleSources {
     }
 }
 
-/// Whether the user has an active OpenCode Console credential on the server (`console-link.tsx:47`).
+/// Whether the server has an active OpenCode Console credential.
 pub fn console_signed_in(s: &dyn SettingsHost, dir: Option<&str>) -> bool {
     let list = s.integrations(dir).or_else(|| dir.and_then(|_| s.integrations(None)));
     list.is_some_and(|items| {
@@ -82,7 +80,7 @@ pub fn console_signed_in(s: &dyn SettingsHost, dir: Option<&str>) -> bool {
     })
 }
 
-/// `.settings-console-name`: an extension's name that opens where OpenCode Console manages it.
+/// Open the Console management page from an extension’s name.
 pub fn console_name<H: SettingsHost + 'static>(p: &Pal, key: String, name: &str, href: String, muted: bool) -> El {
     let ink = if muted { p.muted } else { p.text };
     let label = t!("settings.extensions.console.manage", name = name);
@@ -114,7 +112,7 @@ pub fn console_name<H: SettingsHost + 'static>(p: &Pal, key: String, name: &str,
         .child(icon(&ARROW_UP_RIGHT, 16.0).color(p.icon_muted).group_color(p.icon))
 }
 
-/// `.settings-mcp-source`: shown after a locally overridden MCP server, linking to Console's entry.
+/// Link a locally overridden MCP server back to its Console entry.
 pub fn console_replaced<H: SettingsHost + 'static>(p: &Pal, key: String, name: &str, href: String) -> El {
     let words = t!("settings.extensions.console.replaced");
     let label = t!("settings.extensions.console.manage", name = name);
@@ -147,7 +145,7 @@ pub fn console_connect_button<H: SettingsHost + 'static>(p: &Pal, key: String, n
         .label(a11y)
 }
 
-/// Inline `ExtensionLoadFailed` row (`settings/extension-load.tsx`) with a Retry action.
+/// Inline load error with a Retry action.
 pub fn load_failed<H: SettingsHost + 'static>(
     p: &Pal,
     key: &str,

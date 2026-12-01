@@ -1,8 +1,6 @@
-//! The connect dialog on screen (`providers/connect/dialog.tsx`, `#63829`, `#64882`, `#64927`):
-//! a large surface matching palette width (`680 × 600`) on the base fill with 12 pt corners;
-//! every step fits its content up to the large height, and the top edge stays where that height
-//! puts it. The list is the search dialog's (`search-list.css` `.search-dialog`): a bare search
-//! under a compact header, a hairline across.
+//! Connect dialog for choosing and configuring a provider. Each step fits its content up to the
+//! large dialog height. Steps share a fixed top edge so the header stays in place when the
+//! content changes.
 
 use rune::{Color, Cx, El, Key, KeyEvent, Spring, TextStyle, Transition, Tx, col, el, icon, row, spacer, text};
 use rune_kit::TextInput;
@@ -16,16 +14,16 @@ use crate::dialog::{self, BackTarget, Event, Frame};
 use crate::ui::{self, BODY, BODY_MED, DIALOG_CLOSE, Fit};
 use crate::{AuthHost, ConnectHost, Open};
 
-/// The search dialog's title and description (`#64882`): 13 on a 20 line.
+/// The search dialog's title and description: 13 on a 20 line.
 const TITLE: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0).tracking(-0.04);
 const DESCRIPTION: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0).tracking(-0.04);
 /// The list's group labels: 12 on 18 at 440, tracking 0.05, faint.
 const GROUP: TextStyle = TextStyle::new(12.0, 440.0).lh(18.0).tracking(0.05);
 
-/// The integrations the list offers, in the TUI's groups: connected first by name, then the
+/// The integrations the list offers: connected first by name, then the
 /// popular ones in their order, then the rest by name. MCP sign-ins live in the MCPs dialog.
-/// Go is listed only with a saved Go key, before OpenCode (`providers/connect/dialog.tsx`, `#65466`).
-// `packages/app/src/providers/catalog/order.ts` (`opencode#66736`).
+/// Go is listed only with a saved Go key, before OpenCode.
+// Use the same popular-provider order as the session model picker.
 const POPULAR: [&str; 9] = ["opencode-go", "opencode", "openai", "anthropic", "claude-agent", "github-copilot", "google", "openrouter", "vercel"];
 
 /// Muted note beside OpenCode Go while unconnected (`providerNote`, `#65466`).
@@ -220,7 +218,7 @@ pub fn dialog<H: ConnectHost + 'static>(s: &H, p: &Pal, win: [f32; 2]) -> Vec<El
             // A stray press beside it mustn't drop a sign-in the user is finishing in the browser.
             .modal(true, move |s: &mut H| close_on_backdrop(s, authorizing))
     };
-    // `<Dialog size="large" fit>` (`providers/connect/dialog.tsx`, `#64882`): every step fits its
+    // `<Dialog size="large" fit>`: every step fits its
     // content within the large height, and the top edge stays put.
     ui::sized_modal("connect", p, DialogSize::Large, Fit::Content, win, surface)
 }
@@ -280,7 +278,7 @@ fn crumb<H: ConnectHost + 'static>(content: El, key: &'static str, name: String,
 fn header<H: ConnectHost + 'static>(s: &H, open: &Open, p: &Pal, frame: Frame) -> El {
     let close = close_button::<H>(p);
     match frame {
-        // `.search-dialog`: 10 pt above and at the end, 14 before, 6 below.
+        // Header padding: 10 pt top and inline end, 14 pt inline start, 6 pt bottom.
         Frame::Picker => build_picker_header(p, close),
         Frame::Models => el(),
         Frame::Provider | Frame::Accounts => {
@@ -312,7 +310,7 @@ fn header<H: ConnectHost + 'static>(s: &H, open: &Open, p: &Pal, frame: Frame) -
 }
 
 fn build_picker_header(p: &Pal, close: El) -> El {
-    // `.search-dialog` (`#64882`): 14 pt above, 16 at the sides, 8 below.
+    // Picker header padding: 14 pt top, 16 pt on each side, 8 pt bottom.
     row()
         .key("connect-header")
         .w_full()
@@ -392,7 +390,7 @@ fn build_group_section(p: &Pal, title: &'static str, rows: Vec<El>) -> El {
 }
 
 fn build_picker_frame(p: &Pal, field: El, sections: Vec<El>) -> El {
-    // The hairline reaches across the body's 8 pt padding (`dialog.tsx:266,328`: `px-2 pb-2`, `after:!-mx-2`).
+    // Extend the divider through the body's horizontal padding to both edges.
     let search = col()
         .key("connect-search-row")
         .w_full()
@@ -415,7 +413,7 @@ fn build_picker_frame(p: &Pal, field: El, sections: Vec<El>) -> El {
         .pb(8.0)
         .gap(2.0)
         .child(search)
-        // No bar, as Desktop hides it (`[scrollbar-width:none]`, `providers/connect/dialog.tsx:338`).
+        // The provider list scrolls without a visible scrollbar.
         .child(highstate_ui::scroller::scroller("connect-list").hidden(col().w_full().shrink().min_h(0.0).clip_fade(0.0, 0.0, 0.0, 40.0), list))
 }
 

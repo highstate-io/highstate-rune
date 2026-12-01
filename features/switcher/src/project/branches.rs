@@ -1,7 +1,8 @@
-//! The base-branch step of `new-session/location/dialog.tsx`. Search the project's server (not
-//! only its first 50 branches). A reply for a previous query, project or opening can't install
-//! its rows under a new search. Picking a branch changes the proposal on the worktrees step;
-//! only picking New worktree copies it to the draft.
+//! Base-branch selection for a new worktree. Search the project's server so matches aren't
+//! limited to the first 50 branches. Ignore replies from an earlier query, project, or dialog
+//! opening.
+//!
+//! Picking a branch updates the proposed base. Choosing New worktree applies it to the draft.
 
 use highstate_kit::model::project_git;
 use highstate_kit::servers::ServerKey;
@@ -72,7 +73,7 @@ pub(super) fn checkout<'a>(host: &'a dyn ProjectSwitcherHost, server: Option<&Se
     host.checkout_branch(directory)
 }
 
-/// Filters the worktrees step by query (`new-session/location/dialog.tsx:180-202`). Base branch
+/// Filters the worktrees step by query. Base branch
 /// selection lives in its own `BaseBranchPicker` popover (`features/workspace-tools/src/new_worktree`)
 /// once New worktree is chosen, rather than as a row inside the worktree picker.
 pub(super) fn worktree_rows(host: &dyn ProjectSwitcherHost, mut rows: Vec<SwitcherRow>, q: &str) -> Vec<SwitcherRow> {
