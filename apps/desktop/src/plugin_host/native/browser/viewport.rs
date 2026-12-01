@@ -1,5 +1,4 @@
-//! Native portion of the device preview (`#63819`, `viewport-layout.ts`, `viewport-handles.tsx`,
-//! `bar.css:172-282`). CEF receives the displayed surface's actual window-point bounds; the
+//! Native portion of the device preview. CEF receives the displayed surface's actual window-point bounds; the
 //! requested CSS dimensions travel separately in the protocol (`HostMsg::Emulate`).
 use super::{App, Dep, El, Lua, NodeArgs, Table, col, cx, id_of, later, p as pal_of, scope, with_app};
 use browser_pane::device::{Device, Profile};
@@ -145,7 +144,7 @@ pub(super) fn frame(a: &NodeArgs, app: &App, id: u64, surface: El) -> El {
                 .label_static(highstate_i18n::t!("plugin.browser.viewport.dimensions"))
                 .size(GRIP, GRIP)
                 .pin(None, None, Some(-GRIP), Some(-GRIP))
-                // `nwse-resize`, `nesw-resize` right to left (`packages/gui-plugins/src/browser/bar.css:268-271`).
+                // Match the diagonal resize cursor to the corner in each layout direction.
                 .cursor(match highstate_i18n::direction() {
                     highstate_i18n::Direction::Ltr => Cursor::ResizeNwse,
                     highstate_i18n::Direction::Rtl => Cursor::ResizeNesw,
@@ -180,8 +179,7 @@ pub(super) fn frame(a: &NodeArgs, app: &App, id: u64, surface: El) -> El {
         })
     };
 
-    // Responsive mode (`bar.css:195-204` `[data-resizable]`): 14 pt right + bottom gutters with
-    // interactive width/height/corner drag handles around the auto-sized viewport.
+    // In responsive mode, reserve 14 points along the right and bottom edges for the width, height, and corner grips.
     let Some(d) = device else {
         let resp_w = (area_w - GRIP).max(1.0);
         let resp_h = (area_h - GRIP).max(1.0);

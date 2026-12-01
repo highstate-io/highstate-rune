@@ -1,8 +1,6 @@
-//! The engine's authority over a tab's frames and child targets for typed agent CDP. The engine
-//! arms auto-attach itself, prepares and resumes every child target in the observer callback, and
-//! decides every frame, session, context and object rule; the app keeps only a routing cache.
-//! Official: `child-targets.ts:8-29`, `chromium.ts:617-637, 1106-1188, 1391-1398, 1612-1625,
-//! 2167-2198`, `policy.ts:216-336`, `diagnostics.ts:103-134` (opencode `b9a60d9d`).
+//! Enforces access to frames, sessions, execution contexts, and objects for typed agent CDP
+//! requests. The engine configures auto-attach and prepares and resumes child targets in the
+//! observer callback. The app caches routing information.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex};
@@ -31,7 +29,7 @@ pub enum Access {
 /// What a typed call's reply still needs once Chromium answers.
 pub enum Post {
     None,
-    /// The frame must still be usable when the reply arrives (`chromium.ts:1623-1625`).
+    /// The frame must still be usable when the reply arrives.
     Frame(String),
     /// As `Frame`, and the returned `objectId` becomes usable on this session.
     Resolve(String),
@@ -156,7 +154,7 @@ impl EngineCdpLedger {
         Self { registered_ext_ids, ..Self::default() }
     }
     /// Messages that arm a tab: auto-attach with every child paused at start, `Page` and `Runtime`
-    /// on the root session, and the frame tree (`chromium.ts:1391-1398`, `child-targets.ts:8-19`).
+    /// on the root session, and the frame tree.
     pub fn arm(&mut self) -> Vec<String> {
         self.state = ArmState::Armed;
         let prepare = Some(Internal::Prepare { session: None });
@@ -171,8 +169,7 @@ impl EngineCdpLedger {
 
     /// Arms an extension page or popup with ONLY `Page.enable` and `Runtime.enable` (no
     /// `Target.setAutoAttach`, so `TabCdpObserver` never races `ExtensionHost`'s `Fetch.enable`
-    /// pause while `media_gate` / `clipboard_gate` still observe root contexts and navigations;
-    /// READER-7 `#695-B1`). Stays fail-closed (`ExtensionDeferred`) until a non-extension commit
+    /// pause while `media_gate` / `clipboard_gate` still observe root contexts and navigations). Stays fail-closed (`ExtensionDeferred`) until a non-extension commit
     /// promotes it via `self.arm()`.
     pub fn arm_extension_tab(&mut self) -> Vec<String> {
         self.state = ArmState::ExtensionDeferred;
@@ -205,7 +202,7 @@ impl EngineCdpLedger {
     }
 
     /// Every frame an agent call can act in, so a controlled `Default` tab refuses calls into a
-    /// frame whose origin holds an inherited grant (READER-9 #411 C3): the app's ref frame, a
+    /// frame whose origin holds an inherited grant: the app's ref frame, a
     /// `frameId` parameter, the frames of `contextId` / `executionContextId`, of `objectId` and of
     /// each `arguments[*].objectId`, and the session's own root. Input lands wherever the pointer
     /// or focus is, and a context or object the engine cannot place could be in any frame, so
@@ -214,7 +211,7 @@ impl EngineCdpLedger {
     /// Same-site frames share one renderer process and so one session, and node ids
     /// (`backendNodeId`, `nodeId`) are that process's, not a frame's: a call carrying one, or
     /// reading the renderer as a whole (`DOM.getDocument`, the heap and CPU profilers, tracing),
-    /// reaches every frame of its session (READER-12 #451 critical 1).
+    /// reaches every frame of its session.
     pub fn reach(&self, method: &str, session: Option<&str>, frame_id: Option<&str>, params: &Value) -> Reach {
         // A screenshot captures every frame's pixels, out-of-process ones included.
         if method.starts_with("Input.") || method == "Page.captureScreenshot" || params.get("uniqueContextId").is_some() {
@@ -291,7 +288,7 @@ impl EngineCdpLedger {
     /// (`about:blank`, `about:srcdoc`, or not yet committed) every ancestor's too, so a blank or
     /// `srcdoc` child of a granted frame is decided as the granted frame. `None` (unknown: refuse)
     /// when the walk meets a parent the engine does not know, runs in a cycle, or ends on a
-    /// sub-frame with no origin at all (READER-12 #451 critical 2). A top-level document with none
+    /// sub-frame with no origin at all. A top-level document with none
     /// is opaque and holds no grant.
     fn frame_origins(&self, frame_id: &str) -> Option<Vec<String>> {
         let usable = |o: &str| !o.is_empty() && o != "null" && !o.starts_with("://");
@@ -350,7 +347,7 @@ impl EngineCdpLedger {
 
     /// Verifies that the main frame in `EngineCdpLedger` is prepared, non-excluded, and its tracked
     /// `(url, origin)` satisfies `input_document` (catching `about:blank`/`about:srcdoc` inheriting
-    /// a `chrome-extension://` origin; READER-12 #444 Blocker #4).
+    /// a `chrome-extension://` origin).
     pub fn main_frame_input_ok(&self) -> bool {
         if self.state != ArmState::Armed || self.overflow {
             return false;
@@ -379,7 +376,7 @@ impl EngineCdpLedger {
         m.to_string()
     }
 
-    /// Official's ancestor walk, bounded by the number of frames (`policy.ts:279-293`).
+    /// Checks the frame and its ancestors. The frame count bounds the walk if parent links form a cycle.
     pub fn access(&self, frame_id: &str) -> Access {
         if self.overflow {
             return Access::Unavailable;
@@ -679,7 +676,7 @@ impl EngineCdpLedger {
 
     /// Moves a web OOPIF whose document became an extension's into `extension_targets` (out of
     /// every agent path, diagnostics disabled, while staying attached so nested iframes inside it
-    /// are still auto-attached and excluded, matching `chromium.ts:1146-1157`).
+    /// are still auto-attached and excluded).
     fn exclude_web_session(&mut self, sid: &str, obs: &mut Observed) {
         if let Some(w) = self.web_sessions.remove(sid) {
             self.exclusion_revision = self.exclusion_revision.wrapping_add(1);
@@ -792,7 +789,7 @@ impl EngineCdpLedger {
             "Page.frameDetached" => {
                 if let Some(id) = params.get("frameId").and_then(Value::as_str) {
                     self.revision += 1;
-                    // A swap moves the frame to another process; keep what is known (`chromium.ts:632-637`).
+                    // A swap moves the frame to another process; keep what is known.
                     if params.get("reason").and_then(Value::as_str) != Some("swap") {
                         self.extension_contexts.remove(id);
                         if self.frames.get(id).is_some_and(|f| f.session.as_deref() == session) {
@@ -912,8 +909,8 @@ impl EngineCdpLedger {
                 obs.send.push(detach);
                 return;
             }
-            // A web worker opens no chooser and asks for no device: let it run and leave its session
-            // (`child-targets.ts:22-29`). Its errors never matter.
+            // A web worker opens no chooser and asks for no device: let it run and leave its session.
+            // Its errors never matter.
             let worker = Some(Internal::Resume { session: child.to_owned(), worker: true });
             let resume = self.msg("Runtime.runIfWaitingForDebugger", json!({}), Some(child), worker);
             obs.send.extend([resume, detach]);
@@ -934,7 +931,7 @@ impl EngineCdpLedger {
         let prepare = Some(Internal::Prepare { session: Some(child.to_owned()) });
         obs.send.push(self.msg("Target.setAutoAttach", auto_attach(true), Some(child), prepare));
         if extension {
-            // Stays attached and paused-free, out of every agent path (`chromium.ts:1146-1157`).
+            // Stays attached and paused-free, out of every agent path.
             // Fetch its frame tree too so same-process child frames under it are marked excluded.
             self.exclusion_revision = self.exclusion_revision.wrapping_add(1);
             self.extension_targets.insert(child.to_owned(), target.clone());
@@ -1015,7 +1012,7 @@ impl EngineCdpLedger {
             return;
         }
         if extension_origin(ctx.get("origin").and_then(Value::as_str).unwrap_or("")) {
-            // A frame that becomes an extension's document is no target (`chromium.ts:1112-1126`).
+            // A frame that becomes an extension's document is no target.
             self.contexts.retain(|_, f| f != fid);
             if self.extension_contexts.insert(fid.to_owned()) {
                 self.exclusion_revision = self.exclusion_revision.wrapping_add(1);
@@ -1176,7 +1173,7 @@ fn inherits_origin(url: &str) -> bool {
             .any(|p| l.strip_prefix(p).is_some_and(|rest| rest.is_empty() || rest.starts_with(['?', '#'])))
 }
 
-/// Documents that may receive agent input (`policy.ts:216-222`), without `file://` (`#303` bans it).
+/// Documents that may receive agent input, without `file://` (`#303` bans it).
 pub(crate) fn input_document(url: &str, origin: &str) -> bool {
     if extension_origin(origin) || extension_origin(url) {
         return false;
@@ -1190,7 +1187,7 @@ pub(crate) fn input_document(url: &str, origin: &str) -> bool {
             .any(|p| l.strip_prefix(p).is_some_and(|rest| rest.is_empty() || rest.starts_with(['?', '#'])))
 }
 
-/// Direct or async caller attributed to an extension (`diagnostics-machine.ts:344-349`).
+/// Direct or async caller attributed to an extension.
 /// Walks `stack["parent"]` up to 64 hops, failing closed if a deeper/cyclic chain appears.
 fn extension_stack(stack: &Value) -> bool {
     let mut cur = stack;

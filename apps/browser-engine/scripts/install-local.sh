@@ -58,7 +58,7 @@ PLIST
 /usr/bin/plutil -convert xml1 "$APP/Contents/Info.plist"
 
 ditto "$CEF_DIR/Chromium Embedded Framework.framework" "$APP/Contents/Frameworks/Chromium Embedded Framework.framework"
-# Strip software Vulkan fallback (macOS uses Metal) and unused locale dirs (~40 MiB saved).
+# Strip software Vulkan fallback (macOS uses Metal) and unused locale dirs.
 rm -f "$APP/Contents/Frameworks/Chromium Embedded Framework.framework/Libraries/libvk_swiftshader.dylib"
 rm -f "$APP/Contents/Frameworks/Chromium Embedded Framework.framework/Libraries/vk_swiftshader_icd.json"
 find "$APP/Contents/Frameworks/Chromium Embedded Framework.framework/Resources" -maxdepth 1 -name '*.lproj' ! -name 'en.lproj' -exec rm -rf {} +

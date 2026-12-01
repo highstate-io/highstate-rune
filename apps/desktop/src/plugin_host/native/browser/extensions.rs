@@ -1,6 +1,6 @@
 //! Native Luau bindings for MV3 browser extension management in `Settings › Browser › Extensions`.
 //!
-//! Security boundary (`notes/review-rd274.md` & `notes/review-rd280.md`):
+//! Security boundary:
 //! - EVERY sync and async method is strictly restricted to user actions in the bundled built-in
 //!   `browser` plugin (`scope.is_builtin_browser && scope.tool_sid.is_none() && scope.in_flight.is_empty()`).
 //!   Coding-agent MCP tools and third-party plugins are unconditionally refused.

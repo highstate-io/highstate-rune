@@ -1,5 +1,5 @@
 //! Site-permission lifecycle tracker and hardware-device / File System Access guards for
-//! `opencode-browser-engine` (`notes/review-rd-engine.md` Fix PR 3 `#305`).
+//! `opencode-browser-engine`.
 //!
 //! Lifecycle invariants:
 //! - `"Always allow"` / `"Never allow"` (`Default` profile only) keep Chromium's
@@ -156,13 +156,8 @@ pub fn block_device_permission_guards(ctx: &RequestContext) {
     block_chrome_service_settings(ctx);
 }
 
-/// Content settings for Chrome services official's Electron does not contain (READER-7's audit,
-/// `notes/review-rd274.md`): FedCM (N2), the anti-abuse Privacy Sandbox setting (N6a), payment
-/// handlers (N7), and the minor locks (window management, idle detection, local fonts). Then what
-/// official's permission check handler denies that Chrome allows without asking (N12: sensors,
-/// background sync, keyboard and pointer lock, fullscreen without a gesture), and the device kinds
-/// the guards above leave out (N9/N10). Default-scope prefs so isolated contexts, where a `None`
-/// origin is a no-op, get them too (`context::lock_chrome_services`).
+/// Default-scope content settings for services and device APIs that must stay blocked,
+/// including in isolated contexts. Applied by `context::lock_chrome_services`.
 /// Not here, each found by halving the list:
 /// - `PROTOCOL_HANDLERS`: set to `BLOCK`, on `Default` as a content setting or on an isolated
 ///   context as its pref, it leaves every isolated tab never loading in CEF 156;

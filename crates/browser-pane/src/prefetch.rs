@@ -114,16 +114,8 @@ fn step(state: State, event: Event) -> (State, Option<Effect>) {
     }
 }
 
-/// The files a try writes (the partial download, and what it unpacks from it as it arrives).
-///
-/// A process that ends while they are open leaves their close to its own teardown, and Windows
-/// Defender scans a half-written DLL inside that close, at 50 to 70 ms per MiB (the process's
-/// last thread, in `PspRundownSingleProcess`, `ObKillProcess`, `ExSweepHandleTable`,
-/// `IopCloseFile`, `MpPreCleanup`, `MpScanFile`):
-/// with `libcef.dll` half unpacked the old app, already ended, was not released for 2.9 to 6.9 s
-/// at "Install and restart" (four of five real updates with the download running), and the new
-/// window came that much later. Closed by the job itself the same file costs the process
-/// nothing, so the quit waits for `Closed` (`Prefetch::wait_closed`).
+/// Track open download and unpacking handles. During shutdown, wait for the worker
+/// to close them; otherwise process teardown can block on a scanner reading a partial DLL.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Files {
     Closed,
@@ -681,9 +673,7 @@ impl Job {
         if done.is_ok() {
             std::fs::remove_file(partial).ok();
         }
-        // The app quits (the job was stopped and is no longer running): what the try unpacked stays,
-        // closed, for the next start's `sweep_unpacking`. Removing a half-written 200 MB file takes
-        // hundreds of ms inside one call, and the process can't end while a thread is in it.
+        // On quit, close staging files but defer removal to the next startup sweep.
         if !(matches!(done, Err(Cut::Stopped)) && self.ctl.mode().is_none()) {
             std::fs::remove_dir_all(&staging).ok();
         }

@@ -1,5 +1,4 @@
-//! Persistent SQLite browsing history store (`history.sqlite`) matching upstream
-//! `packages/gui-plugins/src/browser/history/store.ts`.
+//! Persistent browsing history backed by `history.sqlite`.
 
 use std::collections::HashMap;
 use std::fs;

@@ -1,9 +1,7 @@
 --!strict
--- The pane's offer to bring sign-ins, and with them the history, from the browser the person
--- already uses (official `import-prompt.tsx:16-265` `SignInOffer`), until they import or decline
--- once (`welcomed`). A `bar` sits above a page, where a signed-out site is the reason to import; a
--- `card` sits on the new tab page. Once an import brought something, the offer says so in its place
--- for 5 s or until closed. Nothing shows where no other browser is installed.
+-- Offer to import sign-ins and browsing history from an installed browser until the user imports or
+-- declines. Show a bar on a signed-out site or a card on the new tab page. After importing data,
+-- show confirmation for five seconds or until dismissed.
 
 local ui = require("@opencode/ui")
 
@@ -14,7 +12,7 @@ export type Choice = {
     sourceName: string,
     profileId: string,
     label: string,
-    -- The profile's name, for a browser that has several (`choices.tsx` `choiceLabel`); else nil.
+    -- Profile name when the source browser has multiple profiles; otherwise nil.
     profileName: string?,
 }
 
@@ -33,15 +31,15 @@ export type Env = {
     message: () -> Message?,
     confirmed: () -> { choice: Choice?, text: string }?,
     run: (choice: Choice) -> (),
-    -- Opens the import dialog for this profile with its sites listed (`import-prompt.tsx:90-93`).
+    -- Opens the import dialog for this profile with its sites listed.
     choose: (choice: Choice) -> (),
     decline: () -> (),
     more: () -> (),
     close: () -> (),
 }
 
--- `choices.tsx` `profileChoices` / `choiceLabel`: one choice per profile, the browser used last
--- first; the profile's name only for a browser with several.
+-- Preserve source order so the last-used browser appears first. Include profile names only when
+-- needed to distinguish choices within a browser.
 function signins.choices(sources: { any }): { Choice }
     local out: { Choice } = {}
     for _, source in sources do
@@ -61,7 +59,7 @@ end
 local BODY = table.freeze({ size = 13, weight = "regular", lineHeight = 16, color = "text-base", wrap = true })
 local NAME = table.freeze({ size = 13, weight = "medium", lineHeight = 16, color = "text-base", truncate = true })
 
--- `choices.tsx` `Glyph`: the browser's own icon at 20 (16 in a menu), or the muted globe.
+-- Show the browser's own icon at 20 px (16 px in a menu), or a muted globe if unavailable.
 local function glyph(env: Env, sourceId: string?): ui.Node
     local image = if sourceId then env.icon(sourceId) else nil
     if image ~= nil then
@@ -82,8 +80,8 @@ local function messageText(message: Message, props: { [string]: any }): ui.Node
     return ui.text(message.text, style :: any)
 end
 
--- The bar's frame (`border-b-[0.5px] border-v2-border-border-muted bg-layer-01 px-3 py-2`) or the
--- card's (`rounded-[8px] inset 0.5 border-muted`, inside a 608 column 48 from the top).
+-- The bar has a surface-1 background, a muted 0.5 px bottom border and 12 px horizontal and 8 px vertical padding.
+-- The card has 8 px corners and a muted 0.5 px inset border, inside a 608 px column 48 px from the top.
 local function frame(variant: string, key: string, role: string?, label: string?, children: { ui.Node }): ui.Node
     local row = ui.row({
         key = key,
@@ -120,7 +118,7 @@ local function closeButton(env: Env, view: View, key: string, label: string, pre
     })
 end
 
--- `import-prompt.tsx:103-130`: what the import brought, with the browser's icon and a check.
+-- Replace the import offer with a dismissible summary of what was imported.
 local function confirmation(env: Env, view: View, variant: string, done: { choice: Choice?, text: string }): ui.Node
     return frame(variant, "browser-signins", "status", nil, {
         glyph(env, if done.choice then done.choice.sourceId else nil),
@@ -130,8 +128,7 @@ local function confirmation(env: Env, view: View, variant: string, done: { choic
     })
 end
 
--- `import-prompt.tsx:186-261`: the browser used last, Import, the other browsers, Choose sites to
--- import and more in a menu, and Not now.
+-- The bar offers import from the last-used browser. Its menu includes other sources, site selection, and more import options.
 local function bar(env: Env, view: View, choices: { Choice }): ui.Node
     local first = choices[1]
     local message = env.message()
@@ -193,8 +190,7 @@ local function bar(env: Env, view: View, choices: { Choice }): ui.Node
     })
 end
 
--- `import-prompt.tsx:138-184`: every browser profile as a row with its own Import, then Choose
--- sites to import (for the browser used last), Not now and More import options.
+-- Give each profile its own Import action. The shared “Choose sites to import” action uses the last-used browser.
 local function card(env: Env, view: View, choices: { Choice }): ui.Node
     local blocked = env.blocked()
     local rows: { ui.Node } = {}

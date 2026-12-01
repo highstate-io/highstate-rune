@@ -84,14 +84,15 @@ fn lex_within(target: &str, root_lex: &str) -> bool {
             && cmp_target.as_bytes()[root_lex.len()] == b'/')
 }
 
-/// Lexical check of whether `root` is a narrow enough workspace directory to confine previews
-/// and `file://` URLs (matching `#63002` `disk/preview-scope.ts:25-31`).
+/// Check a local or remote workspace root by path alone, without filesystem or network access.
+/// Normalize separators and require an absolute path without `.` or `..` components.
+/// Reject device namespaces; accept the Windows extended-length prefix only for drive paths.
+/// Reject filesystem and drive roots, UNC server and share roots, broad directories such as
+/// `/home` and `/var`, and the listed OS system directories and their descendants.
 ///
-/// Valid for both local and cross-OS remote workspace paths (e.g. a remote Linux `/remote/work`
-/// root evaluated on Windows); touches neither disk nor network. Refuses filesystem roots (`/`),
-/// Windows drive roots (`C:\`), UNC/device namespaces, OS system trees, broad container roots,
-/// and (when `home` is provided) the user's home directory and its top-level system directories
-/// (`Desktop`, `Documents`, `Downloads`, `AppData`, `AppData/Local`, `AppData/Roaming`, `Library`).
+/// If `home` can also be normalized, reject it, its ancestors, and these exact directories
+/// under it: `Desktop`, `Documents`, `Downloads`, `AppData`, `AppData/Local`, `AppData/Roaming`,
+/// and `Library`. Projects inside those directories are still subject to the ordinary root checks.
 pub fn is_safe_workspace_root(root: &str, home: Option<&str>) -> bool {
     let Some(lex) = normalize_root_lex(root) else { return false };
     if is_broad_root_lex(&lex) {

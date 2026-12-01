@@ -1,10 +1,8 @@
-//! Chrome-style opener-chain tab placement and initial `"New tab"` title hold (`UP-118`,
-//! `anomalyco/opencode` `#65126`, `80d7c17d8e`: `tab-openers.ts`, `pane-machine.ts`).
+//! Placement and initial titles for tabs opened from links.
 //!
-//! When a user opens a link in a new tab (Cmd/Ctrl-click, middle-click, `target="_blank"`, or
-//! context menu "Open link/image in new tab"), the new tab inserts beside its opener (or after
-//! the contiguous row of tabs that opener already opened in background order) and keeps `"New tab"`
-//! until its document names itself or finishes loading.
+//! A new tab appears beside its opener, after any contiguous tabs already opened from it in the
+//! background. It keeps the title `New tab` until its document supplies a title or finishes
+//! loading.
 
 use std::collections::{HashMap, HashSet};
 
@@ -25,7 +23,7 @@ struct UnnamedSnap {
 
 #[derive(Default)]
 pub struct TabOpeners {
-    /// Child tab id -> opener tab id (`tab-openers.ts`).
+    /// Child tab id -> opener tab id.
     openers: HashMap<u64, u64>,
     /// Tabs opened from a link whose first document has not named itself yet.
     unnamed: HashMap<u64, UnnamedSnap>,
@@ -98,8 +96,7 @@ impl TabOpeners {
         }
     }
 
-    /// Clears openers when the user manually addresses a tab, except a fresh blank tab at the end
-    /// (`pane-machine.ts` `tab.addressed`).
+    /// Clears opener relationships when the user enters an address, except in a fresh blank tab at the end of the strip.
     pub fn on_addressed(&mut self, is_blank_last: bool) {
         if !self.openers.is_empty() && !is_blank_last {
             self.openers.clear();
@@ -116,7 +113,7 @@ impl TabOpeners {
         ids
     }
 
-    /// Advances unnamed link-opened tabs against current engine snapshots (`pane-machine.ts` `named`).
+    /// Checks engine snapshots to determine which tabs can release their temporary `New tab` title.
     pub fn sync_unnamed(&mut self, host: &BrowserHost) -> bool {
         if self.unnamed.is_empty() {
             return false;
@@ -159,7 +156,7 @@ impl TabOpeners {
 }
 
 impl App {
-    /// Opens a link's new tab beside `opener_id` in session `sid` (`UP-118`, `tab-openers.ts`).
+    /// Opens a link's new tab beside `opener_id` in session `sid`.
     pub(crate) fn open_new_browser_tab_beside(
         &mut self,
         sid: Option<&str>,
@@ -327,10 +324,9 @@ impl App {
         changed
     }
 
-    /// `UP-148` (`#65322`): keeps every live open browser tab of the page's strip present in it
-    /// (the routed session's, and those of the rest of its family: `App::panel_root`), restoring
-    /// any tab the strip lost without an explicit close in exact relative order after its
-    /// predecessor among its session's tabs.
+    /// Keeps every live open browser tab in the page's strip, including tabs from the routed
+    /// session and the rest of its family (`App::panel_root`). Restores any tab lost without an
+    /// explicit close in exact relative order after its predecessor among its session's tabs.
     fn sync_browser_strip_tabs(&mut self) -> bool {
         if self.workspace_panes.browser.session_tabs.is_empty() {
             return false;
@@ -452,8 +448,7 @@ impl App {
         changed
     }
 
-    /// A tab a page opened whose first navigation only became the person's download closes once
-    /// the download has its place (official `chromium.ts:1076-1083`, `closesUnshown`).
+    /// Closes a page-opened tab if its first navigation became a download, once the download is registered.
     pub(super) fn close_download_only_tabs(&mut self) -> bool {
         let mut changed = false;
         let download_only: Vec<u64> = self.workspace_panes.browser.host.drain_download_only_tabs().collect();

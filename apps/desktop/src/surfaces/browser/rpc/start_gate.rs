@@ -1,5 +1,5 @@
 //! Fail-open new-session prompt gate: the write worker waits at most PROMPT_GATE_TIMEOUT_MS between
-//! POST /api/session and POST /prompt while the new session attaches (machine.ts:507-509).
+//! POST /api/session and POST /prompt while the new session attaches.
 
 use std::sync::mpsc::Sender;
 

@@ -197,7 +197,7 @@ wrap_app! {
         ) {
             let Some(cmd) = command_line else { return };
             // Strip untrusted external switches on the browser process (`GetCommandLineW()` passes
-            // through on Windows; `review-rd274.md` §7) before appending our controlled flags.
+            // through on Windows) before appending our controlled flags.
             let is_browser_process = process_type.is_none_or(|p| p.to_string().is_empty());
             if is_browser_process {
                 for sw in [
@@ -229,7 +229,7 @@ wrap_app! {
                     "force-webrtc-ip-handling-policy",
                     "extensions-on-chrome-urls",
                     // Would turn back on what `DISABLED_NET_FEATURES` and the component-updater
-                    // source below turn off (READER-7 #624-S1).
+                    // source below turn off.
                     "component-updater",
                     "enable-features",
                     "force-fieldtrials",
@@ -238,7 +238,7 @@ wrap_app! {
                 ] {
                     cmd.remove_switch(Some(&sw.into()));
                 }
-                // Linux leaves these alone, as revision 8 did: with `no_sandbox` set, CEF itself puts
+                // Linux leaves these alone: with `no_sandbox` set, CEF itself puts
                 // `--no-sandbox` and `--browser-subprocess-path` (the helper) here before this runs.
                 #[cfg(not(target_os = "linux"))]
                 for sw in [
@@ -273,9 +273,9 @@ wrap_app! {
             } else {
                 cmd.append_switch(Some(&"disable-extensions".into()));
             }
-            // Let `TabRequestHandler::auth_credentials` handle HTTP 401 challenges in OSR instead
-            // of Chrome's native login dialog (which fails with `ERR_INVALID_AUTH_CREDENTIALS` on
-            // windowless browsers; CEF issue #3603).
+            // Route HTTP 401 challenges to `TabRequestHandler::auth_credentials` in off-screen
+            // rendering. Chrome's native login dialog fails with `ERR_INVALID_AUTH_CREDENTIALS`
+            // in windowless browsers (CEF issue #3603).
             cmd.append_switch(Some(&"disable-chrome-login-prompt".into()));
             // Route script-initiated pop-ups through `TabLifeSpanHandler::on_before_popup` (which
             // always returns `1` to cancel native windows and holds `user_gesture == 0` in the
@@ -298,18 +298,11 @@ wrap_app! {
             cmd.append_switch(Some(&"no-startup-window".into()));
             cmd.append_switch(Some(&"noerrdialogs".into()));
             cmd.append_switch(Some(&"hide-crash-restore-bubble".into()));
-            // A side panel's pages, as Desktop's Electron shows them: no component downloads
-            // (Widevine, Safe Browsing lists, on-device models), no field-trial or other
-            // background fetches, which cost network, disk and CPU while nothing is open.
+            // Prevent component downloads and unsolicited Chromium background fetches.
             cmd.append_switch(Some(&"disable-component-update".into()));
             cmd.append_switch(Some(&"disable-background-networking".into()));
-            // Chrome services official's Electron does not contain (READER-7, `review-rd274.md`):
-            // Safe Browsing (N1), sync (N3), the testing field-trial config and variations seed
-            // that turn experimental features on at every boot of a non-official build (N6b).
-            // The component updater still asked `update.googleapis.com` for the on-device model
-            // manifest (`ceofaddefefcbblgcgnibnonglccbfja`) and fetched it from `edgedl.me.gvt1.com`
-            // despite `--disable-component-update` (Playwright #42910): its update source is moved
-            // to a closed loopback port, so it never leaves the machine.
+            // Keep component update checks on loopback even if Chromium initiates one.
+            // Disable phishing checks, Safe Browsing updates, sync and field-trial seed fetches.
             cmd.append_switch_with_value(
                 Some(&"component-updater".into()),
                 Some(&"url-source=http://127.0.0.1:9/".into()),
@@ -324,15 +317,13 @@ wrap_app! {
             ] {
                 cmd.append_switch(Some(&sw.into()));
             }
-            // Pages play sound without a click first, as in official's Electron (its default
-            // `autoplayPolicy`; official sets none): Chrome's own policy refused even muted play.
+            // Allow page media playback without requiring an initial user gesture.
             cmd.append_switch_with_value(
                 Some(&"autoplay-policy".into()),
                 Some(&"no-user-gesture-required".into()),
             );
-            // Background fetch and periodic background sync, which official's permission check
-            // handler denies (N12); their content settings crash CEF 156 when set, so the APIs go.
-            // Web Share too: official's Electron has no `navigator.share`.
+            // Disable background fetch, periodic sync and Web Share at the API level.
+            // Setting the background API content settings directly can crash CEF 156.
             cmd.append_switch_with_value(
                 Some(&"disable-blink-features".into()),
                 Some(&"BackgroundFetch,PeriodicBackgroundSync,WebShare".into()),
@@ -346,20 +337,10 @@ wrap_app! {
             // Also enforce `disable_non_proxied_udp` globally so `NetworkService` never opens
             // non-loopback UDP listeners (avoiding Windows Defender Firewall and macOS incoming
             // connection prompts) and never exposes local LAN IPs to pages.
-            // `AutofillServerCommunication`, `NetworkTimeServiceQuerying`, `AimEnabled`: the Chrome
-            // runtime still sent each visited page's form signatures to
-            // `content-autofill.googleapis.com`, polled `clients2.google.com/time`, and fetched
-            // `www.google.com/async/folae` (NetLog, 21 Nov); Electron (official) makes none of these.
-            // The rest: services the full Chrome runtime brings that official's Electron does not
-            // contain at all (READER-7's non-extension audit, `notes/review-rd274.md`), so ours is
-            // off as theirs is: Safe Browsing lookups (N1), FedCM's delegation and multi-IdP
-            // extras (N2), password manager and account storage (N3), the Privacy Sandbox APIs and
-            // fenced frames (N6a), payments (N7), Translate and on-device language/model services
-            // (N11). FedCM itself stays: with its content setting blocked
-            // (`permissions::CHROME_SERVICE_SETTINGS`) a page gets `NetworkError` before any
-            // identity-provider fetch, as on official, where Electron has no FedCM delegate. The
-            // built-in AI APIs (`LanguageModel`, `Summarizer`, `Writer`, `Rewriter`, `Proofreader`):
-            // a page saw the first two; official has none.
+            // Suppress autofill form-signature lookups, network clock polling and Google
+            // search eligibility requests. The list also disables extension telemetry,
+            // translation and optimization-model fetches. FedCM requests are separately
+            // blocked by the context settings in permissions::CHROME_SERVICE_SETTINGS.
             const DISABLED_NET_FEATURES: [&str; 35] = [
                 "MediaRouter",
                 "DialMediaRouteProvider",

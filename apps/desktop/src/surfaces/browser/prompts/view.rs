@@ -1,6 +1,5 @@
-//! Native Rune UI for browser prompt bars (blocked pop-ups, site permissions) and in-pane modal
-//! dialogs (JS alert/confirm/prompt, "Leave site?", HTTP auth), matching official `e51247f626`
-//! (`packages/gui-plugins/src/browser/prompts.tsx`).
+//! Native Rune views for blocked pop-ups, site permissions, JavaScript dialogs, navigation
+//! confirmations, and HTTP authentication.
 
 use browser_pane::prompts::DialogGate;
 use browser_pane::{DialogKind, PermissionDecision, PermissionKind};
@@ -20,9 +19,9 @@ use crate::App;
 use crate::palette::{Pal, kit};
 use crate::view::{UI, UI_MED, UI_SMALL};
 
-/// Official's notice copy (`refusal-bar.tsx`): 13 px regular on 24 px lines.
+/// Body text for browser notices.
 const NOTICE: rune::TextStyle = rune::TextStyle::new(13.0, 440.0).lh(24.0);
-/// The notice's destination row (`text-12-regular`): 12 px on 20 px lines, muted.
+/// The notice's destination row: 12 px on 20 px lines, muted.
 const NOTICE_TARGET: rune::TextStyle = rune::TextStyle::new(12.0, 440.0).lh(20.0);
 
 /// Top-of-viewport strips (blocked pop-up notice, site permission bar) rendered above the page.
@@ -81,7 +80,7 @@ pub fn view_bars(s: &App, p: &Pal, tab_id: u64) -> Vec<El> {
             let import_btn = crate::widgets::button(t!("rune.browser.prompt.passkey.import"), ButtonVariant::Neutral)
                 .size(rune_kit::ButtonSize::Small)
                 // The import opens on the page's site, chosen already only in a tab of the person's;
-                // the notice stays until an import brings cookies (`panel.tsx:603-618`).
+                // the notice stays until an import brings cookies.
                 .on_press_tx(move |app: &mut App, tx: &mut Tx| {
                     let Some(tab) = app.workspace_panes.browser.host.tab(tab_id).filter(|t| t.prompts.blocked_guard_armed()) else {
                         return;
@@ -159,8 +158,7 @@ pub fn view_bars(s: &App, p: &Pal, tab_id: u64) -> Vec<El> {
 
     if let Some((url, count, _armed)) = tab.prompts.popup.blocked() {
         let isolated = tab.preview.is_some() || tab.context.is_isolated();
-        // Official's notice (`refusal-bar.tsx`): the opener's origin and the refusal stacked in one
-        // cell beside the buttons, the destination on a muted row of its own under all three.
+        // Stack the opener and refusal beside the actions. Show the destination below both so it has the full row.
         let opener = match browser_pane::policy::destination_origin(&tab.url) {
             Some(site) if site.starts_with("http://") || site.starts_with("https://") => {
                 t!("rune.browser.prompt.popup.fromSite", site = site)
@@ -221,10 +219,8 @@ pub fn view_bars(s: &App, p: &Pal, tab_id: u64) -> Vec<El> {
         let agent = queued.agent_driven;
         let trustworthy = browser_pane::prompts::trustworthy_origin(&queued.request.origin)
             && !queued.request.origin.to_ascii_lowercase().starts_with("oc-preview:");
-        // Official `site-permissions.ts:116-120` & `prompts.tsx:522-555`:
-        // - `Default` profile (non-agent, non-preview, trustworthy): persistent "Never allow" / "Always allow"
-        // - `RemoteServer` (non-agent, non-preview, trustworthy): RAM-only "Block" / "Allow until you quit OpenCode"
-        // - Agent, Preview, Artifact, Private, untrustworthy: visit-only "Block" / "Allow this time"
+        // Trustworthy, user-driven pages outside previews can remember decisions: the default profile persists them,
+        // and remote server contexts keep them until quit. All other decisions apply only to this visit.
         let keep_profile = !agent && tab.preview.is_none() && tab.context.is_default() && trustworthy;
         let keep_session = !agent
             && tab.preview.is_none()
@@ -279,7 +275,7 @@ pub fn view_bars(s: &App, p: &Pal, tab_id: u64) -> Vec<El> {
                 .child(perm_btn(k, t!("rune.browser.prompt.block"), ButtonVariant::Ghost, "browser-perm-block", tab_id, req_id, PermissionDecision::BlockOnce))
                 .child(perm_btn(k, t!("rune.browser.prompt.allowOnce"), ButtonVariant::Contrast, "browser-perm-allow-once", tab_id, req_id, PermissionDecision::AllowOnce));
         }
-        // Official's dismiss is `IconButton size="large"` (28 pt, `prompts.tsx:557-563`) and keeps nothing.
+        // Dismissing the request stores no permission decision.
         let close_btn = sized_dismiss_btn(p, "browser-perm-dismiss", t!("rune.browser.prompt.dismiss"), 28.0, 6.0, move |app: &mut App| {
             app.workspace_panes.browser.host.answer_permission(tab_id, req_id, PermissionDecision::Dismiss);
         });
@@ -341,7 +337,7 @@ pub fn view_modal(s: &App, p: &Pal, tab_id: u64) -> Option<El> {
             if leave {
                 body = body.child(text(message).font(crate::widgets::BODY).color(p.muted).wrap());
             } else {
-                // Scrollable bounded page text (`prompts.tsx:434`: `max-h-[160px] overflow-y-auto`).
+                // Let long page messages scroll without pushing the dialog controls out of view.
                 body = body.child(session_view::scroller::scroller("browser-prompt-msg").build::<App>(
                     p,
                     col().w_full().max_h(160.0),
@@ -471,7 +467,7 @@ pub fn view_modal(s: &App, p: &Pal, tab_id: u64) -> Option<El> {
             );
         }
         if !queued.challenge.realm.is_empty() {
-            // First-strong isolates keep RTL realms from reordering surrounding copy (`prompts.tsx:335`).
+            // First-strong isolates keep RTL realms from reordering surrounding copy.
             let isolated = format!("\u{2068}{}\u{2069}", queued.challenge.realm);
             body = body.child(
                 text(t!("rune.browser.prompt.auth.realm", realm = isolated))
@@ -588,7 +584,7 @@ fn dismiss_icon_btn(p: &Pal, key: &'static str, label: &'static str, on_press: i
         .child(icon(&ic::CLOSE, 12.0).color(p.icon_muted))
 }
 
-/// Official's ghost-muted `IconButton` with its 16 pt `close` icon: `side` 20 (small) or 28 (large).
+/// Muted dismiss button with a 16 pt close icon in a 20 or 28 pt button.
 fn sized_dismiss_btn(
     p: &Pal,
     key: &'static str,
@@ -610,9 +606,8 @@ fn sized_dismiss_btn(
         .child(icon(&ic::CLOSE, 16.0).color(p.icon_muted))
 }
 
-/// The blocked pop-up's destination row: a web address's host whole, then the rest cut short
-/// (`refusal-bar.tsx`'s `hostDisplay`); an isolated tab's or another scheme's address in full
-/// (bounded), so the scheme is never hidden.
+/// Show the whole host for HTTP(S) pop-ups, truncating the rest as needed. For isolated tabs
+/// and other schemes, show the bounded URL starting with its scheme.
 fn popup_target(p: &Pal, url: &str, isolated: bool) -> Option<El> {
     let lower = url.to_ascii_lowercase();
     let web = !isolated && (lower.starts_with("http://") || lower.starts_with("https://"));
@@ -644,11 +639,11 @@ fn modal_frame(
         .key(key)
         .role("alertdialog")
         .focusable(true)
-        // The card holds focus for its keys but draws no ring (`prompts.tsx:198` `outline: none`).
+        // The card takes keyboard focus to handle dialog keys without drawing a focus ring.
         .no_focus_ring()
         .label(title)
         .w_full()
-        .max_w(480.0) // dialog-size: ok (in-pane browser prompt card matching upstream #63002 prompts.tsx width: min(100%, 480px))
+        .max_w(480.0) // dialog-size: ok (prompt card inside the browser pane)
         .padding(16.0)
         .radius(12.0)
         .fill(p.layer1)
@@ -664,7 +659,7 @@ fn modal_frame(
         .center()
         .padding(16.0)
         .fill(p.scrim)
-        // Swallow clicks on the dimmed page and keep keyboard focus inside the dialog (`prompts.tsx:174`).
+        // Swallow clicks on the dimmed page and keep keyboard focus inside the dialog.
         .on_press_tx(move |_app: &mut App, tx: &mut Tx| {
             if !super::is_modal_key(tx.focused()) {
                 tx.focus(refocus_key, false);
@@ -710,8 +705,8 @@ fn short_host(url: &str) -> String {
     }
 }
 
-/// The site (registrable domain) of the page at `url`, which the passkey notice's import opens on
-/// (`model.ts:899-905` `notice.site`): `github.com` for `https://gist.github.com:8443/x`.
+/// The site (registrable domain) of the page at `url`, which the passkey notice's import opens on:
+/// `github.com` for `https://gist.github.com:8443/x`.
 fn page_site(url: &str) -> Option<String> {
     let origin = browser_pane::destination_origin(url)?;
     let authority = origin.split_once("://")?.1;
@@ -730,7 +725,7 @@ fn prompt_site(origin: &str, top_url: &str) -> String {
         orig != top
     } else {
         // Empty, `about:srcdoc`, `data:`, or `blob:` dialog origins on a web page come from an
-        // embedded/sandboxed frame rather than the top-level site (`review-rd-engine.md`).
+        // embedded/sandboxed frame rather than the top-level site.
         top.is_some() || (!origin.is_empty() && origin != top_url)
     };
     let lower = origin.to_ascii_lowercase();

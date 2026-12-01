@@ -1,5 +1,5 @@
 //! Cookie export format parsers (Netscape `cookies.txt`, Chrome cookies API / Cookie-Editor JSON,
-//! Playwright storage state), Chromium timestamps, and cookie URL helpers (`profile/cookie.ts`).
+//! Playwright storage state), Chromium timestamps, and cookie URL helpers.
 
 use serde::Deserialize;
 

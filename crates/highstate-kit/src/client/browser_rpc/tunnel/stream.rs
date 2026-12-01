@@ -21,7 +21,7 @@ use crate::client::Server;
 const GRANT_WAIT_TIMEOUT: Duration = Duration::from_secs(5);
 const MODE_WAIT_SLICE: Duration = Duration::from_millis(100);
 
-/// Explicit negotiated transport mode for one remote attachment (`network.ts:47-51`).
+/// Explicit negotiated transport mode for one remote attachment.
 pub(super) enum TransportMode {
     /// Waiting for `attached` capabilities or the prewarmed binary WebSocket handshake.
     Pending,
@@ -78,7 +78,7 @@ impl TransportController {
         self.inner.lock().unwrap_or_else(PoisonError::into_inner).advertised_stream
     }
 
-    /// Activates the negotiated transport once `attached` arrives (`network.ts:179-194`).
+    /// Activates the negotiated transport once `attached` arrives.
     pub fn activate(
         self: &Arc<Self>,
         capabilities: &[String],

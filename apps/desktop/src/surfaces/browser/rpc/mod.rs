@@ -1,8 +1,6 @@
-//! Pure-Rust desktop driver for the OpenCode server's `experimental.browser` v4 RPC protocol
-//! (`packages/gui-plugins/src/browser/{pane,pane-machine,machine,model}.ts`, `PRE-08` `#63500`).
-//!
-//! Lives in `StateSlots` (`BROWSER_RPC`, zero fields on `struct App`), wakes zero Luau VMs, and
-//! keeps every session's tab namespace (`tab_<uuid>`) isolated by construction.
+//! Desktop driver for the OpenCode server's `experimental.browser` v4 RPC protocol. Driver state
+//! lives in the `BROWSER_RPC` slot, and each session has its own `tab_<uuid>` namespace. The
+//! driver runs in Rust without waking a Luau VM.
 
 mod comes_back;
 mod exec;
@@ -68,9 +66,9 @@ pub(super) enum WorkerMsg {
     },
     /// The session's Location answered its plugin list (`AttachEffect::ListPlugins`): `any` when it names a plugin.
     PluginsListed { server_key: ServerKey, session_id: String, attempt: u64, any: bool },
-    /// Prewarmed binary WebSocket stream connected and now owns attachment liveness (`opencode#66217`).
+    /// Prewarmed binary WebSocket stream connected and now owns attachment liveness.
     StreamActivated { server_key: ServerKey, session_id: String, attempt: u64 },
-    /// Liveness-owning binary WebSocket stream closed or was replaced (`opencode#66217`).
+    /// Liveness-owning binary WebSocket stream closed or was replaced.
     StreamEnded { server_key: ServerKey, session_id: String, attempt: u64, replaced: bool, reason: String },
     CommandFetched {
         server_key: ServerKey,
@@ -437,7 +435,7 @@ pub fn poll(app: &mut App, tx: &mut Tx) -> bool {
                     let _ = host.send_typed_cdp(tab_id, "Target.setAutoAttach", auto_attach.clone(), Some(child_sid.clone()));
                 }
                 let _ = host.send_typed_cdp(tab_id, "Runtime.enable", serde_json::json!({}), Some(child_sid.clone()));
-                // An OOPIF's console and requests, as official enables them per session (`diagnostics.ts:231-238`).
+                // Enables console and network events for each OOPIF session.
                 let _ = host.send_typed_cdp(tab_id, "Log.enable", serde_json::json!({}), Some(child_sid.clone()));
                 let net = serde_json::json!({ "maxTotalBufferSize": 5_242_880, "maxResourceBufferSize": 1_048_576, "maxPostDataSize": 20_000 });
                 let _ = host.send_typed_cdp(tab_id, "Network.enable", net, Some(child_sid.clone()));
@@ -586,7 +584,7 @@ fn reconcile_sessions(app: &mut App, now: Instant) -> bool {
     };
     let active_server = crate::servers::runtime::active(app).clone();
 
-    // Match official (`packages/gui-plugins/src/browser/model.ts`, `machine.ts`): a session attaches
+    // A session attaches
     // when it is routed on screen or runs in a tab nobody has opened, and stays attached while it
     // stays open. Skip new-session starts until `POST /api/session` returns (`created_starts`).
     let created_starts = {
@@ -720,7 +718,7 @@ fn apply_batch_effects(
                     workers::attach(att, attempt, connection_id, worker_tx.clone(), waker.clone());
                 }
                 // A Location the server has only just started lists no plugin until its plugins
-                // have loaded (`pane.ts` `loaded`, opencode#65720).
+                // have loaded.
                 AttachEffect::ListPlugins { attempt } => workers::list_plugins(att, attempt, worker_tx.clone(), waker.clone()),
                 AttachEffect::AbortAttach { attempt } => {
                     if att.attach_abort.as_ref().is_some_and(|(a, _)| *a == attempt)
@@ -782,7 +780,7 @@ fn session_directory(app: &App, sid: &str, fallback: &str) -> String {
     {
         return info.directory.clone();
     }
-    // Wait until the session's real directory is known (`prompt-gate.ts:10`: `session.location !== undefined`)
-    // instead of attaching under `$HOME` before `Incoming::Sessions` arrives.
+    // Wait until the session's real directory is known instead of attaching under `$HOME` before
+    // `Incoming::Sessions` arrives.
     fallback.to_owned()
 }

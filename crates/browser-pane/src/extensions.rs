@@ -1,7 +1,6 @@
 //! Extension lifecycle, DNR filter-startup gate, anchored OSR popup state machine, and
 //! invisible engine restart-and-restore for [`crate::BrowserHost`].
 //!
-//! Mirrors upstream `packages/gui-plugins/src/browser/profile/{filter-startup.ts,extension-api/popup.ts}`:
 //! - Opening the browser pane or an `about:blank` / preview / isolated tab never waits for
 //!   extensions (`0 ms` hold).
 //! - When a DNR filter extension (`declarativeNetRequest` / `declarativeNetRequestWithHostAccess`)
@@ -43,16 +42,16 @@ impl From<browser_extensions::VerifiedStartupSpec> for StartupExtensionSpec {
     }
 }
 
-/// Chrome's minimum and maximum extension popup dimensions in CSS points (`popup.ts:5-7`).
+/// Chrome's minimum and maximum extension popup dimensions in CSS points.
 pub const POPUP_MIN_W: u32 = 25;
 pub const POPUP_MIN_H: u32 = 25;
 pub const POPUP_MAX_W: u32 = 800;
 pub const POPUP_MAX_H: u32 = 600;
 
-/// Shared advisory budget for DNR filter startup readiness (`filter-startup.ts:8`).
+/// Shared advisory budget for DNR filter startup readiness.
 pub const FILTER_READY_DEADLINE: Duration = Duration::from_secs(5);
 
-/// Anchor rectangle in window content points (`popup.ts:16-21`).
+/// Anchor rectangle in window content points.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PopupAnchor {
     pub x: f32,
@@ -61,7 +60,7 @@ pub struct PopupAnchor {
     pub height: f32,
 }
 
-/// Where an extension popup belongs inside the window's content (`popup.ts:16-21`).
+/// Where an extension popup belongs inside the window's content.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PopupPlacement {
     pub anchor: PopupAnchor,
@@ -70,7 +69,7 @@ pub struct PopupPlacement {
     pub rtl: bool,
 }
 
-/// Resolved pixel-aligned popup rect in window content points (`popup.ts:32-47`).
+/// Resolved pixel-aligned popup rect in window content points.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PopupRect {
     pub x: i32,
@@ -79,7 +78,7 @@ pub struct PopupRect {
     pub height: u32,
 }
 
-/// Computes clamped popup bounds within window `content` (`popup.ts:32-47`).
+/// Computes clamped popup bounds within window `content`.
 /// Never lets a popup overlap above `anchor.bottom` or `page_top` (the app's own toolbar/bars).
 pub fn popup_bounds(
     placement: PopupPlacement,
@@ -142,8 +141,7 @@ pub struct OpenExtensionPopup<'a> {
     pub about_tab: Option<u64>,
 }
 
-/// Explicit state machine holding local `http(s)` navigations until startup DNR filters are ready
-/// (`filter-startup.ts`).
+/// Hold HTTP(S) navigation while startup declarative network request filters are loading.
 #[derive(Clone, Debug, Default)]
 pub enum FilterGateState {
     #[default]
@@ -406,7 +404,7 @@ impl BrowserHost {
         (changed, self.extensions.filter_gate.deadline())
     }
 
-    /// User clicked extension `ext_id` in the toolbar puzzle menu (`popup.ts:75`).
+    /// User clicked extension `ext_id` in the toolbar puzzle menu.
     pub fn click_extension(&mut self, ext_id: &str, placement: PopupPlacement, about_tab: Option<u64>) {
         if !self.engine_extensions() {
             return;
@@ -489,7 +487,7 @@ impl BrowserHost {
         }
     }
 
-    /// Closes any open extension popup when the host window resizes (`popup.ts:55`).
+    /// Closes any open extension popup when the host window resizes.
     pub fn observe_window_size(&mut self, width: f32, height: f32) -> bool {
         if !width.is_finite() || !height.is_finite() || width <= 0.0 || height <= 0.0 {
             return false;
@@ -869,7 +867,7 @@ impl BrowserHost {
                 false
             }
             EngineMsg::ExtensionOpenTab { request_id, ext_id, url, active } => {
-                // Bound pending extension tab-open requests (`review-rd274.md` binding condition).
+                // Bound pending extension tab-open requests.
                 if self.extensions.open_requests.len() >= 16 {
                     self.send(HostMsg::CancelExtensionOpenTab { request_id });
                     return false;

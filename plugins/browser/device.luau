@@ -1,8 +1,6 @@
 --!strict
--- Device emulation toolbar matching upstream `UP-039` (#63819):
--- `viewport-toolbar-machine.ts`, `viewport-controls-machine.ts`, `viewport-presets.ts`,
--- `viewport-preset-menu.tsx`, and `viewport-controls.tsx`.
--- Uses existing bounds-checked `BrowserTab:SetViewport` (`HostMsg::Emulate`, #245).
+-- Device emulation controls for viewport presets, dimensions and scale.
+-- `BrowserTab:SetViewport` applies the bounds-checked viewport.
 
 local ui = require("@opencode/ui")
 
@@ -275,7 +273,7 @@ return function(ctx: any, i18n: I18nService, popover: PopoverService, refresh: (
         }, children)
     end
 
-    -- Preset dropdown popover (`viewport-preset-menu.tsx`, `bar.css:337-363`).
+    -- Preset dropdown popover.
     ctx:AddPopover({
         id = "viewport-preset",
         title = t("preset"),
@@ -351,7 +349,7 @@ return function(ctx: any, i18n: I18nService, popover: PopoverService, refresh: (
         end,
     })
 
-    -- Scale dropdown popover (`viewport-controls.tsx:112-146`, `bar.css:327-335`).
+    -- Scale dropdown popover.
     ctx:AddPopover({
         id = "viewport-scale",
         title = t("scale"),
@@ -403,7 +401,7 @@ return function(ctx: any, i18n: I18nService, popover: PopoverService, refresh: (
         end
         local zoomed = math.abs(tab:Zoom() - 1) > 0.001
         local d = tab:Viewport()
-        -- Reserve the 45 pt address bar + 36 pt device bar (81 pt) and 14 pt resize gutters (`bar.css:195-204`).
+        -- Reserve the 45 pt address bar + 36 pt device bar (81 pt) and 14 pt resize gutters.
         local areaW = math.max(1, math.floor(props.width - 14))
         local areaH = math.max(1, math.floor(props.height - 81 - 14))
         local wNum = if d then d.width else areaW

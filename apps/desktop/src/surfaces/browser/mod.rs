@@ -172,16 +172,16 @@ mod native {
         pub history: std::cell::RefCell<Option<browser_pane::history::HistoryStore>>,
         /// Serializes human download OS Save dialogs (`EngineMsg::DownloadSaveRequest`) one at a time.
         pub save_dialog_open: bool,
-        /// Tabs an agent opened or drove while hidden (`machine.ts` `unseen`, blue `tab.activity` dot).
+        /// Tabs the agent opened or interacted with while hidden, marked by a blue activity dot.
         pub unseen_tabs: std::collections::HashSet<u64>,
-        /// Tabs whose strip close is in flight (`UP-148` `strip.closing`) so reconciliation never re-adds them.
+        /// Tabs being closed from the tab strip. Reconciliation skips them until the close completes.
         pub closing_tabs: std::collections::HashSet<u64>,
         /// Tabs a page opened (`PopupOpen`): one whose first navigation only became a download
         /// closes itself once the download has its place (official `closesUnshown`).
         pub page_opened_tabs: std::collections::HashSet<u64>,
-        /// Chrome-style opener chains and initial `"New tab"` title holds (`UP-118`).
+        /// Chrome-style opener chains and initial `"New tab"` title holds.
         pub openers: super::openers::TabOpeners,
-        /// Floating element-comment spotlight/editor and whole-page note editor (`panel.tsx:1525-1665`).
+        /// Floating element-comment spotlight/editor and whole-page note editor.
         pub overlay: super::comment::BrowserOverlay,
         /// True while Site information popover is on View 2 ("Site settings") so Escape steps back.
         pub site_detailed: bool,
@@ -276,7 +276,7 @@ mod native {
             self.workspace_panes.browser.host.set_shell_shortcut(claims_app_shortcut);
             // The last tab's close leaves the engine up for its idle minute, so a page opened again skips its start.
             self.workspace_panes.browser.host.set_keep_engine(true);
-            // The levels live in `plugin.browser` (Desktop's browser plugin namespace); a change goes behind like any other.
+            // Persist site zoom levels and permissions in the browser plugin's storage namespace.
             if self.persists() {
                 self.workspace_panes.browser.host.remember_site_zoom(browser_pane::ZoomStore {
                     read: Box::new(|| crate::storage::text("plugin.browser", "rune.siteZoom").map(|t| t.to_string())),
@@ -330,11 +330,9 @@ mod native {
                 && self.plugins.plugin_available(PLUGIN)
         }
 
-        /// Whether `path`, inside the session's folder, opens as a preview page in the browser pane
-        /// rather than as a file tab (`renderer.tsx` `fileOrPage`): an HTML file, the browser
-        /// running in a wide window, AND an engine supporting isolated `oc-preview://` (`Ready.preview`).
-        /// Older engines lacking `Ready.preview` ALWAYS return `false` so local HTML opens in the
-        /// Files source viewer instead of ever falling back to native `file://`.
+        /// Returns whether a session HTML file opens in the browser pane. Preview requires a wide window,
+        /// a ready browser plugin, and engine support for isolated `oc-preview://` URLs. Otherwise the
+        /// file opens in the source viewer.
         pub fn opens_as_page(&self, path: &str) -> bool {
             browser_pane::policy::preview::is_html_path(path)
                 && self.browser_plugin_ready()
@@ -400,8 +398,7 @@ mod native {
             (field || in_pane).then_some(pane)
         }
 
-        /// A press on page `id`: the keyboard is in its pane now, as a click inside Desktop's side
-        /// region makes it, so ⌘W, ⌘L and ⌘T act on the browser rather than the session's tab.
+        /// Focuses the pane containing the pressed page so ⌘W, ⌘L, and ⌘T act on the browser.
         pub fn focus_browser_page(&mut self, id: u64) {
             self.workspace_panes.browser.host.close_extension_popup();
             let Some(sid) = self.browser_tab_session(id).map(|owner| self.panel_root(owner).to_owned()) else { return };

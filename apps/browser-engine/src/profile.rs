@@ -87,7 +87,7 @@ fn state_dir() -> PathBuf {
 }
 
 /// macOS: whether this run may use the lasting profile without making its saved sign-ins
-/// unreadable (READER-9 #378 should-fix 3). The key that encrypts the profile's cookies is recorded
+/// unreadable. The key that encrypts the profile's cookies is recorded
 /// beside them in `opencode-cookie-key`, written only by a run that may use the profile:
 /// - A Developer ID build on the mock key (its keychain is locked or missing, or
 ///   `OPENCODE_BROWSER_MOCK_KEYCHAIN=1`) never uses the lasting profile, whatever it holds, so it

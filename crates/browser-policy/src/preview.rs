@@ -1,6 +1,5 @@
 //! Shared `oc-preview://` policy, URL parsing, scope confinement, artifact & remote workspace
-//! path validation, MIME mapping, and HTTP Range parsing (`#63002`: `scheme.ts`, `preview.ts`,
-//! `preview-path.ts`, `disk/preview-scope.ts`, `artifact-link.ts`, `profile/range.ts`).
+//! path validation, MIME mapping, and HTTP Range parsing.
 //!
 //! Pure, `#![forbid(unsafe_code)]`, and `wasm32`-safe so `opencode-browser-engine`,
 //! `crates/browser-pane`, and `apps/desktop` enforce the exact same rules.
@@ -21,11 +20,13 @@ pub const MAX_PREVIEW_FILE_BYTES: u64 = 128 * 1024 * 1024;
 /// Hard cap on artifact preview responses (32 MiB).
 pub const MAX_ARTIFACT_BYTES: u64 = 32 * 1024 * 1024;
 
-/// Strict CSP applied to artifact previews (`profile/serve.ts:38-39`).
+/// Content-Security-Policy for artifact preview responses.
 pub const ARTIFACT_CSP: &str = "sandbox allow-scripts allow-same-origin; default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
 
-/// Strict CSP applied to local and remote workspace previews (stricter than upstream `#63002`:
-/// confines network/subresources/WebSockets/pop-ups/downloads/top-nav to the preview origin).
+/// Content-Security-Policy for local and remote workspace previews. The sandbox allows scripts
+/// and preserves the preview's origin. Resource loads default to that origin; scripts and styles
+/// may also be inline. Connections allow only `'self'`, `data:`, and `blob:`. Objects, base URLs,
+/// and form submissions are blocked, and only same-origin ancestors may embed the preview.
 pub const WORKSPACE_PREVIEW_CSP: &str = "sandbox allow-scripts allow-same-origin; default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
 
 /// Chromium's `Connection-Allowlist` header blocking speculative network/WebRTC outside own origin.
@@ -84,7 +85,8 @@ pub fn root_is_windows(root: &str) -> bool {
         || t.starts_with("//")
 }
 
-/// Stable, session-scoped display prefix for remote workspace files (`preview-path.ts:12-14`).
+/// Build the display URL prefix `workspace://<session_id>/` for remote files, lowercasing
+/// ASCII letters in the session ID. The encoded relative path follows the trailing slash.
 pub fn workspace_prefix(session_id: &str) -> String {
     format!("{WORKSPACE_SCHEME}://{}/", session_id.to_ascii_lowercase())
 }
@@ -166,9 +168,11 @@ pub fn relative_to_root(target: &str, root: &str) -> Option<String> {
     preview_path_valid(rel, is_win).then(|| rel.to_owned())
 }
 
-/// Computes a sanitized response MIME type (plus UTF-8 charset when applicable).
-/// When `prefer_server` is `false` (remote workspace previews), derives MIME strictly from the
-/// file extension (`mime_for_path`) and NEVER trusts `server_ct` (`serve.ts:78`, `review-rd281.md`).
+/// For remote workspace files, use only the type and charset from [`mime_for_path`].
+/// For artifacts (`prefer_server`), strip parameters and lowercase the server's media type.
+/// If the type fails the token check or is `application/octet-stream`, fall back to the
+/// extension (unknown extensions give `application/octet-stream`). For an accepted server type,
+/// add UTF-8 for `text/*`, `application/json`, and types ending in `javascript` or `+xml`.
 pub fn sanitize_response_mime(server_ct: &str, path: &str, prefer_server: bool) -> String {
     let (ext_mime, ext_charset) = mime_for_path(path);
     if !prefer_server {
@@ -207,7 +211,7 @@ pub fn sanitize_response_mime(server_ct: &str, path: &str, prefer_server: bool) 
     "application/octet-stream".into()
 }
 
-/// Validates a portable workspace-relative path (`preview-path.ts:2-9`), rejecting drive letters,
+/// Validates a decoded workspace-relative path, rejecting a leading drive prefix,
 /// empty/dot segments, backslashes, control characters, and (when `windows_rules` is true)
 /// Windows colons, trailing dots/spaces, and DOS device names including superscript `COM¹..³`/`LPT¹..³`.
 pub fn preview_path_valid(path: &str, windows_rules: bool) -> bool {
@@ -227,9 +231,9 @@ pub fn preview_path_valid(path: &str, windows_rules: bool) -> bool {
     })
 }
 
-/// Parses an unnormalized `prefix`-based address (e.g. `workspace://<sid>/...` or
-/// `oc-preview://<host>/...`) BEFORE URL normalization so alternate authorities, dot segments,
-/// trailing slashes, and encoded separators (`%2f`, `%5c`, `%00`) are rejected (`preview-path.ts:17-31`).
+/// Match the prefix on the raw address, ignoring ASCII case. Strip any query or fragment,
+/// reject encoded separators and NUL, then percent-decode the remaining relative path
+/// and check it with [`preview_path_valid`]. The path retains its case.
 pub fn parse_prefixed_path(address: &str, prefix: &str, windows_rules: bool) -> Option<String> {
     if address.len() < prefix.len() || !address.as_bytes()[..prefix.len()].eq_ignore_ascii_case(prefix.as_bytes()) {
         return None;
@@ -256,7 +260,7 @@ pub fn parse_preview_url(url: &str, grant_host: &str, windows_rules: bool) -> Op
     Some((rel, suffix.to_owned()))
 }
 
-/// Whether a preview of `document` inside `root` may read `path` (`disk/preview-scope.ts:9-45`).
+/// Whether a preview of `document` inside `root` may read `path`.
 ///
 /// - Entry document (`entry == true && path == document && is_html_path(document)`) is allowed once
 ///   so an explicit preview of `.well-known/index.html` works without opening sibling dotfiles.
@@ -352,14 +356,14 @@ pub fn artifact_view_path(item: &ArtifactItem) -> String {
     format!("{ARTIFACT_ROUTE}{}/view/{}", item.id, item.path)
 }
 
-/// Parses `artifact://art_<id>/<path>` (`artifact-link.ts:45-47`).
+/// Parses `artifact://art_<id>/<path>`.
 pub fn artifact_address(address: &str) -> Option<ArtifactItem> {
     let rest = address.strip_prefix("artifact://")?;
     parse_artifact_parts(rest)
 }
 
 /// Recognizes an artifact view link on `server_url` (or relative `/api/experimental/artifacts/...`)
-/// and normalizes it to `artifact://<id>/<path>` (`artifact-link.ts:22-43`).
+/// and normalizes it to `artifact://<id>/<path>`.
 pub fn artifact_link(href: &str, server_url: &str) -> Option<String> {
     let rest = if let Some(r) = href.strip_prefix(ARTIFACT_ROUTE) {
         r
@@ -390,7 +394,7 @@ pub fn artifact_link(href: &str, server_url: &str) -> Option<String> {
 }
 
 /// Translates `oc-preview://<host>/<path>[?q][#h]` for an artifact grant into `(display_url, server_route)`,
-/// stripping query & fragment so page scripts cannot inject server query parameters (`artifact-link.ts:50-57`).
+/// stripping query & fragment so page scripts cannot inject server query parameters.
 pub fn artifact_resource(url: &str, host: &str, id: &str) -> Option<(String, String)> {
     let prefix = format!("{PREVIEW_SCHEME}://{host}/");
     if url.len() < prefix.len() || !url.as_bytes()[..prefix.len()].eq_ignore_ascii_case(prefix.as_bytes()) {
@@ -497,7 +501,7 @@ fn strip_ascii_prefix<'a>(s: &'a str, prefix: &str) -> Option<&'a str> {
     }
 }
 
-/// Parsed HTTP single-byte-range response plan (`profile/range.ts:2-14`).
+/// Parsed HTTP single-byte-range response plan.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RangeSpec {
     Full { length: u64 },
@@ -596,8 +600,8 @@ pub fn mime_for_path(path: &str) -> (&'static str, Option<&'static str>) {
     }
 }
 
-/// Sanitizes an upstream artifact `Content-Type` header (`profile/serve.ts:37`),
-/// returning `(mime_type, optional_charset)`.
+/// Return the lowercase artifact media type and optional UTF-8 charset. Invalid type or
+/// subtype tokens, or parameters other than `charset=utf-8`, yield `application/octet-stream`.
 pub fn sanitize_content_type(raw: &str) -> (String, Option<String>) {
     let trimmed = raw.trim();
     let (essence, charset) = match trimmed.split_once(';') {

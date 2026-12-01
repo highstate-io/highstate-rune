@@ -1,5 +1,4 @@
-//! CEF prompt, permission, pop-up, HTTP auth, and file-chooser handlers for one managed tab
-//! (`packages/gui-plugins/src/browser/{page-prompts,dialog-machine,site-permissions,site-auth,file-choosers}.ts`).
+//! CEF prompt, permission, pop-up, HTTP auth, and file chooser handlers for one managed tab.
 //!
 //! Security invariants:
 //! - Pop-ups never spawn unmanaged CEF windows: `on_before_popup` always returns `1`. Disallowed
@@ -36,9 +35,8 @@ use crate::wire::{
     RemoteProxyConfig, TabSnapshot,
 };
 
-/// Shared across all tabs in the engine: whether the connected app handles prompts (`Hello.prompts`),
-/// a monotonic prompt ID generator, and the engine-wide single active trace owner (`0` = idle;
-/// Chromium's `TracingController` is browser-wide, matching official `shared.trace`).
+/// Engine-wide prompt support negotiated by `Hello.prompts`, monotonic prompt IDs, and the tab that
+/// owns Chromium's browser-wide trace (`0` when idle).
 #[derive(Clone, Default)]
 pub struct PromptShared {
     pub enabled: Arc<AtomicBool>,
@@ -109,15 +107,12 @@ pub struct TabPrompts {
     /// page side). Their native dialog stops the whole engine until a person closes it, and on these
     /// tabs nobody may be there.
     pub print_gated: AtomicBool,
-    /// One pop-up per input event, as Chromium's blocker allows per user activation (it is off:
-    /// `--disable-popup-blocking`). Set only by the person's click/key; the agent's `Input.*` clears
-    /// it, so a page cannot open a tab off the agent's input (official `window-open.ts:78-80,106`).
+    /// Allows one pop-up per user click or keypress. Agent `Input.*` clears the credit because
+    /// Chromium's built-in pop-up blocker is disabled.
     pub popup_credit: AtomicBool,
-    /// Set by the agent's `Input.*`, cleared by the person's next press or key: until then the page
-    /// gets no native context menu (official `chromium.ts:2500-2501`, `nativeMenu`).
+    /// Suppresses the native context menu after agent `Input.*` until the user's next press or keypress.
     pub menu_suppressed: AtomicBool,
-    /// The person's own click or key on a controlled tab hands its downloads back to them until
-    /// the agent acts again (official `policy.ts:121-125, 175-177` `control: "reclaimed"`).
+    /// A user click or keypress returns control of downloads and native dialogs to the user until the agent acts again.
     pub user_reclaimed: AtomicBool,
     /// Authoritative OS PID of this tab's current committed main-frame renderer process (`0` until
     /// reported for the committed main frame by `opencode-browser-engine-helper`).
@@ -135,7 +130,7 @@ pub struct TabPrompts {
     pending_top_url: Mutex<Option<String>>,
     /// Tracks in-flight (pre-commit) `chrome-extension://` sub-frame navigations keyed by CEF
     /// frame identifier until commit, cancel/error, main-frame nav, or renderer crash — NO
-    /// time-out that fails open (`review-rd274.md` Round-4 ruling).
+    /// time-out that fails open.
     pending_ext_subframes: Mutex<HashSet<String>>,
     /// `(origin, CEF media bits, when)` the media gate allowed: the next CEF media request for that
     /// origin within `MEDIA_GATE_ALLOW_TTL` continues without a second bar.
@@ -226,11 +221,9 @@ impl TabPrompts {
         }
     }
 
-    /// Whether the agent owns the tab's native dialogs now: driven by the agent and not taken back
-    /// by the person's own input since its last command (official `policy.ts:175-177`
-    /// `activityOwner`; `control: "reclaimed"` is `user_reclaimed`). File pickers follow this, not
-    /// `agent_driven`, which stays set for the restrictions that outlive a takeover (passkeys,
-    /// inherited permissions: `policy.ts:132-135`).
+    /// Returns whether the agent currently controls native dialogs, including file pickers. User
+    /// input can reclaim dialogs while `agent_driven` remains set for passkey and
+    /// inherited-permission restrictions.
     pub fn agent_owns_dialogs(&self) -> bool {
         self.agent_driven.load(Ordering::Acquire) && !self.user_reclaimed.load(Ordering::Acquire)
     }
@@ -587,8 +580,8 @@ impl TabPrompts {
     }
 }
 
-/// Evaluates an HTTP authentication challenge from `TabRequestHandler::auth_credentials`
-/// (`site-auth.ts`). Always returns `1` for site challenges so CEF never falls back to a native
+/// Evaluates an HTTP authentication challenge from `TabRequestHandler::auth_credentials`.
+/// Always returns `1` for site challenges so CEF never falls back to a native
 /// system dialog; returns `0` for proxy auth.
 #[allow(clippy::too_many_arguments)]
 pub fn handle_auth_credentials(
@@ -669,7 +662,7 @@ pub fn handle_auth_credentials(
     1
 }
 
-/// Whether `origin` is a trustworthy context for browser permissions (`site-permissions.ts`).
+/// Whether the origin is eligible for browser permissions.
 pub fn is_secure_origin(origin: &str) -> bool {
     let trimmed = origin.trim();
     if trimmed.len() >= 8 && trimmed.as_bytes()[..8].eq_ignore_ascii_case(b"https://") {
@@ -777,7 +770,7 @@ wrap_life_span_handler! {
             } else {
                 raw
             };
-            // Pop-ups are never permitted to open `file://` or non-HTTP(S) schemes (`chromium.ts:448-468`).
+            // Pop-ups are never permitted to open `file://` or non-HTTP(S) schemes.
             if let Some(why) = browser_policy::frame_guard(&url, true, &[]) {
                 let _ = self.out_tx.send(EngineMsg::Refused {
                     tab_id: self.tab_id,

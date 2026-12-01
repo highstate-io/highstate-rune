@@ -273,7 +273,7 @@ pub fn run_browser(
 
     // Create the private in-process anonymous CDP pipe BEFORE spawning any threads or
     // `cef::initialize` (single-threaded on Unix so `dup2` + `FD_CLOEXEC` has zero fork race).
-    // Fail closed to `--disable-extensions` if pipe creation fails (`review-rd274.md` §7).
+    // Fail closed to `--disable-extensions` if pipe creation fails.
     let ext_pipe_bundle = if !stub_dirs.is_empty() {
         let created = extensions::pipe::CdpPipe::create(events.clone());
         if created.is_none() {

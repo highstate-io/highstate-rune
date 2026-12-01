@@ -1,8 +1,6 @@
-//! Serialized per-tab `Input.*` guard for `HostMsg::TypedCdpCall`, `HostMsg::CdpCall`, and
-//! `HostMsg::DropFiles`, matching official's `dispatchInput` (`packages/gui-plugins/src/browser/chromium.ts:2503-2584`,
-//! `edacc868`) 1:1 on every pointer/drag/key event with Chromium scroll-offset + device-emulation
-//! scale verification, scoped frame revisions, inherited-grant checks, and deadlock-free
-//! crash/detach/timeout cleanup.
+//! Serializes input checks per tab for typed CDP calls, raw CDP calls, and file drops. Pointer and drag checks
+//! account for scroll offsets and emulation scale; frame revisions and inherited grants determine whether the
+//! target is still eligible. Renderer exit, detach, or timeout releases pending work.
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::Mutex;
@@ -110,7 +108,7 @@ enum Stage {
     },
     /// Batched second check (1 round trip): sends `Page.getLayoutMetrics` (`metrics2_id`) and
     /// `DOM.getNodeForLocation` (`hit2_id`) back-to-back and verifies scroll, emulation scale,
-    /// node identity, and scoped revisions before dispatching (READER-12 #444 Blockers #1 & #2).
+    /// node identity, and scoped revisions before dispatching.
     Verify2 {
         call: InputCall,
         start_excl_rev: u64,
@@ -199,7 +197,7 @@ impl InputGuard {
     }
 
     /// Atomically enqueues a multi-step input group (e.g. `DropFiles`'s 3 drag events) or rejects
-    /// all of them without leaving orphan steps queued (READER-12 Round-2 Should-Fix #4).
+    /// all of them without leaving orphan steps queued.
     pub(crate) fn enqueue_group(&mut self, calls: Vec<InputCall>) -> Result<(), &'static str> {
         if self.queue.len().saturating_add(calls.len()) > MAX_QUEUED {
             return Err("Too many queued input commands on this tab.");
@@ -243,7 +241,7 @@ impl InputGuard {
     }
 
     /// Aborts an in-flight `Stage::Describe` targeting an OOPIF `session_id` that just detached
-    /// (`Target.detachedFromTarget`, READER-12 #444 Blocker #5).
+    /// (`Target.detachedFromTarget`).
     pub(crate) fn abort_session(
         &mut self,
         tab_id: u64,
@@ -269,7 +267,7 @@ impl InputGuard {
         (op.msg_ids, !self.queue.is_empty())
     }
 
-    /// Fails all in-flight and queued calls (e.g. on renderer crash; READER-12 #444 Blocker #5).
+    /// Fails all in-flight and queued calls (e.g. on renderer crash).
     pub(crate) fn reset_all(&mut self, tab_id: u64, out_tx: &Output, reason: &str) {
         let mut failed_reqs = Vec::new();
         if let Some(op) = self.active.take() {
@@ -350,7 +348,7 @@ impl InputGuard {
                     return !self.queue.is_empty();
                 };
                 // Convert viewport CSS pixels to root-document CSS pixels, accounting for
-                // Chromium's device-emulation scale (`chromium.ts:2494-2499`, READER-12 Blocker #2).
+                // Chromium's device-emulation scale.
                 let doc_x = (rx / scale1 + vp1.page_x).round() as i64;
                 let doc_y = (ry / scale1 + vp1.page_y).round() as i64;
                 let id = next_cdp_id.fetch_add(1, Ordering::Relaxed);
@@ -809,7 +807,7 @@ fn browser_main_input_ok(browser: Option<&Browser>, ledger: &Mutex<EngineCdpLedg
 
 /// Returns `true` for URLs whose security origin is inherited from a creator/parent rather than
 /// carried in the URL string itself (including query/fragment forms like `about:blank#x` or
-/// `about:srcdoc?q`, plus `javascript:`, `data:`, and `blob:null/`; READER-12 Round-2 Blocker #2).
+/// `about:srcdoc?q`, plus `javascript:`, `data:`, and `blob:null/`).
 fn is_ambiguous_focused_url(url: &str) -> bool {
     let t = url.trim();
     if t.is_empty() {
@@ -829,7 +827,7 @@ fn is_ambiguous_focused_url(url: &str) -> bool {
 /// Walks `browser.focused_frame()` through `frame.parent()` to `browser.main_frame()`, checking
 /// every ancestor's `url()` with `input_document` AND consulting `EngineCdpLedger`/`TabPrompts` so
 /// `about:blank`/`about:srcdoc` (including `?`/`#`) frames that inherited a `chrome-extension://`
-/// origin fail closed (`chromium.ts:1121-1124, 2552`; READER-12 #444 Blocker #4 & Round-2 #2).
+/// origin fail closed.
 fn check_focused_frame(
     browser: &Browser,
     ledger: &Mutex<EngineCdpLedger>,

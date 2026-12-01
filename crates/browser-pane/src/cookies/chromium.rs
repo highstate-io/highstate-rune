@@ -1,4 +1,4 @@
-//! Chromium-family cookie reader and OS-key decryption (`profile/chromium.ts`).
+//! Chromium-family cookie reader and OS-key decryption.
 //!
 //! - Windows: `v10`/`v11` AES-256-GCM via `ring::aead` (key unwrapped from `Local State` via DPAPI);
 //!   `v20` app-bound encryption reported cleanly as `Protected`.

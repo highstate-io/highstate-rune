@@ -142,7 +142,7 @@ impl crate::BrowserHost {
         let kinds = item.request.kinds;
         if decision == PermissionDecision::Dismiss {
             // "Not now" (`x`) or Escape keeps nothing in kept/session/visit decisions so the site
-            // can ask again (`prompts.tsx:468`, `page-prompts.ts:498-506`).
+            // can ask again.
             for req_id in ids {
                 self.send(HostMsg::AnswerPermission {
                     tab_id,
@@ -169,7 +169,7 @@ impl crate::BrowserHost {
         let permanent_block = matches!(decision, PermissionDecision::BlockAlways) && can_keep_profile;
         // Agent-driven and preview tabs never persist permissions; remote-server decisions stay in
         // RAM until app quit (`PermissionScope::Session`); an allow on an agent-driven tab applies
-        // only once (`page-prompts.ts:498-506`).
+        // only once.
         if !(item.agent_driven && allow) {
             match decision {
                 PermissionDecision::AllowAlways if can_keep => {

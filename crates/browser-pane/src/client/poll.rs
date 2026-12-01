@@ -112,7 +112,7 @@ impl BrowserHost {
                     }
 
                     // Tabs opened before it: their size and device emulation again
-                    // (a reconnect forgets them; `notes/for-dax.md` §0).
+                    // after a reconnect resets the engine state.
                     let tabs_to_sync: Vec<_> = self
                         .tabs
                         .iter_mut()

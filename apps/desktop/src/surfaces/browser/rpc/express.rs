@@ -1,11 +1,6 @@
-//! An agent's browser command, started the turn the server announces it. The window's stream
-//! events wait for its next frame (`launch::inbox_waker`), 5 ms median and 12 ms at p90 as
-//! measured, per command; the command frames also come to their own subscription here, woken by
-//! the browser's quiet waker (`launch::browser_waker`). The frame's poll sees each again
-//! (`on_control_event`), where the attachment ignores a request it already took, as it ignores
-//! the server's replays. A cancel comes this way too, so it never overtakes its command, nor a
-//! command the cleanup of one cancelled before it.
-
+//! Receive command and cancellation events on a dedicated subscription, in order,
+//! without waiting for the window’s next frame. The attachment ignores requests
+//! already handled here when the frame poll or a server replay delivers them again.
 use std::sync::mpsc::Receiver;
 
 use highstate_kernel::Slot;

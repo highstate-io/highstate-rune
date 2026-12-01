@@ -3,7 +3,7 @@
 //!
 //! Uses `crate::context::ContextPool::resolve_with_hooks` so `context.rs` remains the sole caller
 //! of `cef::request_context_create_context` and initial `oc-preview://` loads wait for
-//! `on_request_context_initialized` lockdown prefs before navigating (`notes/review-rd281.md` #2).
+//! `on_request_context_initialized` lockdown prefs before navigating.
 
 use std::sync::Arc;
 
@@ -43,7 +43,7 @@ pub fn preview_context_hooks(
         require_lockdown_prefs: true,
         on_initialized: Some(Box::new(move |ctx| {
             // Register `PreviewSchemeHandlerFactory` ONLY after `apply_context_prefs` verified
-            // all lockdown preferences on this context (`notes/review-rd281.md` Finding #1).
+            // all lockdown preferences on this context.
             factory_grant.mark_ready();
             let mut factory = PreviewSchemeHandlerFactory::new(factory_grant.clone(), registry, out_tx);
             let _ = ctx.register_scheme_handler_factory(
@@ -114,7 +114,7 @@ wrap_resource_request_handler! {
             };
             let url = CefString::from(&req.url()).to_string();
             // Before `on_request_context_initialized` finishes verifying lockdown prefs, cancel
-            // EVERY non-`about:blank` resource load (`notes/review-rd281.md` Finding #1).
+            // EVERY non-`about:blank` resource load.
             if !self.grant.is_ready() {
                 return if url.trim().eq_ignore_ascii_case("about:blank") {
                     ReturnValue::CONTINUE

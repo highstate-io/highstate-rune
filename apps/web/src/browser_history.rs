@@ -1,6 +1,6 @@
-//! The browser's history follows the app's (`apps/desktop/src/shell/nav/history.rs`, Desktop's titlebar history): every
-//! place the app goes is a browser entry with its own address (`?session=<id>`), so Back and
-//! Forward, a reload and a pasted address go where a web app's would.
+//! Mirrors the app's titlebar navigation (`apps/desktop/src/shell/nav/history.rs`) in browser
+//! history. Each destination gets a history entry and a URL (`?session=<id>`), so Back,
+//! Forward, reloads and shared links open the corresponding session.
 
 use std::cell::RefCell;
 

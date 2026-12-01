@@ -54,7 +54,7 @@ pub(super) struct CapturedFile {
 /// Hard cap on distinct URLs accumulated into one active trace/CPU recording before failing closed.
 const MAX_RECORDING_RESOURCES: usize = 256;
 
-/// In-flight or auto-stopped Chromium performance trace for one tab (`profiling-machine.ts`).
+/// In-flight or auto-stopped Chromium performance trace for one tab.
 pub(super) struct TraceRecording {
     pub host_id: u64,
     pub key: String,
@@ -272,8 +272,7 @@ impl SessionAttachment {
     }
 
     /// Accumulates a frame/navigation URL into any active (not yet stopped) trace or CPU
-    /// recording on `host_id` so `trace.stop`/`cpu.stop` authorize against every visited URL
-    /// (`packages/gui-plugins/src/browser/profiling.ts:295`).
+    /// recording on `host_id` so `trace.stop`/`cpu.stop` authorize against every visited URL.
     pub fn record_recording_url(&mut self, host_id: u64, url: &str) {
         if let Some(rec) = self.trace_recording.as_mut()
             && rec.host_id == host_id

@@ -1,8 +1,5 @@
 --!strict
--- Settings > Browser > Extensions section, "Add an extension" dialog, and InstallReview
--- confirmation step matching upstream `packages/gui-plugins/src/browser/{settings.tsx,
--- settings-view.ts,choices.tsx}` (`b9a60d9d07`; the Add dialog as of `5050225a09`, opencode#66355)
--- and `proof/reference/e51247f626/ws9/`.
+-- Browser extension settings, the Add dialog and the installation review step.
 
 local ui = require("@opencode/ui")
 
@@ -133,13 +130,12 @@ local SUB_WARN: UiTextProps = table.freeze({ size = 12, weight = "regular", line
 local WARN_LINE: UiTextProps = table.freeze({ size = 13, weight = "regular", lineHeight = 18, color = "status-warning", noWrap = true } :: UiTextProps)
 local DANGER_LINE: UiTextProps = table.freeze({ size = 13, weight = "regular", lineHeight = 18, color = "status-danger", wrap = true } :: UiTextProps)
 local DIALOG_TITLE: UiTextProps = table.freeze({ size = 15, weight = "medium", lineHeight = 20, color = "text-chrome", wrap = true } :: UiTextProps)
--- The browser list's header (`settings.tsx:681`: 13 at 440, muted), its picked profile
--- (`select.css:232-235`: 530) and the heading over the extensions that won't work (`:714`).
+-- Text styles for the browser list header, the selected profile, and the heading for unsupported extensions.
 local LIST_HEAD: UiTextProps = table.freeze({ size = 13, weight = "regular", lineHeight = 16, color = "text-muted", noWrap = true } :: UiTextProps)
 local LIST_HEAD_CUT: UiTextProps = table.freeze({ size = 13, weight = "regular", lineHeight = 16, color = "text-muted", truncate = true } :: UiTextProps)
 local PICKED: UiTextProps = table.freeze({ size = 13, weight = "medium", lineHeight = 16, color = "text-chrome", truncate = true } :: UiTextProps)
 local UNSUPPORTED_HEAD: UiTextProps = table.freeze({ size = 12, weight = "regular", lineHeight = 16, color = "text-faint", noWrap = true } :: UiTextProps)
--- A button's words (`button.css:16-18`).
+-- Text style for button labels.
 local BUTTON_WORDS: UiTextProps = table.freeze({ size = 13, weight = "medium", lineHeight = 20, color = "text-chrome", noWrap = true } :: UiTextProps)
 local WARN_LABEL: UiTextProps = table.freeze({ size = 13, weight = "medium", lineHeight = 18, color = "status-warning", wrap = true } :: UiTextProps)
 local STRONG_LINE: UiTextProps = table.freeze({ size = 13, weight = "medium", lineHeight = 18, color = "text-chrome", wrap = true } :: UiTextProps)
@@ -355,7 +351,7 @@ local function renderInstalledRow(env: SectionEnv, view: View, ext: ProfileExten
     })
 end
 
--- Renders Settings > Browser > Extensions section (`settings.tsx:130-153`).
+-- Renders the Settings > Browser > Extensions section.
 function extensions.renderSettingsSection(env: SectionEnv, view: View): ui.Node
     local i18n = env.I18n
     local rows: { ui.Node } = {}
@@ -636,7 +632,7 @@ local function renderInstallReview(env: DialogEnv, view: View, rev: InstallRevie
         then i18n:T("settings.extensions.anyway")
         else i18n:T("settings.extensions.add")
 
-    -- The dialog stands on bg-base in both steps (`settings.tsx:589` `containerClass`).
+    -- Both dialog steps use the base background color.
     return ui.col({ key = "ext-review-dialog", w = "full", fill = "bg-base" }, {
         ui.row({ key = "ext-review-header", w = "full", px = 16, pt = 16, pb = 12, gap = 10, align = "center" }, {
             glyph(rev.icon, "puzzle"),
@@ -689,7 +685,7 @@ local function renderInstallReview(env: DialogEnv, view: View, rev: InstallRevie
     })
 end
 
--- One extension of the chosen browser profile, with its Add button (`settings.tsx:511-539` `BrowserRow`).
+-- One extension from the chosen browser profile, with its Add button.
 local function candidateRow(env: DialogEnv, view: View, selected: ProfileChoice, item: BrowserCandidate, blocked: boolean): ui.Node
     local i18n = env.I18n
     local st = env.state
@@ -734,8 +730,7 @@ local function candidateRow(env: DialogEnv, view: View, selected: ProfileChoice,
     })
 end
 
--- Renders the "Add an extension" dialog, switching cleanly into InstallReview when confirming
--- (`settings.tsx:466-788`, opencode#66355).
+-- Renders the "Add an extension" dialog, switching cleanly into InstallReview when confirming.
 function extensions.renderAddDialog(env: DialogEnv, view: View): ui.Node
     local st = env.state
     if st.review ~= nil then
@@ -777,8 +772,7 @@ function extensions.renderAddDialog(env: DialogEnv, view: View): ui.Node
         }),
     }
 
-    -- What the last add did stands under the link field, 12 below it, and doesn't scroll
-    -- (`settings.tsx:642-671`: `-mt-3 shrink-0` in the 24 gap).
+    -- Keep the result of the last add attempt 12 points below the link field, outside the scrolling list.
     if st.message ~= nil then
         local msg = st.message
         local style = if msg.error then DANGER_LINE else BODY
@@ -792,13 +786,12 @@ function extensions.renderAddDialog(env: DialogEnv, view: View): ui.Node
 
     if selected ~= nil then
         -- A bordered list with the profile picker as its header, so the picker reads as the list's
-        -- source and the scrolled rows end at the frame (`settings.tsx:672-727`).
+        -- source and the scrolled rows end at the frame.
         local head: { ui.Node } = {
             ui.text(i18n:T("settings.extensions.browser.from"), LIST_HEAD),
         }
         if #st.choices > 1 then
-            -- The inline select's trigger (`select.css:193-240`: 24 tall, 8 before and 4 after, a
-            -- 16 chevron, the value at 530).
+            -- The inline select trigger is 24 tall, with 8 before and 4 after, a 16 chevron, and value text at weight 530.
             table.insert(head, ui.row({
                 key = "ext-browser-profile-btn",
                 role = "button",
@@ -826,8 +819,7 @@ function extensions.renderAddDialog(env: DialogEnv, view: View): ui.Node
             table.insert(head, ui.text(extensions.choiceLabel(selected), LIST_HEAD_CUT, { shrink = true, minW = 0 }))
         end
 
-        -- Extensions that work, fully or in part, come first; those that won't work here follow
-        -- under their own heading (`settings.tsx:501-509`, `:709-722`).
+        -- Show fully and partially supported extensions first, then group unsupported extensions under a separate heading.
         local listItems: { ui.Node } = {}
         local unsupported: { ui.Node } = {}
         for _, item in st.candidates do
@@ -883,10 +875,9 @@ function extensions.renderAddDialog(env: DialogEnv, view: View): ui.Node
         }))
     end
 
-    -- Loading an extension from a folder is for people who build extensions: a quiet action at
-    -- the start of the footer, its label on the dialog's edge (`settings.tsx:740-760`; `flush`
-    -- pulls the button out by its own inset, `button.css:42`, `:62`). While the folder loads it
-    -- waits as official's loading button does: a spinner and the same words (`button.css:228-234`).
+    -- Loading an extension from a folder is for people who build extensions: a quiet action at the
+    -- start of the footer, with its label aligned to the dialog's edge. While the folder loads,
+    -- show a spinner and keep the same label.
     local folderText = i18n:T("settings.extensions.folder.action")
     local folderAction: ui.Node
     if st.busy == "install-folder" then
@@ -989,7 +980,7 @@ export type ToolbarAction = {
     options: string?,
 }
 
--- Toolbar puzzle popover (`panel.tsx:1174-1205`): 220 pt wide, 16 pt icon, truncated title,
+-- Toolbar puzzle popover: 220 pt wide, 16 pt icon, truncated title,
 -- optional badge pill, hairline separator, and "Manage extensions".
 function extensions.renderToolbarMenu(
     items: { ToolbarAction },

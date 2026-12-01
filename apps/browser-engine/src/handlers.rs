@@ -628,8 +628,8 @@ wrap_load_handler! {
             }
         }
 
-        // A main-frame load that failed, as Desktop's did-fail-load: a cancelled one (a newer
-        // navigation, a download) keeps the page.
+        // Handles main-frame load failures. A load canceled by a newer navigation or a
+        // download leaves the current page in place.
         fn on_load_error(
             &self,
             _browser: Option<&mut Browser>,
@@ -669,7 +669,7 @@ wrap_load_handler! {
             }
             // Chromium blocks unsafe cross-scheme redirects (`302 -> file://` or `302 -> data:`)
             // and disallowed schemes in the network layer before `on_before_browse`: keep the
-            // open page and report the policy refusal, matching Desktop's `will-redirect`.
+            // open page and report the policy refusal.
             // Skip for a preview tab's own canceled `oc-preview://<grant>` URL (e.g. artifact 404).
             let own_preview_fail = self.preview.as_ref().is_some_and(|g| {
                 failed_url
@@ -694,7 +694,7 @@ wrap_load_handler! {
             let mut s = self.snap.lock().unwrap();
             if let Some(raw) = failed_url.map(CefString::to_string).filter(|u| !u.is_empty()) {
                 let url = self.preview.as_ref().map_or(raw.clone(), |g| g.sanitize_reported_url(&raw));
-                // As Desktop's tab names a failed page: its host and port.
+                // Use the failed URL’s host and port as the tab title.
                 let rest = url.split_once("://").map_or(url.as_str(), |(_, r)| r);
                 s.title = rest.split(['/', '?', '#']).next().unwrap_or(rest).to_owned();
                 s.url = url;
@@ -731,7 +731,7 @@ wrap_resource_request_handler! {
 
     impl ResourceRequestHandler {
         // Sub-resources (`img`, `script`, `link`, `fetch`, `XHR`) may never read `file:` URLs
-        // outside the tab's allowed workspace roots (`pane.ts:103-107`), and no non-`about:blank`
+        // outside the tab's allowed workspace roots, and no non-`about:blank`
         // request may run before an isolated context finishes preference verification (or while suspended).
         fn on_before_resource_load(
             &self,
@@ -775,7 +775,7 @@ wrap_resource_request_handler! {
                 return;
             }
             // A redirected navigation lands on a new origin: its device and file-system guards are
-            // locked there before it commits, as `on_before_browse` does (READER-7 N9/N10).
+            // locked there before it commits, as `on_before_browse` does.
             if self.isolated
                 && (self.is_main_navigation || self.is_subframe_navigation)
                 && let Some(ctx) = browser.as_ref().and_then(|b| b.host()).and_then(|h| h.request_context())
@@ -792,8 +792,7 @@ wrap_resource_request_handler! {
                 && let Some(f) = frame
             {
                 // Track strictly sub-frame navigations (`is_navigation && !is_main`), never
-                // ordinary `<script>`/`<img>` subresource redirects inside web iframes
-                // (`review-rd274.md` Round-4 §4).
+                // ordinary `<script>`/`<img>` subresource redirects inside web iframes.
                 let fid = CefString::from(&f.identifier()).to_string();
                 self.prompts.mark_pending_ext_subframe(fid);
             }
@@ -844,7 +843,7 @@ wrap_request_handler! {
     }
 
     impl RequestHandler {
-        // Navigation and redirect guard (`chromium.ts:432-446`): main-frame navigations require
+        // Navigation and redirect guard: main-frame navigations require
         // `about:blank`, credential-free `http:`/`https:`, a `file:` URL inside `file_roots`, or
         // (for non-isolated, non-agent user/popup tabs only) a loaded `chrome-extension://<id>/`
         // page; preview tabs stay strictly confined to their own `oc-preview://<grant_host>/`
@@ -910,9 +909,8 @@ wrap_request_handler! {
                 return i32::from(!grant.allows_subframe_navigation(&url));
             }
             let is_agent = self.prompts.agent_driven.load(Ordering::Relaxed);
-            // Chromium's PDF viewer, as official's Electron shows it: only as the frame Chromium puts
-            // in a PDF document (official lets the viewer's own frames through, `chromium.ts:963`).
-            // A page can't frame it (none of its pages is web-accessible) and no main frame goes there.
+            // Allow Chromium’s PDF viewer in subframes only. Chromium embeds it in PDF documents; the
+            // viewer’s pages are not web-accessible.
             if crate::extensions::manifest::is_pdf_extension_url(&url) {
                 if !is_main {
                     return 0;
@@ -924,7 +922,7 @@ wrap_request_handler! {
                 return 1;
             }
             // Block extension-origin URLs (`chrome-extension:`, `blob:chrome-extension:`, ...) in
-            // EVERY frame (main AND sub-frames) on isolated tabs and agent-driven tabs (`review-rd274.md` §1).
+            // EVERY frame (main AND sub-frames) on isolated tabs and agent-driven tabs.
             if (self.ext_policy.isolated || is_agent)
                 && crate::extensions::manifest::is_extension_scheme(&url)
             {
@@ -934,7 +932,7 @@ wrap_request_handler! {
                 });
                 return 1;
             }
-            // Block non-user extension-initiated navigations on agent-driven tabs (READER-12 C2).
+            // Block non-user extension-initiated navigations on agent-driven tabs.
             if is_agent
                 && user_gesture == 0
                 && !referrer.is_empty()
@@ -1012,12 +1010,10 @@ wrap_request_handler! {
                 return 1;
             }
             let url = target_url.map(CefString::to_string).unwrap_or_default();
-            // With the PDF viewer off, Chromium swaps a PDF in a sub-frame for its own placeholder, a
-            // `data:` page of about 30 kB, and opens it through here without a gesture; CEF would load
-            // it in the main frame, over the page. It stays cancelled, but silently: no top-level
-            // page was asked for, so the tab gets no refusal (official refuses only what a main frame
-            // navigates to, `chromium.ts:975`, `:991-992`). A `data:` page opened with a gesture is
-            // still refused below; one the top frame navigates to, in `on_before_browse`.
+            // With the PDF viewer disabled, Chromium may open a subframe’s `data:` placeholder in the
+            // current tab without a gesture. Silently cancel gestureless current-tab `data:` opens
+            // here to preserve the containing page. User-initiated opens and main-frame navigations
+            // still receive the usual refusal.
             if user_gesture == 0
                 && *target_disposition.as_ref() == sys::cef_window_open_disposition_t::CEF_WOD_CURRENT_TAB
                 && url.trim_start().get(..5).is_some_and(|scheme| scheme.eq_ignore_ascii_case("data:"))
@@ -1087,8 +1083,7 @@ wrap_request_handler! {
                     return 0;
                 }
                 // Links opened in a new tab from a popup (`target="_blank"`) require a user
-                // gesture, one-shot `popup_credit`, and `MAX_POPUP_URL_BYTES` (`popup.ts:169-180`;
-                // READER-12 #441 Should-Fix #2).
+                // gesture, one-shot `popup_credit`, and `MAX_POPUP_URL_BYTES`.
                 if opens_new_tab
                     && url.len() <= crate::prompts::MAX_POPUP_URL_BYTES
                     && user_gesture != 0
@@ -1164,7 +1159,7 @@ wrap_request_handler! {
                     });
                 } else {
                     // Reject synthetic modifier-click bypasses (e.g. `new MouseEvent('click', { ctrlKey: true })`)
-                    // without a real user gesture by converting to the blocked-popup bar (`review-rd-engine.md`).
+                    // without a real user gesture by converting to the blocked-popup bar.
                     let _ = self.out_tx.send(EngineMsg::PopupBlocked {
                         tab_id: self.tab_id,
                         url,
@@ -1256,8 +1251,7 @@ wrap_request_handler! {
             ))
         }
 
-        // The page's renderer went away (crashed, killed, out of memory): the tab keeps its address,
-        // and a reload loads it in a new renderer, as Desktop's crashed tab does.
+        // Keep the tab's address when its renderer exits so reload can open the same page in a new renderer.
         fn on_render_process_terminated(
             &self,
             browser: Option<&mut Browser>,

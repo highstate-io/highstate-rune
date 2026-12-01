@@ -1,5 +1,4 @@
-//! In-memory omnibox search index & frecency ranking matching upstream
-//! `packages/gui-plugins/src/browser/history/{match.ts,search.ts}`.
+//! In-memory omnibox index that ranks history matches by frequency and recency.
 
 use std::collections::HashMap;
 
@@ -99,13 +98,13 @@ pub fn completes(query: &Query, text: &str) -> bool {
     query.prefix.as_deref().is_some_and(|p| text.starts_with(p))
 }
 
-/// `log2(1 + visits + typed)`: typed visits count twice (`match.ts::frequency`).
+/// `log2(1 + visits + typed)`: typed visits count twice.
 pub fn frequency(visits: i64, typed: i64) -> f64 {
     (1.0 + (visits.max(0) + typed.max(0)) as f64).log2()
 }
 
-/// Five-step recency decay (`match.ts::recency`): 1.0 within 4d -> 0.7 at 14d -> 0.5 at 31d ->
-/// 0.3 at 90d -> 0.1 at 365d+.
+/// Weight visits within four days at 1.0; interpolate through 0.7 at 14 days, 0.5 at 31,
+/// and 0.3 at 90, reaching a floor of 0.1 at one year.
 pub fn recency(visited_ms: i64, now_ms: i64) -> f64 {
     let days = (now_ms - visited_ms) as f64 / DAY_MS;
     if days <= 4.0 {
@@ -216,8 +215,8 @@ impl PageIndex {
         scored.into_iter().take(self.entries.len() - keep).map(|(id, _, _)| id).collect()
     }
 
-    /// Ranks up to `limit` matching pages plus the best host-prefix front page when typing a single
-    /// host prefix (`search.ts::findPages`).
+    /// Return up to `limit` matches. A single host prefix can promote the best matching site’s
+    /// front page into those results.
     pub fn find_pages<FShown, FFront>(
         &self,
         text: &str,

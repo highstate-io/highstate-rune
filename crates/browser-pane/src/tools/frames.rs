@@ -1,5 +1,4 @@
-//! Extension-filtered frame-tree parser for `browser.frames` and target inspection
-//! (`packages/gui-plugins/src/browser/chromium.ts:2035-2075`).
+//! Extension-filtered frame-tree parser for `browser.frames` and target inspection.
 
 use std::collections::HashSet;
 

@@ -1,5 +1,4 @@
-//! Fair, bounded background worker pool for host-side `EngineMsg::PreviewFetch` streaming
-//! (`notes/review-rd281.md` PR 2 Blocker #3 & 2nd read #3):
+//! Fair, bounded background worker pool for host-side `EngineMsg::PreviewFetch` streaming:
 //! - Fixed `FETCH_WORKERS = 8` worker threads + `FETCH_QUEUE_CAP = 64` global queued tasks.
 //! - Per-tab active worker cap `MAX_ACTIVE_PER_TAB = 3` (`< FETCH_WORKERS`) and per-server active
 //!   worker cap `MAX_ACTIVE_PER_SERVER = 4` (`< FETCH_WORKERS`), plus `MAX_QUEUED_PER_TAB = 16`

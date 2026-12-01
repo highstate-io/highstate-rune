@@ -1,5 +1,4 @@
-//! Ticket-authenticated binary WebSocket upgrade client for remote browser streaming
-//! (`packages/gui-plugins/src/browser/tunnel-client.ts`, opencode#66217).
+//! Ticket-authenticated binary WebSocket upgrade client for remote browser streaming.
 //!
 //! Strictly derives the `ws://` / `wss://` upgrade URL from the configured `Server::base`
 //! (preserving any reverse-proxy base path), verifies `ticket.path == "/api/experimental/browser/tunnel"`,
@@ -30,8 +29,7 @@ pub const TUNNEL_PROTOCOL_HEADER: &str = "x-opencode-browser-protocol";
 pub const PREWARM_WAIT_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// Derives the binary WebSocket upgrade URL solely from `server_url`, preserving any reverse-proxy
-/// base path prefix, and strictly validates `reply_path` against `BROWSER_TUNNEL_PATH`
-/// (`packages/gui-plugins/src/browser/tunnel-client.ts:41-86`).
+/// base path prefix, and strictly validates `reply_path` against `BROWSER_TUNNEL_PATH`.
 pub fn resolve_browser_tunnel_url(
     server_url: &str,
     location: &LocationRef,
@@ -107,8 +105,7 @@ pub fn resolve_browser_tunnel_url(
 
 /// Opens one authenticated binary WebSocket using a single-use ticket in
 /// `x-opencode-browser-ticket`. Disables `perMessageDeflate` and redirects, enforces verified
-/// TLS, and returns explicit non-downgrading [`TunnelUpgradeError`]s on failure
-/// (`packages/gui-plugins/src/browser/tunnel-client.ts:92-194`).
+/// TLS, and returns explicit non-downgrading [`TunnelUpgradeError`]s on failure.
 pub fn open_authenticated_websocket(
     server: &Server,
     location: &LocationRef,

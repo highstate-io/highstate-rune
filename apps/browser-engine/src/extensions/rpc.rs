@@ -42,7 +42,7 @@ fn format_notification_body(opts: Option<&serde_json::Map<String, Value>>) -> St
     parts.join("\n").chars().take(512).collect()
 }
 
-/// Exact `privacy.*` defaults from official `extension-api/stubs.ts:6-23` (`edacc868`).
+/// Default values returned by the extension host for supported `privacy.*` settings.
 fn privacy_setting_default(path: &str) -> Option<Value> {
     Some(match path {
         "privacy.network.networkPredictionEnabled" => Value::Bool(true),
@@ -73,8 +73,7 @@ fn parse_privacy_call(name: &str) -> Option<(&str, &str)> {
     Some((path, op))
 }
 
-/// Exact finite allow-list of supported shimmed event names (prevents unbounded `subscribers` OOM;
-/// `review-rd274.md` §4).
+/// Exact finite allow-list of supported shimmed event names (prevents unbounded `subscribers` OOM).
 pub(super) fn is_supported_event(name: &str) -> bool {
     matches!(
         name,
@@ -117,7 +116,7 @@ pub(super) fn is_event_allowed(manifest: &ExtensionManifest, name: &str) -> bool
     required.is_none_or(|perm| manifest.has_permission(perm))
 }
 
-/// Exact method allow-list enforced in Rust before every shimmed RPC call (`review-rd274.md` §4).
+/// Exact method allow-list enforced in Rust before every shimmed RPC call.
 pub(super) fn is_api_allowed(manifest: &ExtensionManifest, name: &str) -> bool {
     let required: Option<&str> = match name {
         "webNavigation.getFrame" | "webNavigation.getAllFrames" => Some("webNavigation"),
@@ -274,8 +273,8 @@ impl ExtensionHost {
                 }
             }
             "tabs.getCurrent" => {
-                // Official `extension-api/tabs.ts:345-349`: returns the calling extension page's
-                // own pane tab, or `undefined` (`null` over JSON) from service workers and popups.
+                // Only an extension page has a pane tab of its own. Workers and popups receive
+                // `undefined`, represented as `null` over JSON.
                 let found = self
                     .sessions
                     .get(sid)
@@ -488,7 +487,7 @@ impl ExtensionHost {
             }
 
             "notifications.create" => {
-                // Official `extension-api/notifications.ts:68-73`: accepts `(id, options)` or `(options)`.
+                // Accept both notification signatures: `(id, options)` and `(options)`.
                 let (raw_id, opts) = if args.len() >= 2 {
                     (args[0].as_str(), args.get(1).and_then(Value::as_object))
                 } else if args.first().is_some_and(Value::is_object) {
@@ -636,7 +635,7 @@ impl ExtensionHost {
             "sidePanel.getOptions" => Ok(json!({ "enabled": false })),
             "sidePanel.getPanelBehavior" => Ok(json!({ "openPanelOnActionClick": false })),
             "sidePanel.open" => Err("This browser has no side panel.".into()),
-            // Startup stubs matching official `extension-api/stubs.ts:88-145` (`edacc868`).
+            // Startup stubs return empty query results and acknowledge writes without changing browser data.
             "history.search" | "history.getVisits" => Ok(json!([])),
             "history.addUrl" | "history.deleteUrl" | "history.deleteRange" | "history.deleteAll" => Ok(Value::Null),
             "bookmarks.get"
@@ -794,7 +793,7 @@ impl ExtensionHost {
                 let url = resolve_extension_nav_url(ext_id, raw_url)?;
                 // Never upgrade a detached web tab into a `chrome-extension://` document in-place
                 // (prevents bypassing per-target `Fetch.enable` and shim attach; extensions open
-                // their own pages via `chrome.tabs.create`; `review-rd274.md` Round-2 §1d).
+                // their own pages via `chrome.tabs.create`).
                 if is_extension_scheme(&url)
                     && extension_id_from_url(&self.tabs[idx].url) != Some(ext_id)
                 {

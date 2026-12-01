@@ -1,4 +1,4 @@
-//! Bounds-checked Safari `Cookies.binarycookies` parser (`profile/safari.ts`).
+//! Bounds-checked parser for Safari Cookies.binarycookies files.
 //!
 //! Every count and offset is checked against `data.len()` so damaged or hostile files cost no more
 //! than O(size) and never allocate unboundedly. With `read_values == false`, every cookie value is

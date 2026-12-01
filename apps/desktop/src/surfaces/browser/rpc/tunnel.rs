@@ -1,20 +1,12 @@
-//! Per-remote-server loopback [`TunnelProxy`] lifecycle synced to `BrowserHost::set_partition_proxy`
-//! (WS-1 `#288`/`#292` `ContextKind::RemoteServer` contract + `review-rd-engine.md` point 4 +
-//! `opencode#66217` multiplexed binary WebSocket stream transport & `tunnel.grant`).
+//! Manage an authenticated loopback [`TunnelProxy`] for each attached remote server's browser partition.
+//! Resume the existing listener when the same connection returns. If the connection ID changes,
+//! bind a replacement and point the partition at it before closing the old listener.
 //!
-//! Invariants:
-//! - Every remote tunnel binds strictly to IP literal `127.0.0.1` (never a hostname) with fresh
-//!   384-bit OS-CSPRNG Basic credentials (`realm = "OpenCode Browser Proxy"`).
-//! - When `attached` advertises `tunnel.ws.v1` (and `OPENCODE_BROWSER_TUNNEL_TRANSPORT != legacy`),
-//!   `TunnelProxy::activate` prewarms one authenticated binary WebSocket [`ClientMux`] and signals
-//!   `WorkerMsg::StreamActivated` / `WorkerMsg::StreamEnded` so the WS owns attachment liveness.
-//! - On rotation, the new proxy binds while the prior listener is still open (so the OS cannot
-//!   recycle the port), updates `BrowserHost::set_partition_proxy(server_id, Some(new_cfg))`
-//!   atomically, and only then closes the prior proxy.
-//! - During transient reconnect (`Connecting`/`Backoff` after a prior `Attached` state), the old
-//!   proxy is suspended (`503 Service Unavailable`, zero egress) instead of sending
-//!   `SetPartitionProxy(None)`. On permanent detach/close/block/unsupported/unavailable,
-//!   `BrowserHost::set_partition_proxy(server_id, None)` and `proxy.close()` run immediately.
+//! On transient reconnect, keep the listener suspended so it cannot forward requests. Loss of
+//! the server event stream also clears the partition proxy; resuming restores it if needed.
+//! On detach or loss of proxy support, clear the partition configuration and close the listener.
+//! When the server advertises `tunnel.ws.v1` and legacy transport is not forced, activation
+//! opens a multiplexed WebSocket and reports stream readiness and closure to the attachment worker.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -46,7 +38,7 @@ struct DesiredTunnel {
 }
 
 /// Sends `experimental.browser/tunnel.grant` on the active remote [`TunnelProxy`] for a trusted
-/// desktop navigation URL (`packages/gui-plugins/src/browser/pane.ts:609-644`, opencode#66217).
+/// desktop navigation URL.
 /// No-op for local servers, non-HTTP(S) URLs, or legacy servers that did not advertise `tunnel.ws.v1`.
 pub fn grant_remote_navigation(app: &App, sid: Option<&str>, url: &str) {
     let server_key = app.browser_server_for_session(sid);
@@ -90,7 +82,7 @@ fn parse_http_url_target(raw: &str) -> Option<TunnelTarget> {
 
 /// Immediately suspends any active remote [`TunnelProxy`] for `server_key` when `/api/event`
 /// drops (`on_sse_disconnected`), shutting down all tracked sockets (including upgraded
-/// WebSockets) in 0 ms and clearing the engine partition proxy.
+/// WebSockets) and clearing the engine partition proxy.
 pub(super) fn suspend_server_tunnels(app: &mut App, server_key: &ServerKey) {
     let mgr = std::mem::take(&mut app.kernel.slots.get_mut(&BROWSER_RPC).tunnels);
     if let Some(cur) = mgr.tunnels.get(server_key) {

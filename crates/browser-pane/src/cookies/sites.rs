@@ -1,4 +1,4 @@
-//! Registrable-domain ("Choose sites") grouping and filtering for cookie imports (`profile/sites.ts`).
+//! Registrable-domain ("Choose sites") grouping and filtering for cookie imports.
 //!
 //! Pure, zero-dependency implementation covering:
 //! - IPv4 and IPv6 literals (with IPv6 canonicalized in brackets `[...]`).
@@ -13,7 +13,7 @@ use std::net::{Ipv4Addr, Ipv6Addr};
 
 use super::{CookieHost, ProfileSite};
 
-/// Multi-label public suffixes & private hosting suffixes (`allowPrivateDomains: true` parity).
+/// Multi-label public suffixes and private hosting suffixes used to group cookies by site.
 const MULTI_LABEL_SUFFIXES: &[&str] = &[
     // Common ccTLD 2-label public suffixes
     "ac.at", "ac.cn", "ac.id", "ac.il", "ac.in", "ac.jp", "ac.kr", "ac.nz", "ac.th", "ac.uk",
@@ -46,7 +46,7 @@ const MULTI_LABEL_SUFFIXES: &[&str] = &[
 ];
 
 /// Returns the site (registrable domain or IP literal) a cookie host belongs to, or `None` for an
-/// invalid host (`profile/sites.ts::cookieSite`).
+/// invalid host.
 pub fn cookie_site(host: &str) -> Option<String> {
     let bare = host.trim_start_matches('.').trim_end_matches('.');
     if bare.is_empty() {

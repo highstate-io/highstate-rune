@@ -1,14 +1,9 @@
-//! Engine half of the page menu's Copy image and Spellcheck / Languages items (official
-//! `page-menu.ts:102, 119-150`, `native-page-menu.ts` `copyImageAt`, `setSpellCheckerEnabled`,
-//! `setSpellCheckerLanguages`). The app draws the items once `Ready.menu_extras` says the engine
-//! runs them (#516).
+//! Implements the Copy image and spellcheck actions advertised by `Ready.menu_extras`.
 //!
-//! CEF has no `copyImageAt`, so Copy image takes three DevTools steps: the image's bytes from the
-//! frame's resources (`Page.getResourceContent`, which needs no CORS), a fresh isolated world in
-//! that frame, and there a PNG re-encode from a `Blob` (`createImageBitmap` + `OffscreenCanvas`),
-//! so every format Chromium decodes reaches the app as PNG for its clipboard
-//! (`EngineMsg::CopiedImage`). The isolated world keeps the page's own scripts from replacing the
-//! functions the re-encode uses.
+//! CEF has no `copyImageAt`. Read the image bytes from the frame with `Page.getResourceContent`,
+//! then convert them to PNG with `createImageBitmap` and `OffscreenCanvas` in a fresh isolated
+//! world. Page scripts cannot replace those functions there. `EngineMsg::CopiedImage` carries the
+//! PNG to the app's clipboard.
 
 use std::sync::atomic::{AtomicI32, Ordering};
 
@@ -47,7 +42,7 @@ fn string_list(ctx: &RequestContext, name: &str) -> Vec<String> {
 
 /// `(spellcheck on, enabled languages, offerable languages)` for an editable field's menu. The
 /// offer is the enabled dictionaries plus the profile's accept-languages; empty on macOS, where
-/// the system's checker picks languages itself (official offers none there either).
+/// the system's spell checker selects the languages.
 pub fn spellcheck_state(ctx: &RequestContext) -> (bool, Vec<String>, Vec<String>) {
     let on = ctx
         .preference(Some(&CefString::from(SPELLCHECK_PREF)))
@@ -84,8 +79,7 @@ pub fn toggle_spellcheck(ctx: &RequestContext) {
     }
 }
 
-/// Adds or removes one language; refuses a tag the menu did not offer, and removing the last one
-/// (official `page-menu.ts:143`).
+/// Toggles an offered dictionary language. Ignores unlisted tags and requests to remove the last enabled language.
 pub fn toggle_language(ctx: &RequestContext, value: &str) {
     let (_, languages, offer) = spellcheck_state(ctx);
     if !offer.iter().any(|o| o == value) {
