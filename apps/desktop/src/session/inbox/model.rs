@@ -1,9 +1,6 @@
-//! Desktop's Inbox layout (`shell/titlebar/inbox-model.ts`, `inbox.tsx`, `inbox-working.ts`,
-//! `inbox-branch-machine.ts`): every root session of every listed server with the state a person
-//! acts on, sorted into the sidebar's groups. A plain projection of each server's session store:
-//! the server the window works against read live (`App::sessions`, and the family's requests and
-//! work from `session_status`), the others as of their last checkout (`snap`, which the runtime
-//! runs as it leaves each). The inbox keeps only its own view state here.
+//! The sidebar inbox groups root sessions across listed servers. Rows for the active server use
+//! live sessions and family status; other servers' rows use snapshots taken when the window
+//! switched away.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
@@ -60,8 +57,7 @@ impl Entry<'_> {
         crate::tabs::session_uid(self.server, &self.session.id)
     }
 
-    /// Waiting on a person: a permission to decide or a question to answer (`inboxWaiting`,
-    /// `inbox-model.ts`).
+    /// Waiting on a person: a permission to decide or a question to answer.
     pub fn waiting(&self) -> bool {
         matches!(self.status, InboxStatus::Approval | InboxStatus::Input)
     }
@@ -79,7 +75,7 @@ pub(super) struct Row {
     branch: Option<String>,
 }
 
-/// The sidebar's groups, in their order (`inbox.tsx` `sections`).
+/// The sidebar's groups in display order.
 #[derive(Default)]
 pub struct Sections<'a> {
     /// The open session when no group shows it (archived with Archived shut, or past Recent's
@@ -95,7 +91,7 @@ pub struct Sections<'a> {
     pub more: bool,
     /// On the shelf below the list, or a group between Recent and Archived (`workingPlacement`).
     pub working: Vec<Entry<'a>>,
-    /// Index in `working` of the currently selected session, kept visible while collapsed (`opencode#66500`).
+    /// Index in `working` of the currently selected session, kept visible while collapsed.
     pub selected_working: Option<usize>,
     /// Archived sessions, the last archived first: listed under a header that folds.
     pub archived: Vec<Entry<'a>>,
@@ -103,7 +99,7 @@ pub struct Sections<'a> {
 
 impl<'a> Sections<'a> {
     /// The rows a person can reach, in the order they show under `ui`: Working after Archived
-    /// while it's the shelf, and collapsed Working still includes its selected row (`opencode#66500`).
+    /// while it's the shelf, and collapsed Working still includes its selected row.
     pub fn rows(&self, ui: crate::restore::InboxUi) -> Vec<&Entry<'a>> {
         let working: &[Entry<'a>] = if ui.working_expanded {
             &self.working
@@ -144,10 +140,7 @@ impl App {
         list.extend(self.sidebar_inbox.servers.iter().filter(|(key, _)| shown(key)).flat_map(|(server, rows)| {
             rows.iter().map(move |r| Entry { server, session: &r.session, active_ms: r.session.updated, status: r.status, since: r.since, project: r.project.as_ref(), worktree: r.worktree, branch: r.branch.as_deref() })
         }));
-        // Rows whose times tie stand in the servers' listed order, whichever server the window
-        // works against (`inbox-model.ts:164-166`, `:228`: each connection's sessions in
-        // `servers.visible`'s order, then a stable sort by time): a step from one server's row to
-        // another's doesn't reorder the rows under it.
+        // Break activity-time ties by listed server order so switching servers leaves tied rows in place.
         let place = |e: &Entry<'_>| listed.iter().position(|l| l.key == *e.server).unwrap_or(usize::MAX);
         list.sort_by_key(|e| (std::cmp::Reverse(e.active_ms), place(e)));
         list
@@ -224,8 +217,7 @@ impl App {
     /// whatever the window's toggles say.
     pub fn inbox_sections_with(&self, expanded: bool, archived: bool) -> Sections<'_> {
         let list = self.inbox_entries();
-        // Pins are shared with the other sidebar layouts. They lead Recent in their own order,
-        // whatever the session's state (`inbox.tsx` `sections`).
+        // Pins lead Recent in the same order as in other sidebar layouts, regardless of session status.
         let pins = &crate::tabs::pins::state(self).doc;
         let rank = |e: &Entry<'_>| pins.refs().position(|r| r.server == *e.server && r.session_id == e.session.id);
         let mut top: Vec<(usize, Entry<'_>)> = list.iter().filter_map(|e| rank(e).map(|at| (at, *e))).collect();
@@ -233,8 +225,7 @@ impl App {
         // An automation's sessions (Flow's) stay out of it; the open one still shows, as `current`.
         let rest: Vec<Entry<'_>> = list.iter().filter(|e| rank(e).is_none() && !crate::view::is_automation(&e.session.title)).copied().collect();
         let active = || rest.iter().filter(|e| e.session.archived.is_none()).copied();
-        // An archived session that asks for something joins Needs attention until it's answered,
-        // then goes back to Archived (`inbox.tsx` `sections`, opencode#66327).
+        // Include archived sessions in Needs attention while a permission request or question is pending.
         let mut needs: Vec<_> = rest.iter().filter(|e| e.waiting()).copied().collect();
         needs.sort_by_key(|e| e.since.unwrap_or(i64::MAX));
         let mut settled: Vec<_> = active().filter(|e| matches!(e.status, InboxStatus::Done | InboxStatus::Failed | InboxStatus::Ready)).collect();
@@ -283,8 +274,7 @@ impl App {
         found.unwrap_or_else(|| (here.clone(), key.to_owned()))
     }
 
-    /// An inbox row opens its session on its server; outside the Inbox layout it also adds a tab
-    /// (`packages/app/src/shell/titlebar/inbox-model.ts:407-409`, `opencode#66496`).
+    /// An inbox row opens its session on its server; outside the Inbox layout it also adds a tab.
     pub fn open_inbox_session(&mut self, key: &str, tx: &mut Tx) {
         let (server, id) = self.inbox_target(key);
         let (title, dir) = self.sidebar_inbox.servers.iter().find(|(k, _)| *k == server).and_then(|(_, rows)| rows.iter().find(|r| r.session.id == id)).map(|r| (r.session.title.clone(), r.session.directory.clone())).unwrap_or_default();
@@ -309,7 +299,7 @@ impl App {
     pub fn archive_session(&mut self, id: &str, tx: &mut Tx) {
         let now = *self.now_ms;
         let here = crate::servers::runtime::active(self).clone();
-        // Capture the pre-archive inbox row order before marking the session archived (`opencode#66558`).
+        // Capture the pre-archive inbox row order before marking the session archived.
         self.record_inbox_shown();
         let gone_key = crate::tabs::session_uid(&here, id);
         let archive_current = self.nav_current().as_deref() == Some(gone_key.as_str());
@@ -328,7 +318,7 @@ impl App {
             .flatten();
         let has_successor = successor.is_some();
         if let Some(next) = successor {
-            // Open the successor before closing the archived tab (`opencode#66558`).
+            // Open the successor before closing the archived tab.
             self.open_inbox_session(&next, tx);
         }
         if let Some(uid) = &tab {
@@ -359,7 +349,7 @@ impl App {
     }
 
     /// An archived session goes on the archived list, first: the session list drops it at its
-    /// next read, and the inbox keeps listing it (`inbox-model.ts` `move`).
+    /// next read, and the inbox keeps listing it.
     pub(crate) fn inbox_file(&mut self, info: SessionInfo) {
         let here = crate::servers::runtime::active(self).clone();
         let filed = &mut self.sidebar_inbox.archives.entry(here).or_default().list;
@@ -380,7 +370,7 @@ impl App {
     }
 
     /// Shows the session as restored: off the archived list, and among the sessions, not
-    /// archived (`inbox-model.ts` `move`).
+    /// archived.
     pub(crate) fn unarchive_session_locally(&mut self, id: &str) {
         let here = crate::servers::runtime::active(self).clone();
         let filed = self.sidebar_inbox.archives.get_mut(&here).and_then(|a| a.list.iter().position(|a| a.id == id).map(|at| a.list.remove(at)));
@@ -413,7 +403,7 @@ pub struct SidebarInbox {
     pub(super) servers: Vec<(ServerKey, Vec<Row>)>,
     /// Another server's rows changed since the inbox last drew.
     pub(crate) redraw: bool,
-    /// The first load, which shows Desktop's loader in the inbox's place.
+    /// Tracks whether the inbox should still show its initial loader.
     settle: Settle,
     /// The rows in order, as last read (`inbox_order`), and the reading whose folders went
     /// to the branch reads.
@@ -421,9 +411,9 @@ pub struct SidebarInbox {
     enqueued: u64,
     /// A row scrolled to, focused once the scroll has built it (`view::inbox`).
     pub(crate) focus_next: Option<(String, bool)>,
-    /// Last visible inbox order for the open non-archived session (`inbox.tsx:214`, `opencode#66558`).
+    /// Last visible inbox order for the open non-archived session.
     pub(crate) shown: Option<(String, Vec<String>)>,
-    /// Focus-rescue state machine (`focus-rescue.tsx`, `opencode#65690`, `opencode#66547`).
+    /// Focus-rescue state machine.
     pub(crate) focus: super::focus::FocusRescue,
 }
 
@@ -431,15 +421,13 @@ pub struct SidebarInbox {
 /// it for good (`INBOX_SETTLE_TIMEOUT_MS`).
 const SETTLE_TIMEOUT_MS: i64 = 10_000;
 
-/// Whether the reveal timer (`SETTLE_TIMEOUT_MS`) has started (`timerArmed` in `inbox-settle-machine.ts`).
+/// Records when the initial reveal timeout started, if armed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum RevealTimer { #[default] Unarmed, Armed { since: i64 } }
 
-/// The inbox's first load (`packages/app/src/shell/titlebar/inbox-settle-machine.ts`): settles
-/// once the session list is in and every working root's requests are read, or when the timeout
-/// passes; once settled it stays settled, so a session starting later never blanks it. Unlike
-/// Desktop, `session_status::RequestReads` owns pending-request fetches, so `heard` lives only
-/// in `Loading` and drops on settle (and there is no `Disposed` variant).
+/// Reveal the inbox once the session list and pending requests for every working root have
+/// loaded, or when the timeout expires. Later sessions never restart the loader.
+/// `RequestReads` handles fetching; `heard` tracks readiness only until the inbox settles.
 #[derive(Clone, Debug)]
 enum Settle { Loading { timer: RevealTimer, heard: Heard }, Settled }
 impl Default for Settle {
@@ -590,13 +578,13 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     // The new-session page names its folder's branch (`NewSessionBranch`); an explicit draft on
     // screen always loads its branch, while passive Home/Inbox rows stay on `observe`.
     let draft_dir = matches!(*s.route, crate::Route::Draft(_)).then(|| s.draft_dir().to_owned());
-    // So does a Home row under the pointer, as Desktop syncs a row's location on hover.
+    // Hovering a Home row reveals its location, so include its directory in branch reads.
     let hs = s.kernel.slots.get(&crate::home_search::HOME_SEARCH);
     let hovered = (s.route == crate::Route::Home)
         .then(|| hs.hovered.as_deref().and_then(|id| s.session(id).or_else(|| hs.loaded.iter().find(|x| x.id == id))))
         .flatten()
         .map(|i| i.directory.clone());
-    // Alt held on Home shows every row's location, so their branches load (`alt-hold.ts`).
+    // Alt held on Home shows every row's location, so their branches load.
     let revealed: Vec<String> = if s.route == crate::Route::Home && hs.alt_held {
         s.home_sessions(None).iter().map(|i| i.directory.clone()).collect()
     } else {

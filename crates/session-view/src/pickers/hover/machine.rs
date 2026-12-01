@@ -1,7 +1,5 @@
-//! The flyout beside the model dialog's lit row: Desktop's `DialogFlyoutState` and
-//! `transitionDialogFlyout` (`providers/models/select-dialog-machine.ts:30-328`), state for state
-//! and transition for transition. The flyout is laid out against its row's anchor, so Desktop's
-//! `place` effect and `placed` event, which measure the row by hand, have no counterpart here.
+//! State machine for the highlighted model's effort flyout. Layout anchors the flyout to its
+//! row, so the machine needs no placement effect or event.
 
 use rune::machine::{Attempt, Effects};
 
@@ -65,8 +63,8 @@ pub enum Timer {
 /// `DialogFlyoutEvent`, less `placed` and `disposed`.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event<'a> {
-    /// Arrow keys, typing, a favorite toggled or an effort staged from the keyboard, with the row
-    /// then highlighted (Desktop's `keyboard` event with `list.active()`).
+    /// The highlighted row after keyboard navigation, typing, toggling a favorite by keyboard, or
+    /// staging an effort by keyboard.
     Keyboard { id: Option<&'a str> },
     Wheel,
     Highlight { id: &'a str, option: Option<usize> },
@@ -112,8 +110,9 @@ pub fn step(state: &mut State, event: Event<'_>) -> Effects<Effect> {
             *state = State::Closed { attempt: next, input: Input::Keyboard, warm: false };
             effects
         }
-        // `claim`: the keyboard drives the flyout from here, beside the highlighted row, keeping
-        // one already there (`select-dialog-machine.ts`, `claim` and `highlight`).
+        // Give the keyboard control of the flyout beside the highlighted row. Repeated events
+        // for the same row preserve an already keyboard-controlled flyout when no option is
+        // highlighted.
         Event::Keyboard { id: Some(id) } => {
             if matches!(state, State::Keyed { id: k, option: None, .. } if k == id) {
                 return Effects::none();
@@ -269,7 +268,7 @@ fn cool(state: &mut State) -> Effects<Effect> {
     Effects::one(Effect::Schedule { kind: Timer::Warm, attempt, delay: WARM })
 }
 
-/// The attempt after `a`: Desktop's `state.attempt + 1`.
+/// Advances the attempt number so pending timers from earlier attempts can be distinguished.
 fn following(a: Attempt) -> Attempt {
     Attempt(a.0 + 1)
 }

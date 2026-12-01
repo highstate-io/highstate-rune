@@ -68,11 +68,11 @@ pub fn feather(k: &Knobs, smooth: bool) -> f32 {
 pub(crate) const CUSHION: f32 = 24.0;
 
 
-/// How much of each streaming text part shows, by "message:part": Desktop's paced text, and
-/// Kit's Grow, then show on top of it.
+/// Tracks text reveal for each streaming part, keyed by `message:part`. Pacing limits how
+/// much text is ready to show; the row grows to fit it before the new words appear.
 #[derive(Clone, Default, PartialEq)]
 pub struct Hold {
-    /// Desktop's paced reveal of each live text part (`PacedTextState`).
+    /// Paced reveal state for each live text part.
     paced: HashMap<String, Paced>,
     /// Grow, then show: when each part's text reached each length, oldest first. While it holds
     /// more than one length, its words show only the oldest; its row already takes the newest.
@@ -101,9 +101,8 @@ impl Hold {
     }
 }
 
-/// Desktop's `TEXT_RENDER_PACE_MS` (`packages/session-ui/src/message/paced-text-machine.ts`):
-/// 24 ms fallback when the display refresh rate is unknown or slower, and the reference time base
-/// for slice sizing so high-refresh displays keep the same catch-up rate without 42 fps stepping.
+/// The 24 ms interval used when the refresh rate is unknown or slower. Slice sizes scale relative
+/// to this interval so faster displays reveal smaller slices at the same catch-up rate.
 const BASE_PACE: f64 = 0.024;
 /// Upper bound on paced text updates per second: displays at 60–180 Hz (including 120/144/160 Hz)
 /// step on every refresh; faster panels (240–500 Hz) lock to an integer frame divisor (e.g. 240 Hz
@@ -140,13 +139,11 @@ impl PaceCadence {
     }
 }
 
-/// A streamed text part's reveal: Desktop's `PacedTextState`
-/// (`packages/session-ui/src/message/paced-text-machine.ts:13-16`), adapted to step at the
-/// display's refresh cadence rather than Desktop's fixed 24 ms DOM throttle while preserving
-/// Desktop's bytes/sec throughput and [`IMMEDIATE`] fast path. A live backlog of more than
-/// [`IMMEDIATE`] bytes (a reconnect's catch-up, a fast model's burst) shows in display-paced
-/// slices rather than all at once. `disposed` is the part leaving [`Hold`]. Desktop counts
-/// UTF-16 units; these count bytes, cut on character boundaries.
+/// Tracks the visible prefix of a streaming text part. Backlogs up to [`IMMEDIATE`] bytes
+/// appear at once; larger bursts appear in slices timed to the display refresh rate. Slice
+/// sizes preserve the catch-up rate of 24 ms pacing. Lengths are measured in bytes
+/// and slices end on UTF-8 character boundaries. Removing the part from [`Hold`] discards
+/// its state.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Paced {
     /// The whole text shows: `shown` bytes of it, `sig` the signature of those bytes.
@@ -266,8 +263,8 @@ pub fn poll<S: TimelineHost>(s: &mut S, now: f64, tx: &mut Tx) -> bool {
             let Some(highstate_kit::model::Message::Assistant(a)) = t.messages.last() else { return };
             for (i, part) in a.parts.iter().enumerate() {
                 let highstate_kit::model::Part::Text { text } = part else { continue };
-                // Desktop's row mounts once `text.trim()` is non-empty (`timeline-next/projection.ts:117-135`),
-                // so `createPacedTextState` mounts the first rendered chunk whole before pacing later bursts.
+                // Wait for the first nonblank chunk before mounting so it appears in full. Only subsequent
+                // bursts need pacing.
                 if text.trim().is_empty() {
                     continue;
                 }

@@ -1,11 +1,9 @@
-//! Compactions in the timeline, as Desktop draws them (`message-content.tsx`,
-//! `session-compaction.css`, `timeline-separator.tsx`).
+//! Compactions in the timeline.
 //!
-//! Every compaction is a quiet divider: light gathers along its lines toward the label while it
-//! runs, the label reads Compacting, then Compacted, and pressing it opens the summary (Desktop's
-//! `quiet-compaction`). One that failed is loud: a divider opens it, a divider saying how it
-//! ended closes it, and an error card follows. One the server admitted but hasn't started is a
-//! divider of its own.
+//! A running compaction is a quiet divider: light gathers along its lines toward the label while it
+//! runs, the label reads Compacting, then Compacted, and pressing it opens the summary.
+//! One that failed is loud: a divider opens it, a divider saying how it ended closes it, and an
+//! error card follows. One the server admitted but hasn't started is a divider of its own.
 
 use std::f32::consts::FRAC_PI_2;
 use std::sync::OnceLock;
@@ -114,10 +112,9 @@ pub struct Run {
     pub over: Over,
 }
 
-/// Who holds the room over a divider's words. The row above holds the room between two rows,
-/// never the lower row (official `timeline-next/spacing.ts` `timelineGaps`, where a divider is a
-/// row like any other; `packages/app/AGENTS.md` "Rows that load above the reader"): a divider
-/// that took it on top would change when the row before it loads, and move what is on screen.
+/// Identifies which row owns the space above a divider. Between rows, the preceding row owns the
+/// gap so loading earlier history does not shift visible content. A divider at the start of the
+/// session owns its top spacing.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Over {
     /// The divider: it starts the session, and nothing loads above it.
@@ -145,7 +142,7 @@ pub fn space<S: TimelineHost>(s: &S, run: Run) -> (f32, f32) {
     (if run.over == Over::Own { side(s, run.above) } else { 0.0 }, side(s, run.below))
 }
 
-/// Flat muted hairlines flank the label (OpenCode b181df309d, `timeline-separator.tsx`).
+/// Flat muted hairlines flank the label.
 pub fn divider<S: TimelineHost>(s: &S, p: &Pal, label: &str, run: Run) -> El {
     divider_of(s, p, text(label.to_owned()).key("label").font(UI).color(p.faint).truncate_fade(), run)
 }
@@ -220,7 +217,7 @@ pub fn compact(n: u64) -> String {
     format!("{s}{}", UNITS[unit])
 }
 
-/// Desktop's error card: the danger accent down its left edge and the message in body text.
+/// Renders a compaction error in body text with a danger accent along the left edge.
 fn error_card(p: &Pal, message: &str) -> El {
     let accent = el().key("accent").pin(Some(0.0), Some(8.0), None, Some(8.0)).w(2.0).radius(2.0).fill(p.danger);
     let body = readable(p, text(message.to_owned()).font(BUBBLE).color(p.text).wrap_anywhere().w_full());
@@ -290,10 +287,9 @@ fn quiet_view<S: TimelineHost>(s: &S, p: &Pal, c: &Compaction, run: Run) -> El {
 }
 
 /// Opens or shuts quiet compaction `id`'s summary, folding on the tool group's spring (the
-/// row's `fold_glide`). The timeline holds as a tool group's does (Desktop's virtualizer: its
-/// `QuietCompaction` keeps no anchor of its own): opening at the timeline's end keeps the end
-/// and the divider rides up, scrolled up the summary pushes what's below it down; shutting holds
-/// the divider where it was pressed, stuck to the top or not.
+/// row's `fold_glide`). Opening at the timeline's end keeps the end in view and the divider
+/// rides up. When scrolled up, the summary pushes what's below it down. Shutting holds the
+/// divider where it was pressed, stuck to the top or not.
 pub fn press<S: TimelineHost>(s: &mut S, tx: &mut Tx, id: &str) {
     let row = Piece::Quiet.key(id);
     let opening = crate::disclosure::flip_fold(s, &row);
@@ -348,9 +344,9 @@ fn light<S: TimelineHost>(s: &S, p: &Pal, start: f64, end: bool) -> El {
 /// label each time the lights land on it.
 fn quiet_label<S: TimelineHost>(s: &S, p: &Pal, running: bool, open: bool, start: f64) -> El {
     // The words' shared start stays while the rest rolls: "Compact" with "ing" and "ed". They part
-    // between whole characters as read (`splitEnding`, opencode#65644), so a vowel sign stays with
-    // its consonant (Bengali); a space where they part goes with the endings, so it is drawn
-    // whatever the text does with a run's trailing space (Hindi).
+    // at grapheme boundaries, so a vowel sign stays with its consonant (Bengali); a space where
+    // they part goes with the endings, so it is drawn whatever the text does with a run's trailing
+    // space (Hindi).
     let (running_w, done_w) = (highstate_i18n::t!("ui.messagePart.compaction.running"), highstate_i18n::t!("ui.messagePart.compaction.done"));
     let shared = running_w.grapheme_indices(true).zip(done_w.graphemes(true)).take_while(|((_, a), b)| a == b).last().map_or(0, |((at, g), _)| at + g.len());
     let shared = running_w[..shared].trim_end().len();

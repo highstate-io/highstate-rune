@@ -73,7 +73,7 @@ impl SubagentsHost for App {
         let m = if !info.model.id.is_empty() {
             info.model.clone()
         } else {
-            // Fall back to the last assistant message's model (`region.tsx:565-568`).
+            // Fall back to the last assistant message's model.
             let t = rune::Tracked::untracked(&self.transcripts).get(id)?;
             t.messages.iter().rev().find_map(|msg| match msg {
                 highstate_kit::model::Message::Assistant(a) => a.model.as_ref().filter(|m| !m.id.is_empty()).cloned(),
@@ -207,7 +207,7 @@ impl Feature<App> for SubagentsFeature {
     }
 
     fn register(&self, builder: &mut KernelBuilder<App>) {
-        // Neither has a `/name` in Desktop (`use-session-commands.tsx:476-482`, `session-identity-header.tsx`).
+        // These palette commands have no slash-command aliases.
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "background",

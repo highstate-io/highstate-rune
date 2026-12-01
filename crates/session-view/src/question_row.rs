@@ -1,5 +1,4 @@
-//! A question call in the timeline, as Desktop's `session-ui/src/tools/tool-renderer.tsx`
-//! ("question") shows it. Answered, a "Questions  N answered" disclosure that starts open and
+//! A question call in the timeline. Answered, a "Questions  N answered" disclosure that starts open and
 //! lists each question over its answer, multiple picks joined with commas and typed answers as
 //! typed, everything wrapping. Dismissed, a quiet "Questions dismissed" at the right. Failed
 //! another way, the error. While the dock asks, nothing: the dock is the question.
@@ -77,8 +76,7 @@ fn answered<S: TimelineHost>(s: &S, p: &Pal, key: &str, input: &Value, metadata:
     }
     if answers.is_some() {
         let a = arrow(p, open);
-        // The arrow fades in and out over 0.15 s ease (`collapsible.css:27-44`); pointer cursor
-        // matches `basic-tool.css:11`.
+        // Use a pointer cursor and a 150 ms eased arrow fade for the disclosure.
         trigger = trigger
             .self_start()
             .radius(4.0)

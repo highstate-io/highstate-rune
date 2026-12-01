@@ -1,8 +1,6 @@
-//! What a session cost, as Desktop's data store sums it (`session.cost` in
-//! `client/src/solid/data.ts`): a subagent's session its own server total, a root its own plus
-//! every session of its family the app holds. Opening a session lists all its direct subagents
-//! (`session.sync(id, { children: true })`), and `session.usage.updated` keeps each total current
-//! while a step or a subagent runs (`session::events`).
+//! A subagent's cost is its own server total. A root session's cost includes its own total and
+//! those of all descendants the app has loaded. Opening a session lists its direct children;
+//! `session.usage.updated` keeps each session's total current as work proceeds.
 
 use std::collections::HashSet;
 

@@ -1,13 +1,9 @@
-//! Opening and closing a disclosure: Desktop's `DisclosureState` (`session-ui/src/components/
-//! disclosure-machine.ts:23-36`) for every disclosure in the timeline, keyed by its key.
+//! Timeline disclosure state, keyed by disclosure ID. An absent entry uses the caller’s default;
+//! a user toggle records [`Disclosure::Open`] or [`Disclosure::Shut`].
 //!
-//! A disclosure the reader never toggled isn't listed and follows its default (Desktop's
-//! `touched: false`: `props.open ?? defaultOpen`, `disclosure-machine.ts:135`). Toggling one
-//! makes it the reader's: [`Disclosure::Open`] or [`Disclosure::Shut`]. A fold (a tool group, a
-//! Compacted summary) that shuts keeps what it showed laid out under its row's clip while the row
-//! springs shut ([`Disclosure::Shutting`]), then follows its default (shut) again. Desktop's
-//! deferred body mounts (`DisclosureMount`) have no counterpart: Rune builds a body in the frame
-//! it opens.
+//! A closing fold enters [`Disclosure::Shutting`] so its body stays laid out and clipped until
+//! the animation finishes. Removing the entry then restores the fold’s closed default. Opening a
+//! disclosure builds its body in the same frame.
 
 use std::collections::HashMap;
 
@@ -208,8 +204,8 @@ pub fn toggle_expanded<S: TimelineHost>(s: &mut S, key: &str) -> bool {
     opening
 }
 
-/// Whether disclosure `key` is open: as last opened or shut, else `default` (Timeline detail's
-/// Collapse setting for shells, edits and thinking, as Desktop's `disclosure.value(id) ?? default`).
+/// Returns the stored open state for `key`, or `default` if the disclosure has no entry. Shell,
+/// edit, and thinking rows take their default from the timeline’s Collapse setting.
 pub fn is_open<S: TimelineHost>(s: &S, key: &str, default: bool) -> bool {
     match s.expanded().get(key) {
         Some(d) => d == Disclosure::Open,
@@ -232,11 +228,8 @@ pub fn set<S: TimelineHost>(key: String, open: bool, hold: String) -> impl Fn(&m
     }
 }
 
-/// A press handler that opens or shuts `key` without layout or growth motion, keeping `hold` in
-/// place when scrolled up: for a file diff (`packages/session-ui/src/timeline-next/tools/patch.tsx`
-/// `FileAccordionItem`, `packages/ui/src/data-display/accordion/accordion.css`), whose content
-/// mounts and unmounts directly under its header instead of re-running its parent group's fold
-/// glide.
+/// Toggles a file diff immediately and anchors `hold` when scrolled up. The diff mounts directly
+/// below its header without replaying the parent group’s fold animation.
 pub fn set_instant<S: TimelineHost>(key: String, open: bool, hold: String) -> impl Fn(&mut S, &mut Tx) + 'static {
     move |s: &mut S, tx: &mut Tx| {
         tx.instant();
@@ -299,7 +292,7 @@ pub fn toggle_group<S: TimelineHost>(key: String) -> impl Fn(&mut S, &mut Tx) + 
 }
 
 /// Collapses tool group `key` only if it is currently open; clicking a nested rail while the row
-/// is already folding shut is a no-op instead of re-opening it (`nested-rail.ts`).
+/// is already folding shut is a no-op instead of re-opening it.
 pub fn collapse_group<S: TimelineHost>(key: String) -> impl Fn(&mut S, &mut Tx) + 'static {
     move |s: &mut S, tx: &mut Tx| {
         if !s.expanded().contains(&key) {

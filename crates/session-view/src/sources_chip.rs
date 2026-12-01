@@ -1,7 +1,6 @@
-//! Desktop's Sources experiment in the timeline (`session-ui/src/sources/sources-chip.tsx`,
-//! `sources.css`): under a finished turn that searched the web or opened pages, "N sources"
-//! with the first three sites' tiles, opening the turn in the Sources plugin's tab through a
-//! link only that plugin takes. Off unless Knobs › Experiments › Sources is on.
+//! Under a finished turn that searched the web or opened pages, show "N sources" with the first
+//! three sites' tiles. The link opens the turn in the Sources plugin's tab and is handled only
+//! by that plugin. Off unless Knobs › Experiments › Sources is on.
 
 use highstate_kit::model::{Message, Part, ToolStatus, Transcript, tool_output};
 use rune::{El, Shadow, Tx, el, icon, row, text};

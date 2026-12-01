@@ -1,5 +1,4 @@
-//! Where each session's timeline was being read, so switching back lands on it again, as
-//! Desktop keeps a session's detached timeline alive (`session/timeline/cache.ts`).
+//! Where each session's timeline was being read, so switching back lands on it again.
 //!
 //! The timeline writes where it last drew its viewport and each row, and which rows showed, at
 //! no cost to a scroll (`El::drawn_rect_into`, `El::on_visible_rows`). The place is the first

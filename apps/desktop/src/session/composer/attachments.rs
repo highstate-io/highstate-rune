@@ -126,8 +126,7 @@ impl Feature<App> for ComposerInputFeature {
 
     fn register(&self, builder: &mut KernelBuilder<App>) {
         builder.register_slot(&SHIFT_HELD);
-        // The composer's commands, after the session's, as Desktop registers them (`composer/commands.tsx:111-161`,
-        // mounted after `use-session-commands.tsx`): a palette query lists them in that order.
+        // Register composer commands after session commands to preserve their order in palette searches.
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "model",
@@ -151,8 +150,8 @@ impl Feature<App> for ComposerInputFeature {
             .bind_id(Bind::Variant.id())
             .when(|s| s.has_composer() && s.has_effort()),
         );
-        // Only for a model that has other speeds, so nothing about speeds shows for the rest
-        // (`composer/commands.tsx`, opencode#65749). It has no key until Settings gives it one.
+        // Only for a model that has other speeds, so nothing about speeds shows for the rest.
+        // It has no key until Settings gives it one.
         builder.add_command(
             CommandEntry::<App>::from_key(
                 session_view::pickers::speed::CYCLE_COMMAND,
@@ -165,7 +164,7 @@ impl Feature<App> for ComposerInputFeature {
             .section("models")
             .when(|s| s.has_composer() && s.has_speeds()),
         );
-        // Offered while the agent shows, as Desktop's `disabled: !local.agent.visible()` (`composer/commands.tsx:145-161`).
+        // Offer agent cycling while the agent selector is visible.
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "agent",
@@ -201,7 +200,7 @@ impl Feature<App> for ComposerInputFeature {
             .bind_id(Bind::FocusInput.id())
             .when(App::has_composer),
         );
-        // The composer's `file.attach` and `prompt.stop` (`composer/model.ts`, opencode#64394); their
+        // The composer's `file.attach` and `prompt.stop`; their
         // keys stay with the composer's own handlers (`add_menu`, `stop::key`).
         builder.add_command(
             CommandEntry::<App>::from_key("file.attach", highstate_i18n::key!("prompt.action.attachFile"), crate::commands::order::FILE_ATTACH, |s, tx| s.pick_attachment(tx))
@@ -213,7 +212,7 @@ impl Feature<App> for ComposerInputFeature {
                 .bind_id(Bind::Stop.id())
                 .when(|s| matches!(&*s.route, crate::Route::Session { id, .. } if s.busy(id))),
         );
-        // The composer's modes (`composer/model.ts:579-599`).
+        // The composer's modes.
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "prompt.mode.toggle",
@@ -293,7 +292,7 @@ impl Feature<App> for ComposerInputFeature {
                     viewer(s, p, cx)
                 }),
         );
-        // Pressing Escape during a file drag clears the dropzone (`attachments.ts:212`).
+        // Pressing Escape during a file drag clears the dropzone.
         builder.register_escape_layer(
             EscapeLayer::<App>::new(
                 "escape.dropzone",

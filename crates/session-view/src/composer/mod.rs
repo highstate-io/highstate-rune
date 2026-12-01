@@ -22,10 +22,10 @@ use crate::palette::{Elevate as _, Pal};
 use crate::style::{DOCK_SIDE, UI};
 use crate::user_parts::mention_pill_style;
 
-/// The editor's height cap, its padding included (Desktop's `max-h-[180px]`).
+/// Maximum editor height, including padding.
 pub const COMPOSER_MAX_H: f32 = 180.0;
 pub const PROMPT: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0);
-/// Shell mode's editor (`editor.tsx:322`): the prompt's 13/20 at 440 in the mono face, -0.04 tracking.
+/// Shell mode's editor: the prompt's 13/20 at 440 in the mono face, -0.04 tracking.
 pub const SHELL_PROMPT: TextStyle = TextStyle::new(13.0, 440.0).mono().lh(20.0).tracking(-0.04);
 
 thread_local! {
@@ -52,7 +52,7 @@ pub fn land<S: TimelineHost>(s: &mut S, session: &str, local: &str, from: &str, 
         }
     } else {
         // Re-attach follow immediately alongside the instant jump so a same-tick settle cannot
-        // snap back to the old scrolled-up anchor (`interaction.ts:183-199`).
+        // snap back to the old scrolled-up anchor.
         s.ends_mut().set_at_end(session, true);
         tx.scroll_to_bottom_instant(format!("scroll-{session}"));
     }
@@ -70,8 +70,7 @@ pub fn land_in_place<S: TimelineHost>(s: &mut S, session: &str, local: &str, fro
     }
 }
 
-/// The composer box's corner radius: Desktop's form is `rounded-xl`, 10 px (`editor.tsx:254`).
-/// The new-session Easter egg's paddle grows out of the composer from this radius.
+/// Corner radius shared by the composer and the paddle that grows from it in the new-session Easter egg.
 pub use highstate_ui::style::COMPOSER_RADIUS as RADIUS;
 
 /// Renders the shared composer in its bottom dock (`12pt` side and bottom inset, matching
@@ -102,16 +101,14 @@ pub fn is_stop_shortcut(ev: &KeyEvent) -> bool {
     crate::keymap::Bind::Stop.matches(ev)
 }
 
-/// Ghost toolbar button shared by Desktop's agent/model/effort pickers.
+/// Renders the ghost toolbar button used by the agent, model, and effort pickers.
 pub fn ghost(p: &Pal, key: &str, label: &str, chevron: bool, color: Color) -> El {
     ghost_with(p, key, text(label.to_owned()).font(UI).color(color).truncate_fade(), chevron, false)
 }
 
-/// [`ghost`] around any label: `button-v2` ghost-muted at size normal (`button.css:41-44,
-/// 247-283`), 28 tall with 6 pt corners and 11 in from its start. The chevron
-/// (`editor.tsx:1108`, `-ms-0.5 -me-1` on the 6 pt gap) sits 4 after the label and 7 in
-/// from the end, in `icon-icon-muted`, or `icon-icon-base` while its menu is `open`. Its
-/// keyboard ring sits 2 inside it, where the toolbar's clip can't cut it (`editor.css:70-73`).
+/// Renders a ghost toolbar button with a custom label. The optional chevron brightens while
+/// the menu is open. The keyboard focus ring sits inside the button so the toolbar cannot clip
+/// it.
 pub fn ghost_with(p: &Pal, key: &str, label: El, chevron: bool, open: bool) -> El {
     row()
         .key(key)
@@ -129,7 +126,7 @@ pub fn ghost_with(p: &Pal, key: &str, label: El, chevron: bool, open: bool) -> E
         .children(chevron.then(|| icon(&ic::CHEVRON_DOWN, 16.0).key("chevron").color(if open { p.icon } else { p.icon_muted })))
 }
 
-/// The `/` between a provider and its model (`slash.css`): the neighbouring text's size and
+/// The `/` between a provider and its model: the neighbouring text's size and
 /// the page's 440 (`var(--font-weight-normal)` is never set), `icon-icon-faint`, 6 pt of space
 /// to its ink on each side.
 pub fn slash(p: &Pal, gap: f32) -> El {
@@ -139,8 +136,8 @@ pub fn slash(p: &Pal, gap: f32) -> El {
 
 const SLASH: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0).tracking(-0.04);
 
-/// Default `+` attach button at the start of the toolbar (`⌘U`). The pickers start 4 after it
-/// (`ms-1`), the toolbar's 2 pt gap and its own 2.
+/// Default `+` attach button at the start of the toolbar (`⌘U`). The pickers start 4 pt after
+/// it: the toolbar's 2 pt gap plus their own 2 pt.
 pub fn attach_button<S: ComposerHost>(p: &Pal) -> El {
     el()
         .key("add")
@@ -292,8 +289,7 @@ pub trait ComposerHost: TimelineHost {
     }
     /// The host renders the touch actions below the window, independently of the editor.
     fn composer_docked_actions(&self) -> bool { false }
-    /// The app's spell checking setting (Desktop's `spellcheck`): the prompt marks misspelled
-    /// words while it is on, outside shell mode (`editor.tsx:318`).
+    /// Whether to mark misspelled words in the prompt. Shell mode skips spell checking.
     fn composer_spellcheck(&self) -> bool {
         false
     }
@@ -329,8 +325,7 @@ pub trait ComposerHost: TimelineHost {
     fn composer_below_toolbar(&self, _p: &Pal) -> Option<El> {
         None
     }
-    /// The height the composer holds while previews of other sizes replace its draft (Desktop's
-    /// history list keeps the height it opened over, `editor.tsx:249`).
+    /// The height the composer holds while previews of other sizes replace its draft.
     fn composer_held_height(&self) -> Option<f32> {
         None
     }
@@ -359,10 +354,9 @@ pub fn stopping<S: ComposerHost>(s: &S) -> bool {
     s.composer_busy() && !ready(s) && !s.composer_dictating()
 }
 
-/// ↵ (⌘↵ too): sends, or stops the run when Send shows as Stop, as Desktop does. A held ↵'s
-/// repeats never stop it.
+/// Handles Enter and Command-Enter: send the prompt or activate Stop. Key repeats from holding Enter cannot stop a run.
 pub fn submit_or_stop<S: ComposerHost>(s: &mut S, tx: &mut Tx) {
-    // A queued prompt open for an edit goes back to the queue, even blank (`model.ts:550-556`).
+    // A queued prompt open for an edit goes back to the queue, even blank.
     if !stopping(s) || s.composer_editing() {
         return s.composer_send(tx);
     }
@@ -371,12 +365,8 @@ pub fn submit_or_stop<S: ComposerHost>(s: &mut S, tx: &mut Tx) {
     }
 }
 
-/// Desktop's composer submit (`editor.tsx:1483-1497`): `icon-button-v2` in the `submit`
-/// variant at `size-7 rounded-md`, as `submit.css` paints it. `bg-icon-button-contrast` under
-/// the top-lit `--submit-highlight` (white at 20%, 60% on dark's light fill), ringed and
-/// lifted by `--v2-elevation-button-contrast` (`theme.css:358-361,507-510`); hover and press
-/// lay `--submit-hover` and `overlay-contrast-pressed` over it. Without anything to send it
-/// is disabled: the same button at 40% (`submit.css:74-80`), with no hover.
+/// Renders the composer's 28 pt submit button with a 6 pt corner radius. The disabled state
+/// uses 40% opacity and has no hover effect.
 pub fn submit_button(p: &Pal, live: bool) -> El {
     submit_surface(el().key("submit").role("button").size(28.0, 28.0).radius(6.0).center(), p, live)
 }
@@ -406,27 +396,23 @@ pub fn submit_surface(base: El, p: &Pal, live: bool) -> El {
         .motion(Spring::NONE)
         .motion_intent(MotionIntent::CUT);
     if !live {
-        // Disabled, so neither clickable nor a Tab stop (`editor.tsx:1548`), under the not-allowed cursor
-        // (`packages/ui/src/actions/submit.css:79`; Desktop's cursor reset leaves `:disabled` alone).
+        // Disabled Send stays out of the tab order but still receives hover to show it is unavailable.
         return b.opacity(0.4).disabled(true).focusable(false).hit().cursor(rune::Cursor::NotAllowed);
     }
     let (hover, pressed) = if p.dark { (black.alpha(0.08), black.alpha(0.4)) } else { (white.alpha(0.12), white.alpha(0.24)) };
     b.hover(hover).press(pressed).focus_default(p)
 }
 
-/// Renders the shared composer (`key("composer")`).
-/// The room a scroll bar takes from layout where a scroll box reserves it (`scrollbar.css`).
+/// Layout width reserved by a scroll box for its scrollbar.
 const SCROLLBAR: f32 = 8.0;
 
-/// `editor.tsx:313, 324`: the prompt takes the direction of its text (`dir="auto"`) and each of
-/// its lines its own (`unicode-bidi: plaintext`); a shell command runs left to right.
+/// Shell commands read left to right. Infer text direction per paragraph for other prompts.
 fn prompt_dir(field: El, shell: bool) -> El {
     if shell { field.dir(rune::Direction::Ltr) } else { field.dir(rune::Direction::Auto).dir_by_paragraph() }
 }
 
 /// Renders only an active request dock (question or permission) without the prompt composer,
-/// used on child/subagent sessions where no composer is shown
-/// (`packages/app/src/session/composer/session-composer-region.tsx:66-98`).
+/// used on child/subagent sessions where no composer is shown.
 pub fn request_dock<S: ComposerHost>(s: &S, p: &Pal) -> Option<El> {
     let face = s.composer_face(p)?;
     let box_el = col()
@@ -469,8 +455,7 @@ pub fn composer_in<S: ComposerHost>(s: &S, p: &Pal, scope: &str) -> El {
         let live = ready || stop || s.composer_dictating();
         let label = if stop { highstate_i18n::t!("ui.promptInput.stop") } else { highstate_i18n::t!("ui.promptInput.send") };
         let b = submit_button(p, live).label(label).child(glyph.color(p.q.submit_text).transition(stop_glyph_swap()));
-        // Official `<Tooltip placement="top" inactive={!stopping && disabled}>` and
-        // `tabIndex={mode === "normal" ? undefined : -1}` (`editor.tsx:1546-1569`).
+        // Show the tooltip above an enabled Send or Stop button. In shell mode, skip the button during Tab navigation.
         if live {
             let b = if s.composer_shell_mode() { b.tab_index(-1) } else { b };
             b.help(label).help_above().on_press_tx(move |s: &mut S, tx: &mut Tx| {
@@ -492,26 +477,22 @@ pub fn composer_in<S: ComposerHost>(s: &S, p: &Pal, scope: &str) -> El {
         format!("{scope}-composer")
     };
     let face = s.composer_face(p);
-    // Track pointer hover explicitly rather than `.hover_group()` so prompt keyboard focus does
-    // not reveal the default effort button (`editor.css:87`).
-    // A landmark F6 lands on (the prompt, or the request standing in its place).
+    // F6 targets the prompt or its replacement request through this form landmark. Track
+    // pointer hover separately so keyboard focus does not reveal the default effort button.
     let box_el = col()
         .key(key)
-        // Unnamed, as official's `<form>`: a name would cost the view an allocation each run,
-        // and the prompt inside names it as F6 lands.
+        // The prompt supplies the name announced on F6 focus. Leaving the form unnamed avoids
+        // allocating another label on each render.
         .role("form")
         .w_full()
         .max_w(crate::style::dock_w())
         .min_h(if docked && s.composer_shell_mode() { 44.0 } else { 88.0 })
-        // `rounded-xl` (`editor.tsx:254`): the app's `--radius-xl` is 0.625rem (`theme.css:50`).
         .corners([RADIUS; 4])
         .on_hover_change(|s: &mut S, inside, tx: &mut Tx| {
             s.composer_set_hovered(inside);
             tx.instant();
         });
-    // A face with surfaces of its own keeps its shadows: no card under it and no clip over it.
-    // Otherwise `--v2-elevation-raised` (`editor.tsx:248-251`): two drops, a 0.5 pt ring and
-    // dark's lit top edge.
+    // A bare request supplies its own surface and needs unclipped shadows. Other faces use the raised composer surface.
     let box_el = if face.is_some() && s.composer_face_bare() {
         box_el
     } else {
@@ -526,9 +507,8 @@ pub fn composer_in<S: ComposerHost>(s: &S, p: &Pal, scope: &str) -> El {
     match face {
         Some(face) => box_el.children(face),
         None => box_el
-            // Clicking empty space on the composer card (padding, gutter, toolbar spacer) puts
-            // pointer focus in the prompt without a keyboard ring (`field-focus.tsx` `pointer()`),
-            // instead of blurring it so typing enters via `type_to_compose` as a stray keyboard focus.
+            // Clicking padding or a toolbar gap gives the prompt pointer focus. Otherwise the click
+            // can blur the prompt and the next keystroke restores keyboard focus with a visible ring.
             .preserve_focus_on_press(true)
             .press_on_down()
             .on_press_tx(|s: &mut S, tx: &mut Tx| {
@@ -540,7 +520,7 @@ pub fn composer_in<S: ComposerHost>(s: &S, p: &Pal, scope: &str) -> El {
                 }
                 tx.focus("prompt", false);
             })
-            // Shell mode sends no attachments, so it shows none (`editor.tsx:272`).
+            // Shell mode sends no attachments, so it shows none.
             .children(if s.composer_shell_mode() { None } else { attachments::chips(s, p) })
             .child(
                 col()
@@ -549,24 +529,23 @@ pub fn composer_in<S: ComposerHost>(s: &S, p: &Pal, scope: &str) -> El {
                     .w_full()
                     .shrink()
                     .grow(if held.is_some() { 1.0 } else { 0.0 })
-                    // `composer-scroll`: a plain `overflow-y: auto` box's bar (`editor.tsx:296-300`), in
+                    // `composer-scroll`: a plain `overflow-y: auto` box's bar, in
                     // the room `editor-pad` keeps for it. Drop the 180 pt cap while holding height for
-                    // history previews (`editor.tsx:297`).
+                    // history previews.
                     .child(crate::scroller::scroller("editor-scroll").bar(crate::scroller::Bar::Styled(crate::scroller::native_bar(p))).build::<S>(
                         p,
                         {
                             let vp = col()
                                 .w_full()
                                 .shrink()
-                                // `editor.css:9-20`: a fixed 16 fade over the top padding, and the
-                                // bottom feathering by as much as is left to scroll, up to 16.
+                                // Use a fixed 16 pt fade over the top padding. The bottom fade shrinks with
+                                // the remaining scroll distance, up to 16 pt.
                                 .clip_fade_linear(0.0, 16.0, 0.0, 0.0)
                                 .scroll_fade(rune::ScrollFade::feather(16.0).end_only())
                                 .scroll_margin(16.0);
                             if held.is_some() { vp.grow(1.0) } else { vp.max_h(COMPOSER_MAX_H) }
                         },
-                                // The scroll box keeps its 8 pt scroll bar's room at its end
-                                // (`scrollbar-gutter: stable`, `--scrollbar-size`), on the app's side.
+                                // The scroll box reserves 8 pt for the scroll bar at the end in the app's layout direction.
                                 col().key("editor-pad").w_full().pr(SCROLLBAR).child(
                                     named_prompt(s, prompt_dir(
                                         crate::style::field(
@@ -576,9 +555,9 @@ pub fn composer_in<S: ComposerHost>(s: &S, p: &Pal, scope: &str) -> El {
                                         s.composer_shell_mode(),
                                     )
                                     .key("prompt"))
-                                    // `ps-4 pt-4 pb-2`, and 12 less the gutter at the end
-                                    // (`editor.tsx:314`, `editor.css:29-34`), on the editor itself,
-                                    // so they follow its own direction and cover the full 44 pt hit box.
+                                    // Pad the editor by 16 pt at the start and top, 8 pt at the bottom, and 12 pt
+                                    // minus the gutter at the end. Padding the editor itself respects its direction
+                                    // and keeps the full 44 pt hit box.
                                     .pl(16.0)
                                     .pr(12.0 - SCROLLBAR)
                                     .pt(16.0)
@@ -604,14 +583,13 @@ pub fn composer_in<S: ComposerHost>(s: &S, p: &Pal, scope: &str) -> El {
                 row()
                     .key("toolbar")
                     .transition(s.composer_face_transition())
-                    // `editor.tsx:424-462`: 44 tall, 8 in, the pickers 2 apart.
                     .h(44.0)
                     .px(8.0)
                     .gap(2.0)
                     .center_y()
                     .children(s.composer_toolbar_items(p, scope, busy && ready))
-                    // The slot rides the composer's edge as a panel's spring moves it, as
-                    // Desktop's follows the chat's width; the button's own swaps land at once.
+                    // Keep the submit slot aligned with the composer edge during panel
+                    // animations. Button changes inside the slot are immediate.
                     .children(submit.map(|b| el().key("submit-slot").size(28.0, 28.0).child(b)))
             ))
             .children(s.composer_below_toolbar(p)),

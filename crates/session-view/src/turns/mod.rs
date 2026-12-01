@@ -1,19 +1,17 @@
-//! A turn's work as Desktop's New timeline projects it (`session-ui/src/timeline-next/projection.ts`:
-//! `turnRows`, `groupContent`, `groupNotices`; `rules.ts`: `contentShows`, `contentGroup`), by
-//! Settings › Preferences › Timeline detail (`detail.rs`).
+//! How a turn's work appears at the detail level set in Settings › Preferences › Timeline (`detail.rs`).
 //!
 //! Each kind of activity stands on its own row, folds into the turn's activity group, or doesn't
 //! show, a failure included. What folds gathers across a turn's steps, up to the next row of its
 //! own: thoughts, tool calls, notices and, where commentary folds, the text a later tool call
 //! follows. Each subagent event, a launch, a follow-up or a report, is a row of its own in
-//! timeline order, never counted (anomalyco/opencode#64017). Background shells are events: where
-//! their setting groups them their launch joins the group, else launches one after another share
-//! one events row ("Started 2 shells"), as reports one after another do; a report right after the
-//! group that launched it finishes there. The thought the model is writing stands at
-//! the turn's end as Thinking; finished, it settles where thoughts go. A group names what the
-//! agent did (`activity::label`); one of thoughts alone is those thoughts, without a group.
-//! Thoughts one after another with nothing between read as one thought (anomalyco/opencode#66349),
-//! and while the turn runs the thoughts it ends on read as Thinking until something else shows.
+//! timeline order, never counted in the group. Background shells are events: where their setting
+//! groups them their launch joins the group, else launches one after another share one events
+//! row ("Started 2 shells"), as reports one after another do; a report right after the group
+//! that launched it finishes there. The thought the model is writing stands at the turn's end
+//! as Thinking; finished, it settles where thoughts go. A group names what the agent did
+//! (`activity::label`); one of thoughts alone is those thoughts, without a group.
+//! Consecutive thoughts read as one thought, and while the turn runs the thoughts it ends on
+//! read as Thinking until something else shows.
 
 mod view;
 
@@ -126,8 +124,7 @@ pub enum Block<'a> {
     /// Background shells started together, or reporting back one after another, as one events
     /// row (`groupContent`'s `events`, `groupNotices`): "Started 2 shells".
     Events { key: String, steps: Vec<Step<'a>> },
-    /// One subagent event, a call or a report, on a row of its own (`groupContent`'s
-    /// `subagent`, anomalyco/opencode#64017).
+    /// A subagent call or report. Each event gets its own timeline row.
     Subagent { key: String, step: Step<'a> },
     /// A question call, once answered, dismissed or failed (`question_row`).
     Question { id: &'a str, status: &'a ToolStatus, input: &'a serde_json::Value, metadata: &'a serde_json::Value },
@@ -142,7 +139,7 @@ pub enum Block<'a> {
 }
 
 /// Whether every step is a thought, or every step a notice: notices never join a run of
-/// thoughts (`projection.ts`'s `joins`).
+/// thoughts.
 fn all_thoughts(group: &[Step]) -> bool {
     !group.is_empty() && group.iter().all(|s| matches!(s, Step::Thought { .. }))
 }
@@ -164,10 +161,9 @@ pub fn notice_row_key(n: &Notice, detail: &Detail) -> String {
     }
 }
 
-/// The finished thoughts the rows so far end on, with nothing after them, taken off: the open
-/// group's last steps, or the row of thoughts last pushed (`trailingThoughts`,
-/// `projection.ts:632-637`), and the key they stood under. A live thought row keeps the
-/// activity group's key (`c-`) it becomes when a call follows, and the group keeps it after.
+/// Remove and return trailing finished thoughts from the open group or the last thought row,
+/// along with their row key. Reusing the key preserves row identity when a later call turns
+/// live Thinking into an activity group.
 fn take_tail<'a>(out: &mut Vec<Block<'a>>, group: &mut Vec<Step<'a>>, at: &mut Vec<Loc>, key: &mut Option<String>) -> (Vec<Step<'a>>, Option<String>) {
     if group.is_empty() {
         if !matches!(out.last(), Some(Block::Thought { live: false, .. })) {
@@ -224,15 +220,14 @@ fn thought_row_key(steps: &[Step]) -> String {
     }
 }
 
-/// Folds consecutive assistant messages (a turn's steps) as Desktop's timeline does, by the
-/// default Timeline detail. `live`: the last one is still streaming.
+/// Fold consecutive assistant steps into timeline blocks using the default Timeline detail.
+/// Set `live` while the last step is streaming.
 pub fn fold<'a>(steps: &[&'a Assistant], live: bool) -> Vec<Block<'a>> {
     let entries: Vec<Entry<'a>> = steps.iter().map(|a| Entry::Step(a)).collect();
     fold_with(&entries, live, &Detail::default())
 }
 
-/// Whether an events block holds only reports (notices), or only launches (calls): the two never
-/// share a row (`projection.ts`'s `joins`, `groupContent`).
+/// Whether an events block contains only reports. Launches and reports use separate event rows.
 fn events_of_notices(steps: &[Step]) -> bool {
     steps.iter().all(|s| matches!(s, Step::Notice(_)))
 }
@@ -249,9 +244,8 @@ pub fn fold_with<'a>(entries: &[Entry<'a>], live: bool, detail: &Detail) -> Vec<
     fold_with_flags(entries, live, detail, false)
 }
 
-/// Like [`fold_with`], gated by `script_diffs` (the server's `full_codemode` flag,
-/// `packages/session-ui/src/timeline/facts.ts:126,223,283`, `opencode#66509`): without it, a
-/// script's file changes neither show nor count.
+/// Like [`fold_with`], but only shows and counts script file changes when `script_diffs` is
+/// enabled (the server's `full_codemode` flag).
 pub fn fold_with_flags<'a>(entries: &[Entry<'a>], live: bool, detail: &Detail, script_diffs: bool) -> Vec<Block<'a>> {
     let commentary = commentary(entries, !live);
     // The thoughts a running turn ends on read as Thinking in its tail (`thinking_in_slot`).
@@ -349,9 +343,9 @@ pub fn fold_with_flags<'a>(entries: &[Entry<'a>], live: bool, detail: &Detail, s
                         continue;
                     }
                     let step = Step::thought(&a.id, n, text, *started, *completed);
-                    // The thought the model is writing stands at the end of the turn, even before
-                    // its first words (`textShows`, `stepEvent`'s `reasoning`), after the finished
-                    // thoughts it follows with nothing between (`projection.ts:568-575`, `before`).
+                    // The thought the model is writing stands at the end of the turn, even before its first words
+                    // (`textShows`, `stepEvent`'s `reasoning`), after the finished thoughts it follows with nothing
+                    // between.
                     let grouped = detail.placement(Category::Thinking) == Placement::Grouped;
                     // A thought that ended with no words still ends the running turn: it reads as
                     // Thinking until the next part arrives, rather than leaving its row for a
@@ -392,7 +386,7 @@ pub fn fold_with_flags<'a>(entries: &[Entry<'a>], live: bool, detail: &Detail, s
                             }
                             fold_in(&mut group, &mut at, &mut key, &|| format!("c-{}-{n}", a.id), step, n)
                         }
-                        // A thought right after a row of thoughts joins it (`projection.ts:956-988`).
+                        // A thought right after a row of thoughts joins it.
                         _ if group.is_empty() && matches!(out.last(), Some(Block::Thought { live: false, .. })) => {
                             if let Some(Block::Thought { steps, .. }) = out.last_mut() {
                                 steps.push(step);
@@ -469,9 +463,9 @@ pub fn fold_with_flags<'a>(entries: &[Entry<'a>], live: bool, detail: &Detail, s
             }
         }
     }
-    // While the turn runs, the thoughts it ends on read as Thinking until something else shows,
-    // since the model may think again in its next step (`projection.ts:499-503`, `:525-530`).
-    // Read in the tail's status line (`in_slot`), they wait out of the rows for what follows them.
+    // While the turn runs, the thoughts it ends on read as Thinking until something else shows, since the
+    // model may think again in its next step. Read in the tail's status line (`in_slot`), they wait out of
+    // the rows for what follows them.
     let (tail, kept) = if live { take_tail(&mut out, &mut group, &mut at, &mut key) } else { (Vec::new(), None) };
     flush(&mut out, &mut group, &mut at, &mut key);
     if !tail.is_empty() && !in_slot {
@@ -521,11 +515,9 @@ fn place_changes<'a>(
     }
 }
 
-/// The turn's commentary (`turnCommentary`, `session-ui/src/timeline/commentary.ts`,
-/// anomalyco/opencode#64917), by entry and part, run by run: a prompt starts a turn, but wake-ups
-/// from watches, subagents and jobs add idle-bounded runs to it, and each run keeps its own answer
-/// out of the activity group. A run an idle marker closed is settled; the turn's last run is
-/// settled once the turn is (`settled`). Sorted, for `binary_search`.
+/// Returns commentary locations in transcript order for binary search. Idle markers separate runs
+/// within a turn, so each run keeps its own answer outside the activity group. An idle marker
+/// settles the preceding run; `settled` applies to the final run.
 fn commentary(entries: &[Entry], settled: bool) -> Vec<(usize, usize)> {
     let mut out = Vec::new();
     let mut from = 0;
@@ -605,10 +597,9 @@ pub fn tool_title(name: &str) -> &str {
     }
 }
 
-/// The label of a group with no calls and no work that runs on (`usedLabel`):
-/// `ui.messagePart.tools.used` ("Used {count} {title}") over its thoughts, split around its
-/// count and title as Desktop splits it, or "Updates" alone for notices and commentary (in
-/// `before`).
+/// Label for an activity group with no calls or ongoing work. For thoughts, the localized
+/// label has separate count and title fields. For notices and commentary alone, `before`
+/// holds the entire “Updates” label.
 #[derive(Debug, PartialEq)]
 pub struct Label {
     pub count: Option<usize>,
@@ -641,7 +632,7 @@ impl Label {
 }
 
 /// "Used 2 Thoughts", or "Updates" (`usedLabel`). Thoughts one after another count as one, as
-/// they show (`activity-label.ts:23-25`).
+/// they show.
 pub fn label(steps: &[Step]) -> Label {
     let is_thought = |s: &Step| matches!(s, Step::Thought { .. });
     let thoughts = steps.iter().enumerate().filter(|(i, s)| is_thought(s) && !(*i > 0 && is_thought(&steps[i - 1]))).count();
@@ -652,8 +643,7 @@ pub fn label(steps: &[Step]) -> Label {
     Label::used(thoughts, highstate_i18n::plural!("ui.messagePart.context.thought", thoughts))
 }
 
-/// How long something took, as Desktop counts it (`ui.message.duration.*`): "3s",
-/// "1m 5s", "1h 2m".
+/// Formats milliseconds as a localized duration, such as “3s”, “1m 5s”, or “1h 2m”.
 pub fn elapsed(ms: i64) -> String {
     use highstate_i18n::{integer, t};
     let total = (ms / 1000).max(0);
@@ -707,8 +697,7 @@ fn named_skill(st: &Step) -> bool {
     matches!(st, Step::Tool { name: "skill", status, .. } if **status != ToolStatus::Error) && call(st).is_some_and(|c| crate::tools::skill_name(&c).is_some())
 }
 
-/// Computes where each `execute` script's Output row goes inside a slice of consecutive steps
-/// (`packages/session-ui/src/timeline/script-output.ts`, `opencode#66509`).
+/// Computes where each `execute` script's Output row goes inside a slice of consecutive steps.
 pub fn script_output_for_steps<'a>(steps: &[Step<'a>], flat: bool) -> crate::tools::script::OutputPlacement<'a> {
     let mut out = crate::tools::script::OutputPlacement::default();
     if !flat {
@@ -732,8 +721,7 @@ pub fn script_output_for_steps<'a>(steps: &[Step<'a>], flat: bool) -> crate::too
     out
 }
 
-/// Computes cross-block Output placement across a turn's top-level `blocks`
-/// (`packages/session-ui/src/timeline/script-output.ts:57-76`, `opencode#66509`): when a block
+/// Computes cross-block Output placement across a turn's top-level `blocks`: when a block
 /// ends on an `execute` call and the very next block is `Calls::Files` beginning with that
 /// script's changes, the script's Output row moves after its last consecutive change in that block.
 pub fn script_output_for_blocks<'a>(blocks: &[Block<'a>], flat: bool) -> crate::tools::script::OutputPlacement<'a> {

@@ -1,10 +1,6 @@
-//! The changes a script made to files (`session-ui/src/tools/tool-renderer.tsx`'s
-//! `ScriptChanges`, `ScriptChangeGroup`, `anomalyco/opencode#65002`, `#65247`, `#66751`):
-//! consecutive changes with a diff from the same script share one stacked patch group
-//! ([`super::files::stacked_group`]), one row per path, merging repeated changes to the same path
-//! under its single row and keying disclosure by the id of its first change. A change without a
-//! diff (past the size cap, a binary file, counts alone) stands alone as a counts row
-//! ([`super::files::counts_row`]).
+//! Consecutive script changes with diffs share a [stacked file group](super::files::stacked_group).
+//! Repeated paths use the same disclosure row. A change without a diff is shown as a
+//! [counts row](super::files::counts_row).
 
 use highstate_kit::model::ToolStatus;
 use rune::{El, col};
@@ -21,8 +17,7 @@ pub fn change_id(msg: &str, script: &str, index: usize) -> String {
     format!("{msg}-{script}-file-{index}")
 }
 
-/// Whether change `file` draws as a card rather than a row of counts, as `changedFileDiff`
-/// reads it: a patch with lines in it.
+/// Whether this change includes a patch with lines to display.
 pub fn is_card(file: &Value) -> bool {
     use crate::activity::rules::count;
     file["patch"].is_string() && (count(&file["additions"]) > 0 || count(&file["deletions"]) > 0)
@@ -35,13 +30,11 @@ fn payload(file: &Value) -> Value {
     json!({ "files": [{ "file": file["file"], "patch": file["patch"], "additions": count(&file["additions"]), "deletions": count(&file["deletions"]), "status": status }] })
 }
 
-/// Between a patch group and whatever is beside it, and between a script's changes and the files
-/// edited beside them: `--timeline-gap-s` (`timeline-next.css`).
+/// Space between a patch group and adjacent timeline content.
 pub const CARD_GAP: f32 = 16.0;
 
-/// Where each script's Output row goes under `full_codemode` (`scriptOutputLayout`,
-/// `packages/session-ui/src/timeline/script-output.ts`): after its last change when its changes
-/// draw right after it, else under its steps.
+/// Place flat script output after the last file change when changes immediately follow
+/// the script, or below the script steps otherwise.
 #[derive(Default)]
 pub struct OutputPlacement<'a> {
     /// Script part IDs whose Output row moves after their changes.
@@ -51,9 +44,7 @@ pub struct OutputPlacement<'a> {
     pub output_after: std::collections::HashMap<String, (&'a str, String)>,
 }
 
-/// One run inside [`changes`] (`ScriptChangeRun`, `tool-renderer.tsx:1155-1170`, `opencode#66751`):
-/// consecutive diff-bearing changes of the same script share one stacked patch group; each
-/// non-diff change stands alone as a counts row.
+/// Group consecutive diffs from one script; changes without diffs get separate counts rows.
 enum Run {
     Patch(std::ops::Range<usize>),
     Counts(usize),
@@ -90,11 +81,8 @@ fn runs(
     out
 }
 
-/// A script's changes, `(msg, script, index, file)` in order (`ScriptChanges`,
-/// `tool-renderer.tsx:1178-1292`, `opencode#66751`). Consecutive diff-bearing changes from the
-/// same script share one stacked patch group; non-diff changes render as flush counts rows;
-/// a patch group stands [`CARD_GAP`] from whatever is beside it. When `output_after` names a
-/// script whose last change ends a run, its flat `Output` row follows `CARD_GAP` below it.
+/// Render script changes in message order: stack diffs by script and place counts rows
+/// flush together. Insert the script output below the change identified by `output_after`.
 pub fn changes<S: TimelineHost>(
     s: &S,
     p: &Pal,

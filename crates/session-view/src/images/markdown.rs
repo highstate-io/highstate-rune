@@ -1,7 +1,7 @@
-//! Pictures for markdown in replies, as Desktop reads them: an image's file through the server
-//! (`readLocalImage`: a relative path in the session's directory, an absolute one in its own),
-//! a web image and an external link's favicon (`markdown.tsx`'s `markExternalLinkFavicons`)
-//! from the web. Each is fetched once on a worker thread and decoded by Rune's image cache.
+//! Loads images for Markdown replies. Local files are read through the server, with relative
+//! paths resolved against the session directory. Remote images and external-link favicons are
+//! fetched from the web. Worker threads fetch each resource once, and Rune's image cache
+//! decodes it.
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
@@ -61,7 +61,7 @@ enum Slot {
     Failed(String),
 }
 
-/// Where a site's favicon stands (`site-icon.tsx`'s `loading | loaded | failed`).
+/// Load state of a site's favicon.
 pub enum SiteIcon {
     Loading,
     Loaded(Pixels),
@@ -150,7 +150,7 @@ pub struct MdStore {
     version: Arc<AtomicU64>,
 }
 
-/// Image extensions Desktop reads (`runtime/server/image.ts`).
+/// Image file extensions supported by the server's image reader.
 const IMAGE_TYPES: [&str; 9] = ["png", "jpeg", "jpg", "gif", "webp", "svg", "avif", "bmp", "ico"];
 
 impl MdStore {
@@ -246,18 +246,18 @@ impl MdStore {
         }
     }
 
-    /// The favicon to draw before a link to `url`, once it has decoded: Google's favicon
-    /// service for a public host, as Desktop asks; `None` for GitHub (its mark), private and
-    /// local hosts, and until it loads.
+    /// Returns decoded pixels from Google's favicon service for a public link. GitHub uses
+    /// its own mark; private and local hosts are excluded. Returns `None` when no decoded
+    /// icon is available.
     pub fn favicon(&self, url: &str) -> Option<Pixels> {
         let host = favicon_host(url)?;
         let image = self.get(Source::Web(format!("https://www.google.com/s2/favicons?domain={}&sz=32", encode(&host))), FAVICON_MAX_PT)?;
         (image.is_ready() && image.error().is_none() && image.size().is_some_and(|[w, _]| w > 0)).then(|| image.pixels().clone())
     }
 
-    /// Site `host`'s own favicon, as the Sources experiment's site icons ask the site for it
-    /// (`site-icon.tsx`: `https://<host>/favicon.ico`), and where it stands. A favicon that failed
-    /// stays failed until the fetches change, so later tiles of its host show the letter at once.
+    /// Returns the load state of `https://<host>/favicon.ico` for a Sources tile. A cached failure
+    /// lets other tiles for the same host show the fallback letter immediately until fetches
+    /// change.
     pub fn site_icon(&self, host: &str) -> SiteIcon {
         let source = Source::Web(format!("https://{host}/favicon.ico"));
         let image = self.get(source.clone(), FAVICON_MAX_PT);
@@ -266,7 +266,6 @@ impl MdStore {
         }
         match image {
             Some(image) if image.is_ready() => match (image.error(), image.size()) {
-                // As Desktop checks `naturalWidth > 0`.
                 (None, Some([w, h])) if w > 0 && h > 0 => SiteIcon::Loaded(image.pixels().clone()),
                 _ => SiteIcon::Failed,
             },
@@ -569,7 +568,7 @@ fn favicon_host(url: &str) -> Option<String> {
         && (2..=63).contains(&tld.len())
         && tld.chars().all(|c| c.is_ascii_lowercase())
         && labels.iter().all(|l| !l.is_empty() && l.len() <= 63 && !l.starts_with('-') && !l.ends_with('-') && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'));
-    // Desktop asks with the URL's host, port included.
+    // Use the lowercase public host in the prompt, including any explicit port.
     public.then(|| authority.to_ascii_lowercase())
 }
 

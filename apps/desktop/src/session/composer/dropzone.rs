@@ -56,7 +56,7 @@ pub fn drop(s: &mut App, paths: &[PathBuf], tx: &mut Tx) {
         return;
     }
     // A workspace file dragged from the Files/Review tree drops as an inline `@<path>` mention pill
-    // and focuses the composer (`packages/app/src/composer/attachments/attachments.ts:217-223`).
+    // and focuses the composer.
     if paths.len() == 1
         && let Some(rel) = take_dragged_tree_file(s, &paths[0])
     {

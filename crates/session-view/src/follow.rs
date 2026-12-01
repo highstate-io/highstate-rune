@@ -1,21 +1,12 @@
-//! Whether a session's timeline follows its end, as Desktop's follow machine
-//! (`app/src/session/timeline/machine.ts:22-30`, `FollowState`) and its virtualizer
-//! (`virtualizer.tsx:379-385`: `anchorTo` "end" while following, else "start").
+//! Tracks what stays in place when a session timeline changes.
 //!
-//! - `Following`: the newest content holds at the bottom of the view; Rune's `stick_bottom`
-//!   keeps it there.
-//! - `Detached`: the reader is scrolled up; the rows above what shows keep their place.
-//! - `Anchored`: a pressed disclosure asked the timeline to hold one element where it shows
-//!   across its commit (`Tx::keep_on_screen`), as Desktop's `anchored` holds a revealed tool call.
+//! - `Following` keeps the newest content at the bottom with `stick_bottom`.
+//! - `Detached` preserves the reader's position away from the end.
+//! - `Anchored` holds a disclosure element on screen across a layout change with `Tx::keep_on_screen`.
 //!
-//! Off the end, `far` is whether the view stands more than a screen up, where Jump to latest
-//! shows (Desktop's `state.scroll.jump`, `interaction.ts:125-133`); following, it can't.
-//!
-//! The viewport reports whether it shows its end ([`Event::AtEnd`], `El::on_at_bottom`) and
-//! whether it stands far up ([`Event::Far`], `El::on_far_from_bottom`), and a disclosure opening
-//! or shutting is [`Event::Disclosure`]; [`step`] returns the hold to make. Desktop's gesture and
-//! return-attempt states have no Rune counterpart: Rune's scroll owns wheel, touch and its glide
-//! to the end, and reports only where it lands.
+//! Away from the end, `far` enables Jump to latest when the reader is more than a viewport from
+//! the bottom. Rune handles scrolling and momentum; the viewport reports [`Event::AtEnd`] and
+//! [`Event::Far`]. For a disclosure, [`step`] returns the anchoring effect to apply.
 
 /// Where a session's timeline holds.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -55,19 +46,13 @@ impl Follow {
     }
 }
 
-/// One transition.
+/// Returns the next follow state and any anchoring effect. Reaching the end resumes following;
+/// leaving it detaches. A far-from-bottom report also detaches, even if it arrives before the
+/// at-end report.
 ///
-/// - Arriving at the end follows it again, whatever held (`machine.ts:212-224`, `scrolled`:
-///   arriving at the end resumes following); leaving it detaches. Standing far up is off the
-///   end, whichever of the two reports lands first.
-/// - A disclosure while following holds nothing: the end holds, so what opens grows up past the
-///   pressed row and what shuts lets the rows above come down (`anchorTo: "end"`;
-///   `virtualizer.tsx:467-471` scrolls a following view to its end after each resize).
-/// - A disclosure while detached or anchored holds what Desktop's `anchorTo: "start"` keeps
-///   still: opening, the opened row keeps its top, as only rows wholly above the first one
-///   shown are compensated (`virtualizer.tsx:476-492`); shutting, the pressed header, stuck to
-///   the top or not, as the group scrolls up by its stuck offset before it collapses
-///   (`tool-renderer.tsx:586-595`).
+/// While following, the bottom stays fixed across disclosure changes. Away from the end,
+/// opening holds the row's top in place; closing holds the pressed header, including a sticky
+/// header.
 pub fn step(state: Follow, event: Event) -> (Follow, Option<Effect>) {
     match (state, event) {
         (_, Event::AtEnd(true)) => (Follow::Following, None),

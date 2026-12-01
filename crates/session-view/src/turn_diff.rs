@@ -1,8 +1,8 @@
-//! Changed files (Settings › Preferences › Timeline, `session-timeline-row.tsx`'s `TurnDiff`):
-//! once a run ends, the files it changed, under "N Changed files" and the sum of their lines
-//! added and removed, as the patch renderer's card of files, each opening to its diff. The host
-//! loads the run's diff (`TimelineHost::turn_diff`); until then the header shows alone, and a
-//! failure says Diff unavailable beside Retry. Past five files, Show all and Show less.
+//! Changed files (Settings › Preferences › Timeline): once a run ends, its changed files appear
+//! under "N Changed files" with totals for lines added and removed. Each file in the patch
+//! renderer’s card opens to its diff. The host loads the run's diff (`TimelineHost::turn_diff`);
+//! until then the header shows alone, and a failure says Diff unavailable beside Retry.
+//! Past five files, Show all and Show less.
 
 use rune::{El, TextStyle, Tx, col, row, text};
 use serde_json::Value;
@@ -21,7 +21,7 @@ pub enum State<'a> {
 
 /// How many files show until Show all (`turnDiffFileLimit`).
 const LIMIT: usize = 5;
-/// "N Changed files": 14 at 530, tabular (`text-14-medium`).
+/// "N Changed files": 14 at 530, tabular.
 const TITLE: TextStyle = TextStyle::new(14.0, 530.0).lh(21.0);
 /// Retry and Show all: 14 at 440 in the accent.
 const ACTION: TextStyle = TextStyle::new(14.0, 440.0).lh(21.0);

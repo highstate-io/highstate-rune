@@ -1,11 +1,7 @@
-//! What this window's user has seen, reported to the server so every client clears its unread
-//! dot (`POST /api/session/:id/view`), as Desktop's `MarkSessionViewed`
-//! (`packages/app/src/session/route.tsx`) and its per-root report
-//! (`packages/app/src/shell/notifications/{notification.tsx,machine.ts}`) do.
-//!
-//! Viewed state is shared by every client, so only a focused window reports what its user has
-//! seen. The routed session's root is reported whenever it has an idle mark it isn't viewed up
-//! to, so a run finishing while it stays open is reported too.
+//! Reports viewed sessions with `POST /api/session/:id/view` so all clients can clear their
+//! unread indicators. Only a focused window reports views. It reports the routed session's
+//! root whenever the latest idle mark is newer than its viewed mark, including when a run
+//! finishes while the session remains open.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -20,14 +16,14 @@ use rune::Tx;
 
 use crate::{App, Route, Source};
 
-/// `VIEW_RETRY_DELAY`, `VIEW_RETRY_MAX_DELAY` and `VIEW_RETRY_LIMIT` (`shell/notifications/machine.ts`).
+/// `VIEW_RETRY_DELAY`, `VIEW_RETRY_MAX_DELAY` and `VIEW_RETRY_LIMIT`.
 const RETRY_DELAY_MS: i64 = 250;
 const RETRY_MAX_DELAY_MS: i64 = 5_000;
 const RETRY_LIMIT: u32 = 6;
 
 pub static VIEWING: Slot<Viewing> = Slot::new();
 
-/// The window's routed session and whether its user has seen it (`session/viewed-machine.ts`).
+/// The window's routed session and whether its user has seen it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Viewing {
     #[default]
@@ -164,8 +160,7 @@ fn dispatch(s: &mut App, root: &str, event: Event) {
                 dispatch(s, root, Event::Failed { attempt, not_found: false, now });
             }
         }
-        // Desktop drops its copy (`data.session.forget`); the `session.deleted` that comes with it
-        // takes the session out here, so only the report goes.
+        // Forget only the report here; the accompanying `session.deleted` event removes the session.
         Some(Effect::Forget) => {
             REPORTS.with_borrow_mut(|reports| reports.remove(&key));
         }

@@ -1,9 +1,7 @@
-//! The question dock: Desktop's `session-question-dock.tsx` and `question-keys.ts`. When the
-//! open session waits on a question, the composer's surface morphs into it (`ComposerMorph`,
-//! `spring-height.tsx`): one card whose height springs on Desktop's `docks.morph` (0.4 s, no
-//! bounce) while the composer's face fades out and the question's fades up. The curves and
-//! timings are knobs (⌘⇧K → Question dock, `dock::knobs`) whose defaults are Desktop's.
-//! Answering or dismissing it, here or anywhere else, morphs it back with the draft as it was.
+//! When the open session waits on a question, the composer’s surface morphs into the question dock:
+//! one card whose height springs to fit (0.4 s, no bounce by default) while the composer’s face
+//! fades out and the question’s fades in. Adjust the curves and timings at ⌘⇧K → Question dock
+//! (`dock::knobs`). Answering or dismissing it, here or anywhere else, morphs it back with the draft as it was.
 //!
 //! Keys: ↑/↓ (Home/End) move the highlight, 1–9 pick, Space toggles, ↵ picks the highlighted
 //! answer and moves on (submitting on the last question), ←/→ and ⌘[ change question, ⌘↵ goes
@@ -11,8 +9,8 @@
 //! In the field, keys type (digits too), Esc leaves it, and ↑ on its first line goes up to the
 //! answer above. Submitting with a required question unanswered goes to that question.
 //!
-//! A long question keeps to part of the pane (p273): the dock is at most ⌘⇧K → Question dock →
-//! Max height of the pane it sits in, so the timeline still shows above it.
+//! For long questions, ⌘⇧K → Question dock → Max height limits the fraction of the pane
+//! the dock can occupy, so the timeline still shows above it.
 
 use std::collections::{HashMap, HashSet};
 
@@ -25,13 +23,12 @@ use super::{DockHost, knobs, morph};
 mod classic;
 mod composer;
 
-/// Whether the dock is Desktop's Classic one rather than the composer-integrated New question UI
-/// (`general.questionComposer`, `opencode#66825`).
+/// Returns whether the `general.questionComposer` setting selects the Classic dock.
 pub fn classic<S: DockHost>(s: &S) -> bool {
     !s.dock_question_composer()
 }
 
-/// The question's face, Classic or composer-integrated (`opencode#66825`).
+/// The question's face, Classic or composer-integrated.
 pub fn face<S: DockHost>(s: &S, p: &crate::palette::Pal) -> Option<Vec<rune::El>> {
     if classic(s) { classic::face(s, p) } else { composer::face(s, p) }
 }
@@ -51,7 +48,7 @@ pub struct Dock {
     pub minimized: bool,
     /// The dock's last input was a key, so the highlighted answer shows its focus ring.
     keyboard: bool,
-    /// Highlighted preset option index in composer mode (`activeOption`, `opencode#66825`).
+    /// Index of the highlighted preset in composer mode.
     active_option: Option<usize>,
 }
 
@@ -101,10 +98,8 @@ impl Dock {
     }
 }
 
-/// Whether keyboard focus sits inside the question dock (or nowhere specific, as right after the
-/// dock opens). Unlike official (where `onKeyDown` is scoped to the dock DOM node), Rune's
-/// `question_key` runs window-wide (`keys.rs:27`), so focus on widgets outside the dock (tabs,
-/// sidebar, timeline) must not have `Left`/`Right`/`1..9`/`Escape`/`Cmd+Enter` hijacked.
+/// Handle window-wide question shortcuts only when focus is inside the dock or has not yet settled on a
+/// widget.
 pub(super) fn focus_in_dock(focused: Option<&str>) -> bool {
     match focused {
         None => true,
@@ -122,10 +117,9 @@ pub(super) fn focus_in_options(focused: Option<&str>) -> bool {
     }
 }
 
-/// The element key that takes keyboard focus when the question dock opens (`land()` in
-/// `session-question-dock-classic.tsx:299-305`): the custom answer field when there are no preset
-/// options (or a typed answer is active in composer mode), the options listbox in composer mode,
-/// or the first option in Classic mode.
+/// Returns the focus target when the dock opens. With presets, Classic focuses the first option
+/// and composer mode focuses the listbox. The custom field takes focus if there are no presets or
+/// if a typed answer is active in composer mode.
 pub fn initial_focus<S: DockHost>(s: &S) -> String {
     let Some(f) = asking(s) else { return "q-opt-0".to_owned() };
     let (tab, _) = place(s, &f);
@@ -150,13 +144,10 @@ pub(super) fn focused_option(focused: Option<&str>, n: usize, has_custom: bool) 
 
 /// The typed answer's line (`question-custom-input`: `line-height: 18px`).
 pub(super) const FIELD_LINE: f32 = 18.0;
-/// The typed answer grows to six lines, then scrolls inside itself (`question-prompt.css:398-409`
-/// and `question-prompt-experimental.css`: `max-block-size: 118px` with 5 over and under, and
-/// `overflow-y: auto`).
+/// The custom answer field grows to six lines before it scrolls.
 pub(super) const FIELD_MAX_H: f32 = 6.0 * FIELD_LINE;
 
-/// The key that moves the dock on, or submits it on the last question: Enter, or ⌘↵ / Ctrl+↵
-/// (`QuestionSubmitKey`, `question-keys.ts:24`).
+/// The key that moves the dock on, or submits it on the last question: Enter, or ⌘↵ / Ctrl+↵.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SubmitKey {
     #[default]
@@ -172,8 +163,8 @@ pub enum Enter {
     Select,
 }
 
-/// Desktop's `questionEnter` (`question-keys.ts:29-37`): ⌘↵ / Ctrl+↵ always submits. With Enter
-/// submitting, Shift+Enter selects; with ⌘↵ submitting, Enter selects with or without Shift.
+/// Maps Enter to selection or submission. ⌘Enter and Ctrl+Enter always submit. Shift+Enter
+/// selects; unmodified Enter follows the submit-key setting. Alt+Enter is ignored.
 pub fn enter(ev: &KeyEvent, submit: SubmitKey) -> Option<Enter> {
     let m = ev.mods;
     if ev.key != Key::Enter || m.alt {
@@ -188,8 +179,7 @@ pub fn enter(ev: &KeyEvent, submit: SubmitKey) -> Option<Enter> {
     Some(if m.shift { Enter::Select } else { Enter::Submit })
 }
 
-/// How the Next and Submit buttons show the submit key (`questionSubmitShortcuts`,
-/// `question-submit.ts:4-8`): ⏎ alone, or ⌘⏎ on a Mac and Ctrl+⏎ elsewhere.
+/// Shortcut label for Next and Submit: ⏎, or the platform-specific ⌘⏎ or Ctrl+⏎.
 pub(super) fn submit_hint(submit: SubmitKey) -> String {
     match submit {
         SubmitKey::Enter => "⏎".to_owned(),
@@ -411,8 +401,8 @@ fn next<S: DockHost>(s: &mut S, f: &Form, tx: &mut Tx) {
     if !f.last(tab) {
         return jump(s, f, tab + 1, tx);
     }
-    // Unanswered questions that may be skipped are left out, as Desktop does; a required one is
-    // where the reply goes next instead.
+    // Skip unanswered optional questions in a multi-question form. A missing required answer,
+    // or a blank single-question form, takes the user back to that question.
     if s.dock().answer(&f.id, &f.fields).is_none() {
         let gap = (0..f.fields.len()).find(|&t| !answered(s, f, t) && (f.fields[t].required || f.fields.len() == 1));
         if let Some(t) = gap {

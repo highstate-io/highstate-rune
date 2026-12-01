@@ -1,5 +1,4 @@
-//! What the timeline shows of a call, where, and how: Desktop's New timeline's rules
-//! (`session-ui/src/timeline-next/rules.ts`). Each tool has a category (the Timeline detail
+//! What the timeline shows of a call, where, and how. Each tool has a category (the Timeline detail
 //! setting that places it), a mode (what the agent was doing, which names its group: Explored,
 //! Edited, Ran, Used) and a layout (a line of activity, a file, or work that runs on).
 
@@ -24,8 +23,8 @@ pub enum Layout {
     Line,
     /// A file's name and changes, opening to its diff.
     File,
-    /// Work that runs on: a subagent, or a shell started in the background. Started together,
-    /// such calls count in one events row ("Started 2 subagents", `rules.ts:22-23`).
+    /// Ongoing work such as a subagent or background shell. Calls started together share an
+    /// event row, for example “Started 2 subagents”.
     Event,
 }
 
@@ -89,11 +88,10 @@ pub fn stopped(status: &ToolStatus, metadata: &Value) -> bool {
     message == "Command cancelled" || crate::timeline::interrupted(message)
 }
 
-/// The changes a script made to files, in order, one per change (`scriptChanges`,
-/// `session-ui/src/timeline/facts.ts`): its `metadata.files` while it runs and once it ends in the
-/// foreground, each with its offset in that array, which only grows, so it names the change for
-/// good. A script that failed or was stopped keeps the changes it made, which really happened;
-/// one moved to the background, or run as a job, has none. Until a script finishes, its
+/// The changes a script made to files, in order, one per change: its `metadata.files` while it runs and
+/// once it ends in the foreground, each with its offset in that array, which only grows, so it names
+/// the change for good. A script that failed or was stopped keeps the changes it made, which really
+/// happened; one moved to the background, or run as a job, has none. Until a script finishes, its
 /// `background` flag says only that it can move there. Entries that don't decode are dropped.
 pub fn script_changes<'a>(name: &str, status: &ToolStatus, metadata: &'a Value) -> impl Iterator<Item = (usize, &'a Value)> + 'a {
     let shown = shows_changes(name, status, metadata);

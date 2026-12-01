@@ -1,8 +1,7 @@
-//! A group's label, named by what the agent did (`context-group.tsx`'s `activityLabel` and
-//! `workEvents`): its main mode, then what its other calls did. "Edited 2 files · 3 reads,
-//! 1 command", "Explored 4 files, 2 searches", "Started 1 shell · finished 1 shell". Subagents
-//! never count: each is a row of its own (anomalyco/opencode#64017). Every count comes from the
-//! steps' parts, never from the rows drawn (`timeline/facts.ts`' `summarize`, #65012).
+//! A group's label names what the agent did: its main mode, then what its other calls did.
+//! "Edited 2 files · 3 reads, 1 command", "Explored 4 files, 2 searches", "Started 1 shell · finished 1 shell".
+//! Subagents never count: each is a row of its own. Every count comes from the steps' parts,
+//! never from the rows drawn.
 
 use std::collections::{HashMap, HashSet};
 
@@ -148,8 +147,7 @@ impl<'s> Counts<'s> {
         }
     }
 
-    /// Expands an `execute` script's `metadata.toolCalls` directly into `self`
-    /// (`stepFacts`, `packages/session-ui/src/timeline/facts.ts:307-350`, `opencode#66650`):
+    /// Expands an `execute` script's `metadata.toolCalls` directly into `self`:
     /// `Bun.write` -> `edit`, `Bun.file` -> `read`, other `Bun` calls count nothing, and
     /// Code Mode's shell has no background. Returns true if at least one nested call was counted.
     fn record_script_calls(&mut self, metadata: &'s serde_json::Value) -> bool {
@@ -172,7 +170,7 @@ impl<'s> Counts<'s> {
             } else {
                 tool
             };
-            // Code Mode's shell has no background (`facts.ts:343`), so evaluate rules with empty input.
+            // Code Mode's shell has no background, so evaluate rules with empty input.
             let rule = rules::rule(mapped, &EMPTY);
             self.record(mapped, input, &EMPTY, rule, true, true);
             any = true;
@@ -195,9 +193,8 @@ pub fn activity<'s>(steps: &[Step<'s>]) -> Option<Activity> {
     activity_with(steps, false)
 }
 
-/// Like [`activity`]; with `script_steps` (`full_codemode`, `opencode#66650`), a script counts
-/// as the calls it made rather than as itself, and an edit step leads only once its files have
-/// landed (`activity-label.ts:53-59`).
+/// Like [`activity`], but when `script_steps` is enabled, a script counts as its nested calls
+/// and an edit leads the label only after a file change is recorded.
 pub fn activity_with<'s>(steps: &[Step<'s>], script_steps: bool) -> Option<Activity> {
     let work = work_events(steps);
     activity_with_work(steps, &work, script_steps)
@@ -229,8 +226,7 @@ pub fn activity_with_work<'s>(steps: &[Step<'s>], work: &[Event], script_steps: 
             counts.add_file(p);
         }
     }
-    // Counting a script's steps, an edit step leads only once its files have landed
-    // (`packages/session-ui/src/timeline-next/tools/activity-label.ts:53-59`).
+    // Counting a script's steps, an edit step leads only once its files have landed.
     let Some(mode) = PRIORITY.into_iter().find(|&m| {
         if m == Mode::Edit && script_steps {
             !counts.files.is_empty()
@@ -261,7 +257,7 @@ pub fn activity_with_work<'s>(steps: &[Step<'s>], work: &[Event], script_steps: 
     // Commands are counted, never quoted: a command can be any length.
     let commands: Vec<String> = (counts.runs > 0).then(|| plural!("ui.timeline.activity.commands", counts.runs)).into_iter().collect();
     // Counting a script's steps, tools the timeline doesn't know read as one "tool", after the
-    // ones it does (`packages/session-ui/src/timeline-next/tools/activity-label.ts:87-95`, `opencode#66853`).
+    // ones it does.
     let mut used = counts.used;
     if counts.unknown_tool {
         let other = t!("ui.timeline.activity.otherTool");

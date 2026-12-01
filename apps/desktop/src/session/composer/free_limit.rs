@@ -1,5 +1,4 @@
-//! Free limit reached panel (`packages/app/src/session/composer/free-limit-panel.tsx`,
-//! `anomalyco/opencode#63531`).
+//! Free limit reached panel.
 //!
 //! Free usage on OpenCode Zen is counted per network, not per session, so one
 //! `provider.free-limit` refusal holds across sessions and restarts until its reset timestamp.
@@ -26,7 +25,7 @@ const STORAGE_KEY: &str = "free-limit";
 const GO_URL: &str = "https://opencode.ai/go";
 /// OpenCode Zen always says when free usage resets; covers a refusal without a delay or out of range.
 const FALLBACK_RESET_MS: i64 = 3_600_000;
-/// `MAX_RETRY_AFTER_MS` (`usage-exceeded-dialogs.tsx:21`): 45 days.
+/// `MAX_RETRY_AFTER_MS`: 45 days.
 const MAX_RETRY_AFTER_MS: i64 = 45 * 86_400_000;
 
 pub(crate) static FREE_LIMIT: Slot<FreeLimit> = Slot::new();
@@ -60,7 +59,7 @@ pub enum Effect {
     Persist(Option<i64>),
 }
 
-/// When a usage limit resets (`usage-exceeded-dialogs.tsx:26-41`), or `None` when `retry_after_ms`
+/// When a usage limit resets, or `None` when `retry_after_ms`
 /// is missing or out of `[0, 45 days]`.
 pub fn limit_reset_at(created_ms: i64, retry_after_ms: Option<i64>) -> Option<i64> {
     let delay = retry_after_ms?;
@@ -113,7 +112,7 @@ fn dispatch(s: &mut App, event: Event) -> bool {
     changed
 }
 
-/// Records a `provider.free-limit` step failure from any session (`free-limit-panel.tsx:28-34`).
+/// Records a `provider.free-limit` step failure from any session.
 pub(crate) fn on_step_failed(s: &mut App, data: &Value) -> bool {
     if data["error"]["type"].as_str() != Some("provider.free-limit") {
         return false;
@@ -138,7 +137,7 @@ pub(crate) fn active(s: &App) -> bool {
     reset_at.is_none_or(|at| at > *s.now_ms)
 }
 
-/// Whether the free limit panel stands in place of the session composer (`region.tsx:613-620`).
+/// Whether the free limit panel stands in place of the session composer.
 pub(crate) fn replaces_composer(s: &App) -> bool {
     matches!(*s.route, Route::Session { .. }) && !s.dock_shown() && active(s)
 }
@@ -190,7 +189,7 @@ fn formatted_reset(reset_at: Option<i64>, now_ms: i64) -> Option<String> {
     Some(if same_day { short_time(t) } else { date_time(t) })
 }
 
-/// `SessionFreeLimitPanel` (`free-limit-panel.tsx:93-132`): stands in for the composer while
+/// `SessionFreeLimitPanel`: stands in for the composer while
 /// free usage is spent and no paid provider is connected.
 pub(crate) fn panel(s: &App, p: &Pal) -> El {
     let reset_at = match s.kernel.slots.get(&FREE_LIMIT).state {

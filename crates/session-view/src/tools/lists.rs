@@ -34,8 +34,8 @@ pub fn read<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call) -> El {
     out
 }
 
-/// Plain reads in a row of the group: "Read a.ts offset=11 limit=20, b.ts" on one line, which a
-/// press wraps whole when it doesn't fit (`CurrentReadToolGroup`).
+/// Summarize consecutive reads on one line. If the names and arguments do not fit,
+/// press the row to show the full wrapped list.
 pub fn read_group<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, calls: &[Call]) -> El {
     let Some(first) = calls.first() else { return col() };
     let mut list = String::new();
@@ -59,7 +59,7 @@ pub fn read_group<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, calls: &[Call]) -> E
     }
     let pending = calls.iter().any(|c| busy(c.status, cx.live));
     let title_w = rune::text::measure(highstate_i18n::t!("ui.tool.read"), &[], UI, None).0;
-    // Wider than the row shows it in one line: Desktop measures the clip, this measures the words.
+    // Offer expansion only when the text exceeds the space beside the title.
     let long = rune::text::measure(&list, &[], UI, None).0 > column(cx.session) - 24.0 - 24.0 - title_w - 8.0;
     let k = super::key(first.id);
     let open = long && s.expanded().contains(&k);
@@ -77,7 +77,7 @@ pub fn read_group<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, calls: &[Call]) -> E
         .child(row().shrink().min_w(0.0).center_y().child(readable(p, words).shrink().min_w(0.0)));
     r = if open { r.items_start().py(4.0) } else { r.center_y() };
     if long {
-        // The group's arrow turns to the line's start right to left (`message-part.css:1864`).
+        // Point the collapsed chevron toward the start of the line in a right-to-left layout.
         let a = el().key("arrow").w(16.0).h(20.0).center().child(arrow(p, open).mirror_in_rtl());
         r = r
             .child(if open || crate::style::hover_none() { a } else { a.group_opacity(0.0, 1.0) })
@@ -96,12 +96,9 @@ fn read_args(input: &Value) -> Vec<String> {
     ["offset", "limit"].iter().filter_map(|k| input[*k].as_i64().map(|n| format!("{k}={n}"))).collect()
 }
 
-/// List, Glob and Grep: the tool, the directory it looked in, its pattern and how many it
-/// found. Desktop's grouped row is a trigger alone; this one opens to what the search returned,
-/// as Desktop's separate-mode renderer does, an intentional Rune design.
+/// List, Glob and Grep summarize the search without an expandable results list.
+/// Glob and Grep include a match count when it is positive.
 pub fn search<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call) -> El {
-    // A search shows what was searched and how many matches it found, never the raw list it
-    // returned, so it has nothing to open (`timeline-next/tools/explore.tsx`, `SearchItem`).
     let d = Display::of(s, cx, c, false);
     let (title, count) = match c.name {
         "list" => (highstate_i18n::t!("ui.tool.list"), None),
@@ -121,7 +118,7 @@ pub fn search<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call) -> El {
     still(trigger(s, p, cx, c, d, t, Press::None, None))
 }
 
-/// A web fetch: "Webfetch" and its URL, a link that opens in the browser. It has nothing to open.
+/// Show the fetch URL once the call leaves the pending phase. Only the URL is actionable.
 pub fn webfetch<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call) -> El {
     let d = Display::of(s, cx, c, false);
     let url = field(c.input, "url").filter(|_| d.phase != super::Phase::Pending);
@@ -129,8 +126,8 @@ pub fn webfetch<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call) -> El {
     still(trigger(s, p, cx, c, d, t, Press::None, None))
 }
 
-/// `.webfetch-link` in New timeline (`timeline-next.css:195-210`): `text-base` ink with a faint
-/// 40% underline that brightens to full ink on hover, and no external arrow icon.
+/// The URL keeps the normal text colour. Its underline uses that colour at 40% opacity
+/// at rest and at full opacity on hover. Activating the link opens the URL.
 fn webfetch_link<S: TimelineHost>(p: &Pal, url: &str) -> El {
     let to = url.to_owned();
     el().key("words")
@@ -151,8 +148,7 @@ fn webfetch_link<S: TimelineHost>(p: &Pal, url: &str) -> El {
         .child(el().key("underline").pin(Some(0.0), None, Some(0.0), Some(1.0)).h(1.0).fill(p.text).group_opacity(0.4, 1.0))
 }
 
-/// A search result URL that opens in the browser (`ExaOutput`): accent text, underlined under
-/// the pointer, with the way-out icon then too.
+/// Search results use accent-coloured links. Hover reveals the underline and external-link icon.
 fn link<S: TimelineHost>(p: &Pal, url: &str) -> El {
     let to = url.to_owned();
     let words = el()
@@ -181,8 +177,7 @@ fn link<S: TimelineHost>(p: &Pal, url: &str) -> El {
         .child(icon(&rune_theme_opencode::icons::OUTLINE_SQUARE_ARROW, 16.0).key("out").color(p.accent).group_opacity(0.0, 1.0))
 }
 
-/// A web search: "{Provider} Web Search" and its query; open, the links it found. It opens once
-/// it has finished.
+/// Show the query and let the user expand the results once the search has finished.
 pub fn websearch<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call) -> El {
     let out = output(c);
     // Very large search reports use the same virtual result reader as a shell, with links
@@ -190,7 +185,6 @@ pub fn websearch<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call) -> El {
     let large = out.len() > 8192;
     let opens = !busy(c.status, cx.live) && (large || !super::plain::urls(out).is_empty());
     let d = Display::of(s, cx, c, opens);
-    // Named by what it did rather than the provider (`WebSearchTool`).
     let t = Trigger { title: highstate_i18n::t!("ui.tool.searchWeb").into(), subtitle: field(c.input, "query").map(str::to_owned), ..Default::default() };
     let press = if opens { Press::Toggle(super::key(c.id)) } else { Press::None };
     disclosure(s, trigger(s, p, cx, c, d, t, press, None), d, || {
@@ -250,8 +244,7 @@ pub fn skill_name<'a>(c: &Call<'a>) -> Option<&'a str> {
     field(c.metadata, "name").or_else(|| field(c.input, "id")).or_else(|| field(c.input, "name"))
 }
 
-/// "Loaded {values} {kind}": Desktop's `tool-loaded-item`, a value that is still loading
-/// shimmering.
+/// Show the loaded values and their kind. Values still loading use the animated text style.
 fn loaded_item<S: TimelineHost>(s: &S, p: &Pal, label: &str, values: &[(String, bool)], kind: Option<&str>) -> El {
     let value = if values.iter().any(|v| v.1) {
         let mut r = row().key("value").shrink().min_w(0.0).center_y();

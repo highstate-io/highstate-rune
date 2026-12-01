@@ -225,8 +225,8 @@ pub fn view<S: TimelineHost>(s: &S, p: &Pal, cx: &Cx<S>) -> Vec<El> {
         });
     if open {
         stage = stage
-            // Desktop's `diagram-preview.tsx`: Cmd or Ctrl + wheel scales by `wheelZoomFactor` of
-            // the browser's `deltaY`, which a macOS pinch is `-100 ln(1 + delta)` of.
+            // Cmd or Ctrl + wheel zooms about the pointer using `wheel_zoom_factor(-delta *
+            // 200)`. A macOS pinch scales by `1 + delta` about the gesture position.
             .on_magnify(|s: &mut S, e, tx| {
                 let by = if e.wheel { wheel_zoom_factor(-e.delta * 200.0) } else { 1.0 + e.delta };
                 zoom_about(s, by, e.x, e.y);

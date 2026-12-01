@@ -1,12 +1,10 @@
-//! The pickers in a narrow window: drawers from the window's foot ([`crate::sheet`]) in place of
-//! the model dialog and the agent and effort menus.
+//! Narrow windows use bottom drawers ([`crate::sheet`]) for the model, agent, and effort pickers.
 //!
-//! - **Models** (`ModelSelectorDrawer`, `select-dialog.tsx:309-471`, the narrow `ModelList`):
-//!   Search models on the base surface, each provider's models as Settings › Models draws a
-//!   provider (a header with its chevron, mark and name over a card of 48 pt rows, the picked
-//!   one checked at its end), then Manage models and Connect an integration as 40 pt buttons.
-//! - **Agent and effort** (`editor.tsx:1114-1180`, `mobileDrawer`): their choices as rows of a
-//!   raised card, the picked one checked.
+//! The model drawer shows a search field, provider cards with 48 pt model rows, then 40 pt
+//! Manage models and Connect an integration buttons. Each provider header shows its chevron,
+//! mark, and name. The selected model has a trailing check.
+//!
+//! The agent and effort drawers show choices in a raised card with a check beside the current choice.
 
 use rune::{El, TextStyle, Tx, col, el, icon, row, text};
 use rune_theme_opencode::icons as ic;
@@ -20,9 +18,9 @@ use crate::style::INSTANT;
 const ROW: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0);
 /// A provider's name (`settings-models-group-title`): 13 / 16 at 530.
 const GROUP: TextStyle = TextStyle::new(13.0, 530.0).lh(16.0);
-/// `button-v2` normal: 13 / 20 at 530.
+/// Normal `button-v2` text: 13 pt with 20 pt line height and weight 530.
 const BUTTON: TextStyle = TextStyle::new(13.0, 530.0).lh(20.0);
-/// A menu drawer's rows (`text-[13px] font-[440] leading-[var(--line-height-base)]`).
+/// Text style for agent and effort drawer rows.
 const MENU: TextStyle = TextStyle::new(13.0, 440.0).lh(24.0);
 
 pub const SHEET: &str = "picker-drawer";
@@ -43,7 +41,6 @@ fn models<S: PickerHost>(s: &S, p: &Pal) -> El {
         .on_edit(|s: &mut S| &mut s.pickers_mut().search)
         .on_input_change(|s: &mut S, _: &mut Tx| s.pickers_mut().query_changed())
         .on_input_key(|s: &mut S, ev, tx| s.picker_key(ev, tx) || s.picker_search_key(ev, tx));
-    // `text-input-v2` on the base surface: 28 tall, 6 pt corners, the query 8 in.
     let search = row()
         .key("picker-drawer-search")
         .w_full()
@@ -81,7 +78,7 @@ fn models<S: PickerHost>(s: &S, p: &Pal) -> El {
                 .shrink()
                 .min_h(0.0)
                 .child(col().w_full().pt(1.0).pb(12.0).child(search))
-                // `settings-panel`: no bar, as Desktop hides it (`select-dialog.tsx:174-178`, `settings.css:593-607`).
+                // Hide the scrollbar.
                 .child(crate::scroller::scroller("picker-drawer-scroll").hidden(col().w_full().shrink().min_h(0.0), groups)),
         )
         .child(actions)

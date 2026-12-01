@@ -1,6 +1,6 @@
-//! Changed files' diffs (Desktop's `turn-diffs.ts`): each finished run's diff, read once from
-//! `GET /api/session/:id/diff?from=<the run's first prompt>` when its row first asks, kept for
-//! the window's life and read again only on Retry.
+//! Loads a finished run's file diff when its row first requests it, using the run's first
+//! prompt as `from` in `GET /api/session/:id/diff`. The window caches the result until an
+//! explicit retry.
 
 use std::cell::RefCell;
 use std::collections::HashMap;

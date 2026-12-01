@@ -22,8 +22,7 @@ fn delegating() -> &'static str {
     highstate_i18n::t!("ui.tool.agent.delegating")
 }
 
-/// The 14pt spinner: the starting dots while `starting`, else Desktop's radar. Either fades in
-/// or out over the other, so the handoff is one grid waking up.
+/// Crossfades the 14 pt spinner from startup dots to an activity ring when startup finishes.
 pub fn spinner(p: &Pal, starting: bool) -> El {
     let fade = Transition::opacity().springs(WAKE);
     let layer = |key: &'static str, child: El| el().key(key).absolute(0.0, 0.0).size(SIZE, SIZE).child(child).transition(fade);

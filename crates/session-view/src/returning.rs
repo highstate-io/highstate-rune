@@ -1,17 +1,13 @@
-//! A reading place coming back as its session opens again (`jump::Ends::reopen`): after a
-//! relaunch, from the list, from another tab. The timeline holds its loading look until its
-//! transcript has the place's row, then lands the place in that commit, so the place is the first
-//! thing it draws and nothing moves after it. A session read at its end has no place: it opens on
-//! its end and follows it.
+//! Restore a saved timeline position when reopening a session, including after relaunch
+//! (`jump::Ends::reopen`). Keep the loading view until the target row is available, then position
+//! the timeline in the same commit so its first visible frame shows that row. Sessions last read
+//! at the end reopen there and follow new content.
 //!
-//! - `Idle`: no place is coming.
-//! - `Due`: the place waits for its timeline; no poll has found its row missing yet.
-//! - `Waiting`: a poll found the row missing at `since`. Older pages are read on up to it, a page
-//!   at a time; each page that comes without it waits again from the next poll ([`Event::Page`]).
-//!   One that hasn't come [`WAIT`] after the last page is given up: the timeline shows its end.
-//!
-//! Desktop keeps a detached timeline only while the app runs (`session/timeline/cache.ts`) and
-//! has no machine for a place that outlives it.
+//! - `Idle`: no position to restore.
+//! - `Due`: restoration is pending; no poll has found the target row missing.
+//! - `Waiting`: a poll found the row missing at `since`. Load older pages one at a time. If a
+//!   page lacks the row, the next poll starts a fresh wait ([`Event::Page`]). If no page arrives
+//!   within [`WAIT`], fall back to the end.
 
 /// How long a place waits for its row after the last page that came without it, in seconds.
 pub const WAIT: f64 = 3.0;

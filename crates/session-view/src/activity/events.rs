@@ -1,7 +1,6 @@
-//! Subagents and background shells read as events rather than tool rows
-//! (`timeline-next/events.ts`, as of anomalyco/opencode 0cfe2c2610, #64017). Each subagent event
-//! is a row of its own; background shells are counted by verb in one events row, which lists
-//! their commands once opened.
+//! Subagents and background shells read as events rather than tool rows. Each subagent event is a row
+//! of its own; background shells are counted by verb in one events row, which lists their commands once
+//! opened.
 
 use highstate_kit::model::{Notice, NoticeKind, Outcome, ToolStatus};
 use serde_json::Value;

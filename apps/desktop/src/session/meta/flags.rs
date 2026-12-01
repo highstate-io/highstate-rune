@@ -1,8 +1,6 @@
-//! Server UI feature flags (`GET /api/experimental/flag?location[directory]=…`,
-//! `packages/app/src/shell/routes/session-ui-provider.tsx:266`, `opencode#66509`).
-//!
-//! Each `(server, directory)` slot moves explicitly through `Idle -> Pending -> Loaded(map)`;
-//! flags not listed by the server default to `false`.
+//! Server UI flags from `GET /api/experimental/flag?location[directory]=…`. Each `(server,
+//! directory)` entry moves from `Idle` to `Pending` to `Loaded(map)`. Flags omitted by the
+//! server default to `false`.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -124,7 +122,7 @@ pub(crate) fn flag(s: &App, session: &str, name: &str) -> bool {
     lookup(directory).or_else(|| lookup(None)).unwrap_or(false)
 }
 
-/// The server's `full_codemode` flag (`packages/app/src/session/timeline/message-timeline.tsx:126`).
+/// The server's `full_codemode` flag.
 pub(crate) fn full_codemode(s: &App, session: &str) -> bool {
     flag(s, session, "full_codemode")
 }

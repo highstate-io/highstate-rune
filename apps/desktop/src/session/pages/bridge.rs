@@ -1,5 +1,4 @@
-//! A transcript never skips messages (`packages/client/src/solid/data.ts` `session.message.sync`,
-//! opencode#66035; the rules under "Transcript reads" in `packages/app/AGENTS.md`).
+//! A transcript never skips messages.
 //!
 //! The newest page is read again on every reconnect of the event stream. When more than a page
 //! arrived while its events were missed, that page does not reach the loaded messages: joined to
@@ -140,14 +139,14 @@ impl App {
     }
 }
 /// Whether messages lie between the loaded transcript and a newer read of it, both oldest
-/// first: neither starts inside the other (`data.ts` `apart`). A transcript with nothing older
+/// first: neither starts inside the other. A transcript with nothing older
 /// than the read has nothing to be apart from.
 fn apart(loaded: &Transcript, fetched: &[Message]) -> bool {
     let (Some(oldest), Some(first)) = (loaded.messages.first(), fetched.first()) else { return false };
     oldest.id() < first.id() && !loaded.messages.iter().any(|m| m.id() == first.id()) && !fetched.iter().any(|m| m.id() == oldest.id())
 }
 
-/// A message that later events still change (`data.ts` `unsettled`).
+/// A message that later events may still change.
 fn unsettled(message: &Message) -> bool {
     match message {
         Message::Assistant(a) => {

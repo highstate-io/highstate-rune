@@ -5,13 +5,13 @@ use rune::{TextEdit, Tx};
 use crate::pickers::PickerHost as _;
 use crate::{App, Route, Source, attachments};
 
-/// How the user asked to submit the composer (`editor.tsx:388-394`, `#63109`, `#63111`).
+/// How the user asked to submit the composer.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SubmitMode {
     #[default]
     Default,
     /// `Mod+Enter` or the alternate-delivery toolbar hint: flips Steer/Queue, or steers the first
-    /// queued prompt immediately when the normal-mode composer is empty (`#63111`).
+    /// queued prompt immediately when the normal-mode composer is empty.
     Alternate,
     /// `Alt+Enter`: queues the prompt at the front of the queue while the session is busy, without
     /// steering, regardless of the follow-up preference (`#63109`).
@@ -37,8 +37,7 @@ impl App {
     pub fn submit_mode(&mut self, mode: SubmitMode, tx: &mut Tx) {
         let alternate = mode == SubmitMode::Alternate;
         // An undo of a queued prompt holds the submit; a queued prompt open in the composer goes
-        // back to the queue (Return / Alt+Return) or steers (Mod+Return) instead of a new send
-        // (`composer/model.ts:540-560`).
+        // back to the queue (Return / Alt+Return) or steers (Mod+Return) instead of a new send.
         if let Route::Session { id, .. } = &*self.route
             && let Some(q) = self.kernel.slots.get(&crate::queue::QUEUE_OPS).get(id)
         {
@@ -51,7 +50,7 @@ impl App {
             }
         }
         // With no draft to send, Mod+Enter in a normal-mode composer promotes and steers the next
-        // queued prompt immediately (`composer/model.ts:562-568`, `#63111`). Plain Enter, Alt+Enter,
+        // queued prompt immediately. Plain Enter, Alt+Enter,
         // parked sessions, and shell mode leave the queue alone.
         if mode == SubmitMode::Alternate
             && !self.kernel.slots.get(&crate::add_menu::ADD_MENU).shell()
@@ -87,7 +86,7 @@ impl App {
         rune::marks::mark("send.submit");
         self.record_sent(|s| s.send_prompt(mode, tx));
         rune::marks::mark("send.handled");
-        // A narrow window lets go of the composer once it sends (`submit.ts:436`).
+        // A narrow window lets go of the composer once it sends.
         if self.narrow() && typed && self.composer.text.is_empty() {
             self.composer.focused = false;
         }
@@ -118,7 +117,7 @@ impl App {
         // Commands take no path attachments or quotes; they wait in the composer for the next prompt.
         let refs = if command.is_none() { std::mem::take(&mut self.composer_ext.attach.paths) } else { Vec::new() };
         let quotes = if command.is_none() { self.kernel.slots.get(&crate::quote::QUOTE).quotes() } else { Vec::new() };
-        // A file comment attaches its lines (`request.ts:186-207`), before the file context.
+        // A file comment attaches its lines, before the file context.
         let directory = self.composer_directory();
         let commented = quotes.iter().filter_map(|c| c.file()).map(|f| {
             let (a, b) = f.lines.unwrap_or((0, 0));
@@ -150,8 +149,7 @@ impl App {
             agent,
             model,
         };
-        // The person's prompt goes out from this window, so its session's browser is this
-        // window's (`packages/gui-plugins/src/browser/model.ts` `ready`).
+        // Associate the session's browser with the window that submitted the prompt.
         #[cfg(not(target_arch = "wasm32"))]
         if let Route::Session { id, .. } = (*self.route).clone() {
             crate::surfaces::browser::rpc::person_came(self, &id);
@@ -282,7 +280,7 @@ impl App {
         self.echo_wire_mentions(&local, wire.marks);
         highstate_kit::model::set_user_comments(&local, quotes);
         self.kernel.slots.get_mut(&crate::quote::QUOTE).take();
-        // Like the TUI, sent comments go with the prompt (`submit.ts:413-417`).
+        // Like the TUI, sent comments go with the prompt.
         self.clear_line_comments(&id);
         if mode == SubmitMode::InPlace {
             session_view::composer::land_in_place(self, &id, &local, &from, tx);
@@ -296,17 +294,14 @@ impl App {
         rune::marks::mark("send.landed");
     }
 
-    /// Desktop's `quote.send` (`composer/machine.ts` `quote`, `submit.ts:144-166`): a prompt of
-    /// quote `key` alone, with its comment, in the delivery Return doesn't use.
+    /// Send only the specified quote and its comment as a prompt, using alternate delivery.
     pub(crate) fn send_quote(&mut self, key: u64, tx: &mut Tx) -> Option<Option<String>> {
         self.send_comment(key, true, tx)
     }
 
-    /// Desktop's `comment.send` (`submit.ts:383-409`, `UP-137` `#65264`): sends one attached
-    /// quote, browser note, or file/review line comment as its own prompt without disturbing the
-    /// composer draft, other attachments, or other file/review line comments. Uses
-    /// `SubmitMode::Alternate` when `alternate` is true (timeline/terminal quotes) and
-    /// `SubmitMode::Default` when false (browser, file, review comments — Enter's delivery).
+    /// Send one quote, browser note, or file or review comment as a separate prompt. Preserve
+    /// the draft, other attachments, and remaining line comments. Timeline and terminal quotes
+    /// use alternate delivery; browser, file, and review comments use Enter's default delivery.
     pub(crate) fn send_comment(&mut self, key: u64, alternate: bool, tx: &mut Tx) -> Option<Option<String>> {
         let quote = self.kernel.slots.get(&crate::quote::QUOTE).items.iter().find(|q| q.key == key)?.clone();
         let before = self.newest_send(None);
