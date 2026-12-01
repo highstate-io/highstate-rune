@@ -66,6 +66,10 @@ pub trait Platform: Send + Sync + 'static {
 /// This build's updater, or `None` where none runs (a development build, a build without a
 /// release feed, a bare `cargo` binary on macOS). Linux only checks: it offers the download.
 pub fn make(exe: &Path, version: &str, build_channel: &str, updates: PathBuf) -> Option<Arc<dyn Platform>> {
+    // Highstate has no release feed yet. Never install an upstream desktop build over it.
+    if super::feed::debug_release_url().is_none() {
+        return None;
+    }
     #[cfg(target_os = "macos")]
     {
         let _ = (version, build_channel);

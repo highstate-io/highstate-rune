@@ -75,8 +75,8 @@ struct HoldSeen<'a> {
 /// Thinking back to Working holds the old words for [`HOLD`], so a shell, a thought and the
 /// next shell read as one change each, never with Working flashing between them.
 fn hold_step(hold: &Hold, seen: HoldSeen) -> (Hold, Option<&'static str>) {
-    let working = opencode_i18n::t!("session.timeline.status.working");
-    let held = [opencode_i18n::t!("session.timeline.status.waitingShell"), opencode_i18n::t!("ui.sessionTurn.status.thinking")];
+    let working = highstate_i18n::t!("session.timeline.status.working");
+    let held = [highstate_i18n::t!("session.timeline.status.waitingShell"), highstate_i18n::t!("ui.sessionTurn.status.thinking")];
     match (hold, seen.raw) {
         (_, None) => (Hold::Steady, None),
         (Hold::Holding { session, words, until }, Some((id, now))) if session == id && now == working && seen.now < *until => (hold.clone(), Some(*words)),
@@ -124,7 +124,7 @@ pub fn status<S: TimelineHost>(s: &S, session: &str, run: SessionRunState) -> &'
 fn words_of<S: TimelineHost>(s: &S, run: SessionRunState) -> &'static str {
     match run.activity() {
         Some(LiveActivity::Preparing(words)) => words,
-        activity => s.working_state().label.unwrap_or_else(|| activity.map_or(opencode_i18n::t!("session.timeline.status.working"), LiveActivity::words)),
+        activity => s.working_state().label.unwrap_or_else(|| activity.map_or(highstate_i18n::t!("session.timeline.status.working"), LiveActivity::words)),
     }
 }
 
@@ -145,7 +145,7 @@ pub fn thinking<S: TimelineHost>(s: &S, session: &str) -> bool {
 
 impl Working {
     pub fn label(&self) -> &'static str {
-        self.label.unwrap_or(opencode_i18n::t!("session.timeline.status.working"))
+        self.label.unwrap_or(highstate_i18n::t!("session.timeline.status.working"))
     }
     /// When `session`'s run started, while the host counts it live; the sweep keeps its rhythm
     /// from then.

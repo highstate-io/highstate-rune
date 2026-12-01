@@ -18,10 +18,10 @@
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#080808">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="OpenCode">
+<meta name="apple-mobile-web-app-title" content="Highstate">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="modulepreload" href="app.js">
-<title>OpenCode (Rune)</title>
+<title>Highstate</title>
 <style>
   html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: none; }
   /* The app's window colour (bg-deep), so nothing flashes between the launch screen and the first frame. */
@@ -87,7 +87,7 @@
   const params = new URLSearchParams(location.search);
   // The browser's languages in order, as the app picks one when none is chosen: the full tag,
   // then its language alone. `?language=<id>` or a saved choice in localStorage wins, so the
-  // catalog fetched here is the one the module's first frame needs (`opencodeInitialLocale`).
+  // catalog fetched here is the one the module's first frame needs (`highstateInitialLocale`).
   function localeId() {
     const tags = PAGE.locales ?? [];
     const known = id => typeof id === 'string' && (id === 'en' || tags.some(([k]) => k === id));
@@ -117,7 +117,7 @@
         const response = await fetch(`i18n/${id}.json`);
         if (response.ok) {
           const raw = await response.text();
-          window.opencodeInitialLocale = [id, raw];
+          window.highstateInitialLocale = [id, raw];
           messages = JSON.parse(raw);
         }
       } catch {}
@@ -216,7 +216,7 @@
     const auth = password?.trim() ? `Basic ${btoa(String.fromCharCode(...new TextEncoder().encode(`opencode:${password.trim()}`)))}` : '';
     const headers = auth ? { Authorization: auth } : {};
     const paths = ['/api/project', '/api/session?limit=120', '/api/model', '/api/agent', '/api/provider', '/api/session/active', '/api/config'];
-    window.opencodeStarted = new Map(paths.map(path => {
+    window.highstateStarted = new Map(paths.map(path => {
       // Read whole as it comes: `done` holds the answer once it's in, so the app takes it at once
       // (`ureq_web::Started`), usually before its first frame.
       const entry = { auth, done: undefined };
@@ -296,9 +296,9 @@
   // phone's Home Screen opens at the manifest's start (no `?server=`), with storage of its own:
   // iOS copies a tab's cookies, and nothing else, into one added from it, so the URL is in a
   // cookie of the page's folder too.
-  const SERVER_KEY = 'opencode-rune.server';
-  const SERVER_COOKIE = 'opencode-rune-server';
-  const NOTICE_KEY = 'opencode-rune.notice-seen';
+  const SERVER_KEY = 'highstate-rune.server';
+  const SERVER_COOKIE = 'highstate-rune-server';
+  const NOTICE_KEY = 'highstate-rune.notice-seen';
   // Stay signed in, only when the user says so: the password for a server, on this device, in
   // this page's storage and in a cookie of the page's folder, because iOS copies a tab's cookies,
   // and nothing else, into a Home Screen app added from it, which then opens signed in. The cookie
@@ -307,9 +307,9 @@
   // store a page can offer to (`PasswordCredential`: Chrome, Edge, Android) it's offered there
   // too, so its own autofill has it, but never relied on: `store()` resolves whether or not the
   // user saved it, and a silent `get()` answers nothing without the browser's auto sign-in.
-  const SIGNIN_KEY = 'opencode-rune.signin';
-  const DECLINED_KEY = 'opencode-rune.signin-declined';
-  const COOKIE = 'opencode-rune-signin';
+  const SIGNIN_KEY = 'highstate-rune.signin';
+  const DECLINED_KEY = 'highstate-rune.signin-declined';
+  const COOKIE = 'highstate-rune-signin';
   const folder = location.pathname.replace(/[^/]*$/, '');
   const credentials = 'PasswordCredential' in window && !!navigator.credentials;
   const readJson = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key) ?? 'null') ?? fallback; } catch { return fallback; } };
@@ -412,7 +412,7 @@
   let signIn = 'none';
   let server = params.get('server') ?? remembered();
   // Settings › Server › Sign out (the app calls it): the kept password goes, and the page asks again.
-  window.opencodeSignOut = async () => {
+  window.highstateSignOut = async () => {
     if (server) await forget(server);
     location.replace(server ? `${folder}?server=${encodeURIComponent(server)}` : folder);
   };

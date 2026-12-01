@@ -427,7 +427,7 @@ fn keys(ev: &KeyEvent) -> machine::Key {
         return K::Step(step);
     }
     // `prompt.stop`'s other keys (^G) cancel the list; its Escape stays Escape.
-    if ev.key != Key::Escape && opencode_ui::keymap::Bind::Stop.matches(ev) {
+    if ev.key != Key::Escape && highstate_ui::keymap::Bind::Stop.matches(ev) {
         return K::Cancel;
     }
     match &ev.key {

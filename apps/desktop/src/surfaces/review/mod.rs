@@ -1,13 +1,13 @@
-//! Desktop host adapter for `opencode-feature-review` (`features/review`).
+//! Desktop host adapter for `highstate-feature-review` (`features/review`).
 
-pub use opencode_feature_review::*;
+pub use highstate_feature_review::*;
 
 mod stories;
 
-use opencode_code_view::ExpandMode;
-use opencode_kernel::{Feature, KernelBuilder, Slot};
-use opencode_kit::client::Server;
-use opencode_kit::wire_error::WireError;
+use highstate_code_view::ExpandMode;
+use highstate_kernel::{Feature, KernelBuilder, Slot};
+use highstate_kit::client::Server;
+use highstate_kit::wire_error::WireError;
 use rune::time::Instant;
 use rune::Tx;
 use rune_kit::diff::DiffMode;

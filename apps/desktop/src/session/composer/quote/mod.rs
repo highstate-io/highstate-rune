@@ -1,11 +1,11 @@
-//! Desktop host adapter for `opencode-feature-annotations::quote` (`features/annotations`).
+//! Desktop host adapter for `highstate-feature-annotations::quote` (`features/annotations`).
 
-pub use opencode_feature_annotations::quote::*;
+pub use highstate_feature_annotations::quote::*;
 
 mod card_stories;
 mod stories;
 
-use opencode_kit::client::Server;
+use highstate_kit::client::Server;
 use rune::Tx;
 use rune_knobs::Knobs;
 
@@ -13,7 +13,7 @@ use crate::{App, Route, Source};
 
 rune_register::register!(crate::knobs::GROUP_LIST: rune_knobs::Group = [place::GROUP]);
 
-pub(crate) static QUOTE: opencode_kernel::Slot<Quotes> = opencode_kernel::Slot::new();
+pub(crate) static QUOTE: highstate_kernel::Slot<Quotes> = highstate_kernel::Slot::new();
 
 impl QuoteHost for App {
     fn quotes(&self) -> &Quotes {

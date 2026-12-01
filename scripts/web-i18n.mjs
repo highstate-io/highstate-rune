@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url"
 
 const out = process.argv[2]
 if (!out) throw new Error("usage: node scripts/web-i18n.mjs <out dir>")
-const dir = join(fileURLToPath(new URL("..", import.meta.url)), "crates", "opencode-i18n", "locales")
+const dir = join(fileURLToPath(new URL("..", import.meta.url)), "crates", "highstate-i18n", "locales")
 const manifest = JSON.parse(readFileSync(join(dir, "locales.json"), "utf8"))
 mkdirSync(out, { recursive: true })
 let bytes = 0

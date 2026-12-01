@@ -82,7 +82,7 @@ console.log(`${ids.length} locales, ${rtl.size} right to left`)
 // `intl` for each tag, run in a hidden window of the Electron Desktop is built with.
 async function inElectron(tags: string[]): Promise<Record<string, string>[]> {
   const electron: string = createRequire(path.join(root, "packages/desktop/package.json"))("electron")
-  const dir = await mkdtemp(path.join(tmpdir(), "opencode-i18n-"))
+  const dir = await mkdtemp(path.join(tmpdir(), "highstate-i18n-"))
   const result = path.join(dir, "intl.json")
   const main = `
     const { app, BrowserWindow } = require("electron")

@@ -225,7 +225,7 @@ fn titlebar_pills(app: &App, p: &Pal, vertical: bool) -> Vec<El> {
         .into_iter()
         .filter_map(|(i, (key, show, run))| {
             let script = app.plugins.list[i].script()?;
-            let view: opencode_plugin_spec::TitlebarItemView = cx::enter(app, || script.eval_fn::<Data>(show.as_ref()?, ()).ok())?.decode().ok()?;
+            let view: highstate_plugin_spec::TitlebarItemView = cx::enter(app, || script.eval_fn::<Data>(show.as_ref()?, ()).ok())?.decode().ok()?;
             let plugin = app.plugins.list[i].manifest.id.as_str();
             let icon = view.icon.as_deref().map_or(&super::titlebar_pill::DOWNLOAD, |name| crate::plugin_host::icons::resolve(plugin, name));
             let pill = super::titlebar_pill::Pill { key, label: view.label, title: view.title, icon, busy: view.busy == Some(true) };
@@ -270,13 +270,13 @@ pub fn pill_views(app: &App, p: &Pal, session: &str) -> Vec<El> {
         .filter_map(|(i, (key, id, show, menu, run))| {
             let script = app.plugins.list[i].script()?;
             let props = map([("sessionId", Data::String(session.to_owned())), ("directory", Data::String(directory.clone()))]);
-            let view: opencode_plugin_spec::ComposerPillView = cx::enter(app, || script.eval_fn::<Data>(show.as_ref()?, props.clone()).ok())?.decode().ok()?;
+            let view: highstate_plugin_spec::ComposerPillView = cx::enter(app, || script.eval_fn::<Data>(show.as_ref()?, props.clone()).ok())?.decode().ok()?;
             let anchor = format!("plugin-pill-{key}");
             let plugin = app.plugins.list[i].half.id.clone();
             let open = app.plugins.overlay.pill_open(&plugin, &id);
             let name = view.title.clone().unwrap_or_else(|| view.label.clone());
             let ink = match view.tone {
-                Some(opencode_plugin_spec::Tone::Accent) => p.v2.icon_accent,
+                Some(highstate_plugin_spec::Tone::Accent) => p.v2.icon_accent,
                 Some(t) => session_view::palette::token(p.dark, &format!("state-fg-{}", t.as_str())).unwrap_or(p.icon_muted),
                 None => p.icon_muted,
             };
@@ -322,7 +322,7 @@ pub fn popover_view(app: &App, p: &Pal) -> Vec<El> {
         let pill = half.contribs.borrow().composer_pills.iter().find(|c| c.spec.id == *id).map(|c| (c.key, c.f("renderMenu").cloned(), c.f("show").cloned()));
         let Some((key, Some(menu), show)) = pill else { return Vec::new() };
         let script = app.plugins.list[i].script();
-        let view: Option<opencode_plugin_spec::ComposerPillView> = script.and_then(|s| cx::enter(app, || s.eval_fn::<Data>(show.as_ref()?, data.clone()).ok())).and_then(|d| d.decode().ok());
+        let view: Option<highstate_plugin_spec::ComposerPillView> = script.and_then(|s| cx::enter(app, || s.eval_fn::<Data>(show.as_ref()?, data.clone()).ok())).and_then(|d| d.decode().ok());
         let content = render(app, p, i, &format!("pill:{id}"), &menu, data.clone());
         // The host keeps only the frame: everything inside, any heading included, is the
         // plugin's, and the view's title (else its label) names it (`plugin-pills.tsx`).
@@ -415,9 +415,9 @@ fn dialog_card_at(app: &App, p: &Pal, win: [f32; 2]) -> Option<(&'static str, El
     let found = app.plugins.list[i].half.contribs.borrow().dialogs.iter().find(|c| c.spec.id == open.id).map(|c| (c.key, c.spec.clone(), c.f("render").cloned()));
     let (key, spec, Some(f)) = found? else { return None };
     let size = match spec.size {
-        Some(opencode_plugin_spec::DialogSize::Tall) => DialogSize::Tall,
-        Some(opencode_plugin_spec::DialogSize::Large) => DialogSize::Large,
-        Some(opencode_plugin_spec::DialogSize::XLarge) => DialogSize::XLarge,
+        Some(highstate_plugin_spec::DialogSize::Tall) => DialogSize::Tall,
+        Some(highstate_plugin_spec::DialogSize::Large) => DialogSize::Large,
+        Some(highstate_plugin_spec::DialogSize::XLarge) => DialogSize::XLarge,
         _ => DialogSize::Normal,
     };
     // A tall one is `<Dialog size="tall" fit>` (`site-chooser.tsx:356`): as tall as its content up
@@ -459,7 +459,7 @@ fn dialog_card_at(app: &App, p: &Pal, win: [f32; 2]) -> Option<(&'static str, El
 
 /// Which modal overlay layer the currently open plugin dialog belongs to (defaulting to
 /// `DialogLayer::Elevated` when omitted on `DialogSpec`).
-pub fn dialog_layer(app: &App) -> Option<opencode_plugin_spec::DialogLayer> {
+pub fn dialog_layer(app: &App) -> Option<highstate_plugin_spec::DialogLayer> {
     let open = app.plugins.dialog.as_ref()?;
     let (i, _) = app.plugins.running().find(|(_, pl)| pl.half.id == open.plugin)?;
     let layer = app.plugins.list[i]
@@ -471,7 +471,7 @@ pub fn dialog_layer(app: &App) -> Option<opencode_plugin_spec::DialogLayer> {
         .find(|c| c.spec.id == open.id)?
         .spec
         .layer
-        .unwrap_or(opencode_plugin_spec::DialogLayer::Elevated);
+        .unwrap_or(highstate_plugin_spec::DialogLayer::Elevated);
     Some(layer)
 }
 
@@ -486,9 +486,9 @@ pub fn dialog_view(app: &App, p: &Pal, cx: &rune::Cx<App>) -> Vec<El> {
     crate::widgets::modal(&format!("plugin-dialog-modal-{key}"), p, card, top)
 }
 
-/// Renders the open plugin dialog only when its declared [`opencode_plugin_spec::DialogLayer`]
+/// Renders the open plugin dialog only when its declared [`highstate_plugin_spec::DialogLayer`]
 /// matches `target`.
-pub fn dialog_view_in(app: &App, p: &Pal, cx: &rune::Cx<App>, target: opencode_plugin_spec::DialogLayer) -> Vec<El> {
+pub fn dialog_view_in(app: &App, p: &Pal, cx: &rune::Cx<App>, target: highstate_plugin_spec::DialogLayer) -> Vec<El> {
     if dialog_layer(app) != Some(target) {
         return Vec::new();
     }
@@ -502,15 +502,15 @@ pub fn server_row(app: &App, p: &Pal, key: &str, rec: &crate::plugin_host::Serve
     let (i, f) = app.plugins.running().find_map(|(i, pl)| {
         (pl.manifest.id == plugin).then(|| pl.half.contribs.borrow().server_sources.iter().find(|c| c.spec.id == rec.source).and_then(|c| c.f("row").cloned())).flatten().map(|f| (i, f))
     })?;
-    let health = health_data(crate::servers::health::get(&opencode_kit::servers::ServerKey::new(key)).as_ref());
+    let health = health_data(crate::servers::health::get(&highstate_kit::servers::ServerKey::new(key)).as_ref());
     let props = map([("id", Data::String(rec.id.clone())), ("key", Data::String(key.to_owned())), ("health", health)]);
     Some(render(app, p, i, &format!("server:{key}"), &f, props))
 }
 
 /// A server's health as plugins read it (`ServerHealth`, `toPluginHealth`): it has no stages,
 /// so a server that isn't ready, or not checked yet, has none.
-pub fn health_data(health: Option<&opencode_servers::health::Health>) -> Data {
-    use opencode_servers::health::{Health, ProbeResult};
+pub fn health_data(health: Option<&highstate_servers::health::Health>) -> Data {
+    use highstate_servers::health::{Health, ProbeResult};
     match health {
         Some(Health::Probe(ProbeResult::Healthy { version, .. })) => map([("healthy", Data::Bool(true)), ("version", version.clone().map_or(Data::Nil, Data::String))]),
         Some(Health::Checking { managed: true }) => map([("healthy", Data::Bool(false)), ("checking", Data::Bool(true))]),
@@ -556,7 +556,7 @@ pub fn setting_rows(app: &App, p: &Pal, i: usize) -> Vec<(String, String, String
 
 /// The settings pages plugins add: on host page `page` as sections, or as pages of their own
 /// (`page` None), by key.
-fn page_specs(app: &App, page: Option<&str>) -> Vec<(usize, &'static str, opencode_plugin_spec::SettingsPageSpec, Option<Function>)> {
+fn page_specs(app: &App, page: Option<&str>) -> Vec<(usize, &'static str, highstate_plugin_spec::SettingsPageSpec, Option<Function>)> {
     each::<(), _>(app, |c| c.settings_pages.iter().map(|s| (s.key, s.spec.clone(), s.f("render").cloned())).collect())
         .into_iter()
         .filter(|(_, (_, spec, _))| spec.page.map(|p| p.as_str()) == page)
@@ -565,12 +565,12 @@ fn page_specs(app: &App, page: Option<&str>) -> Vec<(usize, &'static str, openco
 }
 
 /// What page `spec` of plugin `i` draws at the end of its header, when it draws anything.
-fn page_actions(app: &App, p: &Pal, i: usize, spec: &opencode_plugin_spec::SettingsPageSpec) -> Option<El> {
+fn page_actions(app: &App, p: &Pal, i: usize, spec: &highstate_plugin_spec::SettingsPageSpec) -> Option<El> {
     let f = app.plugins.list[i].half.contribs.borrow().settings_pages.iter().find(|c| c.spec.id == spec.id).and_then(|c| c.f("renderActions").cloned())?;
     Some(render(app, p, i, &format!("page-actions:{}", spec.id), &f, Data::Nil))
 }
 
-fn page_body(app: &App, p: &Pal, i: usize, spec: &opencode_plugin_spec::SettingsPageSpec, f: &Function) -> El {
+fn page_body(app: &App, p: &Pal, i: usize, spec: &highstate_plugin_spec::SettingsPageSpec, f: &Function) -> El {
     let target = crate::settings::search::revealed_target(app).map(str::to_owned);
     render(app, p, i, &format!("page:{}", spec.id), f, map([("target", target.map_or(Data::Nil, Data::String))]))
 }
@@ -605,7 +605,7 @@ pub fn settings_page_ids(app: &App) -> Vec<(String, bool)> {
     page_specs(app, None).into_iter().map(|(_, key, spec, _)| (key.to_owned(), spec.about == Some(true))).collect()
 }
 
-fn own_page(app: &App, key: &str) -> Option<(usize, &'static str, opencode_plugin_spec::SettingsPageSpec, Option<Function>)> {
+fn own_page(app: &App, key: &str) -> Option<(usize, &'static str, highstate_plugin_spec::SettingsPageSpec, Option<Function>)> {
     page_specs(app, None).into_iter().find(|(_, k, spec, _)| *k == key || spec.id == key)
 }
 
@@ -697,7 +697,7 @@ pub fn take_native() -> Option<El> {
 }
 
 /// The running plugin and code block that render ```` ```language ```` blocks.
-fn code_block_of(app: &App, language: &str) -> Option<(usize, opencode_plugin_spec::CodeBlockSpec, Option<Function>)> {
+fn code_block_of(app: &App, language: &str) -> Option<(usize, highstate_plugin_spec::CodeBlockSpec, Option<Function>)> {
     let found: Vec<_> = each::<(), _>(app, |c| c.code_blocks.iter().map(|c| (c.spec.clone(), c.f("render").cloned())).collect())
         .into_iter()
         .filter(|(_, (spec, _))| spec.languages.iter().any(|l| l.eq_ignore_ascii_case(language)))

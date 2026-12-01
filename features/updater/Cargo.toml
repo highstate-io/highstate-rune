@@ -1,5 +1,5 @@
 [package]
-name = "opencode-feature-updater"
+name = "highstate-feature-updater"
 version = "0.0.1"
 description = "Self-updater engine, state machine and platform installers (macOS, Windows, Linux) for Rune desktop apps"
 edition.workspace = true
@@ -10,10 +10,10 @@ publish = false
 browser-policy = { path = "../../crates/browser-policy" }
 harness-log = { path = "../../crates/harness-log" }
 net-trust = { path = "../../crates/net-trust" }
-opencode-i18n = { path = "../../crates/opencode-i18n" }
-opencode-kernel = { path = "../../crates/opencode-kernel" }
-opencode-platform = { path = "../../crates/opencode-platform" }
-opencode-storage = { path = "../../crates/opencode-storage" }
+highstate-i18n = { path = "../../crates/opencode-i18n" }
+highstate-kernel = { path = "../../crates/highstate-kernel" }
+highstate-platform = { path = "../../crates/highstate-platform" }
+highstate-storage = { path = "../../crates/highstate-storage" }
 rune.workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true

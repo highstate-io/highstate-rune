@@ -87,10 +87,10 @@ pub(super) fn subscribe(wake: rune::Waker) -> Option<Arc<Change>> {
         let thread = std::thread::Builder::new().name("network-change".into()).spawn(move || {
             while rx.recv().is_ok() {
                 while rx.recv_timeout(Duration::from_millis(150)).is_ok() {}
-                opencode_kit::client::Server::wake_reconnects();
+                highstate_kit::client::Server::wake_reconnects();
                 // No stream that looks up can be trusted now: each is checked, and replaced unless it
                 // speaks (`client::streams`).
-                opencode_kit::client::verify_streams();
+                highstate_kit::client::verify_streams();
                 WINDOWS.lock().unwrap_or_else(|e| e.into_inner()).retain(|w| {
                     let Some(w) = w.upgrade() else { return false };
                     w.changed.store(true, Ordering::Release);
@@ -161,8 +161,8 @@ pub(super) fn subscribe(wake: rune::Waker) -> Option<Arc<Change>> {
                 // until `notify_cancel(token)` below; `ManuallyDrop` ensures `File` never closes it.
                 let mut file = std::mem::ManuallyDrop::new(unsafe { std::fs::File::from_raw_fd(fd) });
                 while file.read_exact(&mut [0; 4]).is_ok() {
-                    opencode_kit::client::Server::wake_reconnects();
-                    opencode_kit::client::verify_streams();
+                    highstate_kit::client::Server::wake_reconnects();
+                    highstate_kit::client::verify_streams();
                     WINDOWS.lock().unwrap().retain(|w| {
                         if let Some(w) = w.upgrade() {
                             w.changed.store(true, Ordering::Release);

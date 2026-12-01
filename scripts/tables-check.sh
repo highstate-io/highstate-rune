@@ -3,7 +3,7 @@
 #   - apps/desktop/src/stories/order.rs <-> STORY_LIST registrations
 #   - apps/desktop/src/shell/commands/order.rs <-> built-in CommandEntry registrations
 #   - crates/opencode-i18n/locales/rune/*.json coverage & unknown keys vs en.json
-#   - crates/opencode-plugin-spec generated files <-> contract.json (`--check`)
+#   - crates/highstate-plugin-spec generated files <-> contract.json (`--check`)
 # Usage: scripts/tables-check.sh
 set -euo pipefail
 ROOT="$(git rev-parse --show-toplevel)"

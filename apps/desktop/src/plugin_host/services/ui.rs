@@ -5,7 +5,7 @@
 use std::rc::Rc;
 
 use mlua::{FromLua, Lua, MultiValue, Table, Value};
-use opencode_plugin_spec as spec;
+use highstate_plugin_spec as spec;
 use rune_luau::{Completer, Data, Host};
 
 use super::{async_method, method, with_app};
@@ -235,7 +235,7 @@ fn layout(lua: &Lua, p: &Rc<str>, t: &Table) -> mlua::Result<()> {
     })?;
     let q = p.clone();
     method(lua, t, "OpenDraft", move |lua, spec: Value| {
-        let spec: opencode_plugin_spec::DraftSpec = Data::from_lua(spec, lua)?.decode().map_err(|e| mlua::Error::runtime(format!("DraftSpec: {e}")))?;
+        let spec: highstate_plugin_spec::DraftSpec = Data::from_lua(spec, lua)?.decode().map_err(|e| mlua::Error::runtime(format!("DraftSpec: {e}")))?;
         cx::ask(&q, Request::OpenDraft { server: spec.server_key, directory: spec.directory, prompt: spec.prompt.unwrap_or_default() });
         Ok(())
     })?;

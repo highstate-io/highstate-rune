@@ -15,7 +15,7 @@ use std::sync::atomic::Ordering;
 
 use rune::{Color, El, Image, ImageCache, SurfaceFit, TextStyle, Waker, col, el, row, text};
 
-use opencode_kit::model::{Attachment, Message, Transcript};
+use highstate_kit::model::{Attachment, Message, Transcript};
 
 use crate::TimelineHost;
 use crate::focus::FocusExt;
@@ -112,7 +112,7 @@ impl PreparedImage {
 /// Called only on the page worker. Newest attachments first, decoded at thumbnail scale and
 /// bounded so page prefetch never spikes CPU RAM; older history stays demand-loaded.
 pub fn prepare_images(messages: &[Message], cache: &ImageCache) -> Vec<PreparedImage> {
-    use opencode_kit::model::{Part, user_files};
+    use highstate_kit::model::{Part, user_files};
     let scale = display_scale();
     let max_px = target_px(THUMB_MAX_PT, scale);
     let mut prepared = Vec::new();
@@ -153,7 +153,7 @@ pub fn prepare_images(messages: &[Message], cache: &ImageCache) -> Vec<PreparedI
 
 /// How many decodable images a page carries inline, and their encoded bytes.
 pub fn inline_images(messages: &[Message]) -> (usize, usize) {
-    use opencode_kit::model::{Part, user_files};
+    use highstate_kit::model::{Part, user_files};
     let (mut count, mut bytes) = (0, 0);
     let mut add = |f: &Attachment| {
         if decodable(&f.mime) && f.media.is_none() {
@@ -267,7 +267,7 @@ impl MediaStore {
     /// Start uncached/ref reads in the newest message window too. Older history stays
     /// demand-loaded; preparing a page is not the same as finishing its image decodes.
     pub fn transcript_ready(&self, t: &Transcript) -> bool {
-        use opencode_kit::model::{Part, user_files};
+        use highstate_kit::model::{Part, user_files};
         let mut ready = true;
         let mut check = |f: &Attachment| {
             if !decodable(&f.mime) {
@@ -624,7 +624,7 @@ pub fn markdown_pictures<S: TimelineHost>(p: &Pal, md: rune_kit::Markdown, m: ma
             if m.viewing.as_deref() == Some(id.as_str()) {
                 return el().w_full().child(img.key(viewer::HELD).opacity(0.0));
             }
-            let name = if f.alt.is_empty() { opencode_i18n::t!("ui.imagePreview.alt").to_owned() } else { f.alt.to_owned() };
+            let name = if f.alt.is_empty() { highstate_i18n::t!("ui.imagePreview.alt").to_owned() } else { f.alt.to_owned() };
             let fallback = f.image.clone();
             let dir = m.directory.as_deref().map(str::to_owned);
             let src = f.src.to_owned();
@@ -736,7 +736,7 @@ pub fn gallery<S: TimelineHost>(s: &S, p: &Pal, key: &str, files: &[Attachment],
             }
             TileState::Loading => bordered(tile.absolute(x, y), false),
             TileState::Failed => {
-                let err_label = opencode_i18n::t!("ui.fileMedia.state.error", kind = opencode_i18n::t!("ui.fileMedia.kind.image"));
+                let err_label = highstate_i18n::t!("ui.fileMedia.state.error", kind = highstate_i18n::t!("ui.fileMedia.kind.image"));
                 let failed = tile
                     .center()
                     .absolute(x, y)

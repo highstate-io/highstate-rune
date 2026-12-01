@@ -1,13 +1,13 @@
-//! Desktop host adapter for `opencode-feature-session-menu` (`features/session-menu`).
+//! Desktop host adapter for `highstate-feature-session-menu` (`features/session-menu`).
 
-pub use opencode_feature_session_menu::*;
+pub use highstate_feature_session_menu::*;
 
-use opencode_kernel::{CommandEntry, Feature, KernelBuilder, OverlayRegistration, Slot};
-use opencode_kit::client::{Server, Write};
-use opencode_kit::model::{SessionInfo, Transcript};
-use opencode_kit::servers::ServerKey;
-use opencode_kit::wire_error::WireError;
-use opencode_ui::popup::{Menu, PopupAnchor};
+use highstate_kernel::{CommandEntry, Feature, KernelBuilder, OverlayRegistration, Slot};
+use highstate_kit::client::{Server, Write};
+use highstate_kit::model::{SessionInfo, Transcript};
+use highstate_kit::servers::ServerKey;
+use highstate_kit::wire_error::WireError;
+use highstate_ui::popup::{Menu, PopupAnchor};
 use rune::{El, FileDialogOptions, Tx};
 use serde_json::Value;
 use session_view::palette::Pal;
@@ -17,17 +17,17 @@ use crate::{App, Route, Source};
 
 /// A right-click on `e` opens `t`'s menu (specialized to [`App`]).
 pub fn on(e: El, t: Target) -> El {
-    opencode_feature_session_menu::on::<App>(e, t)
+    highstate_feature_session_menu::on::<App>(e, t)
 }
 
 /// [`on`] for a Home row: Open and Open in background lead its menu.
 pub fn on_home(e: El, t: Target) -> El {
-    opencode_feature_session_menu::on_home::<App>(e, t)
+    highstate_feature_session_menu::on_home::<App>(e, t)
 }
 
 /// [`on`] for a project sidebar's session row where Rename opens the Rename dialog.
 pub fn on_dialog(e: El, t: Target) -> El {
-    opencode_feature_session_menu::on_dialog::<App>(e, t)
+    highstate_feature_session_menu::on_dialog::<App>(e, t)
 }
 
 pub(crate) static MENUS: Slot<Menus> = Slot::new();
@@ -402,7 +402,7 @@ impl Feature<App> for SessionMenuFeature {
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "rename",
-                opencode_i18n::key!("command.session.rename"),
+                highstate_i18n::key!("command.session.rename"),
                 crate::commands::order::RENAME,
                 |s, tx| {
                     let Some(id) = s.open_root_session() else { return };
@@ -412,7 +412,7 @@ impl Feature<App> for SessionMenuFeature {
             )
             // As in the TUI, `/rename <title>` renames and a bare `/rename` asks the server to
             // generate a new title (`message-timeline.tsx:300-310`).
-            .describe(opencode_i18n::key!("command.session.rename.description"))
+            .describe(highstate_i18n::key!("command.session.rename.description"))
             .slash("rename")
             .slash_words(|s, words, _| {
                 let Some(id) = s.open_root_session() else { return };
@@ -424,14 +424,14 @@ impl Feature<App> for SessionMenuFeature {
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "session.title.generate",
-                opencode_i18n::key!("command.session.title.generate"),
+                highstate_i18n::key!("command.session.title.generate"),
                 crate::commands::order::TITLE_GENERATE,
                 |s, _| {
                     let Some(id) = s.open_root_session() else { return };
                     generate_title::set_title(s, &id, "");
                 },
             )
-            .describe(opencode_i18n::key!("command.session.title.generate.description"))
+            .describe(highstate_i18n::key!("command.session.title.generate.description"))
             .section("session")
             // Not while the title is edited or one is on its way (`message-timeline.tsx:317`).
             .when(|s| {
@@ -442,14 +442,14 @@ impl Feature<App> for SessionMenuFeature {
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "session.export",
-                opencode_i18n::key!("command.session.export"),
+                highstate_i18n::key!("command.session.export"),
                 crate::commands::order::EXPORT,
                 |s, _| {
                     let Some(id) = s.open_root_session() else { return };
                     s.export_session_on(&crate::servers::runtime::current(), &id);
                 },
             )
-            .describe(opencode_i18n::key!("command.session.export.description"))
+            .describe(highstate_i18n::key!("command.session.export.description"))
             .slash("export")
             .section("session")
             .when(|s| s.open_root_session().is_some_and(|id| !s.exporting(crate::servers::runtime::active(s), &id))),
@@ -457,7 +457,7 @@ impl Feature<App> for SessionMenuFeature {
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "session.copyID",
-                opencode_i18n::key!("command.session.copyID"),
+                highstate_i18n::key!("command.session.copyID"),
                 crate::commands::order::COPY_SESSION,
                 |s, tx| {
                     let id = s.active_session_id().map(str::to_owned);
@@ -473,7 +473,7 @@ impl Feature<App> for SessionMenuFeature {
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "session.archive",
-                opencode_i18n::key!("command.session.archive"),
+                highstate_i18n::key!("command.session.archive"),
                 crate::commands::order::SESSION_ARCHIVE,
                 |s, tx| match s.open_root_archived() {
                     Some((id, false)) => App::archive_session(s, &id, tx),
@@ -488,7 +488,7 @@ impl Feature<App> for SessionMenuFeature {
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "session.unarchive",
-                opencode_i18n::key!("command.session.unarchive"),
+                highstate_i18n::key!("command.session.unarchive"),
                 crate::commands::order::SESSION_UNARCHIVE,
                 |s, _| {
                     if let Some((id, true)) = s.open_root_archived() {
@@ -502,7 +502,7 @@ impl Feature<App> for SessionMenuFeature {
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "session.delete",
-                opencode_i18n::key!("command.session.delete"),
+                highstate_i18n::key!("command.session.delete"),
                 crate::commands::order::SESSION_DELETE,
                 |s, tx| {
                     let Some(id) = s.open_root_session() else { return };

@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use opencode_kit::model::Attachment;
+use highstate_kit::model::Attachment;
 use rune::{DragItem, El};
 
 use super::MediaStore;

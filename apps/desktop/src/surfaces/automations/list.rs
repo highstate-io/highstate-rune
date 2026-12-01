@@ -1,10 +1,10 @@
 //! The list beside the inspector: every automation under its status, Completed folded away
 //! until asked for (packages/app/src/automations/route.tsx, view.tsx:AutomationListRow).
 
-use opencode_i18n::t;
-use opencode_kit::model::{AutomationOutcome, AutomationStatus, AutomationTrigger};
-use opencode_ui::palette::Pal;
-use opencode_ui::widgets::BODY;
+use highstate_i18n::t;
+use highstate_kit::model::{AutomationOutcome, AutomationStatus, AutomationTrigger};
+use highstate_ui::palette::Pal;
+use highstate_ui::widgets::BODY;
 use rune::{Anim, Color, Direction, El, TextStyle, Tx, col, el, icon, row, text};
 use rune_theme_opencode::icons as ic;
 use session_view::focus::FocusExt as _;
@@ -128,7 +128,7 @@ enum Note {
     Ended,
 }
 
-fn note(s: &App, info: &opencode_kit::model::AutomationInfo) -> Option<Note> {
+fn note(s: &App, info: &highstate_kit::model::AutomationInfo) -> Option<Note> {
     match (info.status, info.last_outcome) {
         (AutomationStatus::Paused, Some(AutomationOutcome::Failed)) => Some(Note::Failed),
         (AutomationStatus::Done, Some(AutomationOutcome::Expired)) => Some(Note::Ended),

@@ -1,4 +1,4 @@
-// One launch of OpenCode (Rune) on macOS as the Dock and Finder start it (Launch Services: `open`), for
+// One launch of Highstate on macOS as the Dock and Finder start it (Launch Services: `open`), for
 // `strobe run`. strobe cannot spawn the app itself there (launchd does), so the numbers are the app's own launch
 // marks (`--launch-trace`, µs from the kernel's start time of the process), printed as `strobe:metric` lines.
 //
@@ -22,7 +22,7 @@ const [bundleArg, profile = "small", how = "open"] = process.argv.slice(2)
 if (!bundleArg) throw new Error("usage: bun perf/macos-open.ts <.app> [small|first|cold] [child]")
 const SERVER = process.env.OPENCODE_LAUNCH_SERVER_SMALL ?? "http://127.0.0.1:5871"
 const SESSION = process.env.OPENCODE_LAUNCH_SESSION ?? "ses_e37949d95ffeScaleMain00000"
-const SCRATCH = process.env.OPENCODE_LAUNCH_SCRATCH ?? join(tmpdir(), "opencode-rune-launch-bench")
+const SCRATCH = process.env.OPENCODE_LAUNCH_SCRATCH ?? join(tmpdir(), "highstate-rune-launch-bench")
 mkdirSync(SCRATCH, { recursive: true })
 
 if (!(await fetch(`${SERVER}/api/info`, { signal: AbortSignal.timeout(1000) }).then((r) => r.ok).catch(() => false))) throw new Error(`no OpenCode server answers at ${SERVER}: start the fixture first (perf/README.md)`)
@@ -46,7 +46,7 @@ async function launch(bundle: string, root: string, extra: string[], quit: numbe
   rmSync(trace, { force: true })
   const args = ["--server", SERVER, "--launch-trace", trace, "--launch-trace-quit", String(quit), ...extra]
   const cmd = way === "child"
-    ? [join(bundle, "Contents", "MacOS", "opencode-desktop"), ...args]
+    ? [join(bundle, "Contents", "MacOS", "highstate-desktop"), ...args]
     : ["open", "-n", "-W", "-a", bundle, ...Object.entries(env).flatMap(([k, v]) => ["--env", `${k}=${v}`]), "--args", ...args]
   const p = Bun.spawn(cmd, { env: way === "child" ? env : { PATH: "/usr/bin:/bin", HOME: homedir() }, stdout: "ignore", stderr: "ignore", stdin: "ignore" })
   const timer = setTimeout(() => p.kill(9), 30_000)
@@ -56,7 +56,7 @@ async function launch(bundle: string, root: string, extra: string[], quit: numbe
   return JSON.parse(readFileSync(trace, "utf8").trim().split("\n").pop()!).marks_ns as Record<string, number>
 }
 
-const tpl = join(SCRATCH, "open-" + Bun.hash(bundleArg + ":" + Bun.file(join(bundleArg, "Contents", "MacOS", "opencode-desktop")).size).toString(16))
+const tpl = join(SCRATCH, "open-" + Bun.hash(bundleArg + ":" + Bun.file(join(bundleArg, "Contents", "MacOS", "highstate-desktop")).size).toString(16))
 if (profile !== "first" && !existsSync(join(tpl, "ready"))) {
   rmSync(tpl, { recursive: true, force: true })
   mkdirSync(tpl, { recursive: true })
@@ -69,7 +69,7 @@ if (profile !== "first" && !existsSync(join(tpl, "ready"))) {
 const root = mkdtempSync(join(SCRATCH, "run-"))
 try {
   if (profile !== "first") cpSync(tpl, root, { recursive: true })
-  const bundle = profile === "cold" ? join(root, "copy", "OpenCode Rune.app") : bundleArg
+  const bundle = profile === "cold" ? join(root, "copy", "Highstate.app") : bundleArg
   if (profile === "cold") {
     mkdirSync(join(root, "copy"), { recursive: true })
     Bun.spawnSync(["cp", "-R", bundleArg, bundle])

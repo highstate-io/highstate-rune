@@ -7,7 +7,7 @@
 //! 1,225 (thin LTO) and 911 against 1,057 (fat), 10 of 10 rounds. The engines are a quarter of
 //! the exe and a launch runs none of them.
 //!
-//! It exports one function, `opencode_office_v1` (`office_preview::engine::Entry`). Rust values
+//! It exports one function, `highstate_office_v1` (`office_preview::engine::Entry`). Rust values
 //! cross the line (a `Start`, `Job`s, `Reply`s with Vello scenes), so the library and the app must
 //! be one build's: the entry answers null to any other. It allocates with the app's allocator, so
 //! each side may drop what the other made. It is never unloaded: scenes hold font and image bytes
@@ -82,7 +82,7 @@ static API: Api = Api { start, send, close };
 /// # Safety
 /// `host` must point at a `Host` that lives as long as the process, `abi` at the caller's `Abi`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn opencode_office_v1(host: *const Host, abi: *const Abi) -> *const Api {
+pub unsafe extern "C" fn highstate_office_v1(host: *const Host, abi: *const Abi) -> *const Api {
     if host.is_null() || abi.is_null() {
         return std::ptr::null();
     }

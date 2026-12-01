@@ -1,9 +1,9 @@
 //! Automations screen: header, searchable status-grouped list, detail inspector, and delete
 //! confirmation modal (packages/app/src/automations/{route,view}.tsx, opencode#66393).
 
-use opencode_i18n::t;
-use opencode_ui::palette::{Pal, kit};
-use opencode_ui::widgets::{BODY, button};
+use highstate_i18n::t;
+use highstate_ui::palette::{Pal, kit};
+use highstate_ui::widgets::{BODY, button};
 use rune::{Align, El, TextStyle, Tx, col, el, row, spacer, text};
 use rune_kit::{ButtonVariant, ControlSize};
 

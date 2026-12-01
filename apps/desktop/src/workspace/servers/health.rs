@@ -1,7 +1,7 @@
 //! Every listed server's health, app-wide, as Desktop's health checks run
 //! (`runtime/server/health-machine.ts`, `health.ts`): one `/api/info` probe per server when it is
 //! listed or its endpoint changes, then every 10 s, and a `retry` that probes all of them now.
-//! The machine is MS-1's [`opencode_kit::servers::health`]; this runs its effects: each probe on a
+//! The machine is MS-1's [`highstate_kit::servers::health`]; this runs its effects: each probe on a
 //! worker thread, its answer back through a channel any window's poll drains, the poll's timer
 //! on the app's clock. A probe that answers 401 tells the server's controller, which stops its
 //! connection until a probe with the same credentials answers again (`machine.ts:203-242`).
@@ -13,9 +13,9 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{Receiver, Sender, channel};
 
-use opencode_kit::servers::ServerKey;
-use opencode_servers::ServerConn;
-use opencode_servers::health::{self, Effect, Event, Health, Indicator, Input, ProbeResult};
+use highstate_kit::servers::ServerKey;
+use highstate_servers::ServerConn;
+use highstate_servers::health::{self, Effect, Event, Health, Indicator, Input, ProbeResult};
 use rune::Tx;
 use rune::machine::Attempt;
 
@@ -31,7 +31,7 @@ enum Timer {
 }
 
 enum Answer {
-    Probe { key: ServerKey, attempt: Attempt, result: ProbeResult, discovered: Option<opencode_kit::client::Server> },
+    Probe { key: ServerKey, attempt: Attempt, result: ProbeResult, discovered: Option<highstate_kit::client::Server> },
     /// Its home folder, asked for once it answers (`sync.data.path.home`), after the probe's
     /// answer: a server that just started takes seconds over it.
     Home { key: ServerKey, home: String },
@@ -277,17 +277,17 @@ fn shown(h: &Runtime) -> Shown {
 
 /// `checkServerHealth` (`packages/app/src/runtime/server/health.ts:26-143`): 30 s timeout, 2
 /// transport retries (100 ms, 200 ms), 401 -> Unauthorized, validated `ServerInfo` JSON.
-fn probe_http(server: &opencode_kit::client::Server, conn: &ServerConn) -> ProbeResult {
+fn probe_http(server: &highstate_kit::client::Server, conn: &ServerConn) -> ProbeResult {
     if let Some(http) = conn.http().filter(|_| !conn.builtin()) {
-        return opencode_kit::servers::probe::probe(http);
+        return highstate_kit::servers::probe::probe(http);
     }
     // Sidecar carries its resolved Basic auth header on `server`, so probe with the same
     // 2-retry / 100 ms linear backoff policy on transport errors as `checkServerHealth`.
-    let deadline = rune::time::Instant::now() + opencode_kit::servers::probe::PROBE_TIMEOUT;
+    let deadline = rune::time::Instant::now() + highstate_kit::servers::probe::PROBE_TIMEOUT;
     let mut count = 0u32;
     loop {
         match server.get("/api/info") {
-            Ok(v) => match opencode_kit::servers::probe::ServerInfo::from_json(&v) {
+            Ok(v) => match highstate_kit::servers::probe::ServerInfo::from_json(&v) {
                 Some(info) => return ProbeResult::Healthy {
                     version: Some(info.version),
                     hostname: info.hostname.filter(|h| !h.is_empty()),
@@ -295,11 +295,11 @@ fn probe_http(server: &opencode_kit::client::Server, conn: &ServerConn) -> Probe
                 None => return ProbeResult::Unreachable,
             },
             Err(e) if e.status() == Some(401) => return ProbeResult::Unauthorized,
-            Err(e) if count < opencode_kit::servers::probe::PROBE_RETRIES
-                && matches!(e.kind, opencode_kit::wire_error::WireKind::Unreachable(_) | opencode_kit::wire_error::WireKind::Dropped(_) | opencode_kit::wire_error::WireKind::Tls(_)) =>
+            Err(e) if count < highstate_kit::servers::probe::PROBE_RETRIES
+                && matches!(e.kind, highstate_kit::wire_error::WireKind::Unreachable(_) | highstate_kit::wire_error::WireKind::Dropped(_) | highstate_kit::wire_error::WireKind::Tls(_)) =>
             {
                 count += 1;
-                let wait = opencode_kit::servers::probe::PROBE_RETRY_DELAY * count;
+                let wait = highstate_kit::servers::probe::PROBE_RETRY_DELAY * count;
                 if rune::time::Instant::now() + wait >= deadline {
                     return ProbeResult::Unreachable;
                 }
@@ -322,7 +322,7 @@ fn probe(s: &App, key: &ServerKey, attempt: Attempt) -> Option<ProbeResult> {
     let key = key.clone();
     crate::plugin_host::tasks::run(move || {
         let current = if discover_sidecar {
-            opencode_kit::local_service::discover_local_server(&server)
+            highstate_kit::local_service::discover_local_server(&server)
         } else {
             server.clone()
         };
@@ -347,7 +347,7 @@ fn probe(s: &App, key: &ServerKey, attempt: Attempt) -> Option<ProbeResult> {
         }
         let Some(v) = (ask_home && healthy).then(|| server.get("/api/location").ok()).flatten() else { return };
         let dir = |v: &serde_json::Value| v["directory"].as_str().unwrap_or_default().to_owned();
-        let home = Some(opencode_kit::path::infer_home(&dir(&v))).filter(|h| !h.is_empty()).unwrap_or_else(|| opencode_kit::path::infer_home(&dir(&v["project"])));
+        let home = Some(highstate_kit::path::infer_home(&dir(&v))).filter(|h| !h.is_empty()).unwrap_or_else(|| highstate_kit::path::infer_home(&dir(&v["project"])));
         send.send(Answer::Home { key, home }).ok();
         if let Some(w) = &wake {
             w();

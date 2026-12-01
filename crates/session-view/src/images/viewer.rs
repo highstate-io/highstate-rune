@@ -3,7 +3,7 @@ use std::sync::Arc;
 use rune::{Cx, El, Image, Key, KeyEvent, Spring, SpringPair, SurfaceFit, Transition, Tx, el};
 use rune_kit::{ImageZoom, Preview};
 
-use opencode_kit::model::Attachment;
+use highstate_kit::model::Attachment;
 
 use super::{Dragged, draggable};
 use crate::TimelineHost;
@@ -245,12 +245,12 @@ pub fn viewer<S: TimelineHost>(s: &S, p: &Pal, cx: &Cx<S>) -> Vec<El> {
     let preview = Preview::new(zoom::<S>, natural, image)
         .icons(&rune_theme_opencode::icons::MINUS, &rune_theme_opencode::icons::PLUS)
         .labels(
-            opencode_i18n::t!("ui.imagePreview.zoomOut"),
-            opencode_i18n::t!("ui.imagePreview.zoomToFit"),
-            opencode_i18n::t!("ui.imagePreview.zoomIn"),
-            opencode_i18n::t!("ui.common.close"),
+            highstate_i18n::t!("ui.imagePreview.zoomOut"),
+            highstate_i18n::t!("ui.imagePreview.zoomToFit"),
+            highstate_i18n::t!("ui.imagePreview.zoomIn"),
+            highstate_i18n::t!("ui.common.close"),
         )
-        .format_level(|n| opencode_i18n::percent(f64::from(n) / 100.0))
+        .format_level(|n| highstate_i18n::percent(f64::from(n) / 100.0))
         .controls_transition(Transition::opacity().springs(fade))
         // A zoomed image keeps the arrow: official's grab and grabbing there
         // (`packages/ui/src/components/image-preview.css:134,139`) are reset to the default

@@ -27,8 +27,8 @@ use std::rc::Rc;
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex};
 
-use opencode_kit::client::{EventHub, Incoming};
-use opencode_kit::model::{Inbox, Pending, Project, SessionInfo, Transcript};
+use highstate_kit::client::{EventHub, Incoming};
+use highstate_kit::model::{Inbox, Pending, Project, SessionInfo, Transcript};
 use rune::Tracked;
 
 use crate::events::Heard;
@@ -179,7 +179,7 @@ impl ServerPeer {
             .values()
             .flat_map(|t| t.messages.iter())
             .filter_map(|m| match m {
-                opencode_kit::model::Message::User { id, .. } => Some(id.clone()),
+                highstate_kit::model::Message::User { id, .. } => Some(id.clone()),
                 _ => None,
             })
             .chain(vault.data.inboxes.values().flat_map(|i| i.items.iter().map(|it| it.id.clone())))
@@ -215,7 +215,7 @@ impl Link {
             .values()
             .flat_map(|t| t.messages.iter())
             .filter_map(|m| match m {
-                opencode_kit::model::Message::User { id, .. } => Some(id.clone()),
+                highstate_kit::model::Message::User { id, .. } => Some(id.clone()),
                 _ => None,
             })
             .chain(self.local.inboxes.values().flat_map(|i| i.items.iter().map(|it| it.id.clone())))

@@ -7,7 +7,7 @@ use std::sync::{Arc, Condvar, Mutex, PoisonError, mpsc::{Receiver, Sender, chann
 use std::time::Duration;
 use rune::time::Instant;
 
-use opencode_kit::{client::Server, model::{self, Message}};
+use highstate_kit::{client::Server, model::{self, Message}};
 use rune::Waker;
 use serde_json::Value;
 
@@ -219,8 +219,8 @@ impl QueueState {
 }
 
 type Shared = Arc<(Mutex<QueueState>, Condvar)>;
-pub type Fetch = Arc<dyn Fn(&str) -> Result<Value, opencode_kit::wire_error::WireError> + Send + Sync>;
-pub type PageResult = Result<Arc<Page>, (Key, bridge::ReadOf, opencode_kit::wire_error::WireError)>;
+pub type Fetch = Arc<dyn Fn(&str) -> Result<Value, highstate_kit::wire_error::WireError> + Send + Sync>;
+pub type PageResult = Result<Arc<Page>, (Key, bridge::ReadOf, highstate_kit::wire_error::WireError)>;
 
 pub struct Pages {
     shared: Shared,
@@ -267,7 +267,7 @@ impl Pages {
                 let (q, fetch, out, wake, images) = (shared.clone(), fetch.clone(), out.clone(), wake.clone(), images.clone());
                 let name = format!("session-{}", if foreground { "open" } else { "prefetch" });
                 if let Err(e) = std::thread::Builder::new().name(name.clone()).spawn(move || worker::worker(q, fetch, out, wake, images, foreground)) {
-                    eprintln!("opencode-rune: couldn't spawn {name} thread: {e}");
+                    eprintln!("highstate-rune: couldn't spawn {name} thread: {e}");
                 }
             }
             Self { shared, results, wake: Some(wake), server: String::new() }
@@ -425,7 +425,7 @@ impl crate::App {
         match &self.pages.pool {
             Some(pages) => pages.request(self.page_key(id), true),
             None => {
-                r.send(opencode_kit::client::Request::Session(id.to_owned())).ok();
+                r.send(highstate_kit::client::Request::Session(id.to_owned())).ok();
             }
         }
     }
@@ -617,7 +617,7 @@ impl crate::App {
                     let why = crate::errors::UserError::from_wire("Couldn't load this session", &server, &error).description().replace('\n', " ");
                     if let Some(o) = &mut *self.opening {
                         o.step(match error.kind {
-                            opencode_kit::wire_error::WireKind::PartialOutput {head,..} => OpenEvent::Partial(why,head),
+                            highstate_kit::wire_error::WireKind::PartialOutput {head,..} => OpenEvent::Partial(why,head),
                             _=>OpenEvent::Failed(why),
                         });
                     }
@@ -629,7 +629,7 @@ impl crate::App {
                 Err((key, bridge::ReadOf::Newest, error)) if self.route == crate::Route::here(key.id.clone()) => {
                     self.pages.bridges.remove(&key.id);
                     // A busy server is waited out; only silence that lasts is told (below).
-                    if error.transient() { eprintln!("opencode-rune: session read failed: {error}"); continue; }
+                    if error.transient() { eprintln!("highstate-rune: session read failed: {error}"); continue; }
                     crate::status_toast::failed_wire(self, "Couldn't load this session", &error);
                     changed = true;
                 }
@@ -641,7 +641,7 @@ impl crate::App {
                     }
                     changed |= self.step_history(&key.id, HistoryEvent::Failed { sent: &cursor, now: Instant::now() }, tx);
                     if self.route == crate::Route::here(key.id.clone()) {
-                        if error.transient() { eprintln!("opencode-rune: session read failed: {error}"); continue; }
+                        if error.transient() { eprintln!("highstate-rune: session read failed: {error}"); continue; }
                         crate::status_toast::failed_wire(self, "Couldn't load this session", &error);
                         changed = true;
                     }

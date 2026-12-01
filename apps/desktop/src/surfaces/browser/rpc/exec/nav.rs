@@ -8,7 +8,7 @@ use std::time::Duration;
 use browser_pane::PreviewSpec;
 use browser_pane::policy::local_file_path;
 use browser_pane::policy::preview::relative_to_root;
-use opencode_kit::browser_rpc::{Command, Outcome, failure_code};
+use highstate_kit::browser_rpc::{Command, Outcome, failure_code};
 use rune::Tx;
 use rune::time::Instant;
 use serde_json::{Value, json};

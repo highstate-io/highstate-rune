@@ -1,14 +1,14 @@
-//! Desktop host adapter for `opencode-feature-open-in` (`features/open-in`).
+//! Desktop host adapter for `highstate-feature-open-in` (`features/open-in`).
 //!
 //! Opening files or folders in local editors/terminals is native-only (`can_open` is always
 //! `false` on `wasm32`); on `wasm32` the feature crate is omitted while `open_external` and
 //! `App::open_in_path` (used by Copy path in the file viewer) remain active.
 
 #[cfg(not(target_arch = "wasm32"))]
-pub use opencode_feature_open_in::*;
+pub use highstate_feature_open_in::*;
 
 #[cfg(not(target_arch = "wasm32"))]
-use opencode_kernel::{Feature, KernelBuilder, Slot};
+use highstate_kernel::{Feature, KernelBuilder, Slot};
 #[cfg(not(target_arch = "wasm32"))]
 use rune::{Align, Anim, PointerPress, el, icon, row};
 use rune::{El, Tx};
@@ -200,7 +200,7 @@ impl App {
                 return None;
             }
             let home = (!self.home.is_empty()).then_some(self.home.as_str());
-            opencode_feature_open_in::pinned_local_root(raw_dir, home)
+            highstate_feature_open_in::pinned_local_root(raw_dir, home)
         }
         #[cfg(target_arch = "wasm32")]
         {
@@ -275,12 +275,12 @@ fn menu(s: &App, with_current: bool) -> Menu {
         .into_iter()
         .map(|opt| Item::new(opt.item_id, opt.label).app_icon(opt.icon).checked(opt.checked));
     // menu-v2 content is at least 160 pt wide (`menu.css`).
-    Menu::new(opencode_i18n::t!("plugin.file.open.in"))
+    Menu::new(highstate_i18n::t!("plugin.file.open.in"))
         .min_width(160.0)
-        .group(opencode_i18n::t!("plugin.file.open.in"))
+        .group(highstate_i18n::t!("plugin.file.open.in"))
         .items(apps)
         .separator()
-        .item(Item::new("copy", opencode_i18n::t!("plugin.file.open.copyPath")).weak_icon(&ic::COPY))
+        .item(Item::new("copy", highstate_i18n::t!("plugin.file.open.copyPath")).weak_icon(&ic::COPY))
 }
 
 /// Right-click on a tree row: the apps (the file manager revealing the row), and Copy path. A
@@ -350,15 +350,15 @@ pub fn button(s: &App, p: &Pal, key: &'static str, rel: &str) -> Option<El> {
             .press(p.pressed)
             .hover_motion(Anim::INSTANT, Anim::INSTANT)
             .role("button")
-            .label(opencode_i18n::t!("plugin.file.open.ariaLabel", app = label))
-            .help(opencode_i18n::t!("plugin.file.open.ariaLabel", app = label))
+            .label(highstate_i18n::t!("plugin.file.open.ariaLabel", app = label))
+            .help(highstate_i18n::t!("plugin.file.open.ariaLabel", app = label))
             .layer_opacity(if busy { 0.5 } else { 1.0 })
             .on_press_tx(move |s: &mut App, tx: &mut Tx| {
                 tx.instant();
                 open_current(s, &rel_main, false, false);
             })
             .child(mark);
-        let main = opencode_ui::focus::split_half(main, p, 6.0, false);
+        let main = highstate_ui::focus::split_half(main, p, 6.0, false);
         let open = s.popup.open_at(&chevron_key);
         let menu_anchor = chevron_key.clone();
         let chev = el()
@@ -370,7 +370,7 @@ pub fn button(s: &App, p: &Pal, key: &'static str, rel: &str) -> Option<El> {
             .press(if open { rune::Color::TRANSPARENT } else { p.pressed })
             .hover_motion(Anim::INSTANT, Anim::INSTANT)
             .role("button")
-            .label_static(opencode_i18n::t!("plugin.file.open.menu"))
+            .label_static(highstate_i18n::t!("plugin.file.open.menu"))
             .expanded(open)
             .layer_opacity(if busy { 0.5 } else { 1.0 })
             .menu_button(menu_anchor, move |s: &mut App, tx: &mut Tx| {
@@ -387,8 +387,8 @@ pub fn button(s: &App, p: &Pal, key: &'static str, rel: &str) -> Option<El> {
                 });
             })
             .child(icon(&ic::CHEVRON_DOWN, 14.0).color(p.icon));
-        let chev = if open { chev } else { chev.help(opencode_i18n::t!("plugin.file.open.menu")) };
-        let chev = opencode_ui::focus::split_half(chev, p, 6.0, true);
+        let chev = if open { chev } else { chev.help(highstate_i18n::t!("plugin.file.open.menu")) };
+        let chev = highstate_ui::focus::split_half(chev, p, 6.0, true);
         Some(
             row()
                 .key(key)

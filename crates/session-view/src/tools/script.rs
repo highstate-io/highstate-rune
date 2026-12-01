@@ -6,7 +6,7 @@
 //! diff (past the size cap, a binary file, counts alone) stands alone as a counts row
 //! ([`super::files::counts_row`]).
 
-use opencode_kit::model::ToolStatus;
+use highstate_kit::model::ToolStatus;
 use rune::{El, col};
 use serde_json::{Value, json};
 

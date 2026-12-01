@@ -11,7 +11,7 @@
 //!   store row (`{"enabled": bool}`) that `plugins/updater/init.luau` reads and watches.
 //! - The **Check now** / **Install and restart** button mirrors `action.ts` (`Check now` disabled
 //!   while `state_view` is `None` / `View::Starting`; `Updates unavailable` disabled when `disabled`;
-//!   enabled actions wake `updater` when possible or invoke `opencode_feature_updater::{check_with,
+//!   enabled actions wake `updater` when possible or invoke `highstate_feature_updater::{check_with,
 //!   install_with}` directly with the same loading/outcome toasts).
 
 use rune::{El, Tx};
@@ -36,7 +36,7 @@ pub(super) fn maybe_push(app: &App, p: &Pal, sections: &mut Vec<El>) {
 fn updater_phase(app: &App) -> Option<&'static str> {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        opencode_feature_updater::state_view(app).map(|v| v.phase)
+        highstate_feature_updater::state_view(app).map(|v| v.phase)
     }
     #[cfg(target_arch = "wasm32")]
     {
@@ -68,7 +68,7 @@ fn log_omission(app: &App, no_plugins: bool, disabled: bool) {
 }
 
 fn msg(key: &str, fallback: &str) -> String {
-    let lang = opencode_i18n::locale().id();
+    let lang = highstate_i18n::locale().id();
     crate::plugin_host::sources::builtin_message("updater", lang, key)
         .unwrap_or(fallback)
         .to_owned()
@@ -93,17 +93,17 @@ fn install_on_quit_enabled() -> bool {
 /// package-manager text `action.ts` shows.
 fn disabled_description(error: Option<&str>) -> String {
     #[cfg(not(target_arch = "wasm32"))]
-    if error == Some(opencode_feature_updater::ISOLATED) {
+    if error == Some(highstate_feature_updater::ISOLATED) {
         return msg("check.isolated", "Updates are off in this isolated run (RUNE_DIRS_ROOT).");
     }
     let _ = error;
-    msg("check.unavailable", "This build is updated outside OpenCode, for example by your package manager.")
+    msg("check.unavailable", "This build is updated outside Highstate, for example by your package manager.")
 }
 
 fn updater_error(app: &App) -> Option<String> {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        opencode_feature_updater::state_view(app).and_then(|v| v.error)
+        highstate_feature_updater::state_view(app).and_then(|v| v.error)
     }
     #[cfg(target_arch = "wasm32")]
     {
@@ -119,13 +119,13 @@ fn view(app: &App, p: &Pal) -> El {
         Some("checking") => ("action.checking", "Checking…", "check.description", "Manually check for updates and install if available", None),
         Some("downloading") => ("action.downloading", "Downloading…", "check.description", "Manually check for updates and install if available", None),
         Some("ready") => ("action.installRestart", "Install and restart", "check.description", "Manually check for updates and install if available", Some("install")),
-        Some("download-required") => ("action.download", "Download OpenCode", "check.description", "Manually check for updates and install if available", Some("install")),
+        Some("download-required") => ("action.download", "Download Highstate", "check.description", "Manually check for updates and install if available", Some("install")),
         Some("installing") => ("action.installing", "Installing…", "check.description", "Manually check for updates and install if available", None),
         Some("disabled") => (
             "action.unavailable",
             "Updates unavailable",
             "check.unavailable",
-            "This build is updated outside OpenCode, for example by your package manager.",
+            "This build is updated outside Highstate, for example by your package manager.",
             None,
         ),
         Some(_) => ("action.checkNow", "Check now", "check.description", "Manually check for updates and install if available", Some("check")),
@@ -144,11 +144,11 @@ fn view(app: &App, p: &Pal) -> El {
         crate::plugin_host::services::store::store_changed("updater", "releaseNotes");
         rune::Tracked::touch(&s.plugins);
     });
-    let mut btn = opencode_ui::widgets::button(btn_label, rune_kit::ButtonVariant::Neutral).disabled(run.is_none());
+    let mut btn = highstate_ui::widgets::button(btn_label, rune_kit::ButtonVariant::Neutral).disabled(run.is_none());
     if let Some(action) = run {
         btn = btn.on_press_tx(move |s: &mut App, tx: &mut Tx| run_action(s, tx, action));
     }
-    let check_control = btn.build(opencode_ui::palette::kit(p)).key("check-updates-button");
+    let check_control = btn.build(highstate_ui::palette::kit(p)).key("check-updates-button");
 
     let notes_row = crate::settings::setting(p, "settings-release-notes", &notes_title, &notes_desc, notes_control);
     let check_row = crate::settings::setting(p, "settings-check-updates", &check_title, &check_desc, check_control);
@@ -162,12 +162,12 @@ fn view(app: &App, p: &Pal) -> El {
         let quit_title = msg("installOnQuit.title", "Install updates on quit");
         let quit_desc = msg(
             "installOnQuit.description",
-            "Automatically install downloaded updates when you quit OpenCode",
+            "Automatically install downloaded updates when you quit Highstate",
         );
         let mut quit_sw = rune_kit::Switch::new(quit_on)
             .web()
             .disabled(quit_disabled)
-            .build(opencode_ui::palette::kit(p))
+            .build(highstate_ui::palette::kit(p))
             .key("install-on-quit-switch")
             .padding(4.0)
             .labelled_by("title")
@@ -177,7 +177,7 @@ fn view(app: &App, p: &Pal) -> El {
                 let next = !quit_on;
                 crate::plugin_host::stores::set("plugin.updater", "installOnQuit", format!("{{\"enabled\":{next}}}"));
                 crate::plugin_host::services::store::store_changed("updater", "installOnQuit");
-                opencode_feature_updater::set_install_on_quit(next);
+                highstate_feature_updater::set_install_on_quit(next);
                 rune::Tracked::touch(&s.plugins);
             });
         }
@@ -203,7 +203,7 @@ fn run_action(s: &mut App, tx: &mut Tx, action: &'static str) {
         "check" => {
             let toast_id = crate::status_toast::waiting(s, &msg("action.checking", "Checking…"));
             let deliver = s.deliverer();
-            opencode_feature_updater::check_with(s, move |view| {
+            highstate_feature_updater::check_with(s, move |view| {
                 deliver(Box::new(move |app: &mut App, tx: &mut Tx| {
                     crate::status_toast::dismiss_id(app, toast_id);
                     tx.instant();
@@ -212,7 +212,7 @@ fn run_action(s: &mut App, tx: &mut Tx, action: &'static str) {
                         "disabled" => crate::status_toast::say(app, msg("action.unavailable", "Updates unavailable"), disabled_description(view.error.as_deref())),
                         "up-to-date" => {
                             let ver = crate::updater::display_version(app);
-                            let desc = msg("toast.latest.description", "You're running the latest version of OpenCode.")
+                            let desc = msg("toast.latest.description", "You're running the latest version of Highstate.")
                                 .replace("{{version}}", &ver);
                             crate::status_toast::succeed(app, msg("toast.latest.title", "You're up to date"), desc);
                         }
@@ -224,7 +224,7 @@ fn run_action(s: &mut App, tx: &mut Tx, action: &'static str) {
                         }
                         "download-required" => {
                             let ver = view.version.as_deref().unwrap_or_default();
-                            let desc = msg("dialog.available.message", "OpenCode {{version}} is available to download.")
+                            let desc = msg("dialog.available.message", "Highstate {{version}} is available to download.")
                                 .replace("{{version}}", ver);
                             crate::status_toast::say(app, msg("dialog.available.title", "Update Available"), desc);
                         }
@@ -232,7 +232,7 @@ fn run_action(s: &mut App, tx: &mut Tx, action: &'static str) {
                             let ver = view.version.as_deref().unwrap_or_default();
                             let desc = msg(
                                 "toast.installed.description",
-                                "Version {{version}} is installed. It will run the next time you open OpenCode.",
+                                "Version {{version}} is installed. It will run the next time you open Highstate.",
                             )
                             .replace("{{version}}", ver);
                             crate::status_toast::say(app, msg("section.title", "Updates"), desc);
@@ -249,7 +249,7 @@ fn run_action(s: &mut App, tx: &mut Tx, action: &'static str) {
         }
         "install" => {
             let deliver = s.deliverer();
-            opencode_feature_updater::install_with(s, move |err| {
+            highstate_feature_updater::install_with(s, move |err| {
                 let Some(err) = err else { return };
                 deliver(Box::new(move |app: &mut App, tx: &mut Tx| {
                     tx.instant();

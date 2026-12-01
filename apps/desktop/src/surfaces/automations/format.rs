@@ -3,9 +3,9 @@
 
 use std::cmp::Ordering;
 
-use opencode_i18n::date::{self, Moment, Style, Unit, Width};
-use opencode_i18n::{list, t};
-use opencode_kit::model::{AutomationInfo, AutomationOutcome, AutomationStatus, AutomationTrigger};
+use highstate_i18n::date::{self, Moment, Style, Unit, Width};
+use highstate_i18n::{list, t};
+use highstate_kit::model::{AutomationInfo, AutomationOutcome, AutomationStatus, AutomationTrigger};
 
 /// Human-readable description of row.trigger (format.ts:triggerLabel).
 pub fn trigger_label(row: &AutomationInfo) -> String {
@@ -54,7 +54,7 @@ fn describe_cron(cron: &str) -> Option<String> {
 
     if !days.is_empty() {
         if let ([day], [hour], [minute], true) = (&days[..], &hours[..], &minutes[..], weekdays.is_empty()) {
-            let day = opencode_i18n::integer(i64::from(*day));
+            let day = highstate_i18n::integer(i64::from(*day));
             return Some(t!("rune.automations.trigger.monthly", day = day, time = clock(*hour, *minute)));
         }
         return None;
@@ -253,12 +253,12 @@ pub fn short_duration(at_ms: i64, now_ms: i64) -> String {
     let minutes = (((at_ms - now_ms) as f64 / 60_000.0).round() as i64).max(1);
     let count = |per: f64| ((minutes as f64 / per).round() as u64).max(1);
     if minutes < 60 {
-        return opencode_i18n::plural!("sidebar.inbox.elapsed.minutes", count(1.0));
+        return highstate_i18n::plural!("sidebar.inbox.elapsed.minutes", count(1.0));
     }
     if minutes < 1440 {
-        return opencode_i18n::plural!("sidebar.inbox.elapsed.hours", count(60.0));
+        return highstate_i18n::plural!("sidebar.inbox.elapsed.hours", count(60.0));
     }
-    opencode_i18n::plural!("sidebar.inbox.elapsed.days", count(1440.0))
+    highstate_i18n::plural!("sidebar.inbox.elapsed.days", count(1440.0))
 }
 
 /// Status string for the inspector subtitle (format.ts:statusLabel).

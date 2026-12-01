@@ -3,13 +3,13 @@
 //! The install model, which the Windows installer lays out:
 //!
 //! ```text
-//! %LOCALAPPDATA%\Programs\OpenCode Rune\            the install root: Start menu shortcut,
-//!   opencode-desktop.exe                            taskbar pin, toast activator and
+//! %LOCALAPPDATA%\Programs\Highstate\            the install root: Start menu shortcut,
+//!   highstate-desktop.exe                            taskbar pin, toast activator and
 //!                                                   uninstall entry all point in here
-//! %LOCALAPPDATA%\Programs\.OpenCode Rune.staged\    the next version, verified, beside it
-//! %LOCALAPPDATA%\Programs\.OpenCode Rune.old-<pid>\ the previous one while the swap runs
-//! %LOCALAPPDATA%\rune-opencode\Cache\Updates\       downloads, the helper's copy and its log
-//! %LOCALAPPDATA%\rune-opencode\Cache\Updates\ready  the version staged, so a restart knows it
+//! %LOCALAPPDATA%\Programs\.Highstate.staged\    the next version, verified, beside it
+//! %LOCALAPPDATA%\Programs\.Highstate.old-<pid>\ the previous one while the swap runs
+//! %LOCALAPPDATA%\highstate-rune\Cache\Updates\       downloads, the helper's copy and its log
+//! %LOCALAPPDATA%\highstate-rune\Cache\Updates\ready  the version staged, so a restart knows it
 //! ```
 //!
 //! Why: a per-user folder needs no administrator to replace, as Hex's and VS Code's user
@@ -30,7 +30,7 @@
 //! (`install.json`, `win_install::write_receipt`), which the helper's swap carries into each new
 //! version. Any other copy (a zip run in place, a folder this user can't write) keeps checking
 //! and offers the setup's download instead. `DisableUpdates` under
-//! `SOFTWARE\Policies\Anomaly\OpenCode` (machine or user) turns the updater off.
+//! `SOFTWARE\Policies\Highstate\Rune` (machine or user) turns the updater off.
 
 pub(super) mod bundle;
 pub(super) mod receipt;
@@ -45,7 +45,7 @@ use super::engine::{Engine, Facts};
 use super::feed;
 use super::platform::Platform;
 
-pub const EXE: &str = "opencode-desktop.exe";
+pub const EXE: &str = "highstate-desktop.exe";
 
 /// Who signs every program and library of a release: the signing certificate's subject name as
 /// `CertGetNameStringW` reads it (`CERT_NAME_SIMPLE_DISPLAY_TYPE`: the CN), the identity Azure
@@ -115,9 +115,9 @@ pub fn platform(exe: &Path, version: &str, build_channel: &str, updates: PathBuf
     Some(Windows { engine: Engine::new(facts), version: version.to_owned(), root, trust, owned, staged: Mutex::new(None), args })
 }
 
-/// `HKEY_LOCAL_MACHINE` (or `HKEY_CURRENT_USER`) `\SOFTWARE\Policies\Anomaly\OpenCode`, value
+/// `HKEY_LOCAL_MACHINE` (or `HKEY_CURRENT_USER`) `\SOFTWARE\Policies\Highstate\Rune`, value
 /// `DisableUpdates`: an administrator turned updates off, so this install never checks.
-const POLICY_KEY: &str = r"SOFTWARE\Policies\Anomaly\OpenCode";
+const POLICY_KEY: &str = r"SOFTWARE\Policies\Highstate\Rune";
 
 fn updates_disabled_by_policy() -> bool {
     [windows_registry::LOCAL_MACHINE, windows_registry::CURRENT_USER]
@@ -451,14 +451,14 @@ pub fn beside(root: &Path, what: &str) -> PathBuf {
 
 fn check_replaceable(root: &Path) -> Result<(), String> {
     let parent = root.parent().ok_or_else(|| "The install folder has no parent folder.".to_owned())?;
-    let probe = parent.join(format!(".opencode-rune-update-probe-{}", std::process::id()));
+    let probe = parent.join(format!(".highstate-rune-update-probe-{}", std::process::id()));
     std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(&probe)
         .map(drop)
         .and_then(|()| std::fs::remove_file(&probe))
-        .map_err(|_| format!("{} is not writable, so OpenCode can't update itself there.", parent.display()))
+        .map_err(|_| format!("{} is not writable, so Highstate can't update itself there.", parent.display()))
 }
 
 /// Windows' own bsdtar reads zip archives (a GNU tar earlier on PATH doesn't). It reads its

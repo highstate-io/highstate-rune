@@ -17,7 +17,7 @@ use std::process::{Command, Stdio};
 use std::sync::{Mutex, OnceLock, mpsc};
 use std::time::Duration;
 
-use opencode_servers::sidecar::ConnectMode;
+use highstate_servers::sidecar::ConnectMode;
 
 /// The first --version after an update can take several seconds while antivirus scans it
 /// (desktop-cli.ts:17).
@@ -265,7 +265,7 @@ fn find_bundled_cli(isolated: bool) -> Option<PathBuf> {
     candidates.push(exe_dir.join(name));
     #[cfg(target_os = "linux")]
     if let Some(prefix) = exe_dir.parent() {
-        candidates.push(prefix.join("share").join("opencode-rune").join(name));
+        candidates.push(prefix.join("share").join("highstate-rune").join(name));
     }
     candidates.into_iter().find(|p| p.is_file())
 }

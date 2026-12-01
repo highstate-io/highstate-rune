@@ -6,11 +6,11 @@
 //! key, up to four: a chord such as Ctrl+K Ctrl+C (opencode#64395). Unbind clears it while
 //! recording; Reset to defaults clears every change.
 
-use opencode_i18n::t;
-use opencode_ui::focus::FocusExt;
-use opencode_ui::keymap::{Section, all, overrides, sequence};
+use highstate_i18n::t;
+use highstate_ui::focus::FocusExt;
+use highstate_ui::keymap::{Section, all, overrides, sequence};
 use rune::{Chord, ChordKey, ChordMod, El, Key, KeyEvent, KeyPlatform, Keybind, TextEdit, TextStyle, Tx, col, icon, row, text};
-use opencode_ui::palette::Pal;
+use highstate_ui::palette::Pal;
 use rune_theme_opencode::icons as ic;
 
 use super::{filter_field, ghost_button, header_beside, tab_no_results};
@@ -261,7 +261,7 @@ pub fn view<H: SettingsHost + 'static>(s: &H, p: &Pal) -> El {
         let mut rows: Vec<&Entry> = list
             .iter()
             .filter(|e| e.section == section)
-            .filter(|e| query.is_empty() || opencode_search::model_search::score(&query, &[&e.title, &label(&e.first)]).is_some())
+            .filter(|e| query.is_empty() || highstate_search::model_search::score(&query, &[&e.title, &label(&e.first)]).is_some())
             .collect();
         if rows.is_empty() {
             continue;

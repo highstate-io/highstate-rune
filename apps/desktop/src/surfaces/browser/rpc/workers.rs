@@ -31,8 +31,8 @@ pub(super) fn is_base_connected(base: &str) -> bool {
         .contains(base)
 }
 
-use opencode_kit::browser_rpc::AbortHandle;
-use opencode_kit::client::PluginEndpoint;
+use highstate_kit::browser_rpc::AbortHandle;
+use highstate_kit::client::PluginEndpoint;
 use rune::Waker;
 
 use super::WorkerMsg;

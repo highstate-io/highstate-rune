@@ -14,12 +14,12 @@
 //!   `previous` is ever half-written or mixed.
 //! - **Weaker guarantee on the plain path:** `root` is briefly absent between `MoveOldAside` and
 //!   `PlaceNew` (microseconds in normal operation, or until repaired if the helper is killed at
-//!   `OldAside`). A launch aimed at `root\opencode-desktop.exe` in that instant fails honestly at
+//!   `OldAside`). A launch aimed at `root\highstate-desktop.exe` in that instant fails honestly at
 //!   OS `CreateProcessW` (`ERROR_FILE_NOT_FOUND` / `ERROR_PATH_NOT_FOUND`) rather than ever
 //!   starting half a bundle. If `PlaceNew` returns an error, `RestoreOld` puts `previous` back at
 //!   `root`; if the helper is killed at `OldAside`, `windows::repair_interrupted` restores `root`
 //!   from the verified stage or `previous` before any `.old-*` folder can be retired.
-//! - Plain retirement opens `old\opencode-desktop.exe` for exclusive write (`FILE_SHARE_DELETE`
+//! - Plain retirement opens `old\highstate-desktop.exe` for exclusive write (`FILE_SHARE_DELETE`
 //!   only) before touching any sibling file: a mapped executable refuses with
 //!   `ERROR_SHARING_VIOLATION`, keeping every asset intact; once opened, the executable is
 //!   unlinked first before closing the guard handle and removing the remaining files.
@@ -411,7 +411,7 @@ fn read_dir_handle(h: &OwnedHandle) -> io::Result<Vec<OsString>> {
 /// the opened directory and its ancestors against rename/swap while children are walked), verifies
 /// `FILE_ATTRIBUTE_REPARSE_POINT == 0` on the open handle itself, and marks each file/directory
 /// deleted via `SetFileInformationByHandle(FileDispositionInfo)` on that same handle.
-/// At `is_root`, `opencode-desktop.exe` is first opened with exclusive `GENERIC_WRITE | DELETE`
+/// At `is_root`, `highstate-desktop.exe` is first opened with exclusive `GENERIC_WRITE | DELETE`
 /// (share `0`) and deleted before any sibling asset so a mapped executable fails fast intact.
 fn unlink_node(tx: Option<&Transaction>, path: &Path, is_root: bool) -> io::Result<()> {
     let h = open_node(tx, path, DELETE | FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE)?;

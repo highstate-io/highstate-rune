@@ -15,7 +15,7 @@ use std::collections::HashMap;
 
 use rune::Tx;
 use serde_json::{Map, Value, json};
-use opencode_ui::scroller::Place;
+use highstate_ui::scroller::Place;
 
 use crate::{RestoreHost, RestoreRoute};
 

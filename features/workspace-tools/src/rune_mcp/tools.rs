@@ -4,7 +4,7 @@
 
 use std::sync::OnceLock;
 
-use opencode_kit::client_mcp::{McpCall, McpResult, McpTool};
+use highstate_kit::client_mcp::{McpCall, McpResult, McpTool};
 use rune::Tx;
 
 use super::RuneMcpHost;

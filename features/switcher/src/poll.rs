@@ -4,10 +4,10 @@
 
 use std::collections::BTreeSet;
 
-use opencode_kit::client::Server;
+use highstate_kit::client::Server;
 
-use opencode_search::file_rank::{normalize_path, parse_path_and_line, rank_file_query_with};
-use opencode_search::query::{HighlightEvent, upsert_latest};
+use highstate_search::file_rank::{normalize_path, parse_path_and_line, rank_file_query_with};
+use highstate_search::query::{HighlightEvent, upsert_latest};
 use rune::Tx;
 
 use crate::entries::{Listed, MATCHES, active, asks_sessions, files_session, matches_for, searching};

@@ -7,9 +7,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use opencode_i18n::t;
-use opencode_kernel::Slot;
-use opencode_kit::servers::ServerKey;
+use highstate_i18n::t;
+use highstate_kernel::Slot;
+use highstate_kit::servers::ServerKey;
 use rune::Tx;
 use serde_json::{Value, json};
 

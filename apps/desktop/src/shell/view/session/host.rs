@@ -1,7 +1,7 @@
 //! The Desktop window as a host for the shared session timeline.
 
-use opencode_kit::client::Request;
-use opencode_kit::model::{Inbox, Transcript};
+use highstate_kit::client::Request;
+use highstate_kit::model::{Inbox, Transcript};
 use rune::Tx;
 
 use crate::pickers::PickerHost as _;
@@ -48,7 +48,7 @@ impl session_view::TimelineHost for App {
     }
 
     fn output_save_failed(&mut self, reason: String) {
-        crate::status_toast::fail(self, opencode_i18n::t!("common.requestFailed"), reason);
+        crate::status_toast::fail(self, highstate_i18n::t!("common.requestFailed"), reason);
     }
     fn output_save_reporter(&mut self) -> Box<dyn FnOnce(String) + Send> {
         let (send, _) = self.kernel.slots.get_mut(&crate::app::OUTPUT_ERRORS).0.get_or_insert_with(std::sync::mpsc::channel);
@@ -144,10 +144,10 @@ impl session_view::TimelineHost for App {
     }
     fn session_waiting(&self, session: &str) -> Option<session_view::working::Waiting> {
         let family = self.pending_for(session);
-        if family.iter().any(|p| matches!(p, opencode_kit::model::Pending::Permission { .. })) {
+        if family.iter().any(|p| matches!(p, highstate_kit::model::Pending::Permission { .. })) {
             return Some(session_view::working::Waiting::Approval);
         }
-        if family.iter().any(|p| matches!(p, opencode_kit::model::Pending::Form { .. })) {
+        if family.iter().any(|p| matches!(p, highstate_kit::model::Pending::Form { .. })) {
             return Some(session_view::working::Waiting::Answer);
         }
         None
@@ -271,10 +271,10 @@ impl session_view::TimelineHost for App {
     fn focus_composer(&mut self, tx: &mut Tx) {
         App::focus_composer(self, tx);
     }
-    fn model_name(&self, model: &opencode_kit::model::ModelRef) -> String {
+    fn model_name(&self, model: &highstate_kit::model::ModelRef) -> String {
         self.composer_ext.pickers.model_name(model)
     }
-    fn model_speed_switch(&self, model: &opencode_kit::model::ModelRef, previous: &opencode_kit::model::ModelRef) -> Option<Option<String>> {
+    fn model_speed_switch(&self, model: &highstate_kit::model::ModelRef, previous: &highstate_kit::model::ModelRef) -> Option<Option<String>> {
         self.composer_ext.pickers.speed_switch(model, previous)
     }
     fn tool_row_action(&self, p: &palette::Pal, session: &str, call: &session_view::tools::Call) -> Option<rune::El> {
@@ -289,7 +289,7 @@ impl session_view::TimelineHost for App {
     fn resolve_subagent<'a>(&'a self, parent: &str, session: Option<&'a str>, title: &str) -> Option<&'a str> {
         subagents::child_of(self, parent, session, title)
     }
-    fn subagent_run(&self, parent: &str, call: &str, child: Option<&str>, status: &opencode_kit::model::ToolStatus) -> agent_rows::Run {
+    fn subagent_run(&self, parent: &str, call: &str, child: Option<&str>, status: &highstate_kit::model::ToolStatus) -> agent_rows::Run {
         self.agent_run(parent, call, child, status)
     }
     fn prefetch_subagent(&self, child: &str) {
@@ -388,7 +388,7 @@ impl session_view::TimelineHost for App {
     fn queued_compaction(&self, session: &str) -> Option<&str> {
         self.inboxes.get(session).and_then(|i| i.compaction.as_deref())
     }
-    fn pending_steer_label(&self, item: &opencode_kit::model::InboxItem) -> String {
+    fn pending_steer_label(&self, item: &highstate_kit::model::InboxItem) -> String {
         queue::pending_label(item)
     }
     fn turn_tail_extra(&self, p: &palette::Pal, session: &str, lane: bool) -> Option<rune::El> {

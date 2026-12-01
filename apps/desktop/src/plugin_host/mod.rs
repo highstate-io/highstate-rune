@@ -1,5 +1,5 @@
 //! `PluginHost`: plugins as `--!strict` Luau source and a `plugin.toml` against the
-//! engine-agnostic contract (`opencode-plugin-spec`), run on `rune-luau`, one VM per plugin half.
+//! engine-agnostic contract (`highstate-plugin-spec`), run on `rune-luau`, one VM per plugin half.
 //!
 //! - **Two hosts.** A window's [`PluginHost`] (`WindowPluginHost`) runs every plugin's window
 //!   half, `init.luau`; the process's `AppPluginHost` ([`app_half`]) runs each `app.luau` once,
@@ -24,7 +24,7 @@ pub(crate) mod runtime;
 pub mod services;
 pub(crate) mod ui;
 
-pub use opencode_plugin_runtime::{catalogs, flyout, icons, images, machines, process, tasks};
+pub use highstate_plugin_runtime::{catalogs, flyout, icons, images, machines, process, tasks};
 
 pub use bridge::{commands, console, cx, project_request, requests, server_sources, servers, stores};
 pub(crate) use bridge::contrib;
@@ -39,7 +39,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
-use opencode_plugin_spec::Manifest;
+use highstate_plugin_spec::Manifest;
 use rune::{KeyEvent, Tx};
 use rune_luau::{Data, Script};
 
@@ -215,7 +215,7 @@ pub struct PluginHost {
     /// Display scale of the panel currently rendering (`ui.terminalSurface`, `ui.browserSurface`).
     pub(crate) panel_scale: PanelScale,
     /// In-flight MCP tool calls owned by this window's plugin VMs, with their deadlines.
-    pub(crate) mcp_calls: RefCell<HashMap<u64, (opencode_kit::client_mcp::McpCall, rune::time::Instant)>>,
+    pub(crate) mcp_calls: RefCell<HashMap<u64, (highstate_kit::client_mcp::McpCall, rune::time::Instant)>>,
     /// Next MCP tool call id for this window.
     pub(crate) next_mcp_call: Cell<u64>,
     /// Server events plugins listen for, waiting for the next poll.
@@ -605,14 +605,14 @@ pub fn dialog_key(app: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
 /// Kernel feature registration for the Luau plugin host's overlays and idle memory/dormancy rest hook.
 pub struct PluginHostFeature;
 
-impl opencode_kernel::Feature<App> for PluginHostFeature {
+impl highstate_kernel::Feature<App> for PluginHostFeature {
     fn id(&self) -> &'static str {
         "feature.plugin-host"
     }
 
-    fn register(&self, builder: &mut opencode_kernel::KernelBuilder<App>) {
+    fn register(&self, builder: &mut highstate_kernel::KernelBuilder<App>) {
         builder.register_overlay(
-            opencode_kernel::OverlayRegistration::<App>::new("plugin.popover")
+            highstate_kernel::OverlayRegistration::<App>::new("plugin.popover")
                 .with_render(crate::overlays::layer::PLUGIN_TOP, |s, cx| {
                     let p = crate::palette::pal(s.dark(cx));
                     popover_view(s, p)
@@ -620,25 +620,25 @@ impl opencode_kernel::Feature<App> for PluginHostFeature {
                 .with_key(popover_key),
         );
         builder.register_overlay(
-            opencode_kernel::OverlayRegistration::<App>::new("plugin.dialog.standard")
+            highstate_kernel::OverlayRegistration::<App>::new("plugin.dialog.standard")
                 .with_render(crate::overlays::layer::DIALOG, |s, cx| {
                     let p = crate::palette::pal(s.dark(cx));
-                    dialog_view_in(s, p, cx, opencode_plugin_spec::DialogLayer::Standard)
+                    dialog_view_in(s, p, cx, highstate_plugin_spec::DialogLayer::Standard)
                 })
                 .above(crate::mcp::SIGN_IN_OVERLAY_ID),
         );
         builder.register_overlay(
-            opencode_kernel::OverlayRegistration::<App>::new("plugin.dialog")
+            highstate_kernel::OverlayRegistration::<App>::new("plugin.dialog")
                 .with_render(crate::overlays::layer::ELEVATED_DIALOG, |s, cx| {
                     let p = crate::palette::pal(s.dark(cx));
-                    dialog_view_in(s, p, cx, opencode_plugin_spec::DialogLayer::Elevated)
+                    dialog_view_in(s, p, cx, highstate_plugin_spec::DialogLayer::Elevated)
                 })
                 .above("dialog.move_recovery")
                 .with_key(dialog_key)
                 .with_dismiss(requests::dismiss_dialog),
         );
         builder.register_overlay(
-            opencode_kernel::OverlayRegistration::<App>::new("plugin.trust")
+            highstate_kernel::OverlayRegistration::<App>::new("plugin.trust")
                 .with_render(crate::overlays::layer::PLUGIN_TOP, |s, cx| {
                     let p = crate::palette::pal(s.dark(cx));
                     trust_dialog(s, p, cx)

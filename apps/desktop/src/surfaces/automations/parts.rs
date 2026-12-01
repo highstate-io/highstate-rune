@@ -1,11 +1,11 @@
 //! The inspector's shared pieces: its type styles, a labelled row, the status dot, a session
 //! link, and the card a prompt, code or a run's output sits in.
 
-use opencode_i18n::t;
-use opencode_kit::model::{AutomationInfo, AutomationOutcome, AutomationStatus};
-use opencode_kit::servers::ServerKey;
-use opencode_ui::palette::Pal;
-use opencode_ui::widgets::status_ink;
+use highstate_i18n::t;
+use highstate_kit::model::{AutomationInfo, AutomationOutcome, AutomationStatus};
+use highstate_kit::servers::ServerKey;
+use highstate_ui::palette::Pal;
+use highstate_ui::widgets::status_ink;
 use rune::{Anim, Direction, El, TextStyle, Tx, col, el, icon, row, text};
 use rune_theme_opencode::icons as ic;
 use session_view::focus::FocusExt as _;

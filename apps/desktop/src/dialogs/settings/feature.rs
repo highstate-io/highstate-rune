@@ -2,14 +2,14 @@
 //! overlays, and per-frame polling).
 
 use super::{SETTINGS_PAGES, SETTINGS_SCREEN};
-use opencode_feature_settings::{
+use highstate_feature_settings::{
     ABOUT_NOTICES_OVERLAY_ID, OVERLAY_ID, PROVIDER_REMOVAL_OVERLAY_ID, Scheme, Settings,
     WORKTREE_DELETE_OVERLAY_ID, back_to_app, change_settings, close_settings, open_settings,
     open_settings_at, pages, search, set_fold_user, set_scheme, set_show_agent, settings_key,
     toggle_settings,
 };
-use opencode_kernel::{CommandEntry, Feature, KernelBuilder, OverlayRegistration};
-use opencode_kit::model::Project;
+use highstate_kernel::{CommandEntry, Feature, KernelBuilder, OverlayRegistration};
+use highstate_kit::model::Project;
 use rune::{KeyEvent, Tx};
 
 use crate::App;
@@ -114,7 +114,7 @@ impl Feature<App> for SettingsFeature {
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "settings",
-                opencode_i18n::key!("command.settings.open"),
+                highstate_i18n::key!("command.settings.open"),
                 crate::commands::order::SETTINGS,
                 |s, tx| s.toggle_settings(tx),
             )
@@ -123,7 +123,7 @@ impl Feature<App> for SettingsFeature {
         // Flips Text rendering from the palette, to compare renderers on the same screen.
         builder.add_command(CommandEntry::<App>::from_key(
             "text-rendering.cycle",
-            opencode_i18n::key!("rune.textRendering.cycle"),
+            highstate_i18n::key!("rune.textRendering.cycle"),
             crate::commands::order::TEXT_RENDERING_CYCLE,
             |s, _| s.set_text_renderer(s.settings.text_renderer.cycle()),
         ));
@@ -188,7 +188,6 @@ impl Feature<App> for SettingsFeature {
         });
         builder.schedule(stage::DERIVE_TIMELINE, "settings.worktrees", |s, _, tx| pages::worktrees::poll(s, tx));
         builder.schedule(stage::REACT_STATUS, "settings.project", |s, _, tx| pages::project::poll(s, tx));
-        builder.schedule(stage::REACT_STATUS, "settings.about", |s, now, tx| pages::about::poll(s, now, tx));
         // Precaution: shares `SETTINGS_PAGES.project` with `settings.project`.
         builder.schedule(stage::REACT_STATUS, "settings.projects", |s, _, _| pages::projects::poll(s)).after("settings.project");
     }

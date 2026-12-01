@@ -1,9 +1,9 @@
-// From the window to content: a later launch of OpenCode (Rune) that restores what the window last
+// From the window to content: a later launch of Highstate that restores what the window last
 // showed, against a server that holds a real-size history, timed to what a person is waiting for:
 // the open session's last messages from the saved copy and then from the server, and the last
 // change of the window's pixels.
 //
-//   strobe bench perf/content.bench.ts --head exe:<opencode-desktop.exe> --check           each case once
+//   strobe bench perf/content.bench.ts --head exe:<highstate-desktop.exe> --check           each case once
 //   strobe bench perf/content.bench.ts --base exe:<old> --head exe:<new>                   did content come sooner?
 //   strobe record --bench perf/content.bench.ts#live --head exe:<build with a PDB>            stacks, file:line
 //   strobe query <rec> hotspots --thread main --sort total
@@ -29,7 +29,7 @@ import { basename, dirname, join } from "node:path"
 const SERVER = process.env.OPENCODE_BENCH_SERVER ?? ""
 const PASSWORD = process.env.OPENCODE_BENCH_PASSWORD ?? ""
 const SESSION = process.env.OPENCODE_BENCH_SESSION ?? ""
-const CACHE = process.env.OPENCODE_BENCH_CACHE ?? join(tmpdir(), "opencode-rune-bench")
+const CACHE = process.env.OPENCODE_BENCH_CACHE ?? join(tmpdir(), "highstate-rune-bench")
 // An installed browser engine (`<state>/co.anomaly.opencode/browser-engine/<version>` of a profile that has one):
 // linked into every launch's home, as a later launch has it. Without it each launch starts the engine's download.
 const ENGINE = process.env.OPENCODE_BENCH_ENGINE ?? ""
@@ -80,7 +80,7 @@ async function register(home: string) {
   const { version, pid } = await info()
   const dir = join(home, "xdg", "state", "opencode")
   mkdirSync(dir, { recursive: true })
-  writeFileSync(join(dir, "service.json"), JSON.stringify({ id: "opencode-rune-bench", version, url: SERVER, pid, password: PASSWORD }))
+  writeFileSync(join(dir, "service.json"), JSON.stringify({ id: "highstate-rune-bench", version, url: SERVER, pid, password: PASSWORD }))
 }
 
 /** Windows runs a plugin's `opencode`, `ssh` and `wsl` from the app's own folder first: a bench exe has stand-ins there. */
@@ -130,7 +130,7 @@ const restored = (state: string, shape: (home: string) => void = () => {}) => as
 
 export default bench({
   targets: {
-    opencode: native("opencode-rune", { name: "OpenCode (Rune), a real server", output: true, viewport: { width: 1280, height: 800 } }),
+    opencode: native("highstate-rune", { name: "Highstate, a real server", output: true, viewport: { width: 1280, height: 800 } }),
   },
   cases: {
     // To the app's own "content live": the server answered and the open session's rows show.

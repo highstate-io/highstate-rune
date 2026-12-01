@@ -24,13 +24,13 @@ fn main() {
     }
     // No console window and no console host, as for the one-file exe (apps/desktop/build.rs).
     if env("OPENCODE_RUNE_BUILD_CHANNEL").is_some_and(|c| c != "local") || env("PROFILE").as_deref() == Some("release") {
-        println!("cargo:rustc-link-arg-bin=opencode-desktop-thin=/SUBSYSTEM:WINDOWS");
-        println!("cargo:rustc-link-arg-bin=opencode-desktop-thin=/ENTRY:mainCRTStartup");
+        println!("cargo:rustc-link-arg-bin=highstate-desktop-thin=/SUBSYSTEM:WINDOWS");
+        println!("cargo:rustc-link-arg-bin=highstate-desktop-thin=/ENTRY:mainCRTStartup");
     }
     // The main thread's stack is the exe's to reserve: 8 MiB, for the layout's recursion (apps/desktop/build.rs).
     if env("CARGO_CFG_TARGET_ENV").as_deref() == Some("msvc") {
-        println!("cargo:rustc-link-arg-bin=opencode-desktop-thin=/STACK:8388608");
-        println!("cargo:rustc-link-arg-bin=opencode-desktop-thin=/Brepro");
+        println!("cargo:rustc-link-arg-bin=highstate-desktop-thin=/STACK:8388608");
+        println!("cargo:rustc-link-arg-bin=highstate-desktop-thin=/Brepro");
     }
     let title = env("OPENCODE_RUNE_WINDOW_TITLE").unwrap_or_else(|| win_install::default_name(env("OPENCODE_RUNE_BUILD_CHANNEL").as_deref()).into());
     let dir = std::path::PathBuf::from(env("CARGO_MANIFEST_DIR").unwrap_or_default());

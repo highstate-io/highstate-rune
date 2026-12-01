@@ -929,10 +929,10 @@ dependencies = [
  "base64 0.22.1",
  "browser-extensions",
  "browser-policy",
+ "highstate-i18n",
  "libc",
  "memchr",
  "net-trust",
- "opencode-i18n",
  "ring",
  "rune",
  "rusqlite",
@@ -2061,6 +2061,764 @@ dependencies = [
  "ureq-web",
  "web-time",
  "windows",
+]
+
+[[package]]
+name = "highstate-code-view"
+version = "0.0.1"
+dependencies = [
+ "highstate-i18n",
+ "highstate-kit",
+ "highstate-search",
+ "highstate-ui",
+ "rune",
+ "rune-kit",
+ "rune-theme-opencode",
+ "serde_json",
+]
+
+[[package]]
+name = "highstate-desktop"
+version = "0.0.1"
+dependencies = [
+ "base64 0.22.1",
+ "browser-extensions",
+ "browser-pane",
+ "browser-policy",
+ "crc32fast",
+ "flate2",
+ "getrandom 0.3.4",
+ "harness-log",
+ "hex-client",
+ "highstate-code-view",
+ "highstate-feature-annotations",
+ "highstate-feature-composer-input",
+ "highstate-feature-connect",
+ "highstate-feature-dictation",
+ "highstate-feature-egg",
+ "highstate-feature-files",
+ "highstate-feature-find",
+ "highstate-feature-history",
+ "highstate-feature-inbox",
+ "highstate-feature-mcp",
+ "highstate-feature-mentions",
+ "highstate-feature-narrow",
+ "highstate-feature-notifications",
+ "highstate-feature-office",
+ "highstate-feature-open-in",
+ "highstate-feature-panels",
+ "highstate-feature-projects",
+ "highstate-feature-restore",
+ "highstate-feature-review",
+ "highstate-feature-session-menu",
+ "highstate-feature-settings",
+ "highstate-feature-subagents",
+ "highstate-feature-switcher",
+ "highstate-feature-tab-groups",
+ "highstate-feature-terminal-surface",
+ "highstate-feature-timeline-extras",
+ "highstate-feature-tips",
+ "highstate-feature-updater",
+ "highstate-feature-workspace-tools",
+ "highstate-i18n",
+ "highstate-kernel",
+ "highstate-kit",
+ "highstate-platform",
+ "highstate-plugin-runtime",
+ "highstate-plugin-spec",
+ "highstate-runtime",
+ "highstate-search",
+ "highstate-servers",
+ "highstate-storage",
+ "highstate-ui",
+ "image",
+ "js-sys",
+ "libc",
+ "mimalloc",
+ "mlua",
+ "net-trust",
+ "office-preview",
+ "procwatch",
+ "project-icon",
+ "rune",
+ "rune-kit",
+ "rune-knobs",
+ "rune-luau",
+ "rune-mac",
+ "rune-notify",
+ "rune-parts",
+ "rune-perf",
+ "rune-register",
+ "rune-theme-opencode",
+ "serde",
+ "serde_json",
+ "session-view",
+ "sha2",
+ "terminal",
+ "ureq",
+ "ureq-web",
+ "url",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "win-install",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "highstate-desktop-library"
+version = "0.0.1"
+dependencies = [
+ "highstate-desktop",
+ "mimalloc",
+ "procwatch",
+ "win-install",
+]
+
+[[package]]
+name = "highstate-desktop-thin"
+version = "0.0.1"
+dependencies = [
+ "win-install",
+]
+
+[[package]]
+name = "highstate-feature-annotations"
+version = "0.0.1"
+dependencies = [
+ "highstate-code-view",
+ "highstate-i18n",
+ "highstate-kernel",
+ "highstate-kit",
+ "highstate-runtime",
+ "highstate-search",
+ "highstate-ui",
+ "rune",
+ "rune-kit",
+ "rune-knobs",
+ "rune-theme-opencode",
+ "serde_json",
+ "session-view",
+]
+
+[[package]]
+name = "highstate-feature-composer-input"
+version = "0.0.1"
+dependencies = [
+ "highstate-i18n",
+ "highstate-kernel",
+ "highstate-kit",
+ "highstate-platform",
+ "highstate-runtime",
+ "highstate-search",
+ "highstate-ui",
+ "image",
+ "rune",
+ "rune-kit",
+ "rune-theme-opencode",
+ "serde_json",
+ "session-view",
+]
+
+[[package]]
+name = "highstate-feature-connect"
+version = "0.0.1"
+dependencies = [
+ "harness-log",
+ "highstate-i18n",
+ "highstate-kernel",
+ "highstate-kit",
+ "highstate-ui",
+ "rune",
+ "rune-kit",
+ "rune-theme-opencode",
+ "serde_json",
+]
+
+[[package]]
+name = "highstate-feature-dictation"
+version = "0.0.1"
+dependencies = [
+ "harness-log",
+ "hex-client",
+ "highstate-i18n",
+ "highstate-kernel",
+ "highstate-ui",
+ "notify",
+ "rune",
+]
+
+[[package]]
+name = "highstate-feature-egg"
+version = "0.0.1"
+dependencies = [
+ "bytemuck",
+ "highstate-i18n",
+ "highstate-kernel",
+ "highstate-ui",
+ "js-sys",
+ "procwatch",
+ "rune",
+ "wasm-bindgen",
+ "web-sys",
+ "wgpu",
+ "windows",
+]
+
+[[package]]
+name = "highstate-feature-files"
+version = "0.0.1"
+dependencies = [
+ "browser-policy",
+ "harness-log",
+ "highstate-code-view",
+ "highstate-i18n",
+ "highstate-kernel",
+ "highstate-kit",
+ "highstate-search",
+ "highstate-ui",
+ "rune",
+ "rune-kit",
+ "rune-theme-opencode",
+ "scraper",
+ "serde_json",
+]
+
+[[package]]
+name = "highstate-feature-find"
+version = "0.0.1"
+dependencies = [
+ "highstate-i18n",
+ "highstate-kernel",
+ "highstate-kit",
+ "highstate-search",
+ "highstate-ui",
+ "memchr",
+ "rune",
+ "rune-kit",
+ "rune-theme-opencode",
+ "session-view",
+]
+
+[[package]]
+name = "highstate-feature-history"
+version = "0.0.1"
+dependencies = [
+ "highstate-i18n",
+ "highstate-kernel",
+ "highstate-kit",
+ "highstate-runtime",
+ "highstate-search",
+ "highstate-ui",
+ "rune",
+ "rune-kit",
+ "rune-theme-opencode",
+ "serde_json",
+ "session-view",
+]
+
+[[package]]
+name = "highstate-feature-inbox"
+version = "0.0.1"
+dependencies = [
+ "highstate-i18n",
+ "highstate-kernel",
+ "highstate-kit",
+ "highstate-platform",
+ "highstate-runtime",
+ "highstate-storage",
+ "highstate-ui",
+ "rune",
+ "rune-theme-opencode",
+ "serde_json",
+]
+
+[[package]]
+name = "highstate-feature-mcp"
+version = "0.0.1"
+dependencies = [
+ "harness-log",
+ "highstate-i18n",
+ "highstate-kernel",
+ "highstate-kit",
+ "highstate-ui",
+ "rune",
+ "rune-kit",
+ "rune-theme-opencode",
+]
+
+[[package]]
+name = "highstate-feature-mentions"
+version = "0.0.1"
+dependencies = [
+ "highstate-i18n",
+ "highstate-kernel",
+ "highstate-kit",
+ "highstate-search",
+ "highstate-ui",
+ "rune",
+ "rune-theme-opencode",
+ "serde_json",
+]
+
+[[package]]
+name = "highstate-feature-narrow"
+version = "0.0.1"
+dependencies = [
+ "harness-log",
+ "highstate-i18n",
+ "highstate-kernel",
+ "highstate-runtime",
+ "highstate-ui",
+ "rune",
+ "rune-kit",
+ "rune-theme-opencode",
+ "serde_json",
+]
+
+[[package]]
+name = "highstate-feature-notifications"
+version = "0.0.1"
+dependencies = [
+ "highstate-i18n",
+ "highstate-kernel",
+ "highstate-kit",
+ "highstate-runtime",
+ "rune",
+ "rune-notify",
+ "serde_json",
+ "win-install",
+]
+
+[[package]]
+name = "highstate-feature-office"
+version = "0.0.1"
+dependencies = [
+ "browser-policy",
+ "bytemuck",
+ "harness-log",
+ "highstate-kernel",
+ "highstate-ui",
+ "net-trust",
+ "office-preview",
+ "rune",
+ "rune-theme-opencode",
+ "ureq",
+ "ureq-web",
+ "vello",
+]
+
+[[package]]
+name = "highstate-feature-open-in"
+version = "0.0.1"
+dependencies = [
+ "browser-policy",
+ "harness-log",
+ "highstate-i18n",
+ "highstate-kernel",
+ "highstate-kit",
+ "rune",
+ "serde",
+ "serde_json",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "highstate-feature-panels"
+version = "0.0.1"
+dependencies = [
+ "highstate-i18n",
+ "highstate-kernel",
+ "highstate-runtime",
+ "highstate-ui",
+ "rune",
+ "rune-knobs",
+ "rune-theme-opencode",
+ "serde_json",
+]
+
+[[package]]
+name = "highstate-feature-projects"
+version = "0.0.1"
+dependencies = [
+ "highstate-i18n",
+ "highstate-kernel",
+ "highstate-kit",
+ "highstate-platform",
+ "highstate-runtime",
+ "highstate-search",
+ "highstate-servers",
+ "highstate-ui",
+ "rune",
+ "rune-kit",
+ "rune-theme-opencode",
+ "serde_json",
+]
+
+[[package]]
+name = "highstate-feature-restore"
+version = "0.0.1"
+dependencies = [
+ "highstate-i18n",
+ "highstate-kernel",
+ "highstate-kit",
+ "highstate-runtime",
+ "highstate-servers",
+ "highstate-storage",
+ "highstate-ui",
+ "rune",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "highstate-feature-review"
+version = "0.0.1"
+dependencies = [
+ "highstate-code-view",
+ "highstate-i18n",
+ "highstate-kernel",
+ "highstate-kit",
+ "highstate-search",
+ "highstate-ui",
+ "rune",
+ "rune-kit",
+ "rune-theme-opencode",
+ "serde_json",
+]
+
+[[package]]
+name = "highstate-feature-session-menu"
+version = "0.0.1"
+dependencies = [
+ "highstate-i18n",
+ "highstate-kernel",
+ "highstate-kit",
+ "highstate-runtime",
+ "highstate-ui",
+ "rune",
+ "rune-kit",
+ "serde_json",
+]
+
+[[package]]
+name = "highstate-feature-settings"
+version = "0.0.1"
+dependencies = [
+ "harness-log",
+ "highstate-i18n",
+ "highstate-kernel",
+ "highstate-kit",
+ "highstate-platform",
+ "highstate-runtime",
+ "highstate-search",
+ "highstate-servers",
+ "highstate-ui",
+ "rune",
+ "rune-kit",
+ "rune-theme-opencode",
+ "serde_json",
+]
+
+[[package]]
+name = "highstate-feature-subagents"
+version = "0.0.1"
+dependencies = [
+ "highstate-i18n",
+ "highstate-kernel",
+ "highstate-kit",
+ "rune",
+ "rune-kit",
+ "rune-knobs",
+ "rune-theme-opencode",
+ "serde_json",
+ "session-view",
+]
+
+[[package]]
+name = "highstate-feature-switcher"
+version = "0.0.1"
+dependencies = [
+ "highstate-i18n",
+ "highstate-kernel",
+ "highstate-kit",
+ "highstate-search",
+ "highstate-ui",
+ "rune",
+ "rune-kit",
+ "rune-theme-opencode",
+]
+
+[[package]]
+name = "highstate-feature-tab-groups"
+version = "0.0.1"
+dependencies = [
+ "rune",
+ "serde_json",
+]
+
+[[package]]
+name = "highstate-feature-terminal-surface"
+version = "0.0.1"
+dependencies = [
+ "browser-policy",
+ "highstate-i18n",
+ "highstate-kernel",
+ "highstate-kit",
+ "highstate-ui",
+ "rune",
+ "rune-kit",
+ "rune-knobs",
+ "rune-theme-opencode",
+ "serde_json",
+ "terminal",
+]
+
+[[package]]
+name = "highstate-feature-timeline-extras"
+version = "0.0.1"
+dependencies = [
+ "highstate-i18n",
+ "highstate-kernel",
+ "highstate-kit",
+ "rune",
+ "rune-knobs",
+ "serde_json",
+ "session-view",
+]
+
+[[package]]
+name = "highstate-feature-tips"
+version = "0.0.1"
+dependencies = [
+ "harness-log",
+ "hex-client",
+ "highstate-i18n",
+ "highstate-kernel",
+ "highstate-platform",
+ "rune",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "highstate-feature-updater"
+version = "0.0.1"
+dependencies = [
+ "authenticode",
+ "browser-policy",
+ "harness-log",
+ "highstate-i18n",
+ "highstate-kernel",
+ "highstate-platform",
+ "highstate-storage",
+ "net-trust",
+ "rune",
+ "serde",
+ "serde_json",
+ "sha2",
+ "ureq",
+ "ureq-web",
+ "win-install",
+ "windows-registry",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "highstate-feature-workspace-tools"
+version = "0.0.1"
+dependencies = [
+ "highstate-i18n",
+ "highstate-kernel",
+ "highstate-kit",
+ "highstate-search",
+ "highstate-storage",
+ "highstate-ui",
+ "rune",
+ "rune-theme-opencode",
+]
+
+[[package]]
+name = "highstate-i18n"
+version = "0.0.1"
+dependencies = [
+ "rune-i18n",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
+name = "highstate-kernel"
+version = "0.0.1"
+dependencies = [
+ "highstate-i18n",
+ "rune",
+]
+
+[[package]]
+name = "highstate-kit"
+version = "0.0.1"
+dependencies = [
+ "base64 0.22.1",
+ "getrandom 0.3.4",
+ "js-sys",
+ "net-trust",
+ "polling",
+ "rune",
+ "serde",
+ "serde_json",
+ "socket2",
+ "tempfile",
+ "tungstenite",
+ "ureq",
+ "ureq-web",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "highstate-platform"
+version = "0.0.1"
+dependencies = [
+ "browser-policy",
+ "highstate-kit",
+ "net-trust",
+ "otlp-lite",
+ "rune",
+ "serde",
+ "serde_json",
+ "ureq",
+ "ureq-web",
+]
+
+[[package]]
+name = "highstate-plugin-runtime"
+version = "0.0.1"
+dependencies = [
+ "base64 0.22.1",
+ "getrandom 0.3.4",
+ "harness-log",
+ "highstate-i18n",
+ "highstate-kit",
+ "highstate-platform",
+ "highstate-plugin-spec",
+ "highstate-ui",
+ "libc",
+ "mlua",
+ "notify",
+ "qrcode",
+ "rune",
+ "rune-kit",
+ "rune-luau",
+ "rune-theme-opencode",
+ "serde",
+ "serde_json",
+ "sha2",
+ "toml_edit",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "highstate-plugin-spec"
+version = "1.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "highstate-rune-setup"
+version = "0.0.1"
+dependencies = [
+ "win-install",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "highstate-runtime"
+version = "0.0.1"
+dependencies = [
+ "highstate-i18n",
+ "highstate-kit",
+ "http",
+ "rune",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "highstate-search"
+version = "0.0.1"
+dependencies = [
+ "icu_normalizer",
+ "icu_properties",
+ "memchr",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "highstate-servers"
+version = "0.0.1"
+dependencies = [
+ "highstate-kit",
+ "rune",
+ "serde_json",
+]
+
+[[package]]
+name = "highstate-storage"
+version = "0.0.1"
+dependencies = [
+ "base64 0.22.1",
+ "highstate-kit",
+ "highstate-search",
+ "highstate-servers",
+ "indexmap",
+ "js-sys",
+ "libc",
+ "memmap2",
+ "rune",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
+ "twox-hash",
+ "wasm-bindgen",
+ "web-sys",
+ "windows-sys 0.61.2",
+ "zstd",
+]
+
+[[package]]
+name = "highstate-ui"
+version = "0.0.1"
+dependencies = [
+ "highstate-i18n",
+ "highstate-kit",
+ "rune",
+ "rune-kit",
+ "rune-knobs",
+ "rune-theme-opencode",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "highstate-web"
+version = "0.0.1"
+dependencies = [
+ "highstate-desktop",
+ "highstate-i18n",
+ "highstate-kit",
+ "highstate-storage",
+ "highstate-ui",
+ "js-sys",
+ "rune",
+ "wasm-bindgen",
+ "web-sys",
 ]
 
 [[package]]
@@ -3454,764 +4212,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
-name = "opencode-code-view"
-version = "0.0.1"
-dependencies = [
- "opencode-i18n",
- "opencode-kit",
- "opencode-search",
- "opencode-ui",
- "rune",
- "rune-kit",
- "rune-theme-opencode",
- "serde_json",
-]
-
-[[package]]
-name = "opencode-desktop"
-version = "0.0.1"
-dependencies = [
- "base64 0.22.1",
- "browser-extensions",
- "browser-pane",
- "browser-policy",
- "crc32fast",
- "flate2",
- "getrandom 0.3.4",
- "harness-log",
- "hex-client",
- "image",
- "js-sys",
- "libc",
- "mimalloc",
- "mlua",
- "net-trust",
- "office-preview",
- "opencode-code-view",
- "opencode-feature-annotations",
- "opencode-feature-composer-input",
- "opencode-feature-connect",
- "opencode-feature-dictation",
- "opencode-feature-egg",
- "opencode-feature-files",
- "opencode-feature-find",
- "opencode-feature-history",
- "opencode-feature-inbox",
- "opencode-feature-mcp",
- "opencode-feature-mentions",
- "opencode-feature-narrow",
- "opencode-feature-notifications",
- "opencode-feature-office",
- "opencode-feature-open-in",
- "opencode-feature-panels",
- "opencode-feature-projects",
- "opencode-feature-restore",
- "opencode-feature-review",
- "opencode-feature-session-menu",
- "opencode-feature-settings",
- "opencode-feature-subagents",
- "opencode-feature-switcher",
- "opencode-feature-tab-groups",
- "opencode-feature-terminal-surface",
- "opencode-feature-timeline-extras",
- "opencode-feature-tips",
- "opencode-feature-updater",
- "opencode-feature-workspace-tools",
- "opencode-i18n",
- "opencode-kernel",
- "opencode-kit",
- "opencode-platform",
- "opencode-plugin-runtime",
- "opencode-plugin-spec",
- "opencode-runtime",
- "opencode-search",
- "opencode-servers",
- "opencode-storage",
- "opencode-ui",
- "procwatch",
- "project-icon",
- "rune",
- "rune-kit",
- "rune-knobs",
- "rune-luau",
- "rune-mac",
- "rune-notify",
- "rune-parts",
- "rune-perf",
- "rune-register",
- "rune-theme-opencode",
- "serde",
- "serde_json",
- "session-view",
- "sha2",
- "terminal",
- "ureq",
- "ureq-web",
- "url",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "win-install",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "opencode-desktop-library"
-version = "0.0.1"
-dependencies = [
- "mimalloc",
- "opencode-desktop",
- "procwatch",
- "win-install",
-]
-
-[[package]]
-name = "opencode-desktop-thin"
-version = "0.0.1"
-dependencies = [
- "win-install",
-]
-
-[[package]]
-name = "opencode-feature-annotations"
-version = "0.0.1"
-dependencies = [
- "opencode-code-view",
- "opencode-i18n",
- "opencode-kernel",
- "opencode-kit",
- "opencode-runtime",
- "opencode-search",
- "opencode-ui",
- "rune",
- "rune-kit",
- "rune-knobs",
- "rune-theme-opencode",
- "serde_json",
- "session-view",
-]
-
-[[package]]
-name = "opencode-feature-composer-input"
-version = "0.0.1"
-dependencies = [
- "image",
- "opencode-i18n",
- "opencode-kernel",
- "opencode-kit",
- "opencode-platform",
- "opencode-runtime",
- "opencode-search",
- "opencode-ui",
- "rune",
- "rune-kit",
- "rune-theme-opencode",
- "serde_json",
- "session-view",
-]
-
-[[package]]
-name = "opencode-feature-connect"
-version = "0.0.1"
-dependencies = [
- "harness-log",
- "opencode-i18n",
- "opencode-kernel",
- "opencode-kit",
- "opencode-ui",
- "rune",
- "rune-kit",
- "rune-theme-opencode",
- "serde_json",
-]
-
-[[package]]
-name = "opencode-feature-dictation"
-version = "0.0.1"
-dependencies = [
- "harness-log",
- "hex-client",
- "notify",
- "opencode-i18n",
- "opencode-kernel",
- "opencode-ui",
- "rune",
-]
-
-[[package]]
-name = "opencode-feature-egg"
-version = "0.0.1"
-dependencies = [
- "bytemuck",
- "js-sys",
- "opencode-i18n",
- "opencode-kernel",
- "opencode-ui",
- "procwatch",
- "rune",
- "wasm-bindgen",
- "web-sys",
- "wgpu",
- "windows",
-]
-
-[[package]]
-name = "opencode-feature-files"
-version = "0.0.1"
-dependencies = [
- "browser-policy",
- "harness-log",
- "opencode-code-view",
- "opencode-i18n",
- "opencode-kernel",
- "opencode-kit",
- "opencode-search",
- "opencode-ui",
- "rune",
- "rune-kit",
- "rune-theme-opencode",
- "scraper",
- "serde_json",
-]
-
-[[package]]
-name = "opencode-feature-find"
-version = "0.0.1"
-dependencies = [
- "memchr",
- "opencode-i18n",
- "opencode-kernel",
- "opencode-kit",
- "opencode-search",
- "opencode-ui",
- "rune",
- "rune-kit",
- "rune-theme-opencode",
- "session-view",
-]
-
-[[package]]
-name = "opencode-feature-history"
-version = "0.0.1"
-dependencies = [
- "opencode-i18n",
- "opencode-kernel",
- "opencode-kit",
- "opencode-runtime",
- "opencode-search",
- "opencode-ui",
- "rune",
- "rune-kit",
- "rune-theme-opencode",
- "serde_json",
- "session-view",
-]
-
-[[package]]
-name = "opencode-feature-inbox"
-version = "0.0.1"
-dependencies = [
- "opencode-i18n",
- "opencode-kernel",
- "opencode-kit",
- "opencode-platform",
- "opencode-runtime",
- "opencode-storage",
- "opencode-ui",
- "rune",
- "rune-theme-opencode",
- "serde_json",
-]
-
-[[package]]
-name = "opencode-feature-mcp"
-version = "0.0.1"
-dependencies = [
- "harness-log",
- "opencode-i18n",
- "opencode-kernel",
- "opencode-kit",
- "opencode-ui",
- "rune",
- "rune-kit",
- "rune-theme-opencode",
-]
-
-[[package]]
-name = "opencode-feature-mentions"
-version = "0.0.1"
-dependencies = [
- "opencode-i18n",
- "opencode-kernel",
- "opencode-kit",
- "opencode-search",
- "opencode-ui",
- "rune",
- "rune-theme-opencode",
- "serde_json",
-]
-
-[[package]]
-name = "opencode-feature-narrow"
-version = "0.0.1"
-dependencies = [
- "harness-log",
- "opencode-i18n",
- "opencode-kernel",
- "opencode-runtime",
- "opencode-ui",
- "rune",
- "rune-kit",
- "rune-theme-opencode",
- "serde_json",
-]
-
-[[package]]
-name = "opencode-feature-notifications"
-version = "0.0.1"
-dependencies = [
- "opencode-i18n",
- "opencode-kernel",
- "opencode-kit",
- "opencode-runtime",
- "rune",
- "rune-notify",
- "serde_json",
- "win-install",
-]
-
-[[package]]
-name = "opencode-feature-office"
-version = "0.0.1"
-dependencies = [
- "browser-policy",
- "bytemuck",
- "harness-log",
- "net-trust",
- "office-preview",
- "opencode-kernel",
- "opencode-ui",
- "rune",
- "rune-theme-opencode",
- "ureq",
- "ureq-web",
- "vello",
-]
-
-[[package]]
-name = "opencode-feature-open-in"
-version = "0.0.1"
-dependencies = [
- "browser-policy",
- "harness-log",
- "opencode-i18n",
- "opencode-kernel",
- "opencode-kit",
- "rune",
- "serde",
- "serde_json",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "opencode-feature-panels"
-version = "0.0.1"
-dependencies = [
- "opencode-i18n",
- "opencode-kernel",
- "opencode-runtime",
- "opencode-ui",
- "rune",
- "rune-knobs",
- "rune-theme-opencode",
- "serde_json",
-]
-
-[[package]]
-name = "opencode-feature-projects"
-version = "0.0.1"
-dependencies = [
- "opencode-i18n",
- "opencode-kernel",
- "opencode-kit",
- "opencode-platform",
- "opencode-runtime",
- "opencode-search",
- "opencode-servers",
- "opencode-ui",
- "rune",
- "rune-kit",
- "rune-theme-opencode",
- "serde_json",
-]
-
-[[package]]
-name = "opencode-feature-restore"
-version = "0.0.1"
-dependencies = [
- "opencode-i18n",
- "opencode-kernel",
- "opencode-kit",
- "opencode-runtime",
- "opencode-servers",
- "opencode-storage",
- "opencode-ui",
- "rune",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "opencode-feature-review"
-version = "0.0.1"
-dependencies = [
- "opencode-code-view",
- "opencode-i18n",
- "opencode-kernel",
- "opencode-kit",
- "opencode-search",
- "opencode-ui",
- "rune",
- "rune-kit",
- "rune-theme-opencode",
- "serde_json",
-]
-
-[[package]]
-name = "opencode-feature-session-menu"
-version = "0.0.1"
-dependencies = [
- "opencode-i18n",
- "opencode-kernel",
- "opencode-kit",
- "opencode-runtime",
- "opencode-ui",
- "rune",
- "rune-kit",
- "serde_json",
-]
-
-[[package]]
-name = "opencode-feature-settings"
-version = "0.0.1"
-dependencies = [
- "harness-log",
- "opencode-i18n",
- "opencode-kernel",
- "opencode-kit",
- "opencode-platform",
- "opencode-runtime",
- "opencode-search",
- "opencode-servers",
- "opencode-ui",
- "rune",
- "rune-kit",
- "rune-theme-opencode",
- "serde_json",
-]
-
-[[package]]
-name = "opencode-feature-subagents"
-version = "0.0.1"
-dependencies = [
- "opencode-i18n",
- "opencode-kernel",
- "opencode-kit",
- "rune",
- "rune-kit",
- "rune-knobs",
- "rune-theme-opencode",
- "serde_json",
- "session-view",
-]
-
-[[package]]
-name = "opencode-feature-switcher"
-version = "0.0.1"
-dependencies = [
- "opencode-i18n",
- "opencode-kernel",
- "opencode-kit",
- "opencode-search",
- "opencode-ui",
- "rune",
- "rune-kit",
- "rune-theme-opencode",
-]
-
-[[package]]
-name = "opencode-feature-tab-groups"
-version = "0.0.1"
-dependencies = [
- "rune",
- "serde_json",
-]
-
-[[package]]
-name = "opencode-feature-terminal-surface"
-version = "0.0.1"
-dependencies = [
- "browser-policy",
- "opencode-i18n",
- "opencode-kernel",
- "opencode-kit",
- "opencode-ui",
- "rune",
- "rune-kit",
- "rune-knobs",
- "rune-theme-opencode",
- "serde_json",
- "terminal",
-]
-
-[[package]]
-name = "opencode-feature-timeline-extras"
-version = "0.0.1"
-dependencies = [
- "opencode-i18n",
- "opencode-kernel",
- "opencode-kit",
- "rune",
- "rune-knobs",
- "serde_json",
- "session-view",
-]
-
-[[package]]
-name = "opencode-feature-tips"
-version = "0.0.1"
-dependencies = [
- "harness-log",
- "hex-client",
- "opencode-i18n",
- "opencode-kernel",
- "opencode-platform",
- "rune",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "opencode-feature-updater"
-version = "0.0.1"
-dependencies = [
- "authenticode",
- "browser-policy",
- "harness-log",
- "net-trust",
- "opencode-i18n",
- "opencode-kernel",
- "opencode-platform",
- "opencode-storage",
- "rune",
- "serde",
- "serde_json",
- "sha2",
- "ureq",
- "ureq-web",
- "win-install",
- "windows-registry",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "opencode-feature-workspace-tools"
-version = "0.0.1"
-dependencies = [
- "opencode-i18n",
- "opencode-kernel",
- "opencode-kit",
- "opencode-search",
- "opencode-storage",
- "opencode-ui",
- "rune",
- "rune-theme-opencode",
-]
-
-[[package]]
-name = "opencode-i18n"
-version = "0.0.1"
-dependencies = [
- "rune-i18n",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
-]
-
-[[package]]
-name = "opencode-kernel"
-version = "0.0.1"
-dependencies = [
- "opencode-i18n",
- "rune",
-]
-
-[[package]]
-name = "opencode-kit"
-version = "0.0.1"
-dependencies = [
- "base64 0.22.1",
- "getrandom 0.3.4",
- "js-sys",
- "net-trust",
- "polling",
- "rune",
- "serde",
- "serde_json",
- "socket2",
- "tempfile",
- "tungstenite",
- "ureq",
- "ureq-web",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "opencode-platform"
-version = "0.0.1"
-dependencies = [
- "browser-policy",
- "net-trust",
- "opencode-kit",
- "otlp-lite",
- "rune",
- "serde",
- "serde_json",
- "ureq",
- "ureq-web",
-]
-
-[[package]]
-name = "opencode-plugin-runtime"
-version = "0.0.1"
-dependencies = [
- "base64 0.22.1",
- "getrandom 0.3.4",
- "harness-log",
- "libc",
- "mlua",
- "notify",
- "opencode-i18n",
- "opencode-kit",
- "opencode-platform",
- "opencode-plugin-spec",
- "opencode-ui",
- "qrcode",
- "rune",
- "rune-kit",
- "rune-luau",
- "rune-theme-opencode",
- "serde",
- "serde_json",
- "sha2",
- "toml_edit",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "opencode-plugin-spec"
-version = "1.0.0"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "opencode-rune-setup"
-version = "0.0.1"
-dependencies = [
- "win-install",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "opencode-runtime"
-version = "0.0.1"
-dependencies = [
- "http",
- "opencode-i18n",
- "opencode-kit",
- "rune",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "opencode-search"
-version = "0.0.1"
-dependencies = [
- "icu_normalizer",
- "icu_properties",
- "memchr",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "opencode-servers"
-version = "0.0.1"
-dependencies = [
- "opencode-kit",
- "rune",
- "serde_json",
-]
-
-[[package]]
-name = "opencode-storage"
-version = "0.0.1"
-dependencies = [
- "base64 0.22.1",
- "indexmap",
- "js-sys",
- "libc",
- "memmap2",
- "opencode-kit",
- "opencode-search",
- "opencode-servers",
- "rune",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2",
- "twox-hash",
- "wasm-bindgen",
- "web-sys",
- "windows-sys 0.61.2",
- "zstd",
-]
-
-[[package]]
-name = "opencode-ui"
-version = "0.0.1"
-dependencies = [
- "opencode-i18n",
- "opencode-kit",
- "rune",
- "rune-kit",
- "rune-knobs",
- "rune-theme-opencode",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "opencode-web"
-version = "0.0.1"
-dependencies = [
- "js-sys",
- "opencode-desktop",
- "opencode-i18n",
- "opencode-kit",
- "opencode-storage",
- "opencode-ui",
- "rune",
- "wasm-bindgen",
- "web-sys",
-]
-
-[[package]]
 name = "openssl-probe"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4688,8 +4688,8 @@ checksum = "3d595e54a326bc53c1c197b32d295e14b169e3cfeaa8dc82b529f947fba6bcf5"
 name = "project-icon"
 version = "0.0.1"
 dependencies = [
+ "highstate-kit",
  "image",
- "opencode-kit",
  "rune",
  "serde_json",
 ]
@@ -5817,12 +5817,12 @@ version = "0.0.1"
 dependencies = [
  "browser-policy",
  "harness-log",
+ "highstate-i18n",
+ "highstate-kit",
+ "highstate-runtime",
+ "highstate-search",
+ "highstate-ui",
  "image",
- "opencode-i18n",
- "opencode-kit",
- "opencode-runtime",
- "opencode-search",
- "opencode-ui",
  "pulldown-cmark",
  "rune",
  "rune-kit",
@@ -6318,10 +6318,10 @@ dependencies = [
 name = "terminal"
 version = "0.0.1"
 dependencies = [
+ "highstate-kit",
  "js-sys",
  "memchr",
  "net-trust",
- "opencode-kit",
  "parking_lot",
  "polling",
  "rune",

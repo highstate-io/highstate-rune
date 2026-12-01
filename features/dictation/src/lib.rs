@@ -42,7 +42,7 @@ pub use view::{status, toolbar};
 use watch::Backend;
 
 /// Who Hex says is recording.
-const SOURCE: &str = "OpenCode";
+const SOURCE: &str = "Highstate";
 /// Holding the shortcut longer than this is push-to-talk: the recording ends when it comes up.
 pub(crate) const HOLD: f64 = 0.3;
 /// "Preparing dictation…" shows once Hex has taken this long to start, so a quick start shows
@@ -70,7 +70,7 @@ pub enum SubmitKind {
 }
 
 /// Host state and callbacks required by Hex voice dictation in the composer.
-pub trait DictationHost: opencode_kernel::AppEnv {
+pub trait DictationHost: highstate_kernel::AppEnv {
     fn dictation(&self) -> &Dictation;
     fn dictation_mut(&mut self) -> &mut Dictation;
     /// Mutable access to the composer text editor for inserting dictated words at the caret.

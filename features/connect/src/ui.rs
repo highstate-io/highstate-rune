@@ -4,8 +4,8 @@
 use rune::{Color, Cx, El, Icon, TextStyle, Transition, col, el, icon, row, text};
 use rune_kit::{Badge, Button, ButtonVariant, Loader};
 use rune_theme_opencode::provider_icons;
-use opencode_ui::dialog::DialogSize;
-use opencode_ui::palette::{Elevate as _, Pal, kit};
+use highstate_ui::dialog::DialogSize;
+use highstate_ui::palette::{Elevate as _, Pal, kit};
 
 use crate::ConnectHost;
 
@@ -66,7 +66,7 @@ pub(crate) fn provider_mark(id: &str, color: Color) -> El {
     let mark = [id, bare].into_iter().filter(|i| *i != "synthetic").find_map(provider_icons::named);
     match mark {
         Some(m) => icon(m, 16.0).color(color),
-        None => icon(&opencode_ui::provider_mark::CUSTOM, 16.0),
+        None => icon(&highstate_ui::provider_mark::CUSTOM, 16.0),
     }
 }
 
@@ -135,5 +135,5 @@ pub(crate) fn modal(key: &str, p: &Pal, dialog: El, top: Option<f32>) -> Vec<El>
 
 /// How searches fold in the interface's language: Turkish and Azerbaijani fold `I` to `ı`.
 pub(crate) fn search_fold() -> rune_kit::search::Fold {
-    rune_kit::search::Fold::for_language(opencode_i18n::locale().tag())
+    rune_kit::search::Fold::for_language(highstate_i18n::locale().tag())
 }

@@ -1,8 +1,8 @@
 //! Plugin discovery, staged startup (first screen before first frame, dormant records, and
 //! one-per-turn deferred loading), plugin folder scanning, and tier adoption.
 
-pub(crate) use opencode_plugin_runtime::boot::{Boot, BootEffect, BootEvent, Doze};
-use opencode_plugin_spec::Manifest;
+pub(crate) use highstate_plugin_runtime::boot::{Boot, BootEffect, BootEvent, Doze};
+use highstate_plugin_spec::Manifest;
 use rune::{Tx, Waker};
 
 use super::{app_half, dormant, first_screen, hot, plugin, sources};
@@ -127,7 +127,7 @@ pub(super) fn save_record(
     id: &str,
     then: Option<SaveRecordCallback>,
 ) {
-    let record = opencode_storage::PluginRecord {
+    let record = highstate_storage::PluginRecord {
         enabled: app.plugins.disabled.contains(id).then_some(false),
         trusted: app.plugins.trusted.get(id).cloned(),
     };
@@ -549,5 +549,5 @@ fn folders_read(app: &mut App) {
 }
 
 fn runs_here(m: &Manifest) -> bool {
-    opencode_plugin_runtime::boot::runs_here(m, services::app::channel())
+    highstate_plugin_runtime::boot::runs_here(m, services::app::channel())
 }

@@ -7,8 +7,8 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use opencode_kit::client::Server;
-use opencode_kit::integration::location_query;
+use highstate_kit::client::Server;
+use highstate_kit::integration::location_query;
 use rune::Tx;
 use rune::machine::{Attempt, Effects, Seq};
 use serde_json::Value;

@@ -6,7 +6,7 @@
 
 use std::cell::Cell;
 
-use opencode_kit::model::{self, Message};
+use highstate_kit::model::{self, Message};
 use rune::{El, Play, TextStyle, col, row, text};
 
 use crate::{App, Route};

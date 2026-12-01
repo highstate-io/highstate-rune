@@ -1,7 +1,7 @@
 //! Timeline-specific Markdown, reasoning disclosure, and stopped-turn helpers.
 //!
 //! Shared pure UI tokens, typography, layout metrics, Markdown styling, Find marks, and spinners
-//! live in [`opencode_ui::style`] and are re-exported here for compatibility.
+//! live in [`highstate_ui::style`] and are re-exported here for compatibility.
 
 use std::ops::Range;
 
@@ -13,7 +13,7 @@ use crate::TimelineHost;
 use crate::focus::FocusExt;
 use crate::palette::Pal;
 
-pub use opencode_ui::style::*;
+pub use highstate_ui::style::*;
 
 /// A thought's Markdown: 13/20 at the body weight (`message-part.css:677-682`).
 const THOUGHT: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0);
@@ -55,15 +55,15 @@ pub fn reasoning_at<S: TimelineHost>(s: &S, p: &Pal, key: &str, parts: &[Thought
     let streaming = thinking;
     // `hideDetails={props.parts.every((part) => !part.text.trim())}` (`thought.tsx:50`).
     let has_details = parts.iter().any(|part| !part.body.trim().is_empty());
-    let title = if streaming { crate::working::shimmer(s, p, opencode_i18n::t!("ui.sessionTurn.status.thinking"), UI, 0.0) } else { text(opencode_i18n::t!("ui.message.thought")).font(UI).color(p.muted) };
+    let title = if streaming { crate::working::shimmer(s, p, highstate_i18n::t!("ui.sessionTurn.status.thinking"), UI, 0.0) } else { text(highstate_i18n::t!("ui.message.thought")).font(UI).color(p.muted) };
     let subtitle = match (streaming, secs) {
         (false, Some(secs)) => Some(crate::turns::elapsed(secs * 1000)),
         _ => None,
     };
     let label = match (streaming, &subtitle) {
-        (true, _) => opencode_i18n::t!("ui.sessionTurn.status.thinking").to_string(),
-        (false, Some(took)) => format!("{} {took}", opencode_i18n::t!("ui.message.thought")),
-        (false, None) => opencode_i18n::t!("ui.message.thought").to_string(),
+        (true, _) => highstate_i18n::t!("ui.sessionTurn.status.thinking").to_string(),
+        (false, Some(took)) => format!("{} {took}", highstate_i18n::t!("ui.message.thought")),
+        (false, None) => highstate_i18n::t!("ui.message.thought").to_string(),
     };
     let trigger = row()
         .key("trigger")
@@ -291,7 +291,7 @@ pub fn markdown_styled_wrap<S: TimelineHost, H: rune_kit::markdown::HighlightIte
 /// border (`anomalyco/opencode#64545`, `#64576`).
 fn code_card<S: TimelineHost>(p: &Pal, card: El, c: &rune_kit::CodeFrame<'_>, copied: &[String], wrap_default: bool, scope: &str) -> El {
     let key = copy_key("code-copy", &(c.index, c.source));
-    let copy = copy_button::<S>(p, c.source, key, opencode_i18n::t!("ui.message.copy"), copied);
+    let copy = copy_button::<S>(p, c.source, key, highstate_i18n::t!("ui.message.copy"), copied);
     let actions = if c.open { Vec::new() } else { S::code_block_actions(p, c.language, c.source) };
     let wrap = (!c.open && c.overflows_at(crate::scroller::device_scale()))
         .then(|| wrap_button::<S>(p, format!("{scope}:{}", c.index), c.wrapped, wrap_default));
@@ -326,7 +326,7 @@ fn code_card<S: TimelineHost>(p: &Pal, card: El, c: &rune_kit::CodeFrame<'_>, co
 
 /// The 24 pt ghost button that toggles soft-wrapping for one code block (`markdown.tsx:240-264`).
 fn wrap_button<S: TimelineHost>(p: &Pal, key: String, wrapped: bool, wrap_default: bool) -> El {
-    let label = if wrapped { opencode_i18n::t!("ui.message.unwrapLines") } else { opencode_i18n::t!("ui.message.wrapLines") };
+    let label = if wrapped { highstate_i18n::t!("ui.message.unwrapLines") } else { highstate_i18n::t!("ui.message.wrapLines") };
     row()
         .key("wrap")
         .role("button")
@@ -360,7 +360,7 @@ fn copy_key(prefix: &str, what: &impl std::hash::Hash) -> String {
 /// `copied` holds its `key`), its tooltip `label` until then.
 fn copy_button<S: TimelineHost>(p: &Pal, text: &str, key: String, label: &'static str, copied: &[String]) -> El {
     let done = copied.contains(&key);
-    let label = if done { opencode_i18n::t!("ui.message.copied") } else { label };
+    let label = if done { highstate_i18n::t!("ui.message.copied") } else { label };
     let text = text.to_owned();
     row()
         .key("copy")
@@ -420,5 +420,5 @@ pub fn interrupted_label(p: &Pal) -> El {
         .h(COPY)
         .center_y()
         .transition(Transition::asymmetric(arrive, Transition::opacity()).springs(SpringPair::new(Spring::new(0.24, 0.0), Spring::new(0.12, 0.0))))
-        .child(text(opencode_i18n::t!("ui.message.interrupted")).font(TextStyle::new(12.0, 440.0).lh(18.0).tracking(0.05)).color(p.faint))
+        .child(text(highstate_i18n::t!("ui.message.interrupted")).font(TextStyle::new(12.0, 440.0).lh(18.0).tracking(0.05)).color(p.faint))
 }

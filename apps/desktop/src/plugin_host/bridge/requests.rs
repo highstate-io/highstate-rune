@@ -3,7 +3,7 @@
 
 use std::cell::RefCell;
 
-use opencode_kernel::AppFeedback;
+use highstate_kernel::AppFeedback;
 use rune::Tx;
 use rune_luau::Data;
 
@@ -87,7 +87,7 @@ fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request, tx: &mut Tx
                 tx.focused().map(str::to_owned)
             };
             app.plugins.dialog = Some(OpenDialog { plugin: plugin.clone(), id, data });
-            opencode_kernel::AppOverlays::on_overlay_opened(app, "plugin.dialog", return_focus);
+            highstate_kernel::AppOverlays::on_overlay_opened(app, "plugin.dialog", return_focus);
         }
         // Only the drawer kind view of this plugin that the More drawer shows opens one.
         Request::DrawerView { title, data } => {
@@ -162,8 +162,8 @@ fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request, tx: &mut Tx
         Request::OpenDraft { server, directory, prompt } => {
             let key = match server.as_deref() {
                 None => crate::servers::runtime::active(app).clone(),
-                Some(opencode_kit::servers::ServerScope::LOCAL) => opencode_kit::servers::ServerKey::sidecar(),
-                Some(key) => opencode_kit::servers::ServerKey::new(key),
+                Some(highstate_kit::servers::ServerScope::LOCAL) => highstate_kit::servers::ServerKey::sidecar(),
+                Some(key) => highstate_kit::servers::ServerKey::new(key),
             };
             if !crate::servers::runtime::listed().iter().any(|l| l.key == key) {
                 return;
@@ -205,10 +205,10 @@ fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request, tx: &mut Tx
                 if !browser_policy::is_safe_os_external_url(trimmed) {
                     if browser_policy::classify_app_link(trimmed, browser_policy::AppSchemeSource::Conversation).is_some() {
                         tx.copy(trimmed.to_owned());
-                        app.toast_say(opencode_i18n::t!("common.copied").to_owned(), String::new());
+                        app.toast_say(highstate_i18n::t!("common.copied").to_owned(), String::new());
                     }
                 } else if is_http && !app.external_url_allowed_for_session(app.active_session_id(), trimmed) {
-                    app.toast_fail(opencode_i18n::t!("rune.browser.menu.pageUnavailable").to_owned(), String::new());
+                    app.toast_fail(highstate_i18n::t!("rune.browser.menu.pageUnavailable").to_owned(), String::new());
                 } else {
                     crate::open_in::open_external(tx, trimmed);
                 }
@@ -258,9 +258,9 @@ pub fn step_flyout(app: &mut App, plugin: Option<&std::rc::Rc<str>>, event: Flyo
 /// Pops `"plugin.dialog"` from `OverlayStack` and restores focus to whatever held it before open
 /// (yielding to any focus move the close handler itself makes).
 fn close_dialog_overlay(app: &mut App, tx: &mut Tx) {
-    let effects = app.kernel.step_overlay(opencode_kernel::OverlayEvent::Close("plugin.dialog"));
+    let effects = app.kernel.step_overlay(highstate_kernel::OverlayEvent::Close("plugin.dialog"));
     for effect in effects {
-        if let opencode_kernel::OverlayEffect::Dismissed { restore_focus: Some(focus), .. } = effect {
+        if let highstate_kernel::OverlayEffect::Dismissed { restore_focus: Some(focus), .. } = effect {
             tx.return_focus(focus, tx.focus_visible());
         }
     }

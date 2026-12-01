@@ -4,11 +4,11 @@
 //! Home and the health checks see them all. The runtime connects to the ones with an endpoint
 //! (`servers::runtime`); what lists call each is [`label`].
 
-use opencode_kit::servers::{HttpBase, ServerKey};
-use opencode_servers::ServerConn;
-use opencode_servers::plugin_server::{PluginStage, PluginStatus};
-use opencode_servers::registry::{server_hint, server_label};
-use opencode_plugin_spec::ServerState;
+use highstate_kit::servers::{HttpBase, ServerKey};
+use highstate_servers::ServerConn;
+use highstate_servers::plugin_server::{PluginStage, PluginStatus};
+use highstate_servers::registry::{server_hint, server_label};
+use highstate_plugin_spec::ServerState;
 
 use crate::App;
 
@@ -83,12 +83,12 @@ pub fn visible(s: &App) -> Vec<Entry> {
 /// last reported, else "This computer"; another by its address.
 pub fn label(conn: &ServerConn) -> String {
     let hostname = conn.builtin().then(|| crate::servers::health::hostname(&conn.key())).flatten();
-    server_label(conn, conn.builtin(), hostname.as_deref(), opencode_i18n::t!("server.thisComputer"))
+    server_label(conn, conn.builtin(), hostname.as_deref(), highstate_i18n::t!("server.thisComputer"))
 }
 
 /// "This computer" beside the app's own server, unless its name says it (`servers.hint`).
 pub fn hint(conn: &ServerConn) -> Option<String> {
-    server_hint(conn.builtin(), &label(conn), opencode_i18n::t!("server.thisComputer"))
+    server_hint(conn.builtin(), &label(conn), highstate_i18n::t!("server.thisComputer"))
 }
 
 /// `label` for the server keyed `key`.
@@ -108,12 +108,12 @@ pub fn tag_of(s: &App, key: &ServerKey) -> Option<String> {
 
 /// The connection to `conn`'s server the probes and the folder picker use: the app's own as
 /// launch found it, another with its password.
-pub fn server_for(conn: &ServerConn) -> Option<opencode_kit::client::Server> {
+pub fn server_for(conn: &ServerConn) -> Option<highstate_kit::client::Server> {
     if conn.builtin() {
         return crate::servers::runtime::own_server();
     }
     let http = conn.http()?;
-    let server = opencode_kit::client::Server::anonymous(&http.url);
+    let server = highstate_kit::client::Server::anonymous(&http.url);
     Some(match http.password.as_deref().filter(|p| !p.is_empty()) {
         Some(p) => server.with_password(p),
         None => server,

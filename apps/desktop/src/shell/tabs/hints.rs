@@ -4,7 +4,7 @@
 use std::cell::Cell;
 use std::time::Duration;
 
-use opencode_kernel::Slot;
+use highstate_kernel::Slot;
 use rune::{Key, KeyEvent, Mods, PhysicalKeyCode, Tx};
 
 use crate::App;

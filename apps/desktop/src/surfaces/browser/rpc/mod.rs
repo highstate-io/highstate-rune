@@ -18,13 +18,13 @@ mod workers;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::mpsc::{self, Receiver, Sender};
 
-use opencode_kernel::{Feature, KernelBuilder, Slot};
-use opencode_kit::browser_rpc::{
+use highstate_kernel::{Feature, KernelBuilder, Slot};
+use highstate_kit::browser_rpc::{
     AttachEffect, AttachEvent, AttachOutcome, Command, LocationRef, Outcome,
     RpcCallError, decode_control, failure_code,
 };
-use opencode_kit::client::Server;
-use opencode_kit::servers::ServerKey;
+use highstate_kit::client::Server;
+use highstate_kit::servers::ServerKey;
 use rune::{Tx, Waker, time::Instant};
 use serde_json::Value;
 

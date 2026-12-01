@@ -1,4 +1,4 @@
-// Workspace architecture guardrails for anomalyco/opencode-rune.
+// Workspace architecture guardrails for highstate-io/highstate-rune.
 // Runs on Bun or Node >= 18 (no Python dependency). Usage: scripts/arch-check.sh
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -17,65 +17,65 @@ const root = join(fileURLToPath(new URL("../..", import.meta.url)));
 // Ratchet ceiling for effective fields on `pub struct App` in apps/desktop/src/app.rs,
 // expanding plain field-cluster wrappers in apps/desktop/src/shell/app_state.rs (and any
 // other apps/desktop/src struct whose fields hold `Tracked<...>`).
-// Ceilings only go down; new feature state belongs in opencode_kernel::StateSlots or Luau.
+// Ceilings only go down; new feature state belongs in highstate_kernel::StateSlots or Luau.
 const APP_FIELD_CEILING = 94;
 const DESKTOP_ROOT_MAX_FILES = 10;
 const HARD_LINE_CAP = 800;
 
 const CORE_FORBID_UNSAFE = [
-  "crates/opencode-kernel/src/lib.rs",
-  "crates/opencode-platform/src/lib.rs",
-  "crates/opencode-runtime/src/lib.rs",
-  "crates/opencode-search/src/lib.rs",
-  "crates/opencode-ui/src/lib.rs",
+  "crates/highstate-kernel/src/lib.rs",
+  "crates/highstate-platform/src/lib.rs",
+  "crates/highstate-runtime/src/lib.rs",
+  "crates/highstate-search/src/lib.rs",
+  "crates/highstate-ui/src/lib.rs",
 ];
 
 const FEATURE_UNSAFE_ALLOWLIST = new Set(["egg", "office", "open-in", "updater"]);
 
 const CORE_ISOLATION = {
-  "opencode-kernel": new Set([
+  "highstate-kernel": new Set([
     "session-view",
     "terminal",
     "browser-pane",
     "office-preview",
-    "opencode-storage",
+    "highstate-storage",
   ]),
-  "opencode-runtime": new Set([
+  "highstate-runtime": new Set([
     "session-view",
     "terminal",
     "browser-pane",
     "office-preview",
-    "opencode-storage",
+    "highstate-storage",
   ]),
-  "opencode-ui": new Set([
+  "highstate-ui": new Set([
     "session-view",
-    "opencode-storage",
+    "highstate-storage",
     "terminal",
     "browser-pane",
     "office-preview",
-    "opencode-runtime",
+    "highstate-runtime",
   ]),
-  "opencode-code-view": new Set([
+  "highstate-code-view": new Set([
     "session-view",
-    "opencode-storage",
+    "highstate-storage",
     "terminal",
     "browser-pane",
     "office-preview",
-    "opencode-runtime",
+    "highstate-runtime",
   ]),
-  "opencode-search": new Set([
+  "highstate-search": new Set([
     "session-view",
-    "opencode-ui",
-    "opencode-code-view",
-    "opencode-storage",
+    "highstate-ui",
+    "highstate-code-view",
+    "highstate-storage",
     "terminal",
     "browser-pane",
     "office-preview",
-    "opencode-runtime",
+    "highstate-runtime",
   ]),
-  "opencode-plugin-runtime": new Set([
+  "highstate-plugin-runtime": new Set([
     "session-view",
-    "opencode-storage",
+    "highstate-storage",
     "terminal",
     "browser-pane",
     "office-preview",
@@ -237,7 +237,7 @@ for (const src of [...wsMeta.values()].sort((a, b) => a.name.localeCompare(b.nam
 
       // Rule 2: Zero cross-feature crate dependencies
       if (src.tier === "feature" && dst.tier === "feature" && dst.id !== src.id) {
-        const msg = `${src.manifestRel}: cross-feature dependency ${src.name} -> ${dst.name} via ${chain}; decouple via opencode-kernel`;
+        const msg = `${src.manifestRel}: cross-feature dependency ${src.name} -> ${dst.name} via ${chain}; decouple via highstate-kernel`;
         if (!checkException(exceptions, "cross-feature", src.name, dst.name, msg)) {
           errors.push(msg);
         }
@@ -253,9 +253,9 @@ for (const src of [...wsMeta.values()].sort((a, b) => a.name.localeCompare(b.nam
       }
     }
 
-    // Rule 2b (external): opencode-search must stay strictly free of rune / rune-* crates
-    if (src.name === "opencode-search" && /^rune(?:-|$)/.test(depPkg.name)) {
-      const msg = `${src.manifestRel}: opencode-search must stay free of rune/UI dependencies (found ${depPkg.name} via ${chain})`;
+    // Rule 2b (external): highstate-search must stay strictly free of rune / rune-* crates
+    if (src.name === "highstate-search" && /^rune(?:-|$)/.test(depPkg.name)) {
+      const msg = `${src.manifestRel}: highstate-search must stay free of rune/UI dependencies (found ${depPkg.name} via ${chain})`;
       if (!checkException(exceptions, "isolation", src.name, depPkg.name, msg)) {
         errors.push(msg);
       }
@@ -427,7 +427,7 @@ let appFieldStats = { direct: 0, wrappers: 0, wrapperSubfields: 0, effective: 0 
         errors.push(
           `${appRs}: struct App has ${effective} effective fields ` +
             `(${directFields.length} direct, ${wrappers} wrapper(s) expanding to ${wrapperSubfields} subfields; ` +
-            `ceiling ${APP_FIELD_CEILING}); store new feature state in opencode_kernel::StateSlots or build a Luau plugin`,
+            `ceiling ${APP_FIELD_CEILING}); store new feature state in highstate_kernel::StateSlots or build a Luau plugin`,
         );
       }
     }
@@ -437,18 +437,18 @@ let appFieldStats = { direct: 0, wrappers: 0, wrapperSubfields: 0, effective: 0 
 // ── Rule 6: Unified web library (resolved from cargo metadata) ────────────────
 
 {
-  const web = wsByName.get("opencode-web");
+  const web = wsByName.get("highstate-web");
   if (!web) {
-    errors.push("apps/web/Cargo.toml: opencode-web missing from workspace members");
+    errors.push("apps/web/Cargo.toml: highstate-web missing from workspace members");
   } else {
     const webNode = nodeById.get(web.id);
     const hasDesktopNormal = webNode.deps.some(
       (d) =>
-        wsMeta.get(d.pkg)?.name === "opencode-desktop" &&
+        wsMeta.get(d.pkg)?.name === "highstate-desktop" &&
         d.dep_kinds.some((k) => k.kind === null),
     );
     if (!hasDesktopNormal) {
-      errors.push(`${web.manifestRel}: must have a normal dependency on opencode-desktop`);
+      errors.push(`${web.manifestRel}: must have a normal dependency on highstate-desktop`);
     }
     const dupFeatures = webNode.deps
       .filter((d) => wsMeta.get(d.pkg)?.tier === "feature" && d.dep_kinds.some((k) => k.kind === null || k.kind === "build"))
@@ -456,7 +456,7 @@ let appFieldStats = { direct: 0, wrappers: 0, wrapperSubfields: 0, effective: 0 
       .sort();
     if (dupFeatures.length > 0) {
       errors.push(
-        `${web.manifestRel}: duplicates features/* dependencies (${dupFeatures.join(", ")}); depend on opencode-desktop instead`,
+        `${web.manifestRel}: duplicates features/* dependencies (${dupFeatures.join(", ")}); depend on highstate-desktop instead`,
       );
     }
   }
@@ -486,7 +486,7 @@ for (const f of trackedRs) {
     f.startsWith("apps/desktop/") ||
     f.startsWith("features/") ||
     (f.startsWith("crates/") &&
-      !f.startsWith("crates/opencode-plugin-spec/src/generated/") &&
+      !f.startsWith("crates/highstate-plugin-spec/src/generated/") &&
       !f.startsWith("crates/browser-pane/"));
   if (inHardCapScope) {
     const lines = countLines(raw);
@@ -528,11 +528,11 @@ for (const feat of FEATURE_UNSAFE_ALLOWLIST) {
 
 // ── Rule 11: Structural workspace conventions ─────────────────────────────────
 
-// 11a: Feature crates follow `opencode-feature-<dir>` naming
+// 11a: Feature crates follow `highstate-feature-<dir>` naming
 for (const info of wsMeta.values()) {
   if (info.tier === "feature") {
     const dirName = info.relDir.split("/")[1];
-    const expected = `opencode-feature-${dirName}`;
+    const expected = `highstate-feature-${dirName}`;
     if (info.name !== expected) {
       errors.push(`${info.manifestRel}: feature crate name "${info.name}" must match "${expected}"`);
     }

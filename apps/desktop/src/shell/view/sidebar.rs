@@ -4,7 +4,7 @@ use rune_knobs::{Group, Knob};
 
 use super::*;
 use crate::layout_state::{PeekEvent, SidebarPeekState};
-use opencode_i18n::t;
+use highstate_i18n::t;
 
 mod auto_sections;
 mod customized;
@@ -131,7 +131,7 @@ pub(crate) fn sidebar(s: &App, p: &Pal) -> El {
     let away = !open && !peek.open();
     // Away past the window's start edge: its left, or its right in a right-to-left window (an
     // offset is physical, so it turns with the direction here).
-    let rtl = opencode_i18n::direction() == opencode_i18n::Direction::Rtl;
+    let rtl = highstate_i18n::direction() == highstate_i18n::Direction::Rtl;
     let surface = w + if peek_shown { GAP_ROOM } else { 0.0 };
     let x = if away && !(reduced && peek_shown) { if rtl { surface } else { -surface } } else { 0.0 };
     let slide = match peek {
@@ -214,7 +214,7 @@ fn contents_region(s: &App, p: &Pal, top: f32, surface: f32, peek_shown: bool) -
     let inputs = (
         (p.theme, p.generation, p.dark),
         format!("{:?}", chrome()),
-        opencode_i18n::locale().id(),
+        highstate_i18n::locale().id(),
         crate::plugin_host::surfaces_version(s),
         crate::keymap::overrides::version(),
         surface.to_bits(),
@@ -429,7 +429,7 @@ pub(super) fn resize_handle(w: f32) -> El {
                 Phase::Down => ResizeEvent::Press(*s.sidebar_w),
                 Phase::Move => {
                     // Dragging toward the chat widens it: right, or left in a right-to-left window.
-                    let dx = if opencode_i18n::direction() == opencode_i18n::Direction::Rtl { -d.dx } else { d.dx };
+                    let dx = if highstate_i18n::direction() == highstate_i18n::Direction::Rtl { -d.dx } else { d.dx };
                     ResizeEvent::Move(dx)
                 }
                 Phase::Up if d.cancelled() => ResizeEvent::Cancel,

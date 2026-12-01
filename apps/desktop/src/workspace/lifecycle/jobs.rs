@@ -7,7 +7,7 @@
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
-use opencode_kit::client::Server;
+use highstate_kit::client::Server;
 use rune::Tx;
 
 use crate::{App, Source};

@@ -1,13 +1,13 @@
 //! The ChatGPT plan welcome (`DialogChatGPTPlanWelcome`): once, as the connect dialog closes
 //! after OpenAI connected through ChatGPT token sharing, a small card says the plan is in use.
 
-use opencode_i18n::t;
+use highstate_i18n::t;
 use rune::{Align, Cx, El, Key, KeyEvent, Link, LinkPaint, Spring, TextStyle, Transition, Tx, col, icon, text};
 #[allow(deprecated)]
 use rune_kit::{ButtonSize, ButtonVariant};
 use rune_theme_opencode::provider_icons;
-use opencode_ui::dialog::DialogSize;
-use opencode_ui::palette::{Pal, kit};
+use highstate_ui::dialog::DialogSize;
+use highstate_ui::palette::{Pal, kit};
 
 use crate::ui::{self, BODY, Fit};
 use crate::{ConnectHost, ModalEvent};

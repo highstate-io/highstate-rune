@@ -1,0 +1,20 @@
+[package]
+name = "highstate-code-view"
+version = "0.0.1"
+description = "Shared virtualized code and diff rendering primitives and data models for Highstate"
+edition = "2024"
+license.workspace = true
+publish = false
+
+[dependencies]
+highstate-i18n = { path = "../opencode-i18n" }
+highstate-kit = { path = "../highstate-kit" }
+highstate-search = { path = "../highstate-search" }
+highstate-ui = { path = "../highstate-ui" }
+rune.workspace = true
+rune-kit.workspace = true
+rune-theme-opencode.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

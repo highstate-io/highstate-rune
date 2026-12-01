@@ -5,7 +5,7 @@
 use std::collections::HashSet;
 use std::time::Duration;
 
-use opencode_kit::servers::ServerKey;
+use highstate_kit::servers::ServerKey;
 
 use crate::{App, Route, files, windows};
 
@@ -60,7 +60,7 @@ fn step_sweep(state: &mut MemorySweep, event: SweepEvent) -> SweepEffect {
     }
 }
 
-pub(crate) static SWEEP: opencode_kernel::Slot<MemorySweep> = opencode_kernel::Slot::new();
+pub(crate) static SWEEP: highstate_kernel::Slot<MemorySweep> = highstate_kernel::Slot::new();
 
 /// Quiet periodic sweep called from `tick::poll`: reclaims closed sessions and enforces decoded
 /// image budgets across active and parked servers while active without forcing a redraw or
@@ -331,7 +331,7 @@ fn retain_global_user_messages(s: &App) {
         .values()
         .flat_map(|t| t.messages.iter())
         .filter_map(|m| match m {
-            opencode_kit::model::Message::User { id, .. } => Some(id.as_str()),
+            highstate_kit::model::Message::User { id, .. } => Some(id.as_str()),
             _ => None,
         })
         .chain(cached.iter().map(String::as_str))
@@ -340,7 +340,7 @@ fn retain_global_user_messages(s: &App) {
         .chain(other_peer_msgs.iter().map(String::as_str))
         .chain(inbox_ids)
         .collect();
-    opencode_kit::model::retain_user_messages(&|id| messages.contains(id));
+    highstate_kit::model::retain_user_messages(&|id| messages.contains(id));
 }
 
 /// Bounds glibc's per-thread C-library arenas at startup on Linux/glibc before worker threads

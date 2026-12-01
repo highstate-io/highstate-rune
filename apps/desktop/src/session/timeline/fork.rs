@@ -1,17 +1,17 @@
-//! Desktop host adapter for `opencode-feature-history::fork` (`features/history`).
+//! Desktop host adapter for `highstate-feature-history::fork` (`features/history`).
 
-pub use opencode_feature_history::fork::*;
+pub use highstate_feature_history::fork::*;
 
-use opencode_feature_history::rewind::SavedDraft;
-use opencode_kit::client::Write;
-use opencode_kit::model::{SessionInfo, Transcript};
-use opencode_kit::wire_error::WireError;
+use highstate_feature_history::rewind::SavedDraft;
+use highstate_kit::client::Write;
+use highstate_kit::model::{SessionInfo, Transcript};
+use highstate_kit::wire_error::WireError;
 use rune::{KeyEvent, Tx};
 
 use crate::pickers::PickerHost as _;
 use crate::{App, Route, Source};
 
-pub(crate) static FORK: opencode_kernel::Slot<ForkState> = opencode_kernel::Slot::new();
+pub(crate) static FORK: highstate_kernel::Slot<ForkState> = highstate_kernel::Slot::new();
 
 impl ForkHost for App {
     fn fork(&self) -> &ForkState {

@@ -6,7 +6,7 @@ use crate::inbox_order::{Folds, Group, Order};
 use crate::popup::{self, Item, Menu};
 use crate::restore::{InboxUi, WorkingPlacement};
 use crate::tabs::pins::{self, PinRef};
-use opencode_i18n::t;
+use highstate_i18n::t;
 
 // ---------------------------------------------------------------------------------------------
 // Inbox: Desktop's Inbox layout in the sidebar (`shell/titlebar/inbox.tsx`): Drafts, Needs

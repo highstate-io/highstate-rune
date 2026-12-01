@@ -1,10 +1,10 @@
-//! Thin adapter binding `opencode_runtime::machines::fork` to [`crate::rewind::SavedDraft`].
+//! Thin adapter binding `highstate_runtime::machines::fork` to [`crate::rewind::SavedDraft`].
 
 use crate::rewind::SavedDraft;
 
-pub use opencode_runtime::machines::fork::{Surface, TIMEOUT_SECS};
+pub use highstate_runtime::machines::fork::{Surface, TIMEOUT_SECS};
 
-pub type State = opencode_runtime::machines::fork::State<SavedDraft>;
-pub type Fork = opencode_runtime::machines::fork::Fork<SavedDraft>;
-pub type Event = opencode_runtime::machines::fork::Event<SavedDraft>;
-pub type Effect = opencode_runtime::machines::fork::Effect<SavedDraft>;
+pub type State = highstate_runtime::machines::fork::State<SavedDraft>;
+pub type Fork = highstate_runtime::machines::fork::Fork<SavedDraft>;
+pub type Event = highstate_runtime::machines::fork::Event<SavedDraft>;
+pub type Effect = highstate_runtime::machines::fork::Effect<SavedDraft>;

@@ -1,4 +1,4 @@
-//! The one popover every menu and picker is built from lives in `opencode_ui::popover`
+//! The one popover every menu and picker is built from lives in `highstate_ui::popover`
 //! (re-exported through `session_view::popover` for embedders); this module adds its story.
 
 mod story;

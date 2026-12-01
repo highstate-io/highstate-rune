@@ -1,12 +1,12 @@
 //! What the egg's slots draw this frame (`gpu::Scene`), in window device pixels: the pin layers'
-//! regions, the flat wordmark with its notch and shimmer, the lodger, and the paddle.
+//! regions, the lodger, and the paddle.
 
 use rune::Color;
-use opencode_ui::palette::Pal;
+use highstate_ui::palette::Pal;
 
 use super::gpu::{BACK, FRONT, MID, Shape};
 use super::lodger::render::Affine;
-use super::{Live, SHIMMER, Shimmer};
+use super::Live;
 
 /// A pin layer's region in panel points, its texture's pixels and scale, and where it lands.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -17,26 +17,11 @@ pub struct LayerAt {
     pub dest: [f32; 4],
 }
 
-const RECT: f32 = 0.0;
 const RRECT: f32 = 1.0;
 const CAPSULE: f32 = 2.0;
 const PIN: f32 = 3.0;
-const SHIMMER_KIND: f32 = 4.0;
 const SHADOW: f32 = 5.0;
 const RING: f32 = 6.0;
-
-/// The logo's blocks (`ui/logo.tsx`), in its 234x42 units: x, y, w, h, and whether it's a
-/// counter's lower half (`--icon-weak-base`).
-const RECTS: [(f64, f64, f64, f64, bool); 40] = [
-    (0., 6., 24., 6., false), (0., 12., 6., 24., false), (18., 12., 6., 24., false), (6., 30., 12., 6., false), (6., 18., 12., 12., true),
-    (30., 6., 24., 6., false), (30., 12., 6., 30., false), (48., 12., 6., 24., false), (36., 30., 12., 6., false), (36., 18., 12., 12., true),
-    (60., 6., 24., 6., false), (60., 12., 6., 24., false), (78., 12., 6., 12., false), (66., 18., 12., 6., false), (66., 30., 18., 6., false), (66., 24., 18., 6., true),
-    (90., 6., 18., 6., false), (90., 12., 6., 24., false), (108., 12., 6., 24., false), (96., 18., 12., 18., true),
-    (120., 6., 24., 6., false), (120., 12., 6., 18., false), (120., 30., 24., 6., false), (126., 18., 18., 12., true),
-    (150., 6., 24., 6., false), (150., 12., 6., 24., false), (168., 12., 6., 24., false), (156., 30., 12., 6., false), (156., 18., 12., 12., true),
-    (180., 6., 18., 6., false), (198., 0., 6., 36., false), (180., 12., 6., 24., false), (186., 30., 12., 6., false), (186., 18., 12., 12., true),
-    (210., 6., 24., 6., false), (210., 12., 6., 24., false), (228., 12., 6., 12., false), (216., 18., 12., 6., false), (216., 30., 18., 6., false), (216., 24., 18., 6., true),
-];
 
 /// sRGB-encoded channels, 0 to 1, of a colour.
 fn enc(c: Color) -> [f64; 3] {
@@ -107,42 +92,12 @@ fn layer(origin: [f64; 2], r: [f64; 4], scale: f64) -> LayerAt {
     }
 }
 
-/// The wordmark's box: the flat letters (while shown), the notch, the shimmer, then the lodger.
+/// The lodger over the text.
 fn mid(out: &mut Vec<Shape>, live: &Live, p: &Pal, rect: [f32; 4], now: f64) {
     out.clear();
     let kd = f64::from(rect[2]) / 234.0;
     let stage = Affine([kd, 0.0, 0.0, kd, f64::from(rect[0]), f64::from(rect[1])]);
     let d = &live.lodger.drawn;
-    let dark = live.geo.get().dark;
-    // While the flat wordmark is at rest the page draws it (iew::wordmark); the egg only while it moves.
-    if live.page.flat == super::Flat::Egg {
-        let (stem, weak) = super::view::letter_colors(p);
-        let (weak_a, stem, weak) = (f64::from(weak.a), enc(stem), enc(weak));
-        for &(x, y, w, h, counter) in &RECTS {
-            let i = ((x / 30.0) as usize).min(7);
-            let (opacity, m) = d.letters[i];
-            let a = opacity * 0.16;
-            let color = if counter { premul(weak, a * weak_a) } else { premul(stem, a) };
-            out.push(axis_rect(stage.then(m), [x, y, w, h], color, RECT, [0.0; 4]));
-        }
-        let (opacity, m) = d.letters[7];
-        if d.notch * opacity > 0.0 {
-            out.push(axis_rect(stage.then(m), [224.6, 8.6, 3.8, 3.8], premul(enc(p.bg_base), d.notch * opacity), RECT, [0.0; 4]));
-        }
-        if let Shimmer::Running { since } = live.shimmer {
-            let t = ((now - since) / SHIMMER).clamp(0.0, 1.0);
-            let peak = if dark { 0.0672 } else { 0.45 };
-            let o = if t < 0.2 { peak * t / 0.2 } else if t <= 0.8 { peak } else { peak * (1.0 - t) / 0.2 };
-            let w = 234.0 * kd;
-            let x50 = f64::from(rect[0]) + (-0.5 + 2.0 * t) * w;
-            let mask = [(x50 - 0.3 * w) as f32, x50 as f32, (x50 + 0.3 * w) as f32, 0.0];
-            for &(x, y, ww, h, counter) in &RECTS {
-                if !counter {
-                    out.push(axis_rect(stage, [x, y, ww, h], premul([1.0; 3], o), SHIMMER_KIND, mask));
-                }
-            }
-        }
-    }
     let body = mix(p.icon, 0.22, p.bg_base);
     let side = mix(p.icon, 0.38, p.bg_base);
     let eye = enc(p.icon);
@@ -179,7 +134,7 @@ fn paddle(out: &mut Vec<Shape>, g: &super::brick::Game, p: &Pal, origin: [f64; 2
         return;
     }
     let b = g.drawn;
-    let surface = enc(opencode_ui::style::composer_fill(p));
+    let surface = enc(highstate_ui::style::composer_fill(p));
     let muted = enc(p.icon_muted);
     let t = g.paint.value(now);
     let fill = [surface[0] + (muted[0] - surface[0]) * t, surface[1] + (muted[1] - surface[1]) * t, surface[2] + (muted[2] - surface[2]) * t];
@@ -206,17 +161,6 @@ fn paddle(out: &mut Vec<Shape>, g: &super::brick::Game, p: &Pal, origin: [f64; 2
         }
     }
     out.push(box_shape(center, half, r, [cos, sin], premul(fill, opacity), RRECT, 0.0));
-}
-
-/// An axis-aligned rect of the logo through `m` (a translate and a scale), drawn with Desktop's
-/// exact pixel coverage.
-fn axis_rect(m: Affine, [x, y, w, h]: [f64; 4], color: [f32; 4], kind: f32, extra: [f32; 4]) -> Shape {
-    let a = m.apply(x, y);
-    let b = m.apply(x + w, y + h);
-    let (x0, x1) = (a[0].min(b[0]), a[0].max(b[0]));
-    let (y0, y1) = (a[1].min(b[1]), a[1].max(b[1]));
-    let c = [(x0 + x1) / 2.0, (y0 + y1) / 2.0];
-    shape([x0 - 1.0, y0 - 1.0, x1 + 1.0, y1 + 1.0], [1.0, 0.0, 0.0, 1.0], c, kind, [(x1 - x0) / 2.0, (y1 - y0) / 2.0, 0.0, 0.0], color, extra)
 }
 
 /// The box `[x, y, w, h]` with corner `r`, in a frame `m` maps to device pixels.

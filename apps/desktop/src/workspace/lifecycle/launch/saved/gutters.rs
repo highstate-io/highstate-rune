@@ -1,6 +1,6 @@
 //! The scroll containers whose content overflowed when the app last ran, so a launch gives each
 //! its scroll bar's gutter in the first frame. A container learns whether it overflows from its
-//! first layout (`opencode_ui::scroller`), and takes the gutter the frame after: in the Inbox
+//! first layout (`highstate_ui::scroller`), and takes the gutter the frame after: in the Inbox
 //! layout every row of the sidebar's list narrowed by 8 pt in the launch's second frame, the one
 //! the server's answer usually draws.
 //!

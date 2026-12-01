@@ -4,7 +4,7 @@
 //! in the "e"; the rest exists only while the egg is out.
 
 use rune::{Anim, Curve, Cursor, El, Easing, PointerEvent, Transition, Tx, el, row, text};
-use opencode_ui::palette::Pal;
+use highstate_ui::palette::Pal;
 
 use super::lodger::{HOLE, Stage};
 use super::wordmark::{self, Grip, State};
@@ -35,15 +35,14 @@ fn wordmark_parts(s: &dyn EggHost, p: &Pal, width: f32, top: Option<f32>, dark: 
     let at = [(stage.x - bx) as f32, (stage.y - by) as f32];
     // The egg's parts come and go at once: their motion is the egg's own.
     let mut boxed = el().key("wordmark-box").w(bw as f32).h(bh as f32).instant_changes();
-    let (stem, weak) = letter_colors(p);
-    let (stem, weak) = (stem.alpha(stem.a * 0.16), weak.alpha(weak.a * 0.16));
-    let still = logo_at(k, stem, weak).key("wordmark").absolute(at[0], at[1]);
-    // While the egg draws the letters (or the board stands in for them), the page's own hide at
-    // once, in the frame the egg's show: never both, never a fade between.
-    boxed = boxed.child(match live {
-        None => still,
-        Some(l) => still.opacity(if l.page.flat == super::Flat::Page { 1.0 } else { 0.0 }).opacity_motion(Anim::INSTANT),
-    });
+    if live.is_none_or(|l| l.page.flat == super::Flat::Page) {
+        // Align the final e with the lodger's grip at the right edge of the stage.
+        boxed = boxed.child(
+            row().key("wordmark").absolute(at[0], at[1]).size(234.0 * k, 42.0 * k)
+                .dir(rune::Direction::Ltr).justify_end().center_y()
+                .child(text("Highstate").font(rune::TextStyle::new(48.0 * k, 600.0)).color(p.icon.alpha(0.16))),
+        );
+    }
     if live.is_some() {
         boxed = boxed.child(el().key("egg-mid").transition(Transition::none()).absolute(at[0], at[1]).size(234.0 * k, 42.0 * k).effect(gpu::MID).a11y_hidden());
     }
@@ -69,7 +68,7 @@ fn wordmark_parts(s: &dyn EggHost, p: &Pal, width: f32, top: Option<f32>, dark: 
             // The keyboard's way in, where the pointer's is: in the tab order (Desktop's egg is
             // the pointer's alone), Enter or Space plays it as a hand would.
             .role("button")
-            .label(opencode_i18n::t!("rune.egg.play"))
+            .label(highstate_i18n::t!("rune.egg.play"))
             .focusable(true)
             // A pull with the pointer leaves the composer focused, as Desktop's grip (its
             // `pointerdown` prevents the default) doesn't take focus.
@@ -131,28 +130,6 @@ pub fn wordmark<H: EggHost + 'static>(s: &H, p: &Pal, width: f32, top: Option<f3
     wordmark_row(boxed, lifted)
 }
 
-/// The logo's blocks at `k` points a unit (234 x 42 units): letters in `stem`, the counters'
-/// lower halves in `weak`.
-pub fn logo_at(k: f32, stem: rune::Color, weak: rune::Color) -> El {
-    // x, y, w, h in the logo's 234x42 units; `true` for a counter's lower half.
-    const RECTS: [(f32, f32, f32, f32, bool); 40] = [
-        (0., 6., 24., 6., false), (0., 12., 6., 24., false), (18., 12., 6., 24., false), (6., 30., 12., 6., false), (6., 18., 12., 12., true),
-        (30., 6., 24., 6., false), (30., 12., 6., 30., false), (48., 12., 6., 24., false), (36., 30., 12., 6., false), (36., 18., 12., 12., true),
-        (60., 6., 24., 6., false), (60., 12., 6., 24., false), (78., 12., 6., 12., false), (66., 18., 12., 6., false), (66., 30., 18., 6., false), (66., 24., 18., 6., true),
-        (90., 6., 18., 6., false), (90., 12., 6., 24., false), (108., 12., 6., 24., false), (96., 18., 12., 18., true),
-        (120., 6., 24., 6., false), (120., 12., 6., 18., false), (120., 30., 24., 6., false), (126., 18., 18., 12., true),
-        (150., 6., 24., 6., false), (150., 12., 6., 24., false), (168., 12., 6., 24., false), (156., 30., 12., 6., false), (156., 18., 12., 12., true),
-        (180., 6., 18., 6., false), (198., 0., 6., 36., false), (180., 12., 6., 24., false), (186., 30., 12., 6., false), (186., 18., 12., 12., true),
-        (210., 6., 24., 6., false), (210., 12., 6., 24., false), (228., 12., 6., 12., false), (216., 18., 12., 6., false), (216., 30., 18., 6., false), (216., 24., 18., 6., true),
-    ];
-    // A picture, as Desktop's SVG and canvas are: right to left doesn't mirror it.
-    let mut logo = el().size(78.0 * 3.0 * k, 14.0 * 3.0 * k).dir(rune::Direction::Ltr);
-    for (x, y, w, h, counter) in RECTS {
-        logo = logo.child(el().absolute(x * k, y * k).size(w * k, h * k).fill(if counter { weak } else { stem }));
-    }
-    logo
-}
-
 /// The panel's geometry from arithmetic on its size, as the draft page lays it out: what the egg
 /// starts from before a layout of its own has been read.
 fn rest_geo(width: f32, top: Option<f32>, dark: bool) -> Geo {
@@ -161,7 +138,7 @@ fn rest_geo(width: f32, top: Option<f32>, dark: bool) -> Geo {
     let content = (width - 48.0).min(880.0);
     let x = 24.0 + (width - 48.0 - content) / 2.0 + (content - span) / 2.0;
     let y = f64::from(top.unwrap_or(0.0));
-    Geo { panel: [0.0, 0.0, width, 0.0], logo: [x, y, span, span * 42.0 / 234.0], composer: None, wrap: None, radius: f64::from(opencode_ui::style::COMPOSER_RADIUS), dark }
+    Geo { panel: [0.0, 0.0, width, 0.0], logo: [x, y, span, span * 42.0 / 234.0], composer: None, wrap: None, radius: f64::from(highstate_ui::style::COMPOSER_RADIUS), dark }
 }
 
 /// The geometry the last layout put on screen, read while the egg is out (each read re-runs
@@ -255,7 +232,7 @@ fn over_parts(s: &dyn EggHost, p: &Pal) -> Option<(El, El)> {
         .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
         // What a reader says as the game takes focus: the keys it plays with.
         .role("group")
-        .label(opencode_i18n::t!("rune.egg.help"))
+        .label(highstate_i18n::t!("rune.egg.help"))
         .cursor(if live.page.cursor_hidden { Cursor::Hidden } else { Cursor::Default })
         // It holds the keyboard while the game plays, as Desktop's window-wide key listener does.
         .focusable(true)
@@ -288,15 +265,3 @@ pub fn over<H: EggHost + 'static>(s: &H, p: &Pal) -> Vec<El> {
 
 /// The score (`font-mono text-[11px] leading-[16px] tabular-nums`).
 const SCORE: rune::TextStyle = rune::TextStyle::new(11.0, 400.0).mono().lh(16.0).features("\"tnum\"");
-
-/// The flat wordmark's ink (`wordmark.tsx:240-242`, `wordmark.css:44-46`): Desktop's v1
-/// `--icon-base` for the letters and `--icon-weak-base` for the counters' lower halves (in
-/// light, the letters' at 30%); a chosen theme's nearest tokens.
-pub fn letter_colors(p: &Pal) -> (rune::Color, rune::Color) {
-    let hex = |h: &str| rune::color::hex(h).unwrap_or(rune::Color::BLACK);
-    match (p.theme, p.dark) {
-        (0, true) => (hex("#7e7e7e"), hex("#343434")),
-        (0, false) => (hex("#8f8f8f"), hex("#8f8f8f").alpha(0.3)),
-        (_, _) => (p.standard.icon, p.standard.icon.alpha(0.3)),
-    }
-}

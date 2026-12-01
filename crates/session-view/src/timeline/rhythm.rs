@@ -19,7 +19,7 @@
 //! settled row above it never grows after the fact; only a prompt's room is held by the row
 //! above it, as older history loads above prompts ([`space_at`]).
 
-use opencode_kit::model::{Message, Part, Transcript};
+use highstate_kit::model::{Message, Part, Transcript};
 
 use super::{RowContent, RowSpec};
 use crate::turns::{self, Block};
@@ -175,8 +175,8 @@ fn edges_of(t: &Transcript, row: &RowContent) -> Option<Edges> {
         RowContent::User { .. } | RowContent::Pending { .. } => edges(Who::User, Item::Line, 0.0),
         RowContent::Notice(i, ..) => match &t.messages[*i] {
             Message::Notice(n) if crate::turn_errors::is_divider(n) => return None,
-            Message::Notice(n) if matches!(n.kind, opencode_kit::model::NoticeKind::Finished(ref f) if f.subagent) => Edges { assistant_part: true, ..edges(Who::Agent, Item::Line, LINE_INSET) },
-            Message::Notice(n) if matches!(n.kind, opencode_kit::model::NoticeKind::Finished(_)) => Edges { reports: true, assistant_part: true, ..edges(Who::Agent, Item::Line, LINE_INSET) },
+            Message::Notice(n) if matches!(n.kind, highstate_kit::model::NoticeKind::Finished(ref f) if f.subagent) => Edges { assistant_part: true, ..edges(Who::Agent, Item::Line, LINE_INSET) },
+            Message::Notice(n) if matches!(n.kind, highstate_kit::model::NoticeKind::Finished(_)) => Edges { reports: true, assistant_part: true, ..edges(Who::Agent, Item::Line, LINE_INSET) },
             _ => edges(Who::Event, Item::Line, 2.0),
         },
         RowContent::PendingNotice(_, subagent, _) => {

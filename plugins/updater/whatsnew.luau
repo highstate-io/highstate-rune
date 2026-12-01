@@ -10,7 +10,7 @@ local whatsnew = {}
 -- Bounds the changelog request, so a stalled connection never opens a dialog mid-session.
 whatsnew.TIMEOUT = 15
 
-whatsnew.CHANGELOG_URL = "https://opencode.ai/changelog.json"
+whatsnew.CHANGELOG_URL = "https://api.github.com/repos/highstate-io/highstate-rune/releases"
 
 export type Highlight = { title: string, description: string, media: { type: string, src: string, alt: string? }? }
 
@@ -81,23 +81,6 @@ local function text(value: any): string?
     return if trimmed == "" then nil else trimmed
 end
 
-local function highlight(item: any): Highlight?
-    if type(item) ~= "table" then
-        return nil
-    end
-    local title = text(item.title)
-    local description = text(item.description) or text(item.shortDescription)
-    if not title or not description then
-        return nil
-    end
-    local media = if type(item.media) == "table" then item.media else nil
-    local kind = media and text(media.type)
-    local src = media and (text(media.src) or text(media.url))
-    kind = kind and string.lower(kind)
-    local shown = if src and (kind == "image" or kind == "video") then { type = kind :: string, src = src, alt = title } else nil
-    return { title = title, description = description, media = shown }
-end
-
 local function normalize(value: string?): string?
     local v = text(value)
     if not v then
@@ -108,59 +91,27 @@ end
 
 -- The desktop highlights of the releases from `current` back to `previous`, at most 5, each once.
 function whatsnew.highlights(changelog: any, current: string, previous: string): { Highlight }
-    local releases = if type(changelog) == "table" and type(changelog.releases) == "table" then changelog.releases else changelog
-    if type(releases) ~= "table" then
+    if type(changelog) ~= "table" then
         return {}
     end
-    local list = {}
-    for _, release in releases do
-        if type(release) ~= "table" then
+    local out: { Highlight } = {}
+    local inRange = false
+    for _, release in changelog do
+        if type(release) ~= "table" or release.draft then
             continue
         end
-        local items = {}
-        for _, group in (if type(release.highlights) == "table" then release.highlights else {}) do
-            local source = type(group) == "table" and text(group.source)
-            if not source or not string.find(string.lower(source), "desktop", 1, true) then
-                continue
-            end
-            if type(group.items) == "table" then
-                for _, item in group.items do
-                    local h = highlight(item)
-                    if h then
-                        table.insert(items, h)
-                    end
-                end
-            else
-                local h = highlight(group)
-                if h then
-                    table.insert(items, h)
-                end
-            end
-        end
-        table.insert(list, { tag = text(release.tag) or text(release.tag_name) or text(release.name), highlights = items })
-    end
-    local now, before = normalize(current), normalize(previous)
-    local start = 1
-    for i, release in list do
-        if now and normalize(release.tag) == now then
-            start = i
+        local tag = normalize(release.tag_name)
+        if tag == normalize(previous) then
             break
         end
-    end
-    local finish = #list + 1
-    for i = start, #list do
-        if before and normalize(list[i].tag) == before then
-            finish = i
-            break
+        if tag == normalize(current) then
+            inRange = true
         end
-    end
-    local seen, out = {}, {}
-    for i = start, finish - 1 do
-        for _, h in list[i].highlights do
-            local key = `{h.title}\n{h.description}\n{h.media and h.media.type or ""}\n{h.media and h.media.src or ""}`
-            if not seen[key] and #out < 5 then
-                seen[key] = true
-                table.insert(out, h)
+        local body = text(release.body)
+        if inRange and body and tag then
+            table.insert(out, { title = text(release.name) or tag, description = body })
+            if #out == 5 then
+                break
             end
         end
     end

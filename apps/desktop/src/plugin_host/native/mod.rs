@@ -19,7 +19,7 @@ pub mod tree;
 use std::rc::Rc;
 
 use mlua::{Lua, Table, Value};
-use opencode_plugin_runtime::ui_nodes;
+use highstate_plugin_runtime::ui_nodes;
 use rune::{KeyEvent, Tx};
 use rune_luau::{Data, HostNode, NodeArgs};
 

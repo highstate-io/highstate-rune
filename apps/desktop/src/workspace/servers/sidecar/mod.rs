@@ -2,7 +2,7 @@
 //! (packages/desktop/src/main/service/background-service.ts,
 //! background-service-machine.ts, sidecar-probe.ts).
 //!
-//! Driven by the explicit opencode_servers::sidecar state machine:
+//! Driven by the explicit highstate_servers::sidecar state machine:
 //! - On launch, probes service.json for an already-running compatible service; if found, adopts
 //!   it immediately and verifies/upgrades it in the background.
 //! - If none is running (or the registered service is dead/incompatible), spawns
@@ -24,9 +24,9 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, Once, OnceLock, mpsc};
 
-use opencode_kit::client::Server;
-use opencode_kit::servers::HttpBase;
-use opencode_servers::sidecar::{self as machine, ConnectMode, Effect, Event, ReplyId};
+use highstate_kit::client::Server;
+use highstate_kit::servers::HttpBase;
+use highstate_servers::sidecar::{self as machine, ConnectMode, Effect, Event, ReplyId};
 use rune::machine::Attempt;
 
 struct Inner {
@@ -141,7 +141,7 @@ pub fn shutdown_on_quit(stop_service: bool) {
     }
     let Some(file) = registration_file(false, isolated) else { return };
     if let Err(err) = service::stop(&file, service::PtyMode::Clear, service::DEFAULT_TIMING) {
-        eprintln!("opencode-rune: failed to stop local background service on quit: {err}");
+        eprintln!("highstate-rune: failed to stop local background service on quit: {err}");
     }
 }
 
@@ -269,7 +269,7 @@ fn spawn_connect(attempt: Attempt, mode: ConnectMode) {
         match ensure_service(mode, &m.disposed) {
             Ok(data) => dispatch(m, Event::ConnectSucceeded { attempt, data }),
             Err(error) => {
-                eprintln!("opencode-rune: local background service failed: {error}");
+                eprintln!("highstate-rune: local background service failed: {error}");
                 dispatch(m, Event::ConnectFailed { attempt, error });
             }
         }

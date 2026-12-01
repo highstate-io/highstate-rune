@@ -2,12 +2,12 @@
 
 use std::ops::Range;
 
-use opencode_kit::mention::{self, MentionKind};
-pub use opencode_kit::mention::{
+use highstate_kit::mention::{self, MentionKind};
+pub use highstate_kit::mention::{
     BubbleMark, bubble_marks, mention_bubble, mention_kind_of, recorded_mentions, session_link,
     session_of_link, session_of_raw_link, session_raw_link, short_session_id,
 };
-use opencode_kit::model::{FileComment, PromptComment, Quote};
+use highstate_kit::model::{FileComment, PromptComment, Quote};
 use rune::{Color, El, Icon, PillStyle, TextStyle, Tx, col, el, icon, row, text};
 
 use crate::TimelineHost;
@@ -23,7 +23,7 @@ const PREVIEW: usize = 200;
 const TOOLTIP: usize = 600;
 const BOUNDED: usize = 5;
 
-pub use opencode_ui::style::{OUTLINE_QUOTE, SESSION};
+pub use highstate_ui::style::{OUTLINE_QUOTE, SESSION};
 
 pub static COMMENT: Icon = Icon {
     name: "comment",
@@ -84,8 +84,8 @@ pub fn mention_pill_style(p: &Pal) -> impl Fn(&str) -> PillStyle + 'static {
 /// What resting on a session badge says.
 pub fn session_tip(id: &str, title: Option<&str>) -> String {
     match title {
-        Some(t) => opencode_i18n::t!("rune.session.mention.openTitled", title = t, id = id),
-        None => opencode_i18n::t!("rune.session.mention.open", id = id),
+        Some(t) => highstate_i18n::t!("rune.session.mention.openTitled", title = t, id = id),
+        None => highstate_i18n::t!("rune.session.mention.open", id = id),
     }
 }
 
@@ -151,7 +151,7 @@ pub fn comment_card(p: &Pal, c: &PromptComment, hint: bool, active: bool, wide: 
     }
 }
 
-fn note_card(p: &Pal, n: &opencode_kit::model::NoteComment, active: bool, wide: bool) -> El {
+fn note_card(p: &Pal, n: &highstate_kit::model::NoteComment, active: bool, wide: bool) -> El {
     let comment = n.comment.trim();
     let heading = if comment.is_empty() { one_line(&n.label) } else { one_line(comment) };
     let sub_label = if comment.is_empty() {
@@ -250,7 +250,7 @@ pub fn quote_card(p: &Pal, q: &Quote, hint: bool, active: bool, wide: bool) -> E
     // A quote from outside the timeline names its source (`comment-card.tsx:135-137`): the
     // source's icon in place of the quote glyph, and its label while there's no comment.
     let glyph: &Icon = source_glyph(q).unwrap_or(&OUTLINE_QUOTE);
-    let label = if comment.is_some() { quote } else { q.source_label().unwrap_or(opencode_i18n::t!("ui.commentCard.quote")).to_owned() };
+    let label = if comment.is_some() { quote } else { q.source_label().unwrap_or(highstate_i18n::t!("ui.commentCard.quote")).to_owned() };
     // The quoted text starts as it is, whatever its first letter: official's card draws it as
     // plain text (`packages/session-ui/src/message/attachment-card.css`,
     // `attachment-card-title`; `comment-card.tsx:54`), with nothing over its start.
@@ -267,7 +267,7 @@ pub fn quote_card(p: &Pal, q: &Quote, hint: bool, active: bool, wide: bool) -> E
     };
     let mut subtitle = el().key("subtitle").w_full().h(16.0);
     if hint {
-        let edit = if comment.is_some() { opencode_i18n::t!("ui.commentCard.editComment") } else { opencode_i18n::t!("ui.commentCard.addComment") };
+        let edit = if comment.is_some() { highstate_i18n::t!("ui.commentCard.editComment") } else { highstate_i18n::t!("ui.commentCard.addComment") };
         subtitle = if crate::style::hover_none() && comment.is_none() {
             subtitle.child(line("comment-line", &COMMENT, edit.to_owned(), p.text))
         } else {
@@ -296,7 +296,7 @@ pub fn quotes_on_message<S: TimelineHost>(s: &S, p: &Pal, id: &str, body: &str, 
     if s.inline_quotes() {
         return crate::user_quotes::view(s, p, id, pending);
     }
-    let quotes = opencode_kit::model::user_comments(id);
+    let quotes = highstate_kit::model::user_comments(id);
     if quotes.is_empty() {
         return None;
     }
@@ -314,7 +314,7 @@ pub fn quotes_on_message<S: TimelineHost>(s: &S, p: &Pal, id: &str, body: &str, 
             row()
                 .key("show-more")
                 .role("button")
-                .label_static(opencode_i18n::t!("ui.common.showMore"))
+                .label_static(highstate_i18n::t!("ui.common.showMore"))
                 .h(24.0)
                 .px(9.0)
                 .center_y()
@@ -326,7 +326,7 @@ pub fn quotes_on_message<S: TimelineHost>(s: &S, p: &Pal, id: &str, body: &str, 
                     tx.instant();
                     s.open_quote_more(id.clone());
                 })
-                .child(text(opencode_i18n::t!("ui.common.showMore")).font(BUTTON).color(p.muted)),
+                .child(text(highstate_i18n::t!("ui.common.showMore")).font(BUTTON).color(p.muted)),
         );
     }
     Some(c)

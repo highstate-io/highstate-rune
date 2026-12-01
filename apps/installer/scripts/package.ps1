@@ -1,8 +1,8 @@
-# Builds OpenCode (Rune)'s Windows artifacts into -Out:
+# Builds Highstate's Windows artifacts into -Out:
 #
-#   OpenCode-Rune-<version>-windows-<arch>.zip        the install folder (opencode-desktop.exe, opencode-desktop.dll,
+#   Highstate-<version>-windows-<arch>.zip        the install folder (highstate-desktop.exe, highstate-desktop.dll,
 #                                                     the toasts' icon, the licences), the updater's windows-<arch> target
-#   OpenCode-Rune-<version>-windows-<arch>-setup.exe  the setup, with that zip inside
+#   Highstate-<version>-windows-<arch>-setup.exe  the setup, with that zip inside
 #
 #   pwsh apps/installer/scripts/package.ps1 -Out <folder> [-Profile release|dev] [-Arch x64|arm64] [-Cargo <command>] [-Payload <zip>]
 #
@@ -14,10 +14,10 @@
 # installs the same signed files the updater downloads. It writes the setup alone.
 #
 # Environment, as the macOS build reads it (every artifact of a build gets the same):
-#   OPENCODE_RUNE_VERSION, OPENCODE_RUNE_BUILD_CHANNEL   required; `opencode-desktop --version` must report them
-#   OPENCODE_RUNE_WINDOW_TITLE                           default "OpenCode (Rune)"
-#   OPENCODE_RUNE_BUNDLE_ID                              default "anomaly.opencode-rune"
-#   OPENCODE_RUNE_URL_SCHEME                             default "opencode-rune"
+#   OPENCODE_RUNE_VERSION, OPENCODE_RUNE_BUILD_CHANNEL   required; `highstate-desktop --version` must report them
+#   OPENCODE_RUNE_WINDOW_TITLE                           default "Highstate"
+#   OPENCODE_RUNE_BUNDLE_ID                              default "io.highstate.rune"
+#   OPENCODE_RUNE_URL_SCHEME                             default "highstate-rune"
 #
 # -Cargo runs cargo another way, such as a build throttle ("pwsh tools/cargo.ps1 +1.99.1").
 #
@@ -46,7 +46,7 @@ $triple = @{ x64 = 'x86_64-pc-windows-msvc'; arm64 = 'aarch64-pc-windows-msvc' }
 if ($cross) { $target = Join-Path $target $triple }
 $bin = Join-Path $target ($(if ($Profile -eq 'release') { 'release' } else { 'debug' }))
 $flags = @(if ($Profile -eq 'release') { '--release' }) + @(if ($cross) { '--target', $triple })
-$stem = "OpenCode-Rune-$version-windows-$Arch"
+$stem = "Highstate-$version-windows-$Arch"
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
 
@@ -66,8 +66,8 @@ if ($Payload) {
         # source (perf/README.md). Only the debug directory of the exe differs from a build without:
         # release.ps1 asks for the line tables, in a way that keeps every symbol's name.
         $symbols = $env:OPENCODE_RUNE_SYMBOLS -eq '1' -or $env:GITHUB_HEAD_REF -match 'symbols'
-        # The shipped app is two files: a thin opencode-desktop.exe (apps/desktop-thin) that loads the
-        # app from opencode-desktop.dll beside it (apps/desktop-library: the same code, allocator and
+        # The shipped app is two files: a thin highstate-desktop.exe (apps/desktop-thin) that loads the
+        # app from highstate-desktop.dll beside it (apps/desktop-library: the same code, allocator and
         # profile as the one-file exe). Windows Defender checks a new exe before its first process
         # exists at 30-36 ms per MiB of the exe, and does not check a library that way
         # (apps/desktop-thin/src/main.rs has the numbers). A build that records a profile
@@ -75,14 +75,14 @@ if ($Payload) {
         # pull request from a branch with "one-file" in its name (or OPENCODE_RUNE_ONE_FILE=1): the same
         # code in one exe, to time against.
         $thin = -not ($env:OPENCODE_RUNE_PGO_GENERATE -eq '1' -or $env:GITHUB_HEAD_REF -match '^pgo-train/' -or $env:OPENCODE_RUNE_ONE_FILE -eq '1' -or $env:GITHUB_HEAD_REF -match 'one-file')
-        & (Join-Path $root 'apps/desktop/scripts/release.ps1') -Cargo $Cargo -Target $triple -Package $(if ($thin) { 'opencode-desktop-library' } else { 'opencode-desktop' })
+        & (Join-Path $root 'apps/desktop/scripts/release.ps1') -Cargo $Cargo -Target $triple -Package $(if ($thin) { 'highstate-desktop-library' } else { 'highstate-desktop' })
         if ($LASTEXITCODE -ne 0) { throw 'the release build failed' }
-        if ($thin) { Invoke-Cargo @('build', '--release', '-p', 'opencode-desktop-thin', '--target', $triple) }
+        if ($thin) { Invoke-Cargo @('build', '--release', '-p', 'highstate-desktop-thin', '--target', $triple) }
         # release.ps1 always names the target, so the app is under target/<triple>/ even when native.
         $appBin = if ($cross) { $bin } else { Join-Path $target "$triple/release" }
     } else {
         $thin = $false
-        Invoke-Cargo (@('build', '-p', 'opencode-desktop') + $flags)
+        Invoke-Cargo (@('build', '-p', 'highstate-desktop') + $flags)
         $appBin = $bin
     }
 
@@ -91,16 +91,16 @@ if ($Payload) {
     $stage = Join-Path $Out 'stage'
     Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue
     New-Item -ItemType Directory $stage | Out-Null
-    $exe = Join-Path $stage 'opencode-desktop.exe'
+    $exe = Join-Path $stage 'highstate-desktop.exe'
     if ($thin) {
-        Copy-Item (Join-Path $appBin 'opencode-desktop-thin.exe') $exe
-        Copy-Item (Join-Path $appBin 'opencode_desktop_app.dll') (Join-Path $stage 'opencode-desktop.dll')
+        Copy-Item (Join-Path $appBin 'highstate-desktop-thin.exe') $exe
+        Copy-Item (Join-Path $appBin 'highstate_desktop_app.dll') (Join-Path $stage 'highstate-desktop.dll')
     } else {
-        Copy-Item (Join-Path $appBin 'opencode-desktop.exe') $exe
+        Copy-Item (Join-Path $appBin 'highstate-desktop.exe') $exe
     }
     if (-not $cross) {
         $reported = (& $exe --version | Out-String).Trim()
-        if ($reported -ne "opencode-rune $version ($channel)") { throw "opencode-desktop --version reported '$reported', expected 'opencode-rune $version ($channel)'" }
+        if ($reported -ne "highstate-rune $version ($channel)") { throw "highstate-desktop --version reported '$reported', expected 'highstate-rune $version ($channel)'" }
     }
     if ($env:OPENCODE_RUNE_BUNDLE_CLI -ne '0') {
         $js = if (Get-Command bun -ErrorAction SilentlyContinue) { 'bun' } elseif (Get-Command node -ErrorAction SilentlyContinue) { 'node' } else { throw 'Need bun or node on PATH to fetch bundled opencode-cli.' }
@@ -115,17 +115,17 @@ if ($Payload) {
     Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
     Remove-Item -Recurse -Force $stage
     # The PDB keeps the name its image looks for beside itself: the library's, which holds the app.
-    if ($Profile -eq 'release' -and $symbols) { Copy-Item (Join-Path $appBin $(if ($thin) { 'opencode_desktop_app.pdb' } else { 'opencode_desktop.pdb' })) $Out }
+    if ($Profile -eq 'release' -and $symbols) { Copy-Item (Join-Path $appBin $(if ($thin) { 'highstate_desktop_app.pdb' } else { 'highstate_desktop.pdb' })) $Out }
 }
 
 $env:OPENCODE_RUNE_SETUP_PAYLOAD = $zip
 try {
-    Invoke-Cargo (@('build', '-p', 'opencode-rune-setup') + $flags)
+    Invoke-Cargo (@('build', '-p', 'highstate-rune-setup') + $flags)
 } finally {
     Remove-Item Env:OPENCODE_RUNE_SETUP_PAYLOAD
 }
 $setup = Join-Path $Out "$stem-setup.exe"
-Copy-Item (Join-Path $bin 'opencode-rune-setup.exe') $setup -Force
+Copy-Item (Join-Path $bin 'highstate-rune-setup.exe') $setup -Force
 
 foreach ($file in @(if (-not $Payload) { $zip }) + $setup) {
     $hash = (Get-FileHash -Algorithm SHA256 $file).Hash.ToLowerInvariant()

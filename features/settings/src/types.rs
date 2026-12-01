@@ -4,7 +4,7 @@
 
 use rune::{FontSmoothing, SmoothingSupport};
 
-pub use opencode_runtime::{DockPlacement, NotifyKind, NotifyKinds, ZOOM_LEVELS, ZOOM_MAX, ZOOM_MIN, step_zoom};
+pub use highstate_runtime::{DockPlacement, NotifyKind, NotifyKinds, ZOOM_LEVELS, ZOOM_MAX, ZOOM_MIN, step_zoom};
 
 /// Desktop's colour scheme preference (`appearance`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -28,9 +28,9 @@ impl Scheme {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::System => opencode_i18n::t!("theme.scheme.system"),
-            Self::Light => opencode_i18n::t!("theme.scheme.light"),
-            Self::Dark => opencode_i18n::t!("theme.scheme.dark"),
+            Self::System => highstate_i18n::t!("theme.scheme.system"),
+            Self::Light => highstate_i18n::t!("theme.scheme.light"),
+            Self::Dark => highstate_i18n::t!("theme.scheme.dark"),
         }
     }
 
@@ -65,9 +65,9 @@ impl TabLayout {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Horizontal => opencode_i18n::t!("settings.general.row.interfaceMode.top"),
-            Self::Vertical => opencode_i18n::t!("settings.general.row.interfaceMode.side"),
-            Self::Inbox => opencode_i18n::t!("settings.general.row.interfaceMode.inbox"),
+            Self::Horizontal => highstate_i18n::t!("settings.general.row.interfaceMode.top"),
+            Self::Vertical => highstate_i18n::t!("settings.general.row.interfaceMode.side"),
+            Self::Inbox => highstate_i18n::t!("settings.general.row.interfaceMode.inbox"),
         }
     }
 
@@ -103,9 +103,9 @@ impl ReduceMotion {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::System => opencode_i18n::t!("settings.appearance.row.reduceMotion.system"),
-            Self::On => opencode_i18n::t!("settings.appearance.row.reduceMotion.on"),
-            Self::Off => opencode_i18n::t!("settings.appearance.row.reduceMotion.off"),
+            Self::System => highstate_i18n::t!("settings.appearance.row.reduceMotion.system"),
+            Self::On => highstate_i18n::t!("settings.appearance.row.reduceMotion.on"),
+            Self::Off => highstate_i18n::t!("settings.appearance.row.reduceMotion.off"),
         }
     }
 
@@ -173,7 +173,7 @@ impl TextRenderer {
     }
 
     pub fn label(self) -> &'static str {
-        use opencode_i18n::t;
+        use highstate_i18n::t;
         match self {
             Self::Default if Self::mac_default() => t!("rune.textRendering.default.mac"),
             Self::Default => t!("rune.textRendering.default"),
@@ -220,7 +220,7 @@ impl TextRenderer {
     pub fn support(self) -> SmoothingSupport {
         match self.mode() {
             Some(FontSmoothing::ClearType) if !cfg!(target_os = "windows") => {
-                SmoothingSupport::No(opencode_i18n::t!("rune.textRendering.reason.windowsOnly"))
+                SmoothingSupport::No(highstate_i18n::t!("rune.textRendering.reason.windowsOnly"))
             }
             Some(mode) => mode.support(),
             None => SmoothingSupport::No(""),

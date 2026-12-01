@@ -2,7 +2,7 @@
 //! rows around it (p265): each divider row learns what's above and below it, and the row above a
 //! divider learns to hold the room over the divider's words (`compaction::Over`).
 
-use opencode_kit::model::{Message, Transcript};
+use highstate_kit::model::{Message, Transcript};
 
 use super::{RowContent, RowSpec};
 use crate::TimelineHost;

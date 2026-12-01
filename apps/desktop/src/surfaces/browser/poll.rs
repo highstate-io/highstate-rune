@@ -514,7 +514,7 @@ impl App {
             if fatal_close {
                 crate::status_toast::fail(
                     self,
-                    opencode_i18n::t!("rune.browser.proxy.closed").to_owned(),
+                    highstate_i18n::t!("rune.browser.proxy.closed").to_owned(),
                     String::new(),
                 );
                 changed = true;

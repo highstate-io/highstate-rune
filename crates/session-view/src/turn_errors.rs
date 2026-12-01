@@ -9,7 +9,7 @@
 
 use std::cell::Cell;
 
-use opencode_kit::model::{Assistant, Notice, NoticeKind, Retry, StepError, capitalize};
+use highstate_kit::model::{Assistant, Notice, NoticeKind, Retry, StepError, capitalize};
 use rune::{El, Link, LinkPaint, LocalTime, Span, Tx, col, icon, row, text};
 
 use crate::TimelineHost;
@@ -86,26 +86,26 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468
 }
 
-pub use opencode_ui::style::moment;
+pub use highstate_ui::style::moment;
 
 /// `3:45 PM`, `15:45`: `Intl`'s `timeStyle: "short"` in the locale.
 pub fn short_time(t: LocalTime) -> String {
-    opencode_i18n::date::format(opencode_i18n::date::Style::Time, moment(t))
+    highstate_i18n::date::format(highstate_i18n::date::Style::Time, moment(t))
 }
 
 /// `Oct 31, 2026, 3:45 PM`: `dateStyle: "medium"` with a short time.
 pub fn date_time(t: LocalTime) -> String {
-    opencode_i18n::date::format(opencode_i18n::date::Style::DateTime, moment(t))
+    highstate_i18n::date::format(highstate_i18n::date::Style::DateTime, moment(t))
 }
 
 /// `Nov 1, 12:00 AM GMT-7`: a month, day, time and `shortOffset` zone.
 pub fn budget_time(t: LocalTime) -> String {
-    opencode_i18n::date::format(opencode_i18n::date::Style::MonthDayTimeZone, moment(t))
+    highstate_i18n::date::format(highstate_i18n::date::Style::MonthDayTimeZone, moment(t))
 }
 
 /// What a limit's row says, at `now` (epoch ms), with its action for a budget.
 pub fn limit_copy(kind: Limit, at: Option<i64>, now: i64) -> (String, Option<&'static str>) {
-    use opencode_i18n::t;
+    use highstate_i18n::t;
     match kind {
         Limit::Free | Limit::Go => {
             let go = kind == Limit::Go;
@@ -211,15 +211,15 @@ pub fn error<S: TimelineHost>(s: &S, p: &Pal, a: &Assistant) -> El {
 /// The Retry row's lines: what failed, and the attempt with its countdown at `now`.
 pub fn retry_copy(r: &Retry, now: i64) -> (String, String) {
     let message = if r.message.contains("exceeded your current quota") && r.message.contains("gemini") {
-        opencode_i18n::t!("ui.sessionTurn.retry.geminiHot").to_owned()
+        highstate_i18n::t!("ui.sessionTurn.retry.geminiHot").to_owned()
     } else {
         unwrap_error(&r.message)
     };
     let secs = countdown(r, now);
     let info = if secs > 0 {
-        opencode_i18n::plural!("ui.sessionTurn.retry.attemptWaiting", secs, attempt = r.attempt)
+        highstate_i18n::plural!("ui.sessionTurn.retry.attemptWaiting", secs, attempt = r.attempt)
     } else {
-        opencode_i18n::t!("ui.sessionTurn.retry.attemptRetryingNow", attempt = r.attempt)
+        highstate_i18n::t!("ui.sessionTurn.retry.attemptRetryingNow", attempt = r.attempt)
     };
     (message, info)
 }
@@ -273,11 +273,11 @@ pub fn notice<S: TimelineHost>(s: &S, p: &Pal, n: &Notice, run: crate::compactio
         // Switching the agent changes who answers next, so it draws as the model's separator does
         // (`timeline-next/row.tsx`'s `switched`).
         NoticeKind::Agent { agent, .. } => {
-            let words = text(opencode_i18n::t!("ui.timeline.notice.agentSwitched", agent = capitalize(agent))).key("label").font(UI).color(p.faint);
+            let words = text(highstate_i18n::t!("ui.timeline.notice.agentSwitched", agent = capitalize(agent))).key("label").font(UI).color(p.faint);
             crate::compaction::divider_of(s, p, words, run)
         }
         NoticeKind::Instructions { sources } => {
-            let label = opencode_i18n::t!("ui.sessionTimeline.notice.instructionsUpdated");
+            let label = highstate_i18n::t!("ui.sessionTimeline.notice.instructionsUpdated");
             let mut kids = vec![faint_med("label", label.into())];
             if !sources.is_empty() {
                 kids.push(faint("sources", sources.join(", ")));
@@ -285,7 +285,7 @@ pub fn notice<S: TimelineHost>(s: &S, p: &Pal, n: &Notice, run: crate::compactio
             line(Mark::Updated, label, kids)
         }
         NoticeKind::Restart => {
-            let label = opencode_i18n::t!("ui.sessionTimeline.notice.restart");
+            let label = highstate_i18n::t!("ui.sessionTimeline.notice.restart");
             line(Mark::Info, label, vec![faint_med("label", label.into())])
         }
         // Background work reporting back is an event (`noticeEvent`): a subagent's a row of its
@@ -315,11 +315,11 @@ pub fn notice<S: TimelineHost>(s: &S, p: &Pal, n: &Notice, run: crate::compactio
         // then the script's first line as the activity list names it. Official shows the job's
         // `cm_…` id there, which tells a reader nothing; the id stays out of the row.
         NoticeKind::Job { id, script: Some(outcome), .. } => {
-            use opencode_kit::model::Outcome;
+            use highstate_kit::model::Outcome;
             let (label, m, ink) = match outcome {
-                Outcome::Error => (opencode_i18n::t!("ui.sessionTimeline.notice.failed", actor = "Script"), Mark::Failed, p.danger),
-                Outcome::Cancelled => (opencode_i18n::t!("ui.sessionTimeline.notice.cancelled", actor = "Script"), Mark::Stopped, p.cancelled),
-                Outcome::Completed => (opencode_i18n::t!("ui.sessionTimeline.notice.finished", actor = "Script"), Mark::Completed, p.v2.text_code_accent),
+                Outcome::Error => (highstate_i18n::t!("ui.sessionTimeline.notice.failed", actor = "Script"), Mark::Failed, p.danger),
+                Outcome::Cancelled => (highstate_i18n::t!("ui.sessionTimeline.notice.cancelled", actor = "Script"), Mark::Stopped, p.cancelled),
+                Outcome::Completed => (highstate_i18n::t!("ui.sessionTimeline.notice.finished", actor = "Script"), Mark::Completed, p.v2.text_code_accent),
             };
             let command = script_line(s, id);
             let words = command.as_ref().map_or_else(|| label.clone(), |c| format!("{label} {c}"));
@@ -334,7 +334,7 @@ pub fn notice<S: TimelineHost>(s: &S, p: &Pal, n: &Notice, run: crate::compactio
         NoticeKind::Text(t) | NoticeKind::Job { description: t, .. } => line(Mark::Info, t, vec![faint_med("label", t.clone())]),
         NoticeKind::Moved { directory } => {
             let words = row().key("words").gap(6.0).center_y().shrink().min_w(0.0)
-                .child(text(opencode_i18n::t!("ui.sessionTimeline.notice.movedTo")).key("label").font(UI).color(p.faint))
+                .child(text(highstate_i18n::t!("ui.sessionTimeline.notice.movedTo")).key("label").font(UI).color(p.faint))
                 .child(faint("value", directory.clone()));
             crate::compaction::divider_of(s, p, words, run)
         }
@@ -345,19 +345,19 @@ pub fn notice<S: TimelineHost>(s: &S, p: &Pal, n: &Notice, run: crate::compactio
             let speed = previous.as_ref().and_then(|x| s.model_speed_switch(model, x));
             let (label, variant) = if let Some(speed) = speed {
                 let label = match speed {
-                    Some(speed) => opencode_i18n::t!("ui.sessionTimeline.notice.speedSwitched", speed = speed),
-                    None => opencode_i18n::t!("ui.sessionTimeline.notice.speedStandard").to_owned(),
+                    Some(speed) => highstate_i18n::t!("ui.sessionTimeline.notice.speedSwitched", speed = speed),
+                    None => highstate_i18n::t!("ui.sessionTimeline.notice.speedStandard").to_owned(),
                 };
                 (label, None)
             } else if variant_only {
                 let label = if model.variant.is_empty() || model.variant == "default" {
-                    opencode_i18n::t!("ui.sessionTimeline.notice.variantDefault").to_owned()
+                    highstate_i18n::t!("ui.sessionTimeline.notice.variantDefault").to_owned()
                 } else {
-                    opencode_i18n::t!("ui.sessionTimeline.notice.variantSwitched", variant = model.variant)
+                    highstate_i18n::t!("ui.sessionTimeline.notice.variantSwitched", variant = model.variant)
                 };
                 (label, None)
             } else {
-                (opencode_i18n::t!("ui.sessionTimeline.notice.modelSwitched", model = s.model_name(model)), Some(model.variant.as_str()).filter(|v| !v.is_empty() && *v != "default"))
+                (highstate_i18n::t!("ui.sessionTimeline.notice.modelSwitched", model = s.model_name(model)), Some(model.variant.as_str()).filter(|v| !v.is_empty() && *v != "default"))
             };
             let mut words = row().key("words").gap(6.0).center_y().shrink().min_w(0.0).child(faint("label", label));
             if let Some(v) = variant {
@@ -374,7 +374,7 @@ pub fn notice<S: TimelineHost>(s: &S, p: &Pal, n: &Notice, run: crate::compactio
 /// the activity list names a running script (`subagents::jobs::scripts`). The notice carries only
 /// the job's id and output; the call that went to the background holds the code, `metadata.jobID`.
 fn script_line<S: TimelineHost>(s: &S, id: &str) -> Option<String> {
-    use opencode_kit::model::{Message, Part};
+    use highstate_kit::model::{Message, Part};
     if id.is_empty() {
         return None;
     }

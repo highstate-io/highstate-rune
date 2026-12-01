@@ -1,7 +1,7 @@
 //! What a host tells the pickers, and what they do with it: the selection, the lists, picking,
 //! and the keys.
 
-use opencode_kit::model::{ModelRef, capitalize};
+use highstate_kit::model::{ModelRef, capitalize};
 use rune::{El, Key, KeyEvent, TextEdit, Tx};
 
 use super::{ADD_PROJECT_KEY, Choice, Effort, FAVORITES, Item, Kind, Model, ModelAction, Pickers, RECENT, Selection, grouped, hover, menu, search, speed};
@@ -143,12 +143,12 @@ pub trait PickerHost: ComposerHost {
             Kind::Agent => pk.agents.iter().map(|a| Item::new(a.clone(), capitalize(a))).collect(),
             Kind::Effort => {
                 let variants = pk.models.iter().find(|m| m.id == selection.model.id && m.provider == selection.model.provider);
-                std::iter::once(Item::new("default", opencode_i18n::t!("common.default")))
+                std::iter::once(Item::new("default", highstate_i18n::t!("common.default")))
                     .chain(variants.into_iter().flat_map(|m| &m.variants).map(|v| Item::new(v.clone(), capitalize(v)))).collect()
             }
             // Its speeds by name, as the efforts are (`composer/model.ts` `speed.options`).
             Kind::Speed => pk.speeds(&selection.model.key()).into_iter()
-                .map(|(id, _)| if id == speed::STANDARD { Item::new(id, capitalize(opencode_i18n::t!("composer.speed.standard"))) } else { Item::new(id.clone(), capitalize(&id)) }).collect(),
+                .map(|(id, _)| if id == speed::STANDARD { Item::new(id, capitalize(highstate_i18n::t!("composer.speed.standard"))) } else { Item::new(id.clone(), capitalize(&id)) }).collect(),
             Kind::Project => self.picker_projects(),
         }
     }
@@ -509,8 +509,8 @@ fn model_items(pk: &Pickers) -> Vec<Item> {
     let lead = |m: &Model| favorites.iter().chain(&recent).any(|x| x.key == m.key);
     let mut rest: Vec<&Model> = pk.models.iter().filter(|m| m.speed.is_none() && pk.visible(m) && !lead(m)).collect();
     rest.sort_by(|a, b| provider_rank(a).cmp(&provider_rank(b)).then_with(|| rune::text::compare_names(&a.name, &b.name)));
-    grouped(favorites.iter().map(|m| item(m, FAVORITES, opencode_i18n::t!("dialog.model.favorites"), true))
-        .chain(recent.iter().map(|m| item(m, RECENT, opencode_i18n::t!("dialog.model.recent"), true)))
+    grouped(favorites.iter().map(|m| item(m, FAVORITES, highstate_i18n::t!("dialog.model.favorites"), true))
+        .chain(recent.iter().map(|m| item(m, RECENT, highstate_i18n::t!("dialog.model.recent"), true)))
         .chain(rest.into_iter().map(|m| item(m, &m.provider, &m.group, false)))
         .collect())
 }
@@ -576,9 +576,9 @@ fn picker_keys<S: PickerHost>(s: &mut S, ev: &KeyEvent, tx: &mut Tx) -> bool {
                 && open == Kind::Model && (s.pickers().search.text.is_empty() || s.pickers().hover.navigated) => {
                 let Some(key) = s.picker_active() else { return false };
                 // Right to left, ← is forward (`select-dialog.tsx:904`).
-                let step = match (ev.key == Key::Right, opencode_i18n::direction()) {
-                    (true, opencode_i18n::Direction::Ltr) | (false, opencode_i18n::Direction::Rtl) => 1,
-                    (false, opencode_i18n::Direction::Ltr) | (true, opencode_i18n::Direction::Rtl) => -1,
+                let step = match (ev.key == Key::Right, highstate_i18n::direction()) {
+                    (true, highstate_i18n::Direction::Ltr) | (false, highstate_i18n::Direction::Rtl) => 1,
+                    (false, highstate_i18n::Direction::Ltr) | (true, highstate_i18n::Direction::Rtl) => -1,
                 };
                 if step < 0 {
                     if s.step_effort(&key, step) {
@@ -625,7 +625,7 @@ fn flyout_key<S: PickerHost>(s: &mut S, ev: &KeyEvent, tx: &mut Tx) -> bool {
     let Some(id) = s.pickers().hover.flyout_model().map(str::to_owned) else { return false };
     let Some(model) = s.pickers().models.iter().find(|m| m.key == id) else { return false };
     let count = model.variants.len() + 2;
-    let backward = if opencode_i18n::direction() == opencode_i18n::Direction::Ltr { Key::Left } else { Key::Right };
+    let backward = if highstate_i18n::direction() == highstate_i18n::Direction::Ltr { Key::Left } else { Key::Right };
     let option = match &ev.key {
         Key::Down => Some((index + 1) % count),
         Key::Up => Some((index + count - 1) % count),

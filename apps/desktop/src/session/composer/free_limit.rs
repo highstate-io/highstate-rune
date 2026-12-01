@@ -6,13 +6,13 @@
 //! While active and no paid provider is connected, this panel replaces the session composer;
 //! connecting a paid provider or passing the reset timestamp brings the composer back on its own.
 
-use opencode_ui::focus::FocusExt;
+use highstate_ui::focus::FocusExt;
 use std::time::Duration;
 
-use opencode_i18n::t;
-use opencode_kernel::{Feature, KernelBuilder, Slot};
-use opencode_ui::palette::{Elevate as _, Pal};
-use opencode_ui::style::{UI, UI_MED, dock_w};
+use highstate_i18n::t;
+use highstate_kernel::{Feature, KernelBuilder, Slot};
+use highstate_ui::palette::{Elevate as _, Pal};
+use highstate_ui::style::{UI, UI_MED, dock_w};
 use rune::machine::Effects;
 use rune::{El, LocalTime, Tx, col, row, text};
 use serde_json::{Value, json};

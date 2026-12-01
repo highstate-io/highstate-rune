@@ -3,15 +3,15 @@
   // The benches in perf/ never build: a variant is an exe (`--base exe:<path> --head exe:<path>`),
   // CI's artifact or a profiling build (README in perf/).
   "apps": {
-    // OpenCode (Rune) in a throwaway home: RUNE_DIRS_ROOT moves every folder it reads or writes
+    // Highstate in a throwaway home: RUNE_DIRS_ROOT moves every folder it reads or writes
     // there, and the folders it looks in for other programs' data go with it. `--launch-marks`
     // prints the launch's milestones for strobe.
-    "opencode-rune": {
+    "highstate-rune": {
       "kind": "native",
       "exe": {
-        "windows": "./target/release/opencode-desktop.exe",
-        "macos": "./target/release/opencode-desktop",
-        "linux": "./target/release/opencode-desktop"
+        "windows": "./target/release/highstate-desktop.exe",
+        "macos": "./target/release/highstate-desktop",
+        "linux": "./target/release/highstate-desktop"
       },
       "env": {
         "RUNE_DIRS_ROOT": "{home}",

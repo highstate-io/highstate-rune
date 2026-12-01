@@ -86,7 +86,7 @@ def main():
             return "office"
         return "third"
 
-    app = next(i for i, p in packages.items() if p["name"] == "opencode-desktop")
+    app = next(i for i, p in packages.items() if p["name"] == "highstate-desktop")
     graph = closure([app])
     engines = {i for i in graph if family(i) == "office"}
     # What only the office engines need: not reached from the app when the engines are left out.

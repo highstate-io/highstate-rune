@@ -3,8 +3,8 @@
 
 use std::sync::mpsc::Sender;
 
-use opencode_kit::browser_rpc::{AttachEvent, LocationRef};
-use opencode_kit::servers::ServerKey;
+use highstate_kit::browser_rpc::{AttachEvent, LocationRef};
+use highstate_kit::servers::ServerKey;
 use rune::time::Instant;
 
 use super::session::SessionAttachment;

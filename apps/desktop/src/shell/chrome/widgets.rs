@@ -1,3 +1,3 @@
-//! Desktop re-export of `opencode_ui::widgets` (`crates/opencode-ui`).
+//! Desktop re-export of `highstate_ui::widgets` (`crates/highstate-ui`).
 
-pub use opencode_ui::widgets::*;
+pub use highstate_ui::widgets::*;

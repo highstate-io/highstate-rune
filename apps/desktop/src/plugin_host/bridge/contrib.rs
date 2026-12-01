@@ -7,7 +7,7 @@ use std::cell::RefCell;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use opencode_kit::client_mcp::{McpCall, McpTool};
+use highstate_kit::client_mcp::{McpCall, McpTool};
 use rune::{El, Icon, Tx, icon, row};
 
 use crate::App;

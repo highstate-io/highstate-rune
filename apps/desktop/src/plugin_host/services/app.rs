@@ -9,8 +9,8 @@ use super::{lazy_signals, method, with_app};
 use crate::plugin_host::cx::{self, Request};
 use crate::plugin_host::vm::Vmx;
 
-pub(crate) fn channel() -> opencode_plugin_spec::Channel {
-    use opencode_plugin_spec::Channel;
+pub(crate) fn channel() -> highstate_plugin_spec::Channel {
+    use highstate_plugin_spec::Channel;
     match crate::updater::build_channel() {
         "stable" | "prod" | "latest" => Channel::Prod,
         "beta" => Channel::Beta,
@@ -28,7 +28,7 @@ pub fn build(lua: &Lua, vmx: &Rc<Vmx>, name: &str, t: &Table) -> mlua::Result<()
         t.raw_set("Platform", if cfg!(target_os = "windows") { "windows" } else if cfg!(target_os = "macos") { "macos" } else { "linux" })?;
         method(lua, t, "Locale", |_, ()| {
             cx::read(cx::Dep::Locale);
-            Ok(opencode_i18n::locale().id())
+            Ok(highstate_i18n::locale().id())
         })?;
         method(lua, t, "Arg", |_, name: String| Ok(crate::arg(&format!("--{name}"))))?;
         method(lua, t, "LogsDir", |_, ()| Ok(crate::dirs::data().map(|d| d.join("logs").display().to_string())))?;
@@ -55,5 +55,5 @@ pub fn build(lua: &Lua, vmx: &Rc<Vmx>, name: &str, t: &Table) -> mlua::Result<()
     })?;
     method(lua, t, "UtcOffset", |_, ms: f64| Ok(f64::from(rune::LocalTime::at(ms as i64).offset)))?;
     method(lua, t, "FreePort", |_, ()| Ok(std::net::TcpListener::bind("127.0.0.1:0").ok().and_then(|l| l.local_addr().ok()).map(|a| a.port())))?;
-    method(lua, t, "RandomId", |_, ()| Ok(opencode_plugin_runtime::luau::random_id()))
+    method(lua, t, "RandomId", |_, ()| Ok(highstate_plugin_runtime::luau::random_id()))
 }

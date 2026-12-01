@@ -2,11 +2,11 @@
 //! Project › Extensions (`packages/app/src/settings/providers/console-link.tsx`,
 //! `anomalyco/opencode#63125`).
 
-use opencode_i18n::t;
-use opencode_kit::model::{ConsoleMcp, ConsoleMcpLinks, ConsoleWorkspace, SkillInfo, console_mcp_links, console_skill_link, console_workspace};
-use opencode_ui::focus::FocusExt;
-use opencode_ui::palette::{Pal, kit};
-use opencode_ui::widgets;
+use highstate_i18n::t;
+use highstate_kit::model::{ConsoleMcp, ConsoleMcpLinks, ConsoleWorkspace, SkillInfo, console_mcp_links, console_skill_link, console_workspace};
+use highstate_ui::focus::FocusExt;
+use highstate_ui::palette::{Pal, kit};
+use highstate_ui::widgets;
 use rune::{Cursor, El, Icon, Span, Tx, icon, row, text};
 use rune_kit::{ButtonVariant, ControlSize};
 

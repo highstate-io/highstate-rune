@@ -1,12 +1,12 @@
 //! Provider connect hint at Home's foot (`providers/connect/tip.tsx`, `home/route.tsx`, #64885).
 //!
 //! Shown while no provider is connected and not dismissed within the last 30 days. State lives in
-//! `opencode_kernel::StateSlots` (never a process-wide thread-local) and writes to storage only
+//! `highstate_kernel::StateSlots` (never a process-wide thread-local) and writes to storage only
 //! when `s.persists()` is true.
 
 use std::cell::Cell;
 
-use opencode_kernel::Slot;
+use highstate_kernel::Slot;
 
 use super::*;
 
