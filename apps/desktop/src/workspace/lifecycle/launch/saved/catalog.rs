@@ -2,14 +2,8 @@
 //! models the window's sessions run with, their providers' names, the agents and the configured
 //! model, kept in the app's saved state (the boot record) and loaded before the first frame.
 //!
-//! Without it the first frame knows a session's model only by its ids: the composer's button
-//! says `provider-id / model-id` and widens to the names when the catalog lands, the room beside
-//! it narrows, and the header's usage button shows a cost (an unknown model's rule) that goes
-//! again with the catalog, which moves the title's box. With the server answering in 15 ms that
-//! is a jump in the second frame; with none, the ids stay.
-//!
-//! OpenCode Desktop keeps no such copy: its window shows a splash until its server is ready
-//! (`packages/desktop/src/renderer/startup/machine.ts`).
+//! The cached catalog supplies display names and usage information until fresh server
+//! data arrives, avoiding a layout change from placeholder model IDs.
 //!
 //! It holds what those two places draw from, as the server's lists name it, so the catalog's own
 //! loaders read it back: a model's name, efforts, context window and whether its tokens cost
@@ -25,7 +19,7 @@ use serde_json::{Value, json};
 
 use crate::App;
 
-/// Desktop's global storage name: what every window shares, all of it in the boot record.
+/// Global store shared by all windows and included in the boot record.
 const GLOBAL: &str = "opencode.global.dat";
 const KEY: &str = "rune.launch.catalog";
 const VERSION: u64 = 1;

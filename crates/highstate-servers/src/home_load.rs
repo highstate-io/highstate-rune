@@ -1,19 +1,18 @@
-//! The focused Home server's session list phase (`home/sessions/load-machine.ts`, ported
-//! transition for transition). The list itself lives in the caller's per-server cache; this owns
-//! only the phase. A list already shown stays on screen while its server is away.
+//! Tracks the session list loading phase for Home's focused server. The caller caches lists per
+//! server so a list already displayed stays visible while its server is unavailable.
 
 use highstate_kit::servers::key::ServerKey;
 use rune::machine::{Attempt, Effects};
 
-/// A cached list younger than this shows without a refetch (`HOME_SESSIONS_STALE_MS`, `:3-4`).
+/// A cached list younger than this shows without a refetch.
 pub const HOME_SESSIONS_STALE_MS: u64 = 30_000;
 pub const HOME_SESSIONS_FETCH_TIMEOUT_MS: u64 = 30_000;
 pub const HOME_SESSIONS_CONNECT_TIMEOUT_MS: u64 = 15_000;
 pub const HOME_SESSIONS_PLACEHOLDER_DELAY_MS: u64 = 250;
-/// The list's reveal animation (`HOME_SESSIONS_REVEAL_MS`, `:12-13`).
+/// The list's reveal animation.
 pub const HOME_SESSIONS_REVEAL_MS: u64 = 200;
 
-/// Why a server's list can't load (`HomeSessionsUnavailableReason`, `:15`).
+/// Why a server's list can't load.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Unavailable {
     Offline,
@@ -29,7 +28,7 @@ pub enum Connection {
     Unavailable(Unavailable),
 }
 
-/// The focused server (`HomeSessionsTarget`, `:17-26`). `cached`: the cache holds a list, shown
+/// The focused server. `cached`: the cache holds a list, shown
 /// whatever the phase; `stale`: it is missing, invalidated or older than the stale time.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Target {
@@ -39,14 +38,13 @@ pub struct Target {
     pub stale: bool,
 }
 
-/// `HomeSessionsFailure` (`:28`).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Failure {
     Rejected(String),
     Timeout,
 }
 
-/// `HomeSessionsLoadState` (`:30-82`). `Connecting` and `Loading` show placeholder rows once
+/// `Connecting` and `Loading` show placeholder rows once
 /// `since`'s delay passes (`skeleton`) and carry it across the connect so the rows never restart.
 /// `reveal` is non-zero while the list fades in over the placeholders and names the fetch that
 /// revealed it. `queued`: a refresh asked for while a fetch ran; one more runs when it settles.
@@ -68,7 +66,6 @@ impl Default for State {
     }
 }
 
-/// `HomeSessionsTimer` (`:84`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Timer {
     Placeholder,
@@ -101,7 +98,7 @@ pub enum Effect {
     TimerStop(Timer),
 }
 
-/// What the list area shows (`HomeSessionsListView`, `:119-123`).
+/// What the list area shows.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum ListView {
     Loading { skeleton: bool },
@@ -133,12 +130,11 @@ impl State {
         }
     }
 
-    /// `selectHomeSessionsSearchLoading` (`:183-186`).
     pub fn search_loading(&self) -> bool {
         matches!(self, State::Connecting { .. } | State::Loading { .. })
     }
 
-    /// `selectHomeSessionsListView` (`:188-201`): `has_sessions` is whether the cache or the
+    /// `has_sessions` is whether the cache or the
     /// server's live store holds sessions to list.
     pub fn list_view(&self, has_sessions: bool) -> ListView {
         match self {
@@ -151,7 +147,7 @@ impl State {
     }
 }
 
-/// `transitionHomeSessionsLoad` (`load-machine.ts:135-181`).
+/// `transitionHomeSessionsLoad`.
 pub fn step(state: &mut State, event: Event) -> Effects<Effect> {
     if *state == State::Disposed {
         return Effects::none();
@@ -201,7 +197,6 @@ fn apply(state: &mut State, (next, fx): (State, Effects<Effect>)) -> Effects<Eff
     fx
 }
 
-/// `retarget` (`:203-244`).
 fn retarget(state: &mut State, target: Option<Target>) -> Effects<Effect> {
     let Some(target) = target else {
         if matches!(state, State::Idle { .. }) {
@@ -242,7 +237,7 @@ fn retarget(state: &mut State, target: Option<Target>) -> Effects<Effect> {
 }
 
 /// A new target starts over: a list cached for it shows at once, and only a connected server is
-/// asked for one (`enter`, `:246-263`).
+/// asked for one.
 fn enter(state: &mut State, target: &Target) -> Effects<Effect> {
     let fx = stop(state);
     let issued = state.issued();
@@ -257,7 +252,6 @@ fn enter(state: &mut State, target: &Target) -> Effects<Effect> {
     apply(state, next)
 }
 
-/// `refresh` (`:265-277`).
 fn refresh(state: &mut State, server: ServerKey) -> Effects<Effect> {
     if state.server() != Some(&server) {
         return Effects::none();
@@ -279,7 +273,6 @@ fn refresh(state: &mut State, server: ServerKey) -> Effects<Effect> {
     }
 }
 
-/// `succeeded` (`:279-307`).
 fn succeeded(state: &mut State, attempt: Attempt, reduced_motion: bool) -> Effects<Effect> {
     match state {
         State::Loading { issued, server, attempt: a, skeleton, queued, .. } if *a == attempt => {
@@ -308,7 +301,7 @@ fn succeeded(state: &mut State, attempt: Attempt, reduced_motion: bool) -> Effec
     }
 }
 
-/// `failed` (`:309-336`): `message` is None for a timeout. A failed refresh keeps its list.
+/// `message` is None for a timeout. A failed refresh keeps its list.
 fn failed(state: &mut State, attempt: Attempt, message: Option<String>) -> Effects<Effect> {
     let (State::Loading { issued, server, attempt: a, .. } | State::Refreshing { issued, server, attempt: a, .. }) = &*state else { return Effects::none() };
     if *a != attempt {
@@ -331,29 +324,25 @@ fn failed(state: &mut State, attempt: Attempt, message: Option<String>) -> Effec
     fx
 }
 
-/// `load` (`:338-346`).
 fn load(issued: Attempt, server: ServerKey, mut fx: Effects<Effect>) -> (State, Effects<Effect>) {
     let attempt = Attempt(issued.0 + 1);
     fx.push(placeholder(attempt));
     fetch(issued, server, attempt, false, fx)
 }
 
-/// Keeps `since` and `skeleton`, so rows shown while connecting stay through the first fetch
-/// (`fetch`, `:348-361`).
+/// Keeps `since` and `skeleton`, so rows shown while connecting stay through the first fetch.
 fn fetch(issued: Attempt, server: ServerKey, since: Attempt, skeleton: bool, mut fx: Effects<Effect>) -> (State, Effects<Effect>) {
     let attempt = Attempt(issued.0 + 1);
     fx.extend(request(&server, attempt));
     (State::Loading { issued: attempt, server, attempt, since, skeleton, queued: false }, fx)
 }
 
-/// `refetch` (`:363-374`).
 fn refetch(issued: Attempt, server: ServerKey, reveal: Attempt, mut fx: Effects<Effect>) -> (State, Effects<Effect>) {
     let attempt = Attempt(issued.0 + 1);
     fx.extend(request(&server, attempt));
     (State::Refreshing { issued: attempt, server, attempt, reveal, queued: false }, fx)
 }
 
-/// `connect` (`:376-391`).
 fn connect(issued: Attempt, server: ServerKey, mut fx: Effects<Effect>) -> (State, Effects<Effect>) {
     let attempt = Attempt(issued.0 + 1);
     fx.push(placeholder(attempt));
@@ -369,7 +358,7 @@ fn placeholder(since: Attempt) -> Effect {
     start_timer(Timer::Placeholder, HOME_SESSIONS_PLACEHOLDER_DELAY_MS, Event::PlaceholderDue { since })
 }
 
-/// A superseded fetch keeps running and fills the cache; only its result is ignored (`stop`, `:404-414`).
+/// A superseded fetch keeps running and fills the cache; only its result is ignored.
 fn stop(state: &State) -> Effects<Effect> {
     match state {
         State::Connecting { skeleton, .. } | State::Loading { skeleton, .. } => {

@@ -311,8 +311,7 @@ impl ProjectsHost for App {
 
     fn before_open_project_dialog(&mut self) -> bool {
         // Carry the palette's focus origin across both Open and Dispatching: closing the palette
-        // returns focus to the composer before the command runs (`palette.ts:210-219`,
-        // `dialog-machine.ts:20-27,167-181,229-253`, `workspaces/selection/picker.tsx:30-37,58-75`).
+        // returns focus to the composer before the command runs.
         let restore_composer = self.composer.focused
             || self.kernel.slots.get(&crate::switcher::SWITCHER).restore_composer()
             || self.composer_ext.pickers.open().is_some();
@@ -458,8 +457,8 @@ impl App {
         apply_project_opened(self, location, projects, session, tx);
     }
 
-    /// Consolidated navigation under side tabs: the sidebar already lists sessions, so Home drops
-    /// its projects column and picks the project from the search field (`route.tsx`'s `projectScope`).
+    /// With consolidated navigation and vertical tabs, the sidebar lists sessions and Home selects the
+    /// project through search instead of a separate projects column.
     pub(crate) fn home_project_scope(&self) -> bool {
         self.settings.navigation_prototype() && self.tab_layout() == crate::layout_state::TabLayout::Vertical
     }

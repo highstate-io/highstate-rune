@@ -21,8 +21,7 @@ pub(super) struct Owe {
     pub journal: super::super::writer::OpenJournal,
     /// This run keeps a journal (not one that shows another process's file, saving nothing).
     pub want_journal: bool,
-    /// What stage A read from Desktop for a new profile, which the first frame is built from:
-    /// stage B's import commits it.
+    /// Desktop data that stage A collected for the first frame and stage B will commit during import.
     pub seed: Option<super::super::seed::Collected>,
 }
 

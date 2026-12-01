@@ -1,5 +1,4 @@
-//! The connection's threads: the fetch worker answering `Request`s, the writer running
-//! `Write`s and the event stream, each waking the window when something lands.
+//! Dispatch requests and writes and forward server events to the window's inbox.
 
 use std::ops::ControlFlow;
 #[cfg(not(target_arch = "wasm32"))]
@@ -14,21 +13,13 @@ use super::{Incoming, Request, Server, Write, encode_component, list};
 use crate::model;
 use crate::wire_error::{WireError, WireKind};
 
-/// Official `connectTimeout = 2_000` (`packages/client/src/solid/connection.ts:32`): how long
-/// TCP connect + HTTP headers may take before aborting and retrying.
+/// Timeout for opening the event stream, before reading its body.
 pub(super) const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
-/// Official `reconnectDelay = 1_000` (`packages/client/src/solid/connection.ts:33`): flat 1 s
-/// delay between failed or dropped stream attempts, and the minimum uptime that resets `attempt`.
+/// Delay between stream attempts and minimum uptime before a drop restarts the retry count.
 pub(super) const RECONNECT_DELAY_MS: u64 = 1_000;
 
-/// Lifecycle of one `/api/event` stream worker, matching `packages/client/src/solid/connection.ts`:
-/// - `connectTimeout = 2_000` (`CONNECT_TIMEOUT`), `reconnectDelay = 1_000` (`RECONNECT_DELAY_MS`),
-///   `defaultIdleTimeout = 45_000` (`EVENTS_IDLE`).
-/// - Readiness gated on `server.connected`; distinguishes initial open (`Incoming::Opened`) from
-///   reconnects (`Incoming::Reconnected`).
-/// - Resets `attempt` to 0 only after a connection lasted at least `RECONNECT_DELAY_MS`.
-/// - Retries every `RECONNECT_DELAY_MS` with no exponential cap or 30 s reach-watcher parking;
-///   deliberate resyncs (`wake_reconnects` / `streams::verify`) interrupt the wait immediately.
+/// Lifecycle of one `/api/event` worker. On `server.connected`, report whether the stream
+/// opened on its initial attempt or reconnected. Failed attempts wait before retrying.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum StreamState {
     /// First attempt of a fresh stream, awaiting HTTP headers and `server.connected`.
@@ -108,8 +99,7 @@ pub(super) fn stream_step(state: &mut StreamState, event: StreamEvent) -> Effect
             Effects::one(StreamEffect::DeliverFrame)
         }
         (StreamState::Open { connected_at, attempt }, StreamEvent::Failed { error, now }) => {
-            // Reset attempt counter only when the stream stayed connected >= reconnectDelay
-            // (`packages/client/src/solid/connection.ts:158-159`).
+            // Count a drop after a stable connection as the first retry.
             let base = if now.duration_since(connected_at) >= Duration::from_millis(RECONNECT_DELAY_MS) { 0 } else { attempt };
             let next_attempt = base.saturating_add(1);
             *state = StreamState::Waiting { attempt: next_attempt, last_error: error.clone() };
@@ -147,10 +137,9 @@ fn handshake_error() -> WireError {
     )
 }
 
-/// How long the event stream may stay silent before it's dropped and reopened, as Desktop's
-/// `defaultIdleTimeout`. The server writes a heartbeat every 15 s. A connection that died while
-/// the Mac slept just goes quiet, and without a limit its read blocks forever: no reconnect, so
-/// no resync, and sessions that finished meanwhile stay running.
+/// Maximum silence before reopening the event stream. Heartbeats normally arrive every 15
+/// seconds; this timeout lets the client reconnect and resync if the connection silently drops
+/// during sleep.
 const EVENTS_IDLE: Duration = Duration::from_secs(45);
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -163,15 +152,14 @@ pub(super) fn wake_reconnects() {
     RETRY.1.notify_all();
 }
 
-/// Starts the worker, writer and event threads (the first loads already happened). Returns the
-/// request and write senders and the inbox.
+/// Starts processing requests and writes and reading the server's event stream.
+/// Returns the request sender, write sender, and inbox for incoming messages.
 pub fn connect(server: Server, wake: Waker) -> (Sender<Request>, Sender<Write>, Receiver<Incoming>) {
     connect_with_idle(server, wake, EVENTS_IDLE)
 }
 
-/// [`connect`], dropping and reopening the event stream once it has been silent for `idle`
-/// (heartbeats included) instead of [`EVENTS_IDLE`]: a slow or dead link (a tunnel that still
-/// accepts but never answers) is noticed sooner.
+/// Like [`connect`], but uses `idle` instead of the default 45 s timeout for each event
+/// stream read. A shorter timeout lets the client retry a silent stream sooner.
 pub fn connect_with_idle(server: Server, wake: Waker, idle: Duration) -> (Sender<Request>, Sender<Write>, Receiver<Incoming>) {
     let (inbox_tx, inbox) = channel();
     let (req_tx, write_tx) = spawn_workers(&server, &inbox_tx, &wake);
@@ -187,8 +175,8 @@ pub fn connect_with_idle(server: Server, wake: Waker, idle: Duration) -> (Sender
     (req_tx, write_tx, inbox)
 }
 
-/// The event stream, reopened with backoff after each drop, until `inbox` closes (or, after a
-/// network change or a wake, until a fresh thread takes it over: `streams::verify`).
+/// Read the event stream until the inbox closes or a replacement takes over. Each failed
+/// attempt has the same one-second retry delay; [`wake_reconnects`] can end the wait early.
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn read_events(server: &Server, idle: Duration, inbox_tx: &Sender<Incoming>, wake: &Waker) {
     let stream = super::streams::Stream::new(server.clone(), idle, inbox_tx.clone(), wake.clone());
@@ -274,7 +262,7 @@ fn released(gate: &mut Option<std::sync::mpsc::Receiver<bool>>) -> bool {
     gate.take().is_none_or(|g| g.recv().unwrap_or(false))
 }
 
-/// The fetch and write threads, answering into `inbox_tx`.
+/// Start the request and write handlers. Both send replies to `inbox_tx`.
 pub(super) fn spawn_workers(server: &Server, inbox_tx: &Sender<Incoming>, wake: &Waker) -> (Sender<Request>, Sender<Write>) {
     let (req_tx, req_rx) = channel::<Request>();
     let (write_tx, write_rx) = channel::<Write>();
@@ -396,7 +384,6 @@ pub(super) fn spawn_workers(server: &Server, inbox_tx: &Sender<Incoming>, wake: 
                         Write::Metadata { session, metadata } => server.set_metadata(&session, metadata),
                         Write::Background { session, quiet } => server.background(&session).or_else(|e| if quiet { Ok(()) } else { Err(e) }),
                         Write::Compact(session) => server.compact(&session),
-                        // `command.config.reload.done` and `.failed` (`composer/commands.tsx:75-82`).
                         Write::Reload => server.write("POST", "/api/location/reload", None)
                             .map(|_| { inbox_tx.send(Incoming::Status("Configuration reloaded".into())).ok(); }),
                         Write::OpenProject { directory, start_session } => server.open_project(&directory).and_then(|(location, projects)| {
@@ -450,9 +437,9 @@ pub(super) fn spawn_workers(server: &Server, inbox_tx: &Sender<Incoming>, wake: 
                     wake();
                     ControlFlow::Continue(())
         };
-        // Like packages/app/src/composer/submit.ts's inTurn: order one session's writes,
-        // not unrelated sessions. Queues borrow workers only while they have work; a slow
-        // HTTP request or durability gate holds its own lane, never the dispatcher.
+        // Queue writes by session to preserve their order. Each queue uses a worker only
+        // while it has work, so a slow request or a wait for durable storage doesn't
+        // block other sessions.
         let mut lanes = std::collections::HashMap::new();
         if let Err(e) = rune::task::serve("opencode-write", write_rx, move |w| {
             let key = w.session().map(str::to_owned);
@@ -533,7 +520,7 @@ pub(super) fn spawn_workers(server: &Server, inbox_tx: &Sender<Incoming>, wake: 
                             Ok(v) => send(Incoming::Inbox { session: id, items: list(&v) }),
                             Err(e) => send(Incoming::Failed(e)),
                         },
-                        // As Desktop's family sync, a failed read leaves the family as it was.
+                        // Keep the last known children if the refresh fails.
                         Request::Children(id) => match server.children(&id) {
                             Ok(sessions) => send(Incoming::Children { parent: id, sessions }),
                             Err(_) => true,

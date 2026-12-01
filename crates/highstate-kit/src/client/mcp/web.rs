@@ -1,8 +1,8 @@
-//! Client MCP from a page. A page's `WebSocket` can't carry the `Authorization` header, so it
-//! first asks for a one-use ticket (`POST /api/experimental/client-mcp/token`, with the header
-//! and `x-opencode-ticket: 1`, as official `packages/client` does from a browser) and opens the
-//! socket with it; then it serves the same JSON-RPC as natively (`handle_frame`), on a task of the
-//! page's event loop that waits on the socket and never on the main thread.
+//! Serves MCP requests from a browser using the same `handle_frame` handler as the native client.
+//!
+//! Browser WebSockets cannot set `Authorization`, so the page sends that header and
+//! `x-opencode-ticket: 1` to `POST /api/experimental/client-mcp/token`. It opens the socket with
+//! the single-use ticket and waits for frames asynchronously on the page's event loop.
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
@@ -84,7 +84,7 @@ thread_local! {
     static NEXT_BELL: Cell<u64> = const { Cell::new(0) };
 }
 
-/// Wakes the task serving the socket behind ell, if it's waiting.
+/// Wakes the task serving the socket behind `bell`, if it's waiting.
 pub(super) fn ring(bell: u64) {
     let Some(events) = BELLS.with(|b| b.borrow().get(&bell).and_then(Weak::upgrade)) else { return };
     let wake = events.borrow_mut().wake.take();

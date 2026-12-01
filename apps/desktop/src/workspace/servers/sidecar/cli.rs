@@ -1,12 +1,9 @@
-//! Resolves, stages, and cleans up the opencode CLI executable used to run
-//! opencode serve --service (packages/desktop/src/main/service/desktop-cli.ts,
-//! desktop-cli-state.ts, cli-version.ts, cli-stages.ts).
+//! Resolve, stage, and clean up the CLI used for `opencode serve --service`.
 //!
-//! When a bundled opencode-cli is shipped alongside the app, it is resolved, version-checked,
-//! and atomically staged into <data>/cli/<version>-<arch>/ identically to official Desktop.
-//! Until release packaging bundles opencode-cli, resolution falls back cleanly to the user's
-//! installed opencode binary (on PATH / login-shell PATH, ~/.opencode/bin,
-//! ~/.bun/bin, ~/.local/bin) or official OpenCode Desktop's staged/bundled CLI.
+//! When the app ships `opencode-cli`, check its version and stage it atomically under
+//! `<data>/cli/<version>-<arch>/`. Otherwise look for `opencode` on the process or
+//! login-shell `PATH`, in `~/.opencode/bin`, `~/.bun/bin`, or `~/.local/bin`, or among
+//! OpenCode Desktop’s staged and bundled executables.
 
 #![forbid(unsafe_code)]
 
@@ -19,11 +16,10 @@ use std::time::Duration;
 
 use highstate_servers::sidecar::ConnectMode;
 
-/// The first --version after an update can take several seconds while antivirus scans it
-/// (desktop-cli.ts:17).
+/// The first --version after an update can take several seconds while antivirus scans it.
 const RUN_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// Resolved (packages/desktop/src/main/service/desktop-cli.ts:19-23).
+/// Command and optional version selected for launching the service.
 #[derive(Clone, Debug)]
 pub(super) struct ResolvedCli {
     pub(super) version: Option<String>,
@@ -35,8 +31,7 @@ pub(super) struct ResolvedCli {
     pub(super) bundled: bool,
 }
 
-/// Explicit state machine mirroring packages/desktop/src/main/service/desktop-cli-state.ts:
-/// concurrent callers share one lookup, successes are cached, and failures return to Idle.
+/// Concurrent callers share one lookup. Cache the resolved CLI; after a failure the next caller retries.
 #[derive(Default)]
 enum ResolveState {
     #[default]
@@ -89,9 +84,7 @@ pub(super) fn resolve(env: &BTreeMap<String, String>, isolated: bool) -> Result<
     result
 }
 
-/// Synchronous read of opencode-cli.version beside a bundled CLI for the fast initial probe
-/// (packages/desktop/src/main/service/sidecar-probe.ts:18-36). Returns None when no bundled
-/// CLI is present or when running on the beta channel.
+/// Read the bundled CLI version file for the initial probe. Beta builds skip the version check.
 pub(super) fn bundled_probe_version() -> Option<String> {
     if build_channel() == "beta" {
         return None;
@@ -128,7 +121,7 @@ fn current_arch() -> &'static str {
     }
 }
 
-/// parseCliVersion (packages/desktop/src/main/service/cli-version.ts:1-8).
+/// Read the suffix after the last " v", or use the whole trimmed version string.
 pub(super) fn parse_cli_version(output: &str) -> Result<String, String> {
     let trimmed = output.trim();
     let version = match trimmed.rfind(" v") {
@@ -141,7 +134,7 @@ pub(super) fn parse_cli_version(output: &str) -> Result<String, String> {
     Ok(version.to_owned())
 }
 
-/// serviceVersion (packages/desktop/src/main/service/cli-version.ts:10-22).
+/// Reconnects and non-isolated beta launches do not require a specific service version.
 pub(super) fn service_version(isolated: bool, mode: ConnectMode, version: &str) -> Option<String> {
     if mode == ConnectMode::Reconnect {
         return None;
@@ -152,7 +145,7 @@ pub(super) fn service_version(isolated: bool, mode: ConnectMode, version: &str) 
     Some(version.to_owned())
 }
 
-/// shouldRetryEnsure (packages/desktop/src/main/service/cli-version.ts:25-32).
+/// Retry an unpinned service after a startup failure or startup timeout.
 pub(super) fn should_retry_ensure(version: Option<&str>, message: &str) -> bool {
     if version.is_some() {
         return false;
@@ -161,7 +154,7 @@ pub(super) fn should_retry_ensure(version: Option<&str>, message: &str) -> bool 
         || message == "Timed out waiting for the background service to start"
 }
 
-/// stageName (packages/desktop/src/main/service/cli-version.ts:34-36).
+/// Build a filesystem-safe stage directory name from the CLI version and architecture.
 pub(super) fn stage_name(version: &str) -> String {
     format!("{version}-{}", current_arch())
         .chars()
@@ -169,7 +162,7 @@ pub(super) fn stage_name(version: &str) -> String {
         .collect()
 }
 
-/// keptStages (packages/desktop/src/main/service/cli-version.ts:38-44).
+/// Keep the bundled version and, if different, the version still running.
 pub(super) fn kept_stages(bundled_version: &str, running_version: Option<&str>) -> Vec<String> {
     let mut stages = vec![stage_name(bundled_version)];
     if let Some(running) = running_version
@@ -180,8 +173,7 @@ pub(super) fn kept_stages(bundled_version: &str, running_version: Option<&str>) 
     stages
 }
 
-/// cleanStages (packages/desktop/src/main/service/cli-stages.ts:6-31): removes old staged
-/// directories beside staged_binary except the current and running stages.
+/// Remove sibling stage directories except the current stage and those requested by the caller.
 pub(super) fn clean_stages(staged_binary: &Path, keep: &[String]) {
     let Some(current) = staged_binary.parent() else { return };
     let Some(root) = current.parent() else { return };
@@ -204,7 +196,7 @@ pub(super) fn clean_stages(staged_binary: &Path, keep: &[String]) {
 }
 
 fn resolve_uncached(env: &BTreeMap<String, String>, isolated: bool) -> Result<ResolvedCli, String> {
-    // 1. Development CLI override (desktop-cli.ts:55-68).
+    // 1. Development CLI override.
     if !packaged()
         && let Some(dev_dir) = env.get("OPENCODE_DESKTOP_CLI_DEV").map(String::as_str).filter(|s| !s.is_empty())
     {
@@ -228,7 +220,7 @@ fn resolve_uncached(env: &BTreeMap<String, String>, isolated: bool) -> Result<Re
         });
     }
 
-    // 2. Bundled opencode-cli shipped alongside this app (desktop-cli.ts:74-86).
+    // 2. Bundled opencode-cli shipped alongside this app.
     if let Some(bundled) = find_bundled_cli(isolated) {
         let version = bundled_version(&bundled)?;
         let (binary, staged) = if packaged() || isolated {
@@ -330,7 +322,7 @@ fn run_version(binary: &Path) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&bytes).trim().to_owned())
 }
 
-/// installCli (packages/desktop/src/main/service/desktop-cli.ts:132-155): atomically copies
+/// Atomically copy
 /// the bundled CLI to <data>/cli/<version>-<arch>/opencode-cli[.exe] so running servers never
 /// lock the app bundle during updates.
 fn stage_cli(source: &Path, version: &str) -> Result<PathBuf, String> {
@@ -359,8 +351,7 @@ fn stage_cli(source: &Path, version: &str) -> Result<PathBuf, String> {
     Ok(destination)
 }
 
-/// Looks up the user's installed opencode CLI (resolved PATH, standard install dirs, then
-/// official OpenCode Desktop's staged/bundled CLI).
+/// Searches the shell `PATH`, then standard install directories, then the official OpenCode Desktop installation.
 fn find_system_or_official_cli(env: &BTreeMap<String, String>) -> Option<Vec<String>> {
     // 1. Search PATH (using the login-shell PATH loaded on Unix).
     if let Some(path_var) = env.get("PATH").or_else(|| env.get("Path"))
@@ -396,7 +387,7 @@ fn find_system_or_official_cli(env: &BTreeMap<String, String>) -> Option<Vec<Str
         return Some(command_for_path(&staged));
     }
 
-    // 4. Official OpenCode Desktop's bundled app resources.
+    // 4. Fall back to the CLI in the official Desktop app resources.
     find_official_app_cli().map(|p| command_for_path(&p))
 }
 

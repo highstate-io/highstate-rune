@@ -1,17 +1,13 @@
-//! A read-only view of Official Desktop's `drafts.sqlite`, three ways, none of which writes to
-//! Official's folder or makes a `-shm` in it:
+//! Read-only snapshots of Official Desktop's `drafts.sqlite`. None of the three paths writes to
+//! Desktop's folder or creates a `-shm` file there.
 //!
-//! - **In place** ([`open_in_place`]), when nobody is writing the file: no `-wal` beside it (Desktop
-//!   closed, its last connection checkpointed and removed it) and no rollback journal. SQLite
-//!   opens it `immutable` (no lock, no `-shm`, no write) and reads only the pages the seed's rows
-//!   are on, so a 120 MB file full of attachments costs what its few state rows cost. What was
-//!   read counts only if the file is still as it was afterwards ([`Snapshot::held`]).
-//! - **In memory** ([`super::image`]) otherwise (Desktop is running, or was killed: the WAL holds
-//!   frames): the file's pages with the WAL's committed frames laid over them, read once into
-//!   memory, nothing written to disk, and `PRAGMA integrity_check` run before a row is read.
-//! - **A scratch copy** ([`open_copy`]) inside OUR profile directory when that fails: the whole
-//!   file and its WAL copied, checked for mid-checkpoint DB/WAL skew, the WAL's frames recovered
-//!   there by SQLite, and `PRAGMA integrity_check` run.
+//! - [`open_in_place`] opens the database as `immutable` when neither a WAL nor a rollback journal
+//!   is present. SQLite reads only the pages it needs. Callers must check [`Snapshot::held`] after
+//!   the last read.
+//! - [`super::image`] overlays committed WAL frames on database pages in memory and runs `PRAGMA
+//!   integrity_check` before exposing the image.
+//! - If the image fails, [`open_copy`] copies the database and WAL to a private scratch directory,
+//!   checks for changes during the copy, and lets SQLite recover and verify the copy there.
 
 use std::fs::{self, File};
 use std::io::{self, Read as _, Write as _};
@@ -160,8 +156,8 @@ fn stamp_consistent(before: &DbWalStamp, after: &DbWalStamp) -> bool {
         && after.wal_len >= before.wal_len
 }
 
-/// Sweeps any leftover `.seed-copy-*` directories left by a prior hard kill mid-copy,
-/// skipping directories belonging to this process so an active `Snapshot` is never unlinked.
+/// Removes `.seed-copy-*` directories left by interrupted copies. Skips names with this
+/// process's PID so its active snapshots remain available.
 fn sweep_stale_copies(scratch_parent: &Path) {
     let Ok(entries) = fs::read_dir(scratch_parent) else { return };
     let own_prefix = format!("{SEED_COPY_PREFIX}{}-", std::process::id());
@@ -202,7 +198,7 @@ fn quiet(db: &Path) -> Option<Quiet> {
     (len == meta.len() && &header[..16] == b"SQLite format 3\0").then(|| Quiet { len, modified: meta.modified().ok(), header })
 }
 
-/// How a [`Snapshot`] reads Official Desktop's database.
+/// Backing storage for a read-only [`Snapshot`].
 enum Source {
     /// A verified private copy inside OUR profile directory, removed on drop.
     Copy { dir: PathBuf },
@@ -212,8 +208,8 @@ enum Source {
     Image,
 }
 
-/// Official Desktop's `drafts.sqlite`, read-only: the file in place, its image in memory, or a private verified copy.
-/// Dropping closes the SQLite connection first, then deletes a copy's scratch folder.
+/// Read-only connection to the source database, an in-memory image, or a verified scratch copy. On drop, the
+/// connection closes before the scratch directory is removed.
 pub(super) struct Snapshot {
     source: Source,
     conn: Option<Connection>,

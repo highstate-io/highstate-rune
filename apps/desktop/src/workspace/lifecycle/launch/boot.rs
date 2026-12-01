@@ -183,11 +183,9 @@ pub fn product() -> win_install::Product {
     }
 }
 
-/// What `rune::single_instance` keeps one process of: the data folder, as Desktop's
-/// single-instance lock is its `userData` folder's. Every build (installed, another channel, a
-/// release build from a checkout) shares that folder and its database, which the running process
-/// holds locked, so a second one hands its links over rather than start without its state.
-/// Debug builds have a folder of their own, and runs with their own `RUNE_DIRS_ROOT` their root.
+/// Builds that share a product family and data directory share a single-instance lock. A second
+/// launch forwards its links to the process holding the database lock. Debug builds and runs
+/// with a separate `RUNE_DIRS_ROOT` use their own data directories.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn instance_id() -> String {
     use sha2::{Digest, Sha256};
@@ -204,16 +202,8 @@ pub fn apply_app_icon() {
     rune::set_app_icon_resource(1);
 }
 
-/// Sets the Dock icon to the embedded default during `cargo run`. A bundle names its own
-/// (`CFBundleIconFile`: `Contents/Resources/icon.icns`, a PR build's with its badge), and the Dock
-/// shows that without being asked: setting the same image again read and checked 1.4 MB in `main`
-/// (11,100 µs) and had AppKit render it on the main thread before `applicationDidFinishLaunching`
-/// (21,400 µs; a bare AppKit app with one window, M4: its window came 19,000 µs later).
-/// A packaged macOS app (`cfg(bundle_assets)`) is always in its bundle and carries no second copy
-/// of the icon in its exe (1.4 MiB).
-///
-/// Linux: the desktop finds the app's icon by the window's application id (Wayland `app_id`, X11
-/// `WM_CLASS`), matched to `highstate-rune.desktop`, as Desktop's `StartupWMClass: appId` does.
+/// Use the bundle icon on macOS and the embedded Dock icon during cargo run. On Linux,
+/// the window application ID selects the installed desktop entry.
 #[cfg(all(not(target_os = "windows"), not(target_arch = "wasm32")))]
 pub fn apply_app_icon() {
     #[cfg(target_os = "linux")]
@@ -274,7 +264,7 @@ pub struct First {
     agents: Option<Value>,
     providers: Option<Value>,
     active: Option<Value>,
-    /// The config's documents, for the model it names (`configured.ts`).
+    /// The config's documents, for the model it names.
     config: Option<Value>,
 }
 
@@ -297,9 +287,7 @@ impl First {
             let projects = get(projects).inspect_err(|_| server.forget_gets())?;
             (projects, paths.map(|path| get(path).ok()))
         };
-        // All seven at once: each is its own round trip, and one after another they add up. The
-        // projects' read was asked alone first and the other six after its answer: against a
-        // server 300 ms away that was a round trip (300 ms) before the others started.
+        // Issue the independent reads concurrently so one response cannot delay the others.
         #[cfg(not(target_arch = "wasm32"))]
         let (projects, [sessions, models, agents, providers, active, config]) = std::thread::scope(|scope| {
             let rest = paths.map(|path| scope.spawn(move || get(path).ok()));
@@ -355,7 +343,7 @@ static HEAD: std::sync::Mutex<Option<Head>> = std::sync::Mutex::new(None);
 
 /// From the top of `main`, for a window that will find its server through `service.json`: the
 /// registered service is asked for the first reads now, on a thread, while the app's state
-/// loads, its plugins start and its window is made (about 19 ms of a warm launch). The launch's
+/// loads, its plugins start and its window is made. The launch's
 /// first probe takes the answers up (`spawn_probe_waking`); nothing here needs the app's state.
 /// The service's answers to them are the proof that it is OpenCode's: `/api/info` isn't asked
 /// first, which was a round trip of its own.
@@ -401,8 +389,7 @@ pub const FIRST_PATIENCE: Duration = Duration::from_millis(1500);
 
 /// How long a launch keeps trying a server it hasn't reached before Home shows the setup card:
 /// a server that is just starting comes up in this time. Only the local default address waits:
-/// another (a remote server, a tunnel) that refuses is unreachable at once, as Desktop's health
-/// check settles on its first answer.
+/// another (a remote server, a tunnel) that refuses is unreachable at once.
 pub const GRACE: Duration = Duration::from_secs(5);
 
 /// The server `server` stands for (`service.json` when `discover`), probed until it answers or
@@ -492,8 +479,7 @@ pub(super) fn spawn_probe_waking(s: &App, beta_tabs: bool, fallback_fixture: boo
                 if let Some(w) = &wake {
                     w();
                 }
-                // Beside the head start's reads, not after them: with a server 300 ms away the
-                // page was a second round (asked at 333 ms, in at 645 ms).
+                // Request the page alongside the initial reads rather than waiting for another round trip.
                 let early = ask_page(&candidate, page.clone());
                 if let Ok(first @ Ok(_)) = head.first.recv() {
                     let beta_tabs = beta_tabs.then(crate::tabs::from_beta).flatten();
@@ -505,9 +491,8 @@ pub(super) fn spawn_probe_waking(s: &App, beta_tabs: bool, fallback_fixture: boo
                 }
             }
         }
-        // When managing the local background service (windowed run with no explicit --server /
-        // OPENCODE_SERVER_URL), ensure `opencode serve --service` is running just like official
-        // Desktop (`packages/desktop/src/main/service/background-service.ts`).
+        // Start or reconnect to the managed `opencode serve --service` for windowed launches
+        // without an explicit `--server` or `OPENCODE_SERVER_URL`.
         #[cfg(not(target_arch = "wasm32"))]
         let sidecar_result = if discover_local && crate::servers::sidecar::managed() {
             Some(if retry { crate::servers::sidecar::reconnect() } else { crate::servers::sidecar::connection() })
@@ -566,9 +551,7 @@ pub(super) fn spawn_probe_waking(s: &App, beta_tabs: bool, fallback_fixture: boo
 }
 
 impl App {
-    /// Home shows server `key` (a server picked in Settings' switcher, a plugin's `Servers:Connect`):
-    /// every server stays connected, and the window's tabs stay, as Desktop never switches a
-    /// window to a server (`notes/multi-server.md` §5.1).
+    /// Show the selected server on Home without disconnecting other servers or replacing their tabs.
     pub(crate) fn focus_server(&mut self, key: &highstate_kit::servers::ServerKey, tx: &mut Tx) {
         if !self.live() {
             return;
@@ -586,8 +569,8 @@ impl App {
         let Source::Live { server, .. } = &*self.source else { return };
         let media = server.clone();
         self.composer_ext.attach.set_fetch(std::sync::Arc::new(move |hash: &str| media.media(hash).map_err(|e| e.to_string())));
-        // Markdown images read through the server as Desktop's `readLocalImage` does; web
-        // images and link favicons come from the web, as the browser fetches them for Desktop.
+        // Read local Markdown images from the server's filesystem; fetch web images and link favicons
+        // from the web.
         let files = server.clone();
         #[cfg(not(target_arch = "wasm32"))]
         let home = (!self.home.is_empty()).then(|| (*self.home).clone());
@@ -639,8 +622,7 @@ impl App {
             self.stops.active_sync.mark_boot_synced();
         }
         crate::windows::peer::touch(self);
-        // A fresh profile has used no projects yet: Home lists none, as Desktop's
-        // `usedProjectIDs` starts empty.
+        // A fresh live profile has no previously used projects to show on Home.
         let saved_projects = match &*self.source {
             Source::Live { server, .. } => Some(crate::tabs::load_projects_for_key(crate::servers::runtime::active(self), &server.base).unwrap_or_default()),
             Source::Fixture => None,
@@ -715,11 +697,7 @@ pub(super) fn connect(s: &mut App, tx: &mut Tx) {
             s.open(&id, tx);
         }
     }
-    // Every Git project's worktrees, one read each on the connection's one fetch thread, which
-    // answers in the order asked: after the open session's own reads (its inbox, its subagents,
-    // the permission or question it waits on), not before them. Asked first, 40 projects held
-    // those back from 111 to 214 ms after the process started (a real server, each read 1-2 ms),
-    // so a session waiting on a permission showed its dock that late.
+    // Queue worktree enumeration after the open session’s inbox, subagent and permission reads.
     s.list_unlisted_worktrees();
     // What the server lists now is kept for the next launch's first frame, after this frame
     // and the next ones have drawn it (`launch::saved_write`).

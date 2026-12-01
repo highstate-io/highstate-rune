@@ -105,8 +105,9 @@ pub fn parse_message(m: &Value) -> Option<Message> {
                 set_user_files(&id, files);
             }
             let text = s(&m["text"]);
-            // The mentions' offsets count from the user's own words (`request.ts`), which quotes
-            // lead since opencode#66247.
+            // Mention offsets are relative to the user's words. Strip the quote prefix before
+            // recording mentions, and discard offsets if they do not align with the displayed
+            // text.
             let (text, aligned) = quoted_text(&id, text, &m["metadata"]);
             crate::mention::record(&id, &text, m);
             if !aligned {
@@ -159,12 +160,10 @@ pub fn parse_message(m: &Value) -> Option<Message> {
     })
 }
 
-/// A user message's text as its bubble shows it (Desktop's `readPromptPresentation`): without
-/// the `Attached file:` lines and quotes it carries for the model, which show as cards over it
-/// (see `mention::user_path_attachments` and [`super::user_comments`]); the typed text when they
-/// aren't where Desktop puts them (`composer/request.ts`: the quotes before the user's words,
-/// the rest after them; everything after them before opencode#66247). False when it is the
-/// typed text, which the message's mention offsets don't index.
+/// Returns the bubble text and whether mention offsets index it. Quotes and `Attached file:`
+/// lines appear as separate cards. Recognises both the current layout (quotes before
+/// the user's words, attachments after) and the legacy layout (both after). If neither matches,
+/// uses the typed text from metadata and returns `false` for alignment.
 fn quoted_text(id: &str, text: String, metadata: &Value) -> (String, bool) {
     let Some((display, comments)) = crate::quote::parse_metadata(metadata) else { return (text, true) };
     let refs = crate::mention::path_attachments(metadata).unwrap_or_default();

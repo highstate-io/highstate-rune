@@ -1,13 +1,12 @@
-//! A window's tabs from every server, in the shape Desktop keeps them in its window file
-//! (`shell/tabs/schema.ts`, `tabs.tsx:104-112`, `desktop/src/renderer/window/route-storage.ts`):
-//! one flat, mixed-server list whose tabs each carry their server, beside the saved titles
-//! (`tabs.info`), the closed tabs (`tabs.closed`), the last tab (`tabs.recent`) and the page
-//! (`lastActiveUrl`). Rune also keeps the composer drafts and side panes there.
+//! A window file stores tabs from all servers in one list. Each tab identifies its server.
+//! Alongside the list, Desktop stores titles (`tabs.info`), closed tabs (`tabs.closed`), the
+//! most recent tab (`tabs.recent`), and the last page (`lastActiveUrl`). Rune also stores
+//! composer drafts and side panes in this file.
 
 use highstate_kit::servers::key::{Route, ServerKey, TabKey};
 use serde_json::{Map, Value, json};
 
-/// A session tab (`TabStorage.Session`, `schema.ts:9-15`). The route is kept only when it
+/// A session tab. The route is kept only when it
 /// shows another session than the tab's own (a subagent), and its parent only with it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct SessionTab {
@@ -22,7 +21,7 @@ impl SessionTab {
         SessionTab { server, session_id: session_id.into(), route_session_id: None, route_parent_id: None }
     }
 
-    /// `withRoute` (`schema.ts:72-81`).
+    /// Keep route metadata only for a nonempty session ID different from the tab itself.
     pub fn with_route(mut self, route_session_id: Option<String>, route_parent_id: Option<String>) -> SessionTab {
         match route_session_id.filter(|r| !r.is_empty() && *r != self.session_id) {
             Some(r) => {
@@ -61,7 +60,7 @@ impl SessionTab {
     }
 }
 
-/// A new session's draft tab (`TabStorage.Draft`, `schema.ts:17-25`): where its session will start.
+/// A draft tab records where the new session will start.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DraftTab {
     pub draft_id: String,
@@ -69,7 +68,7 @@ pub struct DraftTab {
     pub directory: String,
     pub worktree: Option<String>,
     pub branch: Option<String>,
-    /// The MCP toggles chosen for it, as Desktop keeps them (`{ target, states }`).
+    /// MCP toggle settings for this draft, stored in Desktop's `{ target, states }` format.
     pub mcp: Option<Value>,
 }
 
@@ -129,7 +128,7 @@ impl Tab {
         }
     }
 
-    /// `tabHref` (`tabs.tsx:67-68`): the page it shows.
+    /// `tabHref`: the page it shows.
     pub fn route(&self) -> Route {
         match self {
             Tab::Session(t) => Route::Session { server: t.server.clone(), session_id: t.route_session_id.clone().unwrap_or_else(|| t.session_id.clone()) },
@@ -181,7 +180,7 @@ impl TabInfo {
     }
 }
 
-/// A closed session tab and the place it had (`TabStorage.ClosedTab`, `schema.ts:64-68`).
+/// A closed session tab and its previous position.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ClosedTab {
     pub tab: SessionTab,
@@ -203,7 +202,7 @@ impl ClosedTab {
     }
 }
 
-/// How many closed tabs a window keeps (`CLOSED_TAB_LIMIT`, `shell/tabs/closed.ts`).
+/// Maximum number of closed tabs retained per window.
 pub const CLOSED_LIMIT: usize = 100;
 
 /// A window file in the mixed-server shape. `rest` keeps every key this doesn't know, and
@@ -268,9 +267,7 @@ impl WindowDoc {
         Value::Object(v)
     }
 
-    /// Reads a window file in this shape. Entries that don't decode are left out of the window,
-    /// as Desktop's schema leaves them out (`persistence/schema.ts` `array`), but kept: Desktop's
-    /// next save drops them for good, Rune's writes them back.
+    /// Reads a window file in this shape. Entries that don't decode are left out of the window but written back on save.
     pub fn from_json(v: &Value) -> WindowDoc {
         let obj = |k: &str| v[k].as_object().into_iter().flatten();
         let unread = |k: &str, decodes: fn(&Value) -> bool| v[k].as_array().into_iter().flatten().filter(|x| !decodes(x)).cloned().collect();

@@ -1,13 +1,11 @@
-//! OpenCode desktop persistence in one place, as Desktop keeps it (`packages/desktop/AGENTS.md:22`,
-//! `packages/desktop/src/main/storage/`): one SQLite database per process on native targets,
+//! Highstate client persistence: one SQLite database per process on native targets,
 //! `localStorage` and `IndexedDB` on `wasm32`. Callers never see a path or a file.
 //!
 //! - **Reads come from memory.** [`Storage::open`] hydrates what the first frame draws in one
 //!   read transaction; everything else loads on the storage thread when asked ([`Lookup::Pending`]).
 //! - **Writes go behind.** A write updates memory at once and queues a row: `state` and window
-//!   frames coalesce for 250 ms, documents for 500 ms (Desktop's `WriteBehind`,
-//!   [`machine::write_behind`]). Outbox rows and plugin enable/trust are Tier 0: committed with
-//!   `synchronous = FULL` before their callback runs.
+//!   frames coalesce for 250 ms, documents for 500 ms ([`machine::write_behind`]). Outbox rows
+//!   and plugin enable/trust are Tier 0: committed with `synchronous = FULL` before their callback runs.
 //! - **Flush hooks** ([`Storage::flush`]) land every queued row on hide, close, quit, session
 //!   end and update restart; a flush with nothing queued touches nothing.
 
@@ -178,7 +176,8 @@ pub(crate) fn boot_state_query() -> &'static str {
     })
 }
 
-/// A window's `state` namespace (Desktop's `windowStorage`, `persistence/storage.ts:366-370`).
+/// Returns the window's `state` namespace. Unsupported characters in the window ID become
+/// hyphens; an empty ID uses `browser`.
 pub fn window_namespace(window_id: &str) -> String {
     let safe: String = window_id.chars().map(|c| if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') { c } else { '-' }).collect();
     format!("opencode.window.{}.dat", if safe.is_empty() { "browser" } else { &safe })
@@ -189,7 +188,7 @@ pub fn draft_document(window_id: &str, tab_key: &str) -> String {
     format!("{}:draft:{tab_key}", window_namespace(window_id))
 }
 
-/// A plugin's own `state` namespace (Desktop's `plugin/storage.ts:31`).
+/// Returns the `state` namespace for a plugin's stored settings and data.
 pub fn plugin_namespace(plugin_id: &str) -> String {
     format!("plugin.{plugin_id}")
 }

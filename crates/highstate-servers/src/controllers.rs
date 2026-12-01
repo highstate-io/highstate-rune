@@ -1,8 +1,7 @@
-//! Each listed server's controller, for the registry's lifetime (`runtime/server/machine.ts`,
-//! ported transition for transition): one per listed server, kept until the server is unlisted,
-//! answers our credentials with 401, gets new HTTP credentials, or the app quits. The caller owns
-//! the controllers themselves (a server's peer: its event stream, worker and data), keyed by
-//! `(ServerKey, Attempt)`; this machine says when to create and dispose them.
+//! Each listed server's controller, for the registry's lifetime: one per listed server, kept until the
+//! server is unlisted, answers our credentials with 401, gets new HTTP credentials, or the app quits.
+//! The caller owns the controllers themselves (a server's peer: its event stream, worker and data),
+//! keyed by `(ServerKey, Attempt)`; this machine says when to create and dispose them.
 
 use highstate_kit::servers::key::ServerKey;
 use rune::machine::{Attempt, Effects};
@@ -10,8 +9,7 @@ use rune::machine::{Attempt, Effects};
 use crate::health::ProbeResult;
 use crate::registry::{Credentials, ServerConn};
 
-/// One server's controller (`ServerControllerState`, `machine.ts:15-39`). `Starting` lasts only
-/// until the caller reports the controller it created.
+/// One server's controller. `Starting` lasts only until the caller reports the controller it created.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Slot {
     Absent { attempt: Attempt },
@@ -30,7 +28,7 @@ impl Slot {
     }
 }
 
-/// `ServerControllersState` (`:41`): every server's slot, in the order they were first listed.
+/// Every server's slot, in the order they were first listed.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct State {
     pub slots: Vec<(ServerKey, Slot)>,
@@ -59,7 +57,7 @@ impl State {
         self.slots.iter().find(|(k, _)| k == key).map(|(_, s)| s)
     }
 
-    /// `selectServerCtx` (`:130-135`): the attempt whose controller is live, if any.
+    /// The attempt whose controller is live, if any.
     pub fn live(&self, key: &ServerKey) -> Option<Attempt> {
         match self.get(key) {
             Some(Slot::Live { attempt, .. }) => Some(*attempt),
@@ -67,7 +65,6 @@ impl State {
         }
     }
 
-    /// `selectServerSignedOut` (`:137-140`).
     pub fn signed_out(&self, key: &ServerKey) -> bool {
         matches!(self.get(key), Some(Slot::Unauthorized { .. }))
     }
@@ -84,7 +81,7 @@ impl State {
     }
 }
 
-/// `transitionServerControllers` (`machine.ts:109-128`).
+/// Reconcile controller lifetimes with changes in server membership, credentials and authorization.
 pub fn step(state: &mut State, event: Event) -> Effects<Effect> {
     let mut fx = Effects::none();
     match event {
@@ -110,7 +107,7 @@ pub fn step(state: &mut State, event: Event) -> Effects<Effect> {
                 Slot::Starting { attempt: a, conn, credentials } if *a == attempt => {
                     *slot = Slot::Live { attempt, conn: conn.clone(), credentials: credentials.clone() };
                 }
-                // A creation a newer listing, a rejection or an unlisting superseded never shows (`:181-182`).
+                // A creation a newer listing, a rejection or an unlisting superseded never shows.
                 _ => fx.push(Effect::Dispose { key, attempt }),
             }
         }
@@ -120,7 +117,6 @@ pub fn step(state: &mut State, event: Event) -> Effects<Effect> {
     fx
 }
 
-/// `server.unlisted` (`:185-189`).
 fn unlisted(slot: &mut Slot, key: &ServerKey, fx: &mut Effects<Effect>) {
     if matches!(slot, Slot::Absent { .. }) {
         return;
@@ -129,7 +125,6 @@ fn unlisted(slot: &mut Slot, key: &ServerKey, fx: &mut Effects<Effect>) {
     *slot = Slot::Absent { attempt: slot.attempt() };
 }
 
-/// `listed` (`:196-213`).
 fn listed(slot: &mut Slot, key: &ServerKey, conn: ServerConn, credentials: Credentials, fx: &mut Effects<Effect>) {
     match slot {
         Slot::Absent { .. } => start(slot, key, conn, credentials, fx),
@@ -151,18 +146,17 @@ fn listed(slot: &mut Slot, key: &ServerKey, conn: ServerConn, credentials: Crede
     }
 }
 
-/// `reported` (`:215-242`).
 fn reported(slot: &mut Slot, key: &ServerKey, auth: &str, result: &ProbeResult, fx: &mut Effects<Effect>) {
     match slot {
         Slot::Absent { .. } => {}
-        // A server that accepts the rejected credentials again gets a controller (`:221-227`).
+        // A server that accepts the rejected credentials again gets a controller.
         Slot::Unauthorized { conn, credentials, .. } => {
             if matches!(result, ProbeResult::Healthy { .. }) && credentials.auth.as_deref() == Some(auth) {
                 let (conn, credentials) = (conn.clone(), credentials.clone());
                 start(slot, key, conn, credentials, fx);
             }
         }
-        // A probe of credentials since replaced says nothing about the current ones (`:229-230`).
+        // A probe of credentials since replaced says nothing about the current ones.
         Slot::Starting { conn, credentials, attempt } | Slot::Live { conn, credentials, attempt } => {
             if *result != ProbeResult::Unauthorized || credentials.auth.as_deref() != Some(auth) {
                 return;
@@ -174,14 +168,13 @@ fn reported(slot: &mut Slot, key: &ServerKey, auth: &str, result: &ProbeResult, 
     }
 }
 
-/// `start` (`:244-256`).
 fn start(slot: &mut Slot, key: &ServerKey, conn: ServerConn, credentials: Credentials, fx: &mut Effects<Effect>) {
     let attempt = Attempt(slot.attempt().0 + 1);
     fx.push(Effect::Create { key: key.clone(), attempt, conn: conn.clone() });
     *slot = Slot::Starting { attempt, conn, credentials };
 }
 
-/// `update` (`:258-271`): a new connection or credentials that keep the controller.
+/// A new connection or credentials that keep the controller.
 fn update(slot: &mut Slot, conn: ServerConn, credentials: Credentials) {
     match slot {
         Slot::Starting { conn: c, credentials: k, .. } | Slot::Live { conn: c, credentials: k, .. } | Slot::Unauthorized { conn: c, credentials: k, .. } => {
@@ -192,7 +185,7 @@ fn update(slot: &mut Slot, conn: ServerConn, credentials: Credentials) {
     }
 }
 
-/// `release` (`:273-275`): only a live controller has something to dispose.
+/// Only a live controller has something to dispose.
 fn release(slot: &Slot, key: &ServerKey, fx: &mut Effects<Effect>) {
     if let Slot::Live { attempt, .. } = slot {
         fx.push(Effect::Dispose { key: key.clone(), attempt: *attempt });

@@ -251,7 +251,7 @@ fn run(mut config: StorageConfig, send: &dyn Fn(BootPacket), gate: &Gate) -> (St
             held = Some(BootPacket::held_empty());
         }
         // A new profile with no files of Rune's own to import: the first frame needn't wait for
-        // the database to be made (its schema takes ~13,000 µs). It is a first run, or, where
+        // the database schema to be created. It is a first run, or, where
         // Desktop left a database, what Desktop had open: read from Desktop's file here (in place
         // when Desktop isn't writing it: a few state rows), and committed by stage B's import once
         // the database exists (`owe.seed`). The journal is reserved beside the first frame; keys

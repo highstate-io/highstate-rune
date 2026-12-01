@@ -1,14 +1,9 @@
-//! A plain web GET for pictures a reply shows from the web (a markdown image's URL, a link's
-//! favicon), as Desktop's renderer loads an `<img>`: no credentials, a short timeout, at most
-//! 8 MB, strictly globally routable public destinations (blocking loopback, RFC 1918 LAN,
-//! CGNAT, link-local/cloud IMDS `169.254.169.254`, ULA, private DNS suffixes, redirects to
-//! private addresses, and DNS rebinding), and only a successful reply counts.
+//! Fetches web images and favicons without credentials. Requests have a short timeout and an 8 MB
+//! size limit. Only successful responses from globally routable public destinations are accepted;
+//! destination checks cover redirects and DNS rebinding.
 //!
-//! As the browser's cache does for Desktop, a picture read once is kept for the process (up to
-//! 256 of them and 32 MB), so the timeline's sources chip and the Sources panel, each with its own
-//! image store, read a favicon off the network once; a second reader of a URL still being read
-//! waits for that read rather than starting its own. One agent serves every read, so its TLS
-//! setup and connections are shared.
+//! Image stores share a process-wide cache of up to 256 images and 32 MB. Concurrent readers of
+//! the same URL share one fetch, and all fetches reuse the same HTTP agent and connection pool.
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};

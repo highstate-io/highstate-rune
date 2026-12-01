@@ -1,14 +1,10 @@
-//! OS-level process helpers for the local OpenCode background service: detached spawning
-//! (matching Node's `spawn(..., { detached: true, windowsHide: true })` in
-//! `packages/client/src/service-contender.ts:18-24`), liveness checks, and graceful/forced
-//! termination (`packages/client/src/promise/service.ts:122-145`).
+//! Detached spawning, liveness checks and termination for the local OpenCode service.
 
 use std::collections::BTreeMap;
 use std::io;
 use std::process::{Child, Command, Stdio};
 
-/// Spawns `program` with `args` and `env` detached from the desktop app's console/session,
-/// stdin/stdout ignored and stderr piped so startup failures can be reported.
+/// Starts a detached child with stdin and stdout ignored. The caller can read startup errors from stderr.
 pub(super) fn spawn_detached(
     program: &str,
     args: &[String],
@@ -52,8 +48,7 @@ pub(super) fn spawn_detached(
     cmd.spawn()
 }
 
-/// Whether OS process `pid` is still alive (matching `!stopped(pid)` via `process.kill(pid, 0)`
-/// in `packages/client/src/promise/service.ts:129-135`).
+/// Whether the operating system reports that the process is still alive.
 #[allow(unsafe_code)]
 pub(super) fn is_alive(pid: u32) -> bool {
     if pid == 0 {
@@ -85,8 +80,7 @@ pub(super) fn is_alive(pid: u32) -> bool {
     }
 }
 
-/// Sends `SIGTERM` on Unix, or terminates the process on Windows (matching Node's
-/// `process.kill(pid, "SIGTERM")` in `packages/client/src/promise/service.ts:149`).
+/// Send SIGTERM on Unix or terminate the process on Windows.
 #[allow(unsafe_code)]
 pub(super) fn terminate_graceful(pid: u32) {
     if pid == 0 {
@@ -101,7 +95,7 @@ pub(super) fn terminate_graceful(pid: u32) {
     terminate_windows(pid);
 }
 
-/// Sends `SIGKILL` on Unix, or terminates the process on Windows (`promise/service.ts:153`).
+/// Sends `SIGKILL` on Unix, or terminates the process on Windows.
 #[allow(unsafe_code)]
 pub(super) fn terminate_force(pid: u32) {
     if pid == 0 {
@@ -131,8 +125,7 @@ fn terminate_windows(pid: u32) {
     }
 }
 
-/// Reads the current user's login shell from the OS user database on Unix (matching Node's
-/// `os.userInfo().shell` in `packages/desktop/src/main/service/shell-env.ts:20-26`).
+/// Read the current user's login shell from the Unix user database.
 #[cfg(unix)]
 #[allow(unsafe_code)]
 pub(super) fn login_shell() -> Option<String> {

@@ -1,12 +1,11 @@
-//! The app's windows, all in this process as Desktop's are in its main process
-//! (`packages/desktop/src/main/windows`): each has its own tabs, page and layout, and they share
-//! the server connection's event stream (`highstate_kit::client::EventHub`) and one copy of the
-//! session data it brings (`peer`), and the plugins' app halves (`plugin_host`).
+//! All windows run in one process. Windows on the same server share its event stream (`EventHub`) and
+//! session data (`peer`). The app-side plugin host is also shared. Each window keeps its own tabs,
+//! page, and layout.
 //!
-//! New Window (Ctrl+Shift+N, the ≡ menu) opens one with Rune's `open_window`; Close Window
-//! (Ctrl+Shift+W) closes the one in front (`close`). Each keeps its tabs, closed tabs, panes, page and
-//! drafts under its own id (`store`), and every window open at quit opens again where it was.
-//! A tab dragged off the strip opens in a window of its own under the pointer (`tear`).
+//! New Window (Ctrl+Shift+N or the ≡ menu) opens a Rune window; Close Window (Ctrl+Shift+W) closes the
+//! front window. Dragging a tab off the strip opens a window under the pointer (`tear`). Window state,
+//! including closed tabs, panes, and drafts, is stored by window ID. Windows still open at quit are
+//! restored on launch.
 
 use std::cell::RefCell;
 use std::sync::mpsc::{Receiver, Sender};
@@ -38,8 +37,8 @@ pub struct Window {
     /// Its persistent id (`opencode.window.<id>.dat`); empty for headless runs and tests, which
     /// keep nothing.
     pub id: String,
-    /// The one window of a profile that never saved a window list: Desktop's tabs come into it
-    /// (`crate::seed`).
+    /// True for the initial window of a profile with no saved window list. `crate::seed`
+    /// imports Desktop's tabs into this window.
     pub fresh: bool,
     /// Where it is, and the frame restoring it returns to.
     pub placement: placement::Placement,
@@ -388,9 +387,8 @@ impl App {
         frame
     }
 
-    /// The window is closing. Unless it's the last one open or the app is quitting
-    /// (`rune::quitting`: macOS Quit, the end of a Windows session), it's forgotten, files and
-    /// all (Desktop's `registry.closed`); otherwise it opens again next launch where it was.
+    /// Forgets the closed window and removes its saved files, unless it is the last window or
+    /// the app is quitting. In those cases, keep its state for the next launch.
     pub(crate) fn window_closed(&mut self) {
         let id = self.window.id.clone();
         if id.is_empty() {

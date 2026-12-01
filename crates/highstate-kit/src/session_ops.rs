@@ -1,5 +1,4 @@
-//! Session revert and fork operations on [`Server`] (`packages/app/src/session/{revert,fork}.ts`,
-//! `packages/app/src/composer/submit.ts`).
+//! Session operations on [`Server`], including archiving, moving, reverting, and forking sessions.
 
 use serde_json::Value;
 
@@ -8,7 +7,7 @@ use crate::wire_error::{WireError, WireKind};
 use crate::model::{self, Delivery, SessionInfo};
 
 impl Server {
-    /// Marks `session` read up to `idle` (`POST /api/session/:id/view`, Desktop's `session.view`).
+    /// Marks `session` as read through the idle timestamp `idle`.
     pub fn view(&self, session: &str, idle: i64) -> Result<(), WireError> {
         self.write("POST", &format!("/api/session/{session}/view"), Some(serde_json::json!({ "idle": idle }))).map(|_| ())
     }
@@ -18,7 +17,7 @@ impl Server {
         self.write("PATCH", &format!("/api/session/{session}"), Some(serde_json::json!({ "metadata": metadata }))).map(|_| ())
     }
 
-    /// Archives `session` (`PATCH /api/session/:id` with `{ archived: true }`, Desktop's `session.update`).
+    /// Archives `session`.
     pub fn archive(&self, session: &str) -> Result<(), WireError> {
         self.write("PATCH", &format!("/api/session/{session}"), Some(serde_json::json!({ "archived": true }))).map(|_| ())
     }
@@ -33,8 +32,7 @@ impl Server {
         self.write("POST", &format!("/api/experimental/session/{session}/wait"), None).map(|_| ())
     }
 
-    /// Moves `session` to `directory` (`POST /api/session/:id/move`), waiting up to 30 s
-    /// (Desktop's `WORKSPACE_MOVE_TIMEOUT_MS`).
+    /// Moves `session` to `directory`, allowing up to 30 seconds for the request.
     pub fn move_session(&self, session: &str, directory: &str) -> Result<(), WireError> {
         self.write_within("POST", &format!("/api/session/{session}/move"), Some(serde_json::json!({ "directory": directory })), std::time::Duration::from_secs(30)).map(|_| ())
     }
@@ -44,7 +42,7 @@ impl Server {
         self.write("POST", &format!("/api/session/{session}/revert/stage"), Some(serde_json::json!({ "messageID": message })))
     }
 
-    /// Desktop's rewind sequence: `interrupt`, `wait`, then `revert/stage` at `message`.
+    /// Interrupts `session` and waits for it to settle before staging a revert at `message`.
     pub fn revert_to(&self, session: &str, message: &str) -> Result<Value, WireError> {
         self.interrupt(session)?;
         self.wait(session)?;
@@ -61,10 +59,9 @@ impl Server {
         self.write("POST", &format!("/api/session/{session}/revert/commit"), None).map(|_| ())
     }
 
-    /// Desktop's take-back of an unanswered prompt after Stop (`session/revert.ts:293-304`): `wait`,
-    /// since the interrupt is acknowledged before the run settles and staging a busy session
-    /// fails; `revert/stage` at `message` with `files: false`, since the model called no tool
-    /// and any file that changed meanwhile is the user's own edit; then `revert/commit`.
+    /// Takes back an unanswered prompt after Stop. The interrupt can be acknowledged while the
+    /// session is still busy, so staging must wait. The revert is committed with file changes
+    /// excluded to preserve the user's edits.
     pub fn take_back(&self, session: &str, message: &str) -> Result<(), WireError> {
         self.wait(session)?;
         let stage = serde_json::json!({ "messageID": message, "files": false });
@@ -72,7 +69,7 @@ impl Server {
         self.revert_commit(session)
     }
 
-    /// Sends `prompt` from a staged revert (`composer/submit.ts`): switches agent, commits the
+    /// Sends `prompt` from a staged revert: switches agent, commits the
     /// staged revert, switches model, then sends the prompt or command.
     pub fn send_from_revert(&self, session: &str, prompt: &Prompt) -> Result<Option<String>, WireError> {
         if prompt.delivery != Some(Delivery::Queue)

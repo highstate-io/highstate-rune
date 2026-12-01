@@ -1,4 +1,4 @@
-//! The servers the app knows, as plain values (`runtime/server/registry.tsx`, `persistence.ts`):
+//! The servers the app knows, as plain values:
 //! each [`ServerConn`]'s key, endpoint and credentials, which of them is this computer's, the
 //! names lists show, and how the provided and saved lists merge into the ones Home shows.
 
@@ -8,14 +8,14 @@ use serde_json::{Value, json};
 
 use crate::plugin_server::PluginStatus;
 
-/// One server (`ServerConnection.Any`, `registry.tsx:151-188`).
+/// A connection to the app's sidecar, a server added by address, or a plugin server.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum ServerConn {
-    /// The app's own local service (`ServerConnection.Sidecar`, `variant: "base"`).
+    /// The app's own local service.
     Sidecar { http: HttpBase, display_name: Option<String>, label: Option<String> },
-    /// A server added by address (`ServerConnection.Http`, `persistence.ts:11-17`).
+    /// A server added by URL. See [`http_to_json`] for its saved representation.
     Http { http: HttpBase, auth_token: Option<bool>, display_name: Option<String>, label: Option<String> },
-    /// A server a plugin contributes (`ServerConnection.Plugin`, `registry.tsx:168-183`).
+    /// A server whose plugin reports its status and supplies its endpoint when ready.
     Plugin { key: ServerKey, plugin: String, status: PluginStatus, managed: bool, display_name: Option<String>, label: Option<String> },
 }
 
@@ -24,7 +24,7 @@ impl ServerConn {
         Some(ServerConn::Http { http: HttpBase::new(normalize_server_url(url)?), auth_token: None, display_name: None, label: None })
     }
 
-    /// `ServerConnection.key` (`registry.tsx:190-199`).
+    /// Return the fixed sidecar key, the HTTP endpoint's URL, or the plugin's supplied key.
     pub fn key(&self) -> ServerKey {
         match self {
             ServerConn::Sidecar { .. } => ServerKey::sidecar(),
@@ -33,13 +33,12 @@ impl ServerConn {
         }
     }
 
-    /// `ServerConnection.builtin` (`registry.tsx:204`).
+    /// True only for the app's sidecar.
     pub fn builtin(&self) -> bool {
         matches!(self, ServerConn::Sidecar { .. })
     }
 
-    /// The endpoint to probe, show or call; None while a contributed server isn't ready
-    /// (`ServerConnection.http`, `registry.tsx:209-214`).
+    /// Return the HTTP endpoint, or `None` if the plugin has not reported the server ready.
     pub fn http(&self) -> Option<&HttpBase> {
         match self {
             ServerConn::Sidecar { http, .. } | ServerConn::Http { http, .. } => Some(http),
@@ -66,9 +65,9 @@ impl ServerConn {
         matches!(self, ServerConn::Plugin { managed: true, .. })
     }
 
-    /// `ServerConnection.local(conn, ownUrl)` (`registry.tsx:216-227`): the sidecar, or an HTTP
-    /// server on the same loopback port as the app's own. Other loopback ports may be a WSL
-    /// server, a tunnel or a container with its own filesystem, so they aren't.
+    /// The sidecar is always local. An HTTP connection is local only if its URL and the
+    /// app's own URL both have a [`loopback_origin`] with the same scheme and port.
+    /// Plugin connections are never classified as local here.
     pub fn local(&self, own_url: Option<&str>) -> bool {
         if self.builtin() {
             return true;
@@ -77,7 +76,7 @@ impl ServerConn {
         loopback_origin(&http.url).is_some_and(|origin| Some(origin) == loopback_origin(own))
     }
 
-    /// `serverCredentials` (`runtime/server/machine.ts:96-103`).
+    /// Separate the credentials identifying a controller from those used to probe its endpoint.
     pub fn credentials(&self) -> Credentials {
         match self {
             ServerConn::Plugin { status, .. } => Credentials { controller: String::new(), auth: status.http().map(HttpBase::credentials) },
@@ -87,18 +86,18 @@ impl ServerConn {
     }
 }
 
-/// What a server's controller is bound to (`ServerCredentials`, `machine.ts:4-13`). An HTTP
-/// controller keeps the endpoint it started with (`controller` is its credentials), so new
-/// credentials need a new one; the sidecar and contributed servers move their transport in place
-/// (`controller` is empty). `auth` is what health checks probe; None while a plugin server isn't
-/// ready.
+/// What a server's controller is bound to. An HTTP controller keeps the endpoint it started with
+/// (`controller` is its credentials), so new credentials need a new one; the sidecar and contributed
+/// servers move their transport in place (`controller` is empty). `auth` is what health checks probe;
+/// None while a plugin server isn't ready.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Credentials {
     pub controller: String,
     pub auth: Option<String>,
 }
 
-/// `serverName` (`registry.tsx:21-27`): the custom name, else the address without its scheme.
+/// Use the display name unless ignored or absent. Otherwise use the endpoint URL without
+/// its HTTP(S) prefix or trailing slashes, or an empty string if no endpoint is ready.
 pub fn server_name(conn: &ServerConn, ignore_display_name: bool) -> String {
     if let Some(name) = conn.display_name().filter(|_| !ignore_display_name) {
         return name.to_owned();
@@ -107,9 +106,8 @@ pub fn server_name(conn: &ServerConn, ignore_display_name: bool) -> String {
     url.trim_start_matches("https://").trim_start_matches("http://").trim_end_matches('/').to_owned()
 }
 
-/// What switchers and titles call a server (`serverLabel`, `registry.tsx:29-39`, and
-/// `servers.label`, `:325-331`): its custom name; for the app's own server, the hostname it last
-/// reported or `this_computer`; for others, the address.
+/// Label for switchers and titles. A custom name takes precedence. Otherwise this computer's
+/// server uses its reported hostname or `this_computer`; other servers use their address.
 pub fn server_label(conn: &ServerConn, current: bool, hostname: Option<&str>, this_computer: &str) -> String {
     if let Some(name) = conn.display_name() {
         return name.to_owned();
@@ -120,20 +118,17 @@ pub fn server_label(conn: &ServerConn, current: bool, hostname: Option<&str>, th
     server_name(conn, false)
 }
 
-/// The name a list row shows beside its item: none for the app's own server or when it is the
-/// only one (`servers.tag`, `registry.tsx:356-359`).
+/// Return a list-row label for another server when at least two servers are listed.
 pub fn server_tag(all: usize, current: bool, label: impl FnOnce() -> String) -> Option<String> {
     (all >= 2 && !current).then(label)
 }
 
-/// "This computer" beside the app's own server, unless its name already says it
-/// (`servers.hint`, `registry.tsx:360-365`).
+/// Show `this_computer` beside the app's own server unless its label already matches.
 pub fn server_hint(current: bool, label: &str, this_computer: &str) -> Option<String> {
     (current && label != this_computer).then(|| this_computer.to_owned())
 }
 
-/// `resolveServerList` (`registry.tsx:101-124`): the provided servers (the sidecar, then the
-/// plugins'), each overlaid by a saved server with its key, then the other saved servers.
+/// Keep provided servers in input order. Merge saved entries by key and append new keys.
 pub fn resolve_server_list(provided: &[ServerConn], stored: &[ServerConn]) -> Vec<ServerConn> {
     let mut list: Vec<ServerConn> = Vec::new();
     for conn in provided {
@@ -151,8 +146,7 @@ pub fn resolve_server_list(provided: &[ServerConn], stored: &[ServerConn]) -> Ve
     list
 }
 
-/// `{ ...existing, ...conn, http: { ...http(existing), ...conn.http } }`: the saved server's
-/// fields win, a missing password keeps the provided one.
+/// A saved HTTP entry inherits the existing password, display name, and label when absent.
 fn overlay(existing: &ServerConn, stored: &ServerConn) -> ServerConn {
     let ServerConn::Http { http, auth_token, display_name, label } = stored else { return stored.clone() };
     let base = existing.http().cloned().unwrap_or_default();
@@ -162,7 +156,7 @@ fn overlay(existing: &ServerConn, stored: &ServerConn) -> ServerConn {
     ServerConn::Http { http, auth_token: *auth_token, display_name, label }
 }
 
-/// `canRemoveServer` (`registry.tsx:126-134`): only a saved HTTP server no source provides.
+/// A saved HTTP server can be removed only if no source provides its key.
 pub fn can_remove_server(key: &ServerKey, provided: &[ServerConn], stored: &[ServerConn]) -> bool {
     if provided.iter().any(|c| c.key() == *key) {
         return false;
@@ -170,8 +164,7 @@ pub fn can_remove_server(key: &ServerKey, provided: &[ServerConn], stored: &[Ser
     stored.iter().any(|c| matches!(c, ServerConn::Http { http, .. } if http.url == key.as_str()))
 }
 
-/// `resolveVisibleServers` (`registry.tsx:136-149`): the servers not hidden; when every one is,
-/// the built-in (else the first) shows anyway, as Home always lists one.
+/// Return visible servers. If all are hidden, show the sidecar or, failing that, the first entry.
 pub fn resolve_visible_servers(servers: &[ServerConn], hidden: impl Fn(&ServerKey) -> bool) -> Vec<ServerConn> {
     let visible: Vec<ServerConn> = servers.iter().filter(|c| !hidden(&c.key())).cloned().collect();
     if !visible.is_empty() || servers.is_empty() {
@@ -180,8 +173,8 @@ pub fn resolve_visible_servers(servers: &[ServerConn], hidden: impl Fn(&ServerKe
     vec![servers.iter().find(|c| c.builtin()).unwrap_or(&servers[0]).clone()]
 }
 
-/// A saved HTTP server as `server.list` keeps it (`ServerHttp`, `persistence.ts:11-30`): a bare
-/// address and a bare `{ url, password }` from older builds read as one too.
+/// Read a saved HTTP entry, normalizing its URL. Also accept older entries stored as a URL
+/// string or as an object with top-level `url` and optional `password`.
 pub fn http_from_json(v: &Value) -> Option<ServerConn> {
     if let Some(url) = v.as_str() {
         return ServerConn::http_server(url);
@@ -193,7 +186,8 @@ pub fn http_from_json(v: &Value) -> Option<ServerConn> {
     Some(ServerConn::Http { http, auth_token: v["authToken"].as_bool(), display_name: text(&v["displayName"]), label: text(&v["label"]) })
 }
 
-/// The inverse of [`http_from_json`] for an HTTP server; None for the others, which no file keeps.
+/// Write an HTTP entry as `{"type":"http","http":{"url":…}}`, with optional `http.password`.
+/// Include `authToken`, `displayName`, and `label` at the top level when present. Skip other variants.
 pub fn http_to_json(conn: &ServerConn) -> Option<Value> {
     let ServerConn::Http { http, auth_token, display_name, label } = conn else { return None };
     let mut base = json!({ "url": http.url });

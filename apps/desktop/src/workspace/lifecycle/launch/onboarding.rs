@@ -1,4 +1,4 @@
-//! First-launch default project creation (`packages/desktop/src/main/lifecycle/onboarding.ts`).
+//! First-launch default project creation.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -9,9 +9,8 @@ use crate::{App, Route};
 /// Set once a window took the first launch's draft, so a reconnect doesn't again.
 static FIRST_LAUNCH: AtomicBool = AtomicBool::new(false);
 
-/// A new profile's first window, on Home with no tabs and no server added: Desktop's first launch
-/// (`lifecycle/onboarding.ts`, `renderer/onboarding`) makes `Documents/Default Project`, adds it as
-/// a project and opens a new session there with its composer ready, rather than an empty Home.
+/// For a fresh persistent profile on Home with no tabs or configured servers, create and add
+/// `Documents/Default Project`, then open a session there with the composer ready.
 pub(super) fn first_launch(s: &mut App, tx: &mut Tx) {
     if !s.window.fresh || !s.persists() || *s.route != Route::Home || !s.tabs.is_empty() || !crate::servers::list().is_empty() {
         return;
@@ -30,8 +29,8 @@ pub(super) fn first_launch(s: &mut App, tx: &mut Tx) {
     s.composer.focused = true;
 }
 
-/// The user's Documents folder, as Electron's `app.getPath("documents")` finds it; under the run's
-/// own root when `RUNE_DIRS_ROOT` moves every folder the app writes.
+/// The user's Documents folder, or `Documents` under the run's own root when `RUNE_DIRS_ROOT`
+/// moves every folder the app writes.
 fn documents_dir() -> Option<std::path::PathBuf> {
     if let Some(root) = std::env::var_os("RUNE_DIRS_ROOT") {
         return Some(std::path::PathBuf::from(root).join("Documents"));

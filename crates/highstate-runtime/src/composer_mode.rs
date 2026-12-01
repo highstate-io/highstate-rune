@@ -1,13 +1,11 @@
-//! The composer's mode, prompt or shell, as Desktop's composer machine keeps it
-//! (`composer/suggestions/machine.ts`, `transitionComposer`):
-//! - the draft becoming exactly `!` in prompt mode switches to shell and empties it
-//!   (`inputChanged`);
-//! - `mode.shell` (the + menu's Shell command, the palette, Ctrl+Shift+X) closes the
-//!   suggestion lists and switches (`enterShell`); `mode.normal` (Exit, the palette) switches
-//!   back (`leaveShell`);
-//! - in shell mode with no list open, Escape, and Backspace in an empty draft, switch back
-//!   (`keyDown`), whatever modifiers are held;
-//! - a send, a revert or another draft's mode replaces it as it is (`mode.synced`).
+//! Composer mode transitions.
+//!
+//! In prompt mode, entering exactly `!` clears the draft and switches to shell mode. The
+//! Shell command also enters shell mode and closes suggestions; Exit returns to prompt mode.
+//!
+//! With suggestions closed, Escape exits shell mode, as does Backspace on an empty draft,
+//! regardless of modifiers. Sending, reverting, or switching drafts adopts the synchronized
+//! mode.
 
 /// What the composer sends: prompts, or shell commands (`ComposerMode`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

@@ -1,13 +1,6 @@
-//! One prompt's way to the server, as an explicit machine. Desktop's counterparts:
-//! `composer/machine.ts` (`handing-off`, then `failSubmission`/`restoreSubmission` in
-//! `composer/submit.ts:595-614`), `session/handoff-machine.ts` (the shown prompt waits for the
-//! server's admission echo) and `composer/prompt-status-machine.ts` (`admitted` / `failed`). The
-//! durable outbox, the retries and the receipt check are Rune's own (`send_failed.rs`): Desktop
-//! puts a failed prompt back in the composer, where Rune keeps it in the outbox and sends it again.
-//!
-//! A journaled prompt's row is in `opencode.sqlite` (`outbox.rs`), and its write only ever leaves
-//! from the storage thread once the row that says `Sending` is durable: a prompt is never on the
-//! wire without a row that makes the next launch check for it, so none is lost or sent twice.
+//! Track prompt submission through server admission, receipt checks and retries.
+//! The storage thread sends a journaled prompt only after its Sending row is durable in
+//! `opencode.sqlite`. On relaunch that row triggers a receipt check before retrying.
 
 use highstate_kit::client::{Prompt, Write};
 use rune::machine::Effects;

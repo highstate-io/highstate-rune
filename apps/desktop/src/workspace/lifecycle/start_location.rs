@@ -1,7 +1,7 @@
 //! Where Ctrl+N and New session open a draft (Settings › New sessions start in): the project on
 //! screen in its default worktree, a new worktree or wherever its last session started, or the
 //! folder the server was started in. A server's folder is its default location
-//! (`GET /api/location` with no directory, `packages/server/src/location.ts`), read when its
+//! (GET /api/location with no directory), read when its
 //! stream opens and again after it comes back.
 
 use std::collections::{HashMap, HashSet};

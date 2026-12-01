@@ -266,9 +266,7 @@ fn connect(path: &Path) -> rusqlite::Result<(Connection, bool)> {
             }
             let conn = Connection::open_with_flags(path, flags | OpenFlags::SQLITE_OPEN_CREATE)?;
             sql::persist_wal(&conn);
-            // 16 KiB pages: a commit writes whole pages to the WAL, so a keystroke's kill-safe
-            // commit (`Storage::commit_soon`) costs 16 KiB, not 64 (4 KiB would be 4, but a 5 MB
-            // attachment's commit then takes 25,754 µs against 12,319: `proof\storage-2\blob-page.txt`).
+            // The WAL writes whole pages. Use 16 KiB pages for both small edits and attachment writes.
             // The boot record continues on overflow pages inside the raw read's first 128 KiB.
             conn.execute_batch("PRAGMA page_size = 16384")?;
             Ok((conn, true))
@@ -281,9 +279,7 @@ fn connect(path: &Path) -> rusqlite::Result<(Connection, bool)> {
 /// file and set once, with the schema.
 ///
 /// `locking_mode = EXCLUSIVE` comes first, before any read: SQLite then keeps the WAL index in
-/// heap memory and never maps or locks `-shm`, which measured 1,184 µs of the first read's
-/// 2,340 µs (p50, warm, `proof\storage-1\floor-1.txt`). The process is the file's only user (the
-/// app is single-instance); an outside reader waits until it quits.
+/// heap memory instead of mapping a shared-memory file. Other readers must wait for the exclusive lock.
 /// The connection's settings. `wait`: a held lock is waited for (`busy_timeout`, 5 s); else the
 /// caller set its own (a probe's zero) first, since these pragmas read the file.
 fn configure(conn: &Connection, wait: bool) -> rusqlite::Result<()> {

@@ -1,7 +1,7 @@
-//! One fork at a time, after Desktop's `session/fork-machine.ts`: a fork from the `/fork` picker
-//! (`Dialog`) keeps the picker open and still until the forked session opens, then closes it; one
-//! from the timeline's "Fork from here" (`Inline`) can fork again once it opens. Each fork has its
-//! attempt and a 30 s bound (`FORK_TIMEOUT_MS`); moving to another session cancels it.
+//! Tracks one session fork at a time. The `/fork` picker stays open
+//! with input disabled until the forked session opens. An inline “Fork from here” action becomes
+//! available again once the fork opens. Each attempt times out after 30 seconds; switching
+//! sessions cancels it.
 
 use rune::machine::{Attempt, Effects, Seq};
 

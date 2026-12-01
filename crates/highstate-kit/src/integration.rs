@@ -1,7 +1,7 @@
-//! The server's integrations (`/api/integration`): model providers and services that connect
-//! with an API key, a browser sign-in, a command or an external login, the accounts they hold
-//! (`/api/credential`), and the MCP servers of a location (`/api/mcp`). Requests here keep the
-//! server's own error message (`{ message }`), as Desktop's `formatServerError` shows it.
+//! Model and service integrations (`/api/integration`), their credential accounts
+//! (`/api/credential`), and a location's MCP servers (`/api/mcp`). Integrations can connect
+//! through API keys, browser sign-in, commands, or external login. Requests preserve the
+//! server's `message` on error.
 
 use std::time::Duration;
 

@@ -1,21 +1,16 @@
-//! The certificate check of every HTTPS request and `wss://` socket the app makes: webpki
-//! against the union of the roots compiled into the app (Mozilla's, `webpki-root-certs`) and the
-//! roots in the operating system's store (`rustls-native-certs`: Windows' ROOT store, macOS'
-//! keychain trust settings, the distribution's bundle on Linux).
+//! Shared TLS certificate verification for HTTPS requests and `wss://` sockets.
 //!
-//! A network that inspects TLS with its own root installed in the system store (a company's)
-//! then works, as it does in Desktop's Chromium, where the compiled-in list alone refused it as an
-//! unknown issuer. Nothing the compiled-in list accepts is refused (the union contains it), and
-//! no revocation is fetched online (as before), so no first connection waits on a revocation
-//! server that a network drops.
+//! WebPKI trusts both the bundled Mozilla roots (`webpki-root-certs`) and the OS roots
+//! (`rustls-native-certs`): the Windows ROOT store, macOS keychain trust settings, or the Linux
+//! distribution’s bundle. This lets a corporate TLS inspection proxy use a locally trusted root
+//! while retaining the bundled roots. Verification does not fetch revocation data online.
 //!
-//! The store is read once per process, on the first agent or socket configured for `https`:
-//! never for an agent of a plain `http://` base ([`agent_config_for`]), so the local server's
-//! agents at launch read nothing.
+//! The first TLS configuration loads the system roots once per process. For a plain HTTP base,
+//! [`agent_config_for`] skips that load, including during local server startup.
 //!
-//! Every ureq agent starts from [`agent_config`] or [`agent_config_for`]
-//! (`scripts/guardrails/net-trust.mjs` fails a `ureq::Agent::config_builder()` or a default agent
-//! anywhere else), and a WebSocket's TLS takes [`rustls_client_config`].
+//! Build ureq agents with [`agent_config`] or [`agent_config_for`] and configure WebSocket TLS
+//! with [`rustls_client_config`]. `scripts/guardrails/net-trust.mjs` rejects direct ureq config
+//! builders and default agents elsewhere.
 
 #![forbid(unsafe_code)]
 

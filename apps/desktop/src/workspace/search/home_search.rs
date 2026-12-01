@@ -89,7 +89,7 @@ impl HomeSearchHost for App {
         if (!dir.is_empty() && highstate_kit::path::same(dir, root)) || self.has_worktree_at(project, dir) {
             return true;
         }
-        // Worktree inventories load on demand (`packages/app/src/home/sessions/records.ts:48-58`);
+        // Worktree inventories load on demand;
         // fall back to direct `session.project` match only for non-"global" git projects (never
         // `project_containing`, so nested repos cannot leak into a parent git project).
         project.id != "global" && !session.project.is_empty() && session.project == project.id

@@ -1,8 +1,6 @@
-//! Every server the app knows, as Desktop's registry lists them (`runtime/server/registry.tsx`):
-//! the app's own (`"sidecar"`), the servers added by address (`servers.json`), then the plugins'
-//! listed servers, ready or not (a WSL distro starting, an SSH host waiting for its sign-in), so
-//! Home and the health checks see them all. The runtime connects to the ones with an endpoint
-//! (`servers::runtime`); what lists call each is [`label`].
+//! App-wide server registry for Home and health checks. It lists the built-in sidecar, saved
+//! HTTP servers, and plugin servers, including those still starting or waiting for sign-in. The
+//! runtime connects to entries with an endpoint. [`label`] supplies their display names.
 
 use highstate_kit::servers::{HttpBase, ServerKey};
 use highstate_servers::ServerConn;
@@ -25,9 +23,8 @@ impl Entry {
     }
 }
 
-/// The registry in Desktop's order (`resolveServerList`): the app's own server first, then the
-/// servers added by address, then the plugins'. A run without a server (a fixture, a story) lists
-/// only its own.
+/// List the built-in server first, followed by saved HTTP servers and then plugin servers.
+/// Fixtures and stories without a live server list only the built-in entry.
 pub fn list(s: &App) -> Vec<Entry> {
     let own = crate::servers::runtime::own_server();
     let own_base = own.as_ref().map(|o| o.base.clone()).unwrap_or_else(|| s.server_base().to_owned());
@@ -96,7 +93,7 @@ pub fn label_of(s: &App, key: &ServerKey) -> String {
     list(s).into_iter().find(|e| e.key() == *key).map_or_else(|| crate::servers::runtime::label(key), |e| label(&e.conn))
 }
 
-/// `servers.tag(conn)` (`registry.tsx:346-348`, `tab-nav.tsx:202-207`): the server's label when
+/// `servers.tag(conn)`: the server's label when
 /// two or more servers are in the registry (ready or not) and `key` isn't the built-in server.
 pub fn tag_of(s: &App, key: &ServerKey) -> Option<String> {
     let all = list(s);

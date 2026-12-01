@@ -1,13 +1,12 @@
-//! The health probe: `GET /api/info` with the server's password (`checkServerHealth`,
-//! `runtime/server/health.ts:97-143`), plus its plain [`HttpBase`] endpoint and [`ProbeResult`]
-//! value types. Blocking, so off the app's thread only.
+//! Blocking health probe for `GET /api/info`. Run it off the UI thread using the endpoint and
+//! optional password in [`HttpBase`]; [`ProbeResult`] distinguishes a 401 from an unreachable server.
 
 use std::time::Duration;
 
 use rune::time::Instant;
 use serde_json::Value;
 
-/// An endpoint and its optional password (`ServerConnection.HttpBase`, `persistence.ts:6-9`).
+/// The base URL for server API requests and the optional password for HTTP Basic authentication.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct HttpBase {
     pub url: String,
@@ -24,14 +23,16 @@ impl HttpBase {
         self
     }
 
-    /// `endpointCredentials` (`runtime/server/machine.ts:92-94`): `<url>\n<password>`, what a
-    /// probe answered for and what a controller is bound to.
+    /// Return the URL, a newline, and the password (empty if absent). Health probes use this
+    /// key to detect endpoint changes; HTTP server controllers are replaced when it changes.
     pub fn credentials(&self) -> String {
         format!("{}\n{}", self.url, self.password.as_deref().unwrap_or(""))
     }
 }
 
-/// `loopbackOrigin` (`registry.tsx:41-48`): `<scheme>//127.0.0.1:<port>` for a loopback address.
+/// For HTTP and HTTPS, map the host names `localhost`, `127.0.0.1`, and `[::1]` to
+/// `<scheme>://127.0.0.1:<port>`. Lowercase the scheme and host for comparison. An omitted
+/// port defaults to 80 for HTTP or 443 for HTTPS; an explicit port is kept as written.
 pub fn loopback_origin(url: &str) -> Option<String> {
     let (scheme, rest) = url.trim().split_once("://")?;
     let scheme = scheme.to_ascii_lowercase();
@@ -59,7 +60,7 @@ pub fn loopback_origin(url: &str) -> Option<String> {
     Some(format!("{scheme}://127.0.0.1:{port}"))
 }
 
-/// The answer of one `/api/info` probe (`ServerProbeResult`, `health-machine.ts:7-11`).
+/// Outcome of a single `/api/info` health probe.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum ProbeResult {
     Healthy { version: Option<String>, hostname: Option<String> },
@@ -67,11 +68,10 @@ pub enum ProbeResult {
     Unreachable,
 }
 
-/// `defaultTimeoutMs` (`health.ts:26`): the whole probe, retries included.
+/// Deadline for the whole probe, including retries.
 pub const PROBE_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// `defaultRetryCount` and `defaultRetryDelayMs` (`health.ts:28-30`): a transport failure tries
-/// again after 100 ms, then 200 ms.
+/// Retry a transport failure after 100 ms, then 200 ms.
 pub const PROBE_RETRIES: u32 = 2;
 pub const PROBE_RETRY_DELAY: Duration = Duration::from_millis(100);
 
@@ -113,8 +113,8 @@ pub enum RequestError {
     Body(String),
 }
 
-/// `checkServerHealth`: healthy with the version and hostname it reports, unauthorized on 401,
-/// unreachable otherwise. Only a transport failure tries again, within [`PROBE_TIMEOUT`].
+/// Probe `/api/info` within [`PROBE_TIMEOUT`]. Only [`RequestError::Transport`] is retried,
+/// after 100 ms and then 200 ms. HTTP 401 returns Unauthorized without a retry.
 pub fn probe(http: &HttpBase) -> ProbeResult {
     probe_with(http, PROBE_TIMEOUT, PROBE_RETRIES, PROBE_RETRY_DELAY)
 }

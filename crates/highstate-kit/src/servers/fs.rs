@@ -1,6 +1,6 @@
 //! The remote folder picker's reads: a server's directories through `/api/fs`, for a server
 //! whose files aren't this computer's (WSL, SSH, another machine), where the native folder
-//! dialog can't reach (`workspaces/selection/domain.ts:404-417`, `picker.tsx:29-76`). Blocking,
+//! dialog can't reach. Blocking,
 //! so off the app's thread only.
 
 use std::time::Duration;
@@ -82,7 +82,7 @@ fn listing(v: Value) -> Result<Listing, RequestError> {
     Ok(Listing { location, entries })
 }
 
-/// `pickerAbsolutePath` (`domain.ts:77-82`): `input` as is when rooted, else under `current`,
+/// Resolve the input from its own root or relative to the current directory,
 /// with `.` and `..` resolved and forward slashes.
 pub fn absolute_path(input: &str, current: &str) -> String {
     let value = normalize_drive(input);
@@ -90,7 +90,7 @@ pub fn absolute_path(input: &str, current: &str) -> String {
     canonical(&absolute)
 }
 
-/// `canonicalPickerPath` (`domain.ts:88-107`).
+/// Resolve dot segments without moving above the root.
 pub fn canonical(path: &str) -> String {
     let value = normalize_drive(path);
     let root = root(&value);
@@ -107,7 +107,7 @@ pub fn canonical(path: &str) -> String {
     join(&root, &out.join("/"))
 }
 
-/// `normalizePickerPath` (`domain.ts:278-284`): forward slashes, runs of them collapsed except a
+/// Convert separators to forward slashes and collapse repeated slashes except a
 /// UNC path's leading pair.
 fn normalize(input: &str) -> String {
     let value = input.replace('\\', "/");
@@ -126,7 +126,7 @@ fn normalize(input: &str) -> String {
     collapse(&value)
 }
 
-/// `normalizePickerDrive` (`domain.ts:286-292`): a bare drive gets its root slash.
+/// Normalize separators and append the root slash to a bare drive letter.
 fn normalize_drive(input: &str) -> String {
     let value = normalize(input);
     if is_drive(&value) { format!("{value}/") } else { value }
@@ -137,7 +137,7 @@ fn is_drive(v: &str) -> bool {
     b.len() == 2 && b[0].is_ascii_alphabetic() && b[1] == b':'
 }
 
-/// `trimPickerPath` (`domain.ts:294-300`).
+/// Strip trailing separators except on roots.
 fn trim(input: &str) -> String {
     let value = normalize_drive(input);
     let b = value.as_bytes();
@@ -147,7 +147,7 @@ fn trim(input: &str) -> String {
     value.trim_end_matches('/').to_owned()
 }
 
-/// `joinPickerPath` (`domain.ts:302-313`).
+/// Join the normalized base and relative path with one separator.
 fn join(base: &str, relative: &str) -> String {
     let root = trim(base);
     let path = trim(relative);
@@ -161,7 +161,7 @@ fn join(base: &str, relative: &str) -> String {
     if root.ends_with('/') { format!("{root}{path}") } else { format!("{root}/{path}") }
 }
 
-/// `pickerRoot` (`domain.ts:315-330`): `//server/share`, `/`, `C:/`, or none.
+/// Extract the UNC, Unix, or drive root. Return an empty string for relative input.
 fn root(input: &str) -> String {
     let value = normalize_drive(input);
     if let Some(rest) = value.strip_prefix("//") {

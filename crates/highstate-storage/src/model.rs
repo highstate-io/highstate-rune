@@ -2,8 +2,9 @@
 
 use serde_json::{Value, json};
 
-/// A window's frame as Electron's window state keeps it (`window-state-<id>.json`): `x`, `y` the
-/// frame's top-left and `width`, `height` its content, in desktop pixels; the display it was on.
+/// Window geometry from Electron's `window-state-<id>.json`, including the display it was saved
+/// on. In desktop pixels, `x` and `y` locate the frame's top-left corner; `width` and `height`
+/// measure the content.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct WindowFrame {
     pub x: Option<i32>,

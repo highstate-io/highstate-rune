@@ -69,9 +69,9 @@ impl ProjectIcon {
         ProjectIcon { url: s(&v["url"]), override_url: s(&v["override"]), color: s(&v["color"]) }
     }
 
-    /// The image to show for project `id`, as Desktop picks it (`getProjectAvatarSource`,
-    /// `project-avatar.tsx:78-86`): a chosen image, else none when a colour is chosen, else
-    /// OpenCode's favicon for OpenCode's own repo, else the discovered one.
+    /// Returns the chosen project image, or `None` if a colour was chosen instead. With
+    /// neither override, uses OpenCode's favicon for its own repository and the discovered
+    /// image for other projects.
     pub fn source(&self, id: &str) -> Option<&str> {
         if !self.override_url.is_empty() {
             return Some(&self.override_url);
@@ -86,13 +86,13 @@ impl ProjectIcon {
     }
 }
 
-/// OpenCode's own repo (`project-avatar.tsx:72-76`): its ids hash the origin remote, V1's the
-/// root commit. The repo holds no icon file the server would find, so Desktop names one.
+/// Project IDs for OpenCode's own repository. Current IDs derive from the origin remote;
+/// V1 used the root commit. Highstate supplies the favicon because the server finds no repository icon.
 const OPENCODE_PROJECT_IDS: [&str; 3] =
     ["012780c4098d08caa4ea8c479ed0a4690489f38d", "476fbfe6befa9e63ddd7f9ae71655999a0104256", "4b0ea68d7af9a6031a7ffda7ad66e0cb83315750"];
 
 /// The drawing of `https://opencode.ai/favicon.svg` (`packages/ui/src/assets/favicon/favicon.svg`),
-/// which Desktop loads for those ids: carried here, so it shows on the first frame and offline.
+/// embedded so the icon for those project IDs shows on the first frame and offline.
 const OPENCODE_FAVICON: &str = "data:image/svg+xml;utf8,<svg width=\"512\" height=\"512\" viewBox=\"0 0 512 512\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"512\" height=\"512\" fill=\"#131010\"/><path d=\"M320 224V352H192V224H320Z\" fill=\"#5A5858\"/><path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M384 416H128V96H384V416ZM320 160H192V352H320V160Z\" fill=\"white\"/></svg>";
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -317,17 +317,17 @@ pub fn set_user_created(id: &str, at: i64) {
 pub enum Message {
     User { id: String, text: String },
     Assistant(Assistant),
-    /// A shell command run from the composer (`!`): `text` reads `$ command`, `failed` when it
-    /// timed out or exited non-zero, and `step` holds it as the `shell` call Desktop draws it as
-    /// (`SessionShellMessage`): its command, output and how it ended (see [`shell_message`]).
+    /// A shell command submitted with `!`. `text` shows `$ command`; `failed` records a timeout
+    /// or nonzero exit. `step` carries the command, output, and outcome for the shell tool
+    /// row (see [`shell_message`]).
     Note { id: String, text: String, failed: bool, step: Box<Assistant> },
     Compaction(Compaction),
     /// A switched agent or model, a move, updated instructions, a restart.
     Notice(Notice),
 }
 
-/// Provider-supplied phase label on an assistant text part (`content.native.phase`,
-/// anomalyco/opencode#64917): takes precedence over tool order when grouping commentary.
+/// Provider phase from `content.native.phase` on an assistant text part. When present,
+/// it takes precedence over tool order when grouping commentary.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TextPhase {
     Commentary,
@@ -367,8 +367,8 @@ pub struct Assistant {
     pub first_token: Option<i64>,
     /// When the provider's response body ended (`time.streamed`), before its tools ran.
     pub streamed: Option<i64>,
-    /// The model that ran it (`model` in `/api` and `session.step.started`), as Desktop's reply
-    /// footer names it; `None` until known.
+    /// Model that ran the step, shown in the reply footer. Populated from `model` in
+    /// `/api` responses or `session.step.started`; `None` until known.
     pub model: Option<ModelRef>,
     /// The agent that ran it, as the footer names it when agents are shown.
     pub agent: Option<String>,

@@ -1,7 +1,5 @@
-//! Private owner-only temporary storage for authenticated remote media downloaded via
-//! `Authorization` HTTP headers (matching official `anomalyco/opencode`
-//! `packages/app/src/runtime/server/api.ts:45-56` & `packages/app/src/workspaces/files/model.tsx:228-241`:
-//! credentials never go in a URL query parameter like `auth_token`).
+//! Owner-only temporary storage for remote media downloaded with an `Authorization` header. Credentials
+//! stay out of media URLs.
 
 #[cfg(not(target_arch = "wasm32"))]
 use std::io::Write;
@@ -14,11 +12,9 @@ use super::{Server, WireError};
 use std::time::Duration;
 
 impl Server {
-    /// Matches official `anomalyco/opencode` (`packages/app/src/runtime/server/api.ts:45-56`,
-    /// `fileStreamUrl`): returns the ranged-read URL for media elements ONLY when the server has
-    /// no password (`self.auth.is_none()`). Credentials never go in a URL query parameter
-    /// (`auth_token`); password-protected servers download media through the authenticated API
-    /// (`Authorization` header) instead.
+    /// Returns a URL for ranged media reads on servers without a password. For
+    /// password-protected servers, returns `None` so the caller downloads the media with an
+    /// `Authorization` header.
     pub fn stream_url(&self, path: &str) -> Option<String> {
         if self.auth.is_some() {
             return None;

@@ -1,24 +1,14 @@
-//! The session list a launch draws before its server answers: the projects and the newest
-//! sessions the app's own server last listed, kept in the app's saved state (the boot record, so
-//! the first frame has them with no file read of its own) and put back before the first frame.
-//! Home, the sidebar's lists and the tabs' avatars then show what they showed, not placeholder
-//! rows or a spinner, for as long as the server takes; its first answer replaces them, and a
-//! session it no longer lists goes then.
+//! Cache the last projects and newest sessions listed by the app's server in the boot record.
+//! When the server has accepted the launch connection (`boot::reached`) but has not answered,
+//! Home, the sidebar and tab avatars can draw from the snapshot on the first frame without
+//! another file read. If no server accepts the connection, Home shows the setup card
+//! immediately.
 //!
-//! It stands in for a server that is there: one that took the launch's connection
-//! (`boot::reached`: the head start's, asked from the top of `main`, has usually been taken by
-//! the time the state is read) and hasn't answered. With no server running the window is what
-//! it was without the list: Home's setup card, not a list that shows and then gives way to it.
+//! The first server response replaces the snapshot, removing sessions the server no longer
+//! lists. Session activity always comes from a fresh `session/active` read: a previously
+//! streaming session appears idle until the server reports its status.
 //!
-//! OpenCode Desktop keeps no such copy: its window shows a splash until its server is ready
-//! (`packages/desktop/src/renderer/startup/machine.ts`), and Home's list shows placeholder rows
-//! while it loads (`packages/app/src/home/sessions/load-machine.ts`).
-//!
-//! What it is not: live. Nothing in it says a session is running (that comes from the server's
-//! `session/active`, which a launch always reads), so a session that was streaming when the app
-//! quit shows as a plain row until the server says otherwise.
-//!
-//! Written when the first reads land and as a window hides, closes or quits: never per event.
+//! Save the list after the initial reads and when a window hides, closes or quits, rather than on every session event.
 
 use std::collections::HashSet;
 
@@ -27,7 +17,7 @@ use serde_json::{Value, json};
 
 use crate::App;
 
-/// Desktop's global storage name: what every window shares, all of it in the boot record.
+/// Global store shared by all windows and included in the boot record.
 const GLOBAL: &str = "opencode.global.dat";
 const KEY: &str = "rune.launch.list";
 const VERSION: u64 = 1;

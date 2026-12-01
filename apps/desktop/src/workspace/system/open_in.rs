@@ -209,7 +209,7 @@ impl App {
         }
     }
 
-    /// The app last picked (Desktop's `plugin.file` `openInApp`).
+    /// Loads the last app selected in Open in (Desktop's `plugin.file` setting `openInApp`).
     pub fn load_open_in(&mut self) {
         #[cfg(not(target_arch = "wasm32"))]
         load(self);
@@ -267,14 +267,12 @@ impl App {
     }
 }
 
-/// Desktop's `OpenInAppMenuItemsV2`: "Open in" over each app with its mark (the current one
-/// checked, from the toolbar), then Copy path.
+/// Builds the Open in menu with an icon for each app, followed by Copy path. The toolbar menu checks the current app.
 #[cfg(not(target_arch = "wasm32"))]
 fn menu(s: &App, with_current: bool) -> Menu {
     let apps = menu_options(s, with_current)
         .into_iter()
         .map(|opt| Item::new(opt.item_id, opt.label).app_icon(opt.icon).checked(opt.checked));
-    // menu-v2 content is at least 160 pt wide (`menu.css`).
     Menu::new(highstate_i18n::t!("plugin.file.open.in"))
         .min_width(160.0)
         .group(highstate_i18n::t!("plugin.file.open.in"))
@@ -312,10 +310,11 @@ pub fn context(row: El, rel: String) -> El {
     }
 }
 
-/// The toolbar's split button for `rel` (`split-button-v2`): 28 pt tall with 6 pt corners and a
-/// 1 pt `border-muted` ring; the remembered app's 16 pt mark opens it, the chevron lists the rest.
-/// While a launch runs both halves fade to half and the mark turns to the loader. Nothing where
-/// opening isn't possible.
+/// Builds the toolbar's open-in button for `rel`, or returns `None` if opening is unavailable. The
+/// 16 pt app icon opens the path in the remembered app; the chevron lists alternatives. During
+/// launch, the icon becomes a spinner and both halves use half opacity.
+///
+/// Matches `split-button-v2`: 28 pt tall, with 6 pt corners and a 1 pt `border-muted` ring.
 pub fn button(s: &App, p: &Pal, key: &'static str, rel: &str) -> Option<El> {
     #[cfg(target_arch = "wasm32")]
     {
@@ -324,11 +323,8 @@ pub fn button(s: &App, p: &Pal, key: &'static str, rel: &str) -> Option<El> {
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        // No app is handed a file outside the session's folder (#294, #855), here as on the
-        // file's own toolbar (`features/files/src/viewer/toolbar.rs` `open_in_button`). Official
-        // offers Open in for such a file, but not for a skill's virtual file, which is on no disk
-        // (`packages/gui-plugins/src/file/open-in-app.tsx:101-107`): the first is ours' difference
-        // since #294, not a new one.
+        // Like the file toolbar's `open_in_button`, Open in excludes virtual skill files and
+        // files outside the session directory.
         if !s.can_open_in() || crate::files::data::is_outside(rel) {
             return None;
         }

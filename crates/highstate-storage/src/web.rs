@@ -1,13 +1,13 @@
-//! The `wasm32` backend: the browser's own stores behind the same path-free API, as Desktop's web
-//! build keeps them (`packages/app/src/runtime/persistence/{storage,drafts}.ts`).
+//! Browser storage backend for `wasm32`.
 //!
-//! - `localStorage` holds `state` (`<name>:<key>`, as Desktop's web `persisted()` does), window
-//!   frames, plugin overrides and trust. It's read once, synchronously, at open: the whole state
-//!   cache is in memory before the first frame. State writes go through Desktop's `WriteBehind`
-//!   machine (250 ms); frames, plugin and trust write at once (they're tiny and rare).
-//! - `IndexedDB` (`highstate-rune-storage`, v1) holds documents, blobs, the outbox, session
-//!   previews and caches. Requests before the database opens wait in order and run once it does.
-//!   Unreferenced blobs are swept by Desktop's `DraftGc` machine.
+//! `localStorage` holds namespaced state (`<name>:<key>`), window frames, plugin overrides, and
+//! trust records. Open reads it synchronously so the state cache is ready for the first frame.
+//! `WriteBehind` batches state writes on a 250 ms delay; the other records are written
+//! immediately.
+//!
+//! IndexedDB (`highstate-rune-storage`, v1) holds documents, blobs, the outbox, session previews,
+//! and caches. Requests queued before the database opens run in order after it opens. `DraftGc`
+//! collects unreferenced blobs.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
@@ -654,7 +654,7 @@ impl Storage {
     }
 }
 
-/// Desktop's databases aren't reachable from a browser.
+/// Returns `None` because the browser cannot access Desktop's databases.
 pub fn desktop_recent_tabs(_dirs: &[std::path::PathBuf]) -> Option<(serde_json::Value, serde_json::Value)> {
     None
 }

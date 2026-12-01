@@ -1,8 +1,5 @@
-//! The connection in a browser. Requests are synchronous `XMLHttpRequest`s (through
-//! `ureq_web`), so the same calls work in the same places as natively; they run from `rune::task`'s main-thread tasks, between
-//! frames, never inside one. The event stream is a streamed `fetch`, read asynchronously, so a
-//! quiet stream costs the page nothing. A page may call a server only when the server's CORS
-//! rules allow its origin (a local page on `http://localhost:*` or `http://127.0.0.1:*` always).
+//! Browser requests use `ureq_web`; the event stream uses a streaming `fetch`.
+//! Cross-origin reads require the server to allow the page's origin.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::Sender;
@@ -52,8 +49,8 @@ pub(super) fn wake_reconnects() {
     RETRY.fetch_add(1, Ordering::Relaxed);
 }
 
-/// The event stream, reopened with backoff after each drop, until `inbox` closes: a task on the
-/// page's event loop that waits on the network, never on the main thread.
+/// Read events in a task on the page's event loop. The task awaits each chunk from the
+/// response body, retries after a stream failure, and stops when the inbox is closed.
 pub(super) fn read_events(server: &Server, idle: Duration, inbox_tx: &Sender<Incoming>, wake: &Waker) {
     let (server, inbox_tx, wake) = (server.clone(), inbox_tx.clone(), wake.clone());
     wasm_bindgen_futures::spawn_local(async move {
@@ -75,7 +72,7 @@ pub(super) fn read_events(server: &Server, idle: Duration, inbox_tx: &Sender<Inc
                                 }
                             }
                             StreamEffect::Wait { delay_ms } => {
-                                // Official `reconnectDelay = 1_000`, interruptible by `wake_reconnects`.
+                                // A reconnect wake changes the generation and ends the wait early.
                                 let until = Instant::now() + Duration::from_millis(delay_ms);
                                 while Instant::now() < until && RETRY.load(Ordering::Relaxed) == generation {
                                     sleep(Duration::from_millis(100)).await;

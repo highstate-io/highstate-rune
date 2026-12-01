@@ -11,14 +11,14 @@ pub struct Model {
     pub group: String,
     pub name: String,
     pub variants: Vec<String>,
-    /// Left out of the list unless Manage models shows it (Desktop's default `visible`).
+    /// Hidden from the model list unless enabled in Manage models.
     pub hidden: bool,
-    /// OpenCode's free models (Desktop's `isFreeModel`).
+    /// Whether OpenCode offers this model for free.
     pub free: bool,
-    /// Named "(latest)" by the server: its row says Latest (`models.tsx:110`).
+    /// Named "(latest)" by the server: its row says Latest.
     pub latest: bool,
-    /// What it reads, in Desktop's order (text, image, pdf, audio, video), and whether it calls
-    /// tools: the flyout's summary under its efforts (`details.tsx:32-43`).
+    /// The flyout lists the model's supported inputs (text, image, pdf, audio, video, in that order)
+    /// and whether it calls tools beneath its effort options.
     pub inputs: Vec<String>,
     pub tools: bool,
     /// Set on a model that is another model of its provider served faster or slower

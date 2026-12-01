@@ -1,15 +1,13 @@
-//! A write-behind buffer, ported from Desktop's `packages/desktop/src/main/storage/write-behind-machine.ts`
-//! (lines 9-214): rows wait in `Scheduled` for the timer, are written in one batch in
-//! `Flushing`, and go back to `Scheduled` with a longer delay when the write fails, so no
-//! acknowledged row is left without a pending write. The [`Attempt`] names the current timer
-//! and write; a result for another attempt is stale.
+//! Buffers rows in `Scheduled` until the timer fires, then writes them as a batch in `Flushing`. A failed
+//! batch stays pending and is retried after a longer delay. The timer and write share an [`Attempt`] so
+//! stale results can be ignored.
 
 use std::hash::Hash;
 
 use indexmap::IndexMap;
 use rune::machine::{Attempt, Effects, Seq};
 
-/// A run of failed writes backs off up to `2 ** 6 = 64` times the base delay (`:2`).
+/// A run of failed writes backs off up to `2 ** 6 = 64` times the base delay.
 pub const MAX_RETRY_EXPONENT: u32 = 6;
 
 #[derive(Debug, Default)]
@@ -185,7 +183,7 @@ fn flushing<K: Hash + Eq + Clone, V: Clone>(seq: &mut Seq, state: &mut WriteBehi
             let attempt = seq.next();
             let backoff = delay_ms.saturating_mul(1 << f.failures.min(MAX_RETRY_EXPONENT));
             *state = WriteBehindState::Scheduled { pending, attempt, failures: f.failures + 1 };
-            // The retry is armed before the error is reported (`:174-180`).
+            // The retry is armed before the error is reported.
             Effects::two(WriteBehindEffect::ArmTimer { attempt, delay_ms: backoff }, report)
         }
         _ => {
@@ -195,7 +193,7 @@ fn flushing<K: Hash + Eq + Clone, V: Clone>(seq: &mut Seq, state: &mut WriteBehi
     }
 }
 
-/// New rows are refused: the buffer closed, or closes once its last write settles (`:202-204`).
+/// New rows are refused: the buffer closed, or closes once its last write settles.
 pub fn is_closed<K, V>(state: &WriteBehindState<K, V>) -> bool {
     matches!(state, WriteBehindState::Closed | WriteBehindState::Flushing { closing: true, .. })
 }

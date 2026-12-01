@@ -1,8 +1,7 @@
-//! The one-time import of the files Rune kept before the database, driven by
-//! [`machine::step`]: scan, import in one transaction (`ON CONFLICT DO NOTHING`, so an existing
-//! row always wins, as Desktop's `storage/legacy.ts:76-81`), checkpoint, read every row back
-//! through a fresh read-only connection, and only then (after the first frame) remove the files
-//! that verified. Unreadable files are never imported and never removed (`legacy.ts:38-41`).
+//! Imports Rune's legacy files once, following [`machine::step`]. Readable files are imported
+//! in one transaction; `ON CONFLICT DO NOTHING` preserves existing rows. After a checkpoint, a fresh
+//! read-only connection verifies each row. Only verified files are retired after the first frame.
+//! Unreadable files stay in place.
 
 pub mod machine;
 mod outbox;
@@ -88,8 +87,8 @@ pub struct ImportSummary {
     /// Files moved into the retired folder.
     pub retired: usize,
     pub seeded_rows: usize,
-    /// Drafts skipped during first-run Official Desktop migration because a chunk/attachment blob
-    /// was missing or unreadable (surfaced once to the user; Official's files remain untouched).
+    /// Number of Desktop drafts skipped because a text chunk or attachment blob was missing or
+    /// unreadable. Reported to the user once; the source files stay intact.
     pub seeded_dropped_drafts: usize,
     pub seeded_source_dir: Option<PathBuf>,
     pub scan_ns: u64,
@@ -139,7 +138,7 @@ struct Driver<'a> {
     /// Per row of `plan`, in order: whether this import inserted it (false: it was there).
     inserted: Vec<bool>,
     seeded: Vec<(String, String, String)>,
-    /// What the open already read from Desktop for a new profile (`seed::collect`), to commit.
+    /// Desktop seed data already read by `seed::collect` during startup, ready to commit.
     collected: Option<super::seed::Collected>,
 }
 
@@ -181,9 +180,9 @@ pub(crate) fn run(
     (summary.clone(), Deferred { state, official: official.to_vec(), flags, groups, dir: Some(cfg.dir.clone()), scratch_parent: Some(scratch_parent), summary }, flags)
 }
 
-/// The first frame is up: retires verified files, or seeds a fresh profile from Desktop's
-/// database, then purges a retired folder whose 14 clean days are up. Returns the `state` rows
-/// the seed added, for the cache.
+/// Runs deferred file retirement or Desktop seeding after the first frame, then purges
+/// retirement folders eligible for removal after 14 clean days. Returns `state` rows added by
+/// the seed for the in-memory cache.
 pub(crate) fn after_first_frame(conn: &mut Connection, deferred: &mut Deferred, now_ms: i64) -> Vec<(String, String, String)> {
     let effects = machine::step(&mut deferred.state, ImportEvent::FirstFramePresented);
     let official = std::mem::take(&mut deferred.official);

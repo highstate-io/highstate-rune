@@ -4,10 +4,7 @@
 //! ([`super::worker`]) and the windows that asked ([`Server::watch_reach`]). However many servers
 //! stay away, that is one wake of this thread a tick and nothing on a window's thread.
 //!
-//! Desktop retries a dropped stream every second, with no back-off or cap, and starts over after
-//! a connection that lasted a second (`packages/client/src/solid/connection.ts:33,158,181`
-//! `reconnectDelay`), and its health check asks each server every 10 s
-//! (`runtime/server/health-machine.ts:5`), hidden or not. This tries each address every second,
+//! Retry each address every second,
 //! then every two once it has refused for [`SLOW_AFTER`]: a server that comes back shows within
 //! two seconds either way. A connect still in flight keeps trying meanwhile (Windows sends the
 //! SYN again twice, half a second apart, before it gives up on a refusing port), and the thread
@@ -28,7 +25,7 @@ use socket2::{Domain, Protocol, Socket, Type};
 
 use super::Server;
 
-/// How often an address is tried: Desktop's `reconnectDelay`.
+/// Base interval between address retries.
 const TICK: Duration = Duration::from_secs(1);
 /// An address that has refused this long is tried every other tick.
 const SLOW_AFTER: Duration = Duration::from_secs(30);
@@ -61,8 +58,7 @@ pub enum Check {
 pub enum ReachEffect {
     /// It accepts again after refusing: wake whoever waits on it, and stop trying it.
     Back,
-    /// Stop trying it, waking no one: it accepted without having refused (its trouble is past
-    /// the connection, which the stream's own back-off and the health poll handle), or no one asks.
+    /// Stop checking without waking anyone: the first check connected, or the watch expired.
     Forget,
 }
 

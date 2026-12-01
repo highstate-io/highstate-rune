@@ -1,5 +1,5 @@
-//! The OpenCode server connection: GETs on a worker thread, writes (prompts, replies, stop, new
-//! session) on another, `/api/event` on a third, all waking the window when data lands.
+//! The OpenCode server connection handles requests, writes, and the `/api/event` stream
+//! and wakes the window when messages arrive.
 //!
 //! The password comes from `OPENCODE_SERVER_PASSWORD`, the local OpenCode `service.json`,
 //! or a connect link (`Server::with_password`, pairing.rs), and only ever goes into the
@@ -151,8 +151,7 @@ pub struct Server {
     pub base: String,
     pub(crate) auth: Option<String>,
     pub(crate) media_refs: bool,
-    /// Its files aren't this machine's even on a loopback address (a WSL distro's server, an SSH
-    /// tunnel), as Desktop treats a contributed server.
+    /// Whether to treat the server’s files as remote even on a loopback address, as with a WSL server or an SSH tunnel.
     pub(crate) remote_files: bool,
     /// Every request's connections, kept alive between them ([`http::agent_for`]), made on the
     /// first request ([`Server::agent`]).
@@ -414,9 +413,8 @@ impl Server {
             }
         }
     }
-    /// Desktop's `applySelection`: a prompt that runs now (a steer, or any prompt to an idle
-    /// session) switches the session's agent, then its model, before it's admitted. A queued one
-    /// mustn't reconfigure the turn it waits behind, so it only records its choice.
+    /// Applies an immediate prompt’s agent and then its model before admission. A queued prompt
+    /// retains its selection without changing the session settings of the turn ahead of it.
     fn apply_choice(&self, session: &str, prompt: &Prompt) -> Result<(), WireError> {
         if prompt.delivery == Some(Delivery::Queue) {
             return Ok(());
@@ -481,9 +479,8 @@ impl Server {
         self.write("POST", &format!("/api/session/{session}/interrupt"), None).map(|v| v["interrupted"].as_bool())
     }
 
-    /// Stop, as Desktop's composer asks it (`session/composer/adapter.ts:56-60`): `interrupt_ack`
-    /// with `resume=true`, so the server goes on with the steers already waiting (and manual
-    /// compactions and moves) while queued prompts stay parked.
+    /// Interrupts the current turn with `resume=true`. The server continues processing pending
+    /// steers, manual compactions, and moves. Queued prompts stay queued.
     pub fn stop(&self, session: &str) -> Result<Option<bool>, WireError> {
         self.write("POST", &format!("/api/session/{session}/interrupt?resume=true"), None).map(|v| v["interrupted"].as_bool())
     }
@@ -495,8 +492,8 @@ impl Server {
         self.write("POST", &format!("/api/session/{session}/background"), None).map(|_| ())
     }
 
-    /// `session.compact`: asks the server to summarize the session now. It admits the compaction
-    /// to the session's inbox, steering a running turn as Desktop's does.
+    /// Requests a session summary by adding a manual compaction to the session inbox. If a turn
+    /// is running, the request steers it.
     pub fn compact(&self, session: &str) -> Result<(), WireError> {
         self.write("POST", &format!("/api/session/{session}/compact"), Some(serde_json::json!({}))).map(|_| ())
     }
@@ -505,8 +502,7 @@ impl Server {
         self.create(serde_json::json!({ "location": { "directory": directory } }))
     }
 
-    /// `create_session` under `id`, running `agent` and `model` from the start (Desktop's
-    /// `session.create` from the new-session page), so its first prompt needs no switches.
+    /// Creates a session with the given ID and directory. The supplied agent and model apply from the first prompt.
     pub fn create_session_as(&self, id: &str, directory: &str, agent: Option<&str>, model: Option<&model::ModelRef>) -> Result<SessionInfo, WireError> {
         let mut body = serde_json::json!({ "id": id, "location": { "directory": directory } });
         if let Some(agent) = agent {
@@ -562,8 +558,8 @@ impl Server {
         v.get("data").unwrap_or(&v)["directory"].as_str().map(str::to_owned).ok_or_else(|| WireError::new("POST", "/api/worktree", WireKind::Shape("no directory in the reply".into())))
     }
 
-    /// `worktree.remove`, forced: deletes the worktree `directory` of `project` and every file in
-    /// it, waiting up to two minutes (Desktop's `WORKSPACE_REMOVE_TIMEOUT_MS`).
+    /// Forcibly removes the project's worktree at `directory`, including every file in it. Waits
+    /// up to two minutes for the server to respond.
     pub fn remove_worktree(&self, project: &str, directory: &str) -> Result<(), WireError> {
         let body = serde_json::json!({ "projectID": project, "directory": directory, "force": true });
         self.write_within("DELETE", "/api/worktree", Some(body), Duration::from_secs(120)).map(|_| ())
@@ -584,8 +580,7 @@ impl Server {
         Ok(list(&v).iter().filter_map(|b| b.as_str().map(str::to_owned)).collect())
     }
 
-    /// Resolves `directory` (`GET /api/location?location[directory]=…`), registering its project
-    /// on the server as Desktop's `projects.add` does.
+    /// Resolves `directory` to a server location and registers its project on the server.
     pub fn resolve_location(&self, directory: &str) -> Result<model::LocationInfo, WireError> {
         let path = format!("/api/location?location%5Bdirectory%5D={}", encode_component(directory));
         let v = self.get(&path)?;
@@ -597,8 +592,7 @@ impl Server {
         self.get("/api/project").map(|v| model::parse_projects(&v))
     }
 
-    /// Every direct subagent session of `session`, newest first, in pages of 200 (Desktop's
-    /// `listChildren`).
+    /// Lists all direct subagent sessions of `session`, newest first, fetching up to 200 per page.
     pub fn children(&self, session: &str) -> Result<Vec<model::SessionInfo>, WireError> {
         const PAGE: usize = 200;
         let mut out = Vec::new();
@@ -632,8 +626,8 @@ impl Server {
         self.write("DELETE", &format!("/api/session/{session}"), None).map(|_| ())
     }
 
-    /// What Desktop's Export saves: `{ info, messages }`, the messages oldest first in pages of
-    /// 200, with the file name it gives it.
+    /// Returns the export file name and `{ info, messages }`, with messages fetched in pages of 200
+    /// and exported oldest first.
     pub fn export_session(&self, session: &str) -> Result<(String, String), WireError> {
         let get = |path: &str| self.get_json(path, None, Duration::from_secs(60)).map(|(v, _)| v);
         let v = get(&format!("/api/session/{session}"))?;
@@ -687,8 +681,7 @@ impl Server {
         out
     }
 
-    /// Reads `stream` as `epoch` (`packages/client/src/solid/connection.ts`): 2 s connect/header
-    /// timeout, `stream.idle` (45 s) read timeout, gated on `server.connected`.
+    /// Read the stream for this epoch, using its configured idle timeout for each body read.
     #[cfg(not(target_arch = "wasm32"))]
     fn events(&self, stream: &streams::Stream, epoch: u64, state: &mut worker::StreamState) -> Result<(), WireError> {
         use crate::wire_error::{read_failure, transport};

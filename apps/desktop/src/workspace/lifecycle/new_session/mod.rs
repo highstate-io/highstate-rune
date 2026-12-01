@@ -1,10 +1,9 @@
 //! Starting a session from the new-session page. Send shows the new session at once, its prompt
-//! the first message with the start's status line under it, while the start runs its phases
-//! (Desktop's `new-session/machine.ts`): a new worktree is made first, then the folder's MCP
-//! toggles in flight settle, then the server creates the session and takes the prompt
-//! (`Write::StartAs`, through the outbox). The id is chosen here, as Desktop does, so nothing
-//! swaps when the server's copy lands. A phase that fails or runs out of time goes back to the
-//! new-session page with the words in the composer.
+//! the first message with the start's status line under it, while the start runs its phases:
+//! a new worktree is made first, then the folder's MCP toggles in flight settle, then the server
+//! creates the session and takes the prompt (`Write::StartAs`, through the outbox). The id is
+//! chosen here so nothing swaps when the server's copy lands. A phase that fails or runs out of
+//! time goes back to the new-session page with the words in the composer.
 use std::collections::HashMap;
 
 use crate::pickers::PickerHost as _;
@@ -23,7 +22,7 @@ const WORKTREE_SECS: f64 = 11.0 * 60.0;
 const MCP_SECS: f64 = 2.0 * 60.0;
 
 /// The prompt a start waits to send: its outbox row (Preparing from Enter, so a kill while the
-/// worktree is made or the MCP servers settle loses nothing; Desktop holds it in memory).
+/// worktree is made or the MCP servers settle loses nothing).
 #[derive(Clone)]
 struct Held {
     id: String,
@@ -193,8 +192,7 @@ impl App {
     /// session opens; the caller adds the prompt. The draft's id, or None when no draft showed.
     fn show_start(&mut self, id: &str, directory: &str, tx: &mut Tx) -> Option<String> {
         let selection = self.selection();
-        // The models the draft's agents were given go with the session
-        // (`new-session/composer-adapter.ts` `choices: model.remembered()`).
+        // Carry each agent’s model choice from the draft into the session.
         let from = self.picker_scope();
         self.composer_ext.pickers.promote_draft(&from, id);
         crate::pickers::saved::save(self, &from);

@@ -1,11 +1,10 @@
-//! What the app keeps for plugins: each plugin's enabled override (`plugin`, Desktop's
-//! `enable-state.ts`) and the files a third-party plugin's user trusted (`plugin_trust`), written
-//! together as one Tier 0 record; each plugin's own values are `state` rows under
-//! [`crate::plugin_namespace`] (Desktop's `plugin/storage.ts:31`).
+//! Plugin enablement overrides (`plugin`) and trusted third-party plugin files (`plugin_trust`)
+//! are written together as one Tier 0 record. Plugins store their own values in `state` under
+//! [`crate::plugin_namespace`].
 //!
-//! The first frame's plugins read their values from the boot record ([`boot_slice`]): every
-//! plugin's global values and the values of the sessions the windows show, small ones only, with
-//! a `Covered` entry saying the record knows them. Everything else loads when a plugin starts.
+//! For the first frame, [`boot_slice`] includes small global values and small values for sessions
+//! shown in open windows. `Covered` entries identify what the boot record covers. Other values
+//! load when the plugin starts.
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod native;

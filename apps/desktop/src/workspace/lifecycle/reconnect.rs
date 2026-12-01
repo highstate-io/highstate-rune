@@ -1,15 +1,13 @@
-//! A lost link after the app has connected: the event stream dropped, went silent past
-//! [`STREAM_IDLE`], or a read or write failed on the way (a timeout, a refusal). Everything stays
-//! on screen; once it has lasted [`QUIET`] a quiet session header label says so, and it leaves
-//! the moment the server answers again (`Incoming::Reconnected` also resyncs). The stream thread
-//! in `highstate_kit::client` retries on its own with backoff.
+//! The session stays on screen while the link recovers. After [`QUIET`], the header shows
+//! Reconnecting for a dropped stream ([`Link::Reopening`]) or a failed call on an otherwise
+//! open stream ([`Link::Suspect`]). [`Event::StreamUp`] returns either state to Online.
+//! [`Event::Heard`] clears only Suspect: a reply to another call cannot confirm that a dropped
+//! stream has reopened. A tick also clears Suspect after [`highstate_kit::servers::link::SUSPECT_FOR`].
+//! After a stream failure, the client retries after one second unless `wake_reconnects` shortens
+//! the wait. Reconnecting the stream triggers a resync.
 //!
-//! One [`Link`] per server (`highstate_kit::servers::link`), many at once (`Links`), as OpenCode
-//! Desktop keeps one event stream and one sync state per server
-//! (`packages/app/src/runtime/server/server-sync/machine.ts`: `idle | disconnected |
-//! awaiting-handshake | live`, and `packages/client/src/solid/connection.ts`). What the stream,
-//! the other calls, the launch, the health probe and the OS say steps it; the header reads it.
-//! Desktop shows nothing while a server is away; the header label is Kit's (`motion_gate` ALLOW).
+//! One [`Link`] per server (`highstate_kit::servers::link`), many at once (`Links`). Events from
+//! the stream, other calls, launch, the health probe and the OS update the link; the header reads it.
 
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
@@ -21,18 +19,15 @@ use rune::Tx;
 
 use crate::{App, Route, Source};
 
-/// A short drop says nothing; the stream thread retries after 1 s (official `reconnectDelay`).
+/// Grace period before the header shows Reconnecting.
 pub const QUIET: f64 = highstate_kit::servers::link::QUIET;
-/// The event stream is reopened after this long with nothing on it, matching official
-/// `defaultIdleTimeout = 45_000` (`packages/client/src/solid/connection.ts:35`). The server
-/// writes a keepalive every 15 s, so a healthy remote link tolerates two missed heartbeats.
+/// Maximum time to wait for another read from the desktop event stream before retrying.
 pub const STREAM_IDLE: Duration = Duration::from_secs(45);
 /// Backoff range for retrying a failed `GET /api/session/active` read (`ActiveSync`).
 const ACTIVE_RETRY_MIN: f64 = 0.25;
 const ACTIVE_RETRY_MAX: f64 = 4.0;
 
-/// Sync state of `GET /api/session/active` for one server
-/// (`packages/client/src/solid/data.ts:783-807`).
+/// Sync state of `GET /api/session/active` for one server.
 #[derive(Default)]
 pub struct ActiveSync {
     /// Whether an authoritative `/api/session/active` snapshot has landed for this connection.
@@ -107,7 +102,7 @@ impl ActiveSync {
 }
 
 /// Requests `/api/session/active` and begins tracking concurrent SSE execution deltas so live
-/// transitions arriving mid-request supersede the returned snapshot (`data.ts:783-807`).
+/// transitions arriving mid-request supersede the returned snapshot.
 pub fn request_active(s: &mut App, reset_synced: bool) {
     if let Source::Live { requests: Some(r), .. } = &*s.source {
         s.stops.active_sync.start(reset_synced);
@@ -455,4 +450,3 @@ mod story {
     rune_register::register!(crate::stories::STORY_LIST: Story = [Story::session("Session/Reconnecting", KEYS)]);
     rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [("reconnecting", reconnecting)]);
 }
-

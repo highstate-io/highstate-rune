@@ -34,7 +34,7 @@ pub struct StorageConfig {
     /// The folder the files Rune kept before the database live in (`%APPDATA%\highstate-rune`);
     /// none skips the import.
     pub(crate) import: Option<ImportConfig>,
-    /// Desktop's `userData` folders to seed a fresh profile from, newest data wins.
+    /// Desktop `userData` directories used to seed a fresh profile. Newer data takes precedence.
     pub(crate) official: Vec<PathBuf>,
     /// Wall-clock milliseconds since the epoch, for `updated_at` (injected: the workspace forbids
     /// `SystemTime::now` outside its config).
@@ -100,8 +100,8 @@ impl StorageConfig {
         Some(StorageConfig::native(data.join("opencode.sqlite"), app.clock).import(import).official(app.official))
     }
 
-    /// Desktop's `userData` folders (`ai.opencode.desktop`, `.beta`, `.dev`) to seed a fresh
-    /// profile from after the first frame. Opened read-only; never written.
+    /// Sets the Desktop `userData` directories (`ai.opencode.desktop`, `.beta`, `.dev`) used
+    /// to seed a fresh profile. Source databases are opened read-only.
     pub fn official(mut self, dirs: Vec<PathBuf>) -> StorageConfig {
         self.official = dirs;
         self

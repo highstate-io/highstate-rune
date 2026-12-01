@@ -1,11 +1,9 @@
-//! Add server and Edit server (Desktop's `DialogServer`, `servers/connect/dialog.tsx` and
-//! `controller.ts`): a pairing link, or an address and password, and an optional name. The form's
-//! machine ([`super::machine`]) decides; this file draws it in Desktop's dialog frame and runs its
-//! effects: redeeming the link, checking the server, saving it.
+//! Add and edit servers using a pairing link or an address and password, with an optional display
+//! name. [`super::machine`] drives the form; this module renders it, redeems pairing codes, checks
+//! connections, and saves servers.
 //!
-//! Desktop's `.settings-server-dialog` frame rules never match (the class lands on the dialog's
-//! content, not its root), so the dialog is the default `Dialog fit`: 480 wide, a 16-point header,
-//! a divider, the body 16 in (8 at its foot) and a 16-point footer.
+//! The dialog uses the standard fit layout: 480 points wide, 16-point header and footer padding,
+//! a divider, and 16-point body padding except for 8 at the bottom.
 
 use std::time::Duration;
 
@@ -237,8 +235,8 @@ fn follow(s: &mut App, url: &str) {
     }
 }
 
-/// `controller.ts`'s `pair`: redeems the link (or reuses the token of the code it redeemed last),
-/// then checks the server, the edited address first.
+/// Redeem the link or reuse the token for the last redeemed code, then check the server using the
+/// edited address first.
 fn pair(attempt: u64, value: &str, preferred: Option<String>, last: Option<(String, pairing::Pairing)>) -> (Event, Option<(String, pairing::Pairing)>) {
     let failed = |error| (Event::SubmitFailed { attempt, error }, None);
     let Some(link) = pairing::pairing_link(value) else {
@@ -342,7 +340,7 @@ pub fn view(s: &App, p: &Pal, cx: &rune::Cx<App>) -> Vec<El> {
         Method::Password => (t!("server.connect.link.prompt"), t!("server.connect.link.use"), Method::Link),
     };
     let switch = crate::widgets::button(other, ButtonVariant::GhostMuted).disabled(v.disabled).on_press_tx(move |s: &mut App, tx: &mut Tx| dispatch(s, Event::MethodChanged(next), tx)).build(k).key("dialog-server-method");
-    // `ConnectMethodSwitch class="-mt-4"` (`servers/connect/dialog.tsx:205-209`): 8 under the fields, not 24.
+    // `ConnectMethodSwitch class="-mt-4"`: 8 under the fields, not 24.
     body = body.child(row().key("server-connect-method").w_full().min_h(28.0).mt(-16.0).gap(4.0).center_y().wrap().child(text(prompt).font(rune::TextStyle::new(13.0, 440.0).lh(20.0)).color(p.faint)).child(switch));
     let title = match state.target {
         Target::Add => t!("dialog.server.add.title"),
@@ -364,8 +362,8 @@ pub fn view(s: &App, p: &Pal, cx: &rune::Cx<App>) -> Vec<El> {
         .child(rune::hairline(p.q.border_strong).w_full())
         .child(col().key("dialog-server-body").w_full().min_w(0.0).px(16.0).pt(16.0).pb(8.0).child(body))
         .child(row().key("dialog-server-footer").w_full().padding(16.0).gap(8.0).child(rune::spacer()).child(cancel).child(submit));
-    // `<Dialog fit class="settings-server-dialog">` (`servers/connect/dialog.tsx`): the normal size.
-    // A normal-size dialog sits on `bg-layer-01` (`overlays/dialog/dialog.css:27`).
+    // `<Dialog fit class="settings-server-dialog">`: the normal size.
+    // A normal-size dialog sits on `bg-layer-01`.
     let card = col().radius(12.0).fill(p.layer1).elevate(p.overlay).child(card);
     let card = crate::widgets::sized(card, crate::widgets::DialogSize::Normal, crate::widgets::Fit::Content, crate::widgets::dialog_window(cx, *s.zoom));
     let card = col().key("dialog-server").role("dialog").label(title).modal_tx(true, |s: &mut App, tx: &mut Tx| {

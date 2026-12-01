@@ -1,23 +1,21 @@
-//! The session data every window of one server shares, and the server's event stream. The
-//! server's projects, sessions, transcripts, running sessions, stops, open requests and inboxes
-//! are one copy for the process ([`ServerData`]), as Desktop's windows read one server's sync
-//! store, so a session open in two windows loads once and updates in both. What each window
-//! shows (tabs, page, panes, scroll, drafts, closed tabs) stays its own.
+//! Each listed server has one [`ServerPeer`] holding its event stream and one [`ServerData`]
+//! containing projects, sessions, transcripts, execution state, requests, and inboxes. A session
+//! open in two windows loads once. Tabs, panes, scroll positions, drafts, and other view state
+//! belong to each window.
 //!
-//! The copy lives in the server's [`ServerPeer`] between turns. Rune runs one window's turn at a
-//! time, and each turn starts and ends in `App::turn_scope`: [`enter`] moves the copy into the
-//! window's own fields, [`leave`] moves it back, so code reads and writes plain fields with no
-//! shared borrow (a turn that finds the copy out has a bug, and panics).
+//! Rune runs one window turn at a time. In `App::turn_scope`, [`enter`] moves the server data
+//! from the peer into the window's fields and [`leave`] returns it. This lets a turn access the
+//! fields directly. Entering while the data is already checked out is a bug and panics.
 //!
-//! The peer holds the server's one event stream. The first window to poll after events come
-//! applies them to the copy once (`App::apply_shared`), and every window of the server, itself
-//! included, then reacts to each in its own view (`App::react`), in order. A window that closes
-//! or opens mid-stream loses nothing: the events wait in the peer, not in a window. A window
-//! that changes the copy from what only it heard (its own reads' replies, a press of Stop)
-//! marks it ([`touch`]), and the others draw it when its turn ends. The app's server runtime
-//! (`servers::runtime`) holds each listed server's peer, so it lives as long as the server is
-//! listed, with or without windows; a window works against one server at a time, and its halves
-//! of the others keep what they read before joining (`stash`, `unstash`).
+//! The first window to poll applies pending events to the shared data once
+//! (`App::apply_shared`). Each window then updates its own view in event order (`App::react`).
+//! Events wait in the peer so opening or closing a window does not lose them. For changes from a
+//! window's own request replies or actions such as Stop, [`touch`] tells the other windows to
+//! redraw after the turn.
+//!
+//! `servers::runtime` keeps the peer alive while the server is listed, even without windows. A
+//! window uses one server at a time; `stash` and `unstash` preserve what it has read when
+//! switching servers.
 
 #![forbid(unsafe_code)]
 

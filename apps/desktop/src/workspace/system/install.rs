@@ -9,7 +9,7 @@
 //! ```
 //!
 //! Without `--quiet` it asks first, with "Also delete my settings, tabs, drafts and caches" unticked:
-//! like OpenCode Desktop's uninstaller it keeps them unless asked. It closes the copies running
+//! it preserves user data by default. It closes the copies running
 //! from the install, removes the shortcuts, the uninstall entry, the URL schemes and the
 //! notification identity, then copies itself to the temp folder and starts the copy, which
 //! waits for this process to exit and deletes the install folder, the updater's folders beside
@@ -154,9 +154,8 @@ fn uninstall(a: &Args) -> i32 {
         a.log(&line);
     }
     a.log(&format!("unregistered in {} µs", started.elapsed().as_micros()));
-    // The caches and logs are every copy's, an unpacked one's too, which no uninstall entry
-    // names: they go only with the user's data, as OpenCode Desktop's uninstaller keeps its app
-    // data unless asked (`deleteAppDataOnUninstall: false`).
+    // Caches and logs are shared even by unpacked copies, which have no uninstall entry. Remove
+    // them only when the user requests data deletion.
     match start_cleanup(&root, delete_data, delete_data, a.log.as_deref()) {
         Ok(pid) => a.log(&format!("cleanup (pid {pid}) removes the files once this process exits")),
         Err(e) => {

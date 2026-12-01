@@ -1,6 +1,4 @@
-//! One-time, non-destructive migration of the per-server files Highstate kept while a
-//! window held one server at a time, to the mixed-server shape a window keeps once every server
-//! is live at once (Desktop's, `shell/tabs/schema.ts`, `runtime/server/persistence.ts`):
+//! One-time, non-destructive migration from Highstate's per-server files to a window format that holds all servers at once:
 //!
 //! - [`window`]: a window file (`opencode.window.<id>.dat`, `{ "<server url>": { tabs, route,
 //!   drafts, side, closedTabs } }`), and for the profile's first window the `tabs.json` lists and
@@ -8,7 +6,7 @@
 //!   their [`super::key::ServerKey`].
 //! - [`global`]: what `ui.json` and `tabs.json` kept per server for every window (the sidebar,
 //!   inbox and organized-sidebar state, the zoom, the projects used) and `servers.json`'s list
-//!   become the `opencode.global.dat` keys Desktop keeps them under.
+//!   become the corresponding `opencode.global.dat` keys.
 //!
 //! Both are pure: they read and return JSON, and never touch a file. Both are lossless: what the
 //! old shape held that the new one has no place for (another server's page, a second address of

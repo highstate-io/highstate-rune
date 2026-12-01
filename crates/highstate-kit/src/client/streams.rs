@@ -1,11 +1,10 @@
 //! Every event stream this process reads, so a network change or a wake from sleep can check
 //! them all at once ([`verify`]). After either, no stream that looks up can be trusted: a
 //! connection that died while the machine slept, or whose route went with the old network, just
-//! goes quiet, and its read would wait out the idle limit (25 s) before anyone knew. So each is
+//! goes quiet, and its read would wait out the stream's idle timeout before anyone knew. So each is
 //! suspect: its server is asked once, on a fresh connection with a 1 s bound, whether it answers,
 //! and the stream is replaced unless it has spoken since. A server that doesn't answer is said to
-//! be unreachable at once (`Incoming::Unanswered`, typed), and its new stream parks on the reach
-//! watcher. Nothing polls: it runs when the OS says the network changed or the machine woke.
+//! be unreachable at once (`Incoming::Unanswered`) before the replacement stream starts.
 //!
 //! A replaced stream's thread can't be stopped mid-read, so it's left to end on its own: the
 //! stream it reads no longer speaks for its server ([`Stream::live`]), sends nothing more, and

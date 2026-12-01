@@ -1,7 +1,6 @@
-//! How much of a turn's work the timeline shows (Desktop's `timeline/detail.ts`, Settings ›
-//! Preferences › Timeline detail): for each kind of activity whether it stands on its own row,
-//! folds into the turn's group or doesn't show, and for shells, edits and thinking whether they
-//! show open. Five presets name the common mixes; anything else is custom.
+//! Timeline detail settings control whether each activity gets its own row, joins the turn
+//! group, or stays hidden. Shell commands, edits, and thinking can also start expanded. There
+//! are five presets; other combinations are custom.
 
 use highstate_kit::model::{Part, ToolStatus};
 
@@ -111,7 +110,7 @@ pub fn preset_description(id: &str) -> &'static str {
 }
 
 impl Default for Detail {
-    /// Desktop's default, Compact.
+    /// Compact is the default preset.
     fn default() -> Self {
         PRESETS[2].2
     }
@@ -158,7 +157,7 @@ impl Detail {
         m.into()
     }
 
-    /// Desktop's shape; a category missing or unknown keeps the default's.
+    /// Reads timeline detail settings. Missing categories inherit Compact settings; unrecognized categories are ignored.
     pub fn from_json(v: &serde_json::Value) -> Detail {
         let mut d = Detail::default();
         for c in Category::ALL {
@@ -191,7 +190,7 @@ pub fn part_category(part: &Part) -> Option<Category> {
     }
 }
 
-/// Where a notice shows (`timeline-next/rules.ts`'s `noticePlacement`): a switched agent or
+/// Where a notice shows: a switched agent or
 /// model and a move always keep their own row; the rest follow Notices. Background work that
 /// came back follows the setting its launch follows, Subagents or Shell, as an event of its own,
 /// and shows wherever it failed.
@@ -203,11 +202,10 @@ pub fn notice_placement(n: &highstate_kit::model::Notice, d: &Detail) -> Placeme
             let placement = d.placement(if f.subagent { Category::Subagents } else { Category::Shell });
             if placement == Placement::Hidden && !f.required { Placement::Hidden } else { Placement::Separate }
         }
-        // Failed background job notices (including failed Code Mode scripts) remain visible even
-        // when Notices are hidden (`timelineNoticeRequired` in `session-ui/src/timeline/detail.ts`).
+        // Failed background job notices (including failed Code Mode scripts) remain visible even when Notices
+        // are hidden.
         (NoticeKind::Job { required: true, .. }, Placement::Hidden) => Placement::Separate,
-        // What changed the session always stands on its own, whatever the setting
-        // (`timeline-next/rules.ts`'s `sessionEvent`).
+        // What changed the session always stands on its own, whatever the setting.
         (NoticeKind::Agent { .. } | NoticeKind::Model { .. } | NoticeKind::Moved { .. }, _) => Placement::Separate,
         (_, p) => p,
     }

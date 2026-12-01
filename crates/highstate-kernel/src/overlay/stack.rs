@@ -1,9 +1,6 @@
-//! Explicit state machine for transient overlay layers (dialogs, popovers, sheets, menus, toasts,
-//! and inline layers).
-//!
-//! Matches Desktop's layer-stack dismissal semantics (`ui/src/components/popover-machine.ts`,
-//! `ui/src/context/dialog-machine.ts`): Escape dismisses only the topmost layer, and never reaches
-//! past a non-escape-dismissible top layer.
+//! Manages transient overlay layers: dialogs, popovers, sheets, menus, toasts, and inline layers.
+//! Escape dismisses only the top layer if it allows dismissal; otherwise the stack stays
+//! unchanged.
 
 /// Visual and interaction category of an overlay entry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

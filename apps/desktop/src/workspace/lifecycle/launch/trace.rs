@@ -1,28 +1,18 @@
-//! `--launch-trace <file>`: one JSON line per run with the launch's and quit's marks, for
-//! `harness\launch-bench.ts` and `perf\launch.bench.ts`. Every mark is nanoseconds since the
-//! process was created (the OS's creation time, so the time before `main` counts too), from the
-//! monotonic clock. Rune's own steps (`rune::marks`: window, GPU, renderer, fonts, first frame,
-//! input ready, quit hooks, windows dropped) and the app's (`main.entered`, `state.restored`,
-//! `plugins.started`, `server.answered`, `content.live`, `quit.saved`, `storage.flushed`, …)
-//! share one list.
+//! `--launch-trace <file>` writes one JSON line per run for `perf/launch.bench.ts`. Rune and app launch and quit marks share a monotonic timeline in
+//! nanoseconds from OS process creation, including time before `main`.
 //!
-//! `pixels.stable` is the last frame after `content.live` that changed what the window shows, once
-//! nothing has changed for [`STILL`]: a fade still running keeps it back. "What it shows" is every
-//! element's place, opacity, scale, text and loop phase, hashed per frame (a frame drawn again
-//! with the same picture doesn't count), and the GPU taking the window over from the CPU's first
-//! frame counts as a change (it re-renders). A launch whose window keeps moving (a spinner waiting
-//! on a server) has none. `--launch-trace-why` prints, for each such frame, the elements that
-//! changed (stderr), so a change nobody sees can be named.
+//! `pixels.stable` marks the last changed frame after `content.live`, confirmed after [`STILL`]
+//! without a change. Each frame hashes element positions, opacity, scale, text, and loop phase.
+//! Identical redraws do not count; the CPU-to-GPU handoff does. A continuing animation can prevent
+//! the mark. `--launch-trace-why` lists changed elements on stderr; `--launch-trace-shifts` counts
+//! layout shifts starting at the first frame.
 //!
-//! `--launch-trace-shifts` counts the launch's layout shifts from the first frame on (`shifts`).
+//! `--launch-trace-hold <ms>` delays sleeping built-in plugins from the first turn that would start
+//! one ([`held`]), allowing screenshots of restored plugin records before live plugin output
+//! replaces them.
 //!
-//! `--launch-trace-hold <ms>` keeps the sleeping built-in plugins from starting for `ms` after the
-//! first turn that would start one ([`held`]): a picture of the window taken in that time shows what
-//! the first frame drew from their records, and one taken after it what they draw themselves.
-//!
-//! `--launch-trace-quit <ms>` quits the app as its Quit command does, `ms` after the window
-//! shows live content (or after the first frame, when no server answers within
-//! [`CONTENT_WAIT`]), so a bench times the quit of a launch that settled.
+//! `--launch-trace-quit <ms>` invokes the normal Quit command after the given delay from live
+//! content, or from the first frame if no server answers within [`CONTENT_WAIT`].
 
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};

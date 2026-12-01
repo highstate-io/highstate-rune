@@ -1,15 +1,12 @@
-//! Tearing a tab out into a window of its own. Desktop's strip keeps a drag inside it, so this
-//! is the browser's gesture, carried out in Kit's motion: pull a tab off the strip and a window
-//! opens with it under the pointer, the tab where the pointer holds it, and follows the pointer
-//! while the button stays down. Bring it back to the strip and the window goes; let go over
-//! another window's strip and the tab moves into that strip, into the gap it opened; let go over
-//! another window anywhere else and the tab joins the end of its strip; let go on the desktop
-//! and the new window stays, in front. The window opens inactive, so the strip that holds the
-//! press keeps it to the end.
+//! Pull a tab off the strip to open a window with the tab under the pointer. The window follows
+//! the pointer while the button stays down. Bring the tab back to the strip and the window closes.
+//! Drop it on another window's strip to insert it in the gap it opened, or elsewhere in that
+//! window to append it to the strip. Drop it on the desktop and the new window stays in front.
+//! The window opens inactive so the original strip keeps the press until release.
 //!
-//! A window's only tab tears out too while another window is open, so a torn-out tab can go
-//! back: the window it leaves empty closes, and let go on the desktop, the window moves there
-//! instead.
+//! A window's only tab can tear out while another window is open, so a torn-out tab can go
+//! back. Moving the tab to another window closes the window it leaves empty; dropping it on
+//! the desktop moves its window there instead.
 
 use rune::{AppHandle, Tx, WindowHandle};
 use rune_kit::shell::{TabTearMove, TabTearOut};
@@ -33,7 +30,7 @@ pub struct Out {
     /// The new window's id and handle.
     id: String,
     handle: WindowHandle,
-    /// The pointer from the new window's top-left, in desktop pixels.
+    /// Pointer offset from the new window's top-left corner, in desktop pixels.
     offset: (i32, i32),
     /// The window whose strip is under the pointer, where letting go would put the tab: its
     /// strip opens a gap there, and the tab's own window hides meanwhile.
