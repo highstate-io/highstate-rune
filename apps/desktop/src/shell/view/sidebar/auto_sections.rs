@@ -1,21 +1,16 @@
-//! Consolidated's side tabs under Settings › Group tabs (official
-//! `packages/app/src/shell/titlebar/auto-tab-sections.tsx` and the sections of `tab-strip.tsx`,
-//! anomalyco/opencode#66350): each project's or server's tabs under a header that collapses
-//! them, then the tabs with no project after a divider.
+//! In Consolidated, Settings › Group tabs places each project's or server's side tabs under a
+//! collapsible header. Tabs with no project follow, with a divider if another group precedes
+//! them.
 
 use super::*;
 use crate::tabs::auto_groups::{self, Group, Kind, Mark};
 use crate::view::tab_strip::Sections;
 use rune_kit::shell::TabBreak;
 
-/// `text-[13px] leading-[var(--line-height-compact)] [font-weight:440]`
-/// (`auto-tab-sections.tsx:143`).
 const HEADER: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0);
 
-/// The groups down the sidebar, as official's one list has them (`tab-strip.tsx:1052-1073`): one
-/// strip of every group's shown tabs, its rows 3 apart (`tab-nav.css:179-181`), each group's
-/// header before its first tab and 8 further from what is above it, and a divider before the
-/// tabs with no project when anything stands above them.
+/// Keep all visible tabs in one strip. Insert each header before its group's tabs and a divider
+/// before ungrouped tabs if another group precedes them.
 pub(super) fn sections(s: &App, p: &Pal, groups: &[Group]) -> El {
     let mut indices: Vec<usize> = vec![];
     let mut sections = Sections::default();
@@ -25,7 +20,6 @@ pub(super) fn sections(s: &App, p: &Pal, groups: &[Group]) -> El {
         let (at, first) = (indices.len(), sections.breaks.is_empty() && indices.is_empty());
         match g.kind {
             Kind::Other if g.tabs.is_empty() => continue,
-            // `mx-2 my-2 h-px` (`tab-strip.tsx:1060-1068`).
             Kind::Other if !first => {
                 let line = col().key("auto-group-divider").w_full().child(el().mx(8.0).my(8.0).h(1.0).fill(p.border_muted)).a11y_hidden();
                 sections.breaks.push(TabBreak::new("divider", at, line, 17.0));
@@ -33,14 +27,12 @@ pub(super) fn sections(s: &App, p: &Pal, groups: &[Group]) -> El {
             }
             Kind::Other => {}
             Kind::Project | Kind::Server => {
-                // `h-7`, and `[&:not(:first-child)]:mt-2` (`auto-tab-sections.tsx:143`).
                 let length = if first { 28.0 } else { 36.0 };
                 sections.breaks.push(TabBreak::new(format!("head-{}", g.key), at, header(s, p, g, first), length));
                 room += length + 3.0;
             }
         }
-        // A project's header names it, so its tabs leave out their avatar (`hideAvatars`,
-        // `auto-tab-sections.tsx:202`).
+        // Project headers already identify the project, so their tabs omit the project avatar.
         sections.bare.extend(g.tabs.iter().map(|_| g.kind == Kind::Project));
         indices.extend(&g.tabs);
     }
@@ -55,7 +47,7 @@ pub(super) fn sections(s: &App, p: &Pal, groups: &[Group]) -> El {
         })
         .child(crate::view::tab_strip::grouped_strip(s, p, "tabs", &indices, sections))
 }
-/// `GroupHeader` (`auto-tab-sections.tsx:83-181`): one 28 pt button that collapses its group.
+/// `GroupHeader`: one 28 pt button that collapses its group.
 /// The project's icon or the server glyph, the name, the server's tag where the same project has
 /// a group on another server, a collapsed group's mark, and the chevron, which shows with the
 /// pointer over the header or the keyboard's focus on it and turns while the group is collapsed.

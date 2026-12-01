@@ -1,6 +1,5 @@
-//! The session header's location (`SessionLocation` in `session-identity-header.tsx`): the
-//! project's avatar and name as a button that opens the location card: the project (back to it
-//! on Home), its workspace, the branch, the folder, and Edit project.
+//! The session header’s project avatar and name open the location card. It links back to the
+//! project on Home, shows the workspace, branch and folder, and offers Edit project.
 
 use crate::popup::MenuButton as _;
 use highstate_ui::focus::FocusExt;
@@ -13,8 +12,7 @@ use crate::palette::Pal;
 /// The trigger's key: the card opens beside it.
 pub const TRIGGER: &str = "location-trigger";
 
-/// 13 on 16, as the trigger's `text-[13px] font-normal`: Desktop defines no
-/// `--font-weight-normal`, so the label keeps the page's 440 (measured in the shipped app).
+/// The trigger label uses 13 pt type on a 16 pt line at weight 440.
 const LABEL: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0).tracking(-0.04);
 
 pub use super::location_card::Location;
@@ -58,8 +56,8 @@ pub fn trigger(s: &App, p: &Pal, project: Option<&highstate_kit::model::Project>
             t = t.child(text(w.to_owned()).key("location-worktree").font(LABEL).color(ink).group_color(p.text).single_line().dir(rune::Direction::Auto));
         }
     }
-    // `session-identity-header.tsx:229,234`: `data-[expanded]:bg-v2-overlay-simple-overlay-hover`,
-    // and the location tooltip opens only when the trigger is collapsed (`collapse() > 0`).
+    // Keep the hover background while the card is open. Show the tooltip only when the closed
+    // trigger hides part of the location.
     if open {
         t.fill(p.hover)
     } else {
@@ -72,7 +70,7 @@ pub fn trigger(s: &App, p: &Pal, project: Option<&highstate_kit::model::Project>
 /// (its root left out) holding `dir` (`worktree()` in `SessionLocation`).
 pub fn worktree_name(project: Option<&highstate_kit::model::Project>, dir: &str) -> Option<String> {
     let project = project?;
-    // Windows' paths compare without case, as Desktop's `pathKey` does there.
+    // Compare paths case-insensitively on Windows.
     let norm = |d: &str| {
         let d = d.trim_end_matches(['/', '\\']).replace('\\', "/");
         if cfg!(windows) { d.to_lowercase() } else { d }

@@ -1,8 +1,4 @@
-//! `menu-v2`'s standard look (`appearance="standard"`, `menu.css`), as Desktop's app menu takes
-//! it (`windows-menu.tsx`, `.desktop-app-menu`): a 4 pt padding inside a one-pixel ring, the v1
-//! raised surface and `shadow-md`, 6 pt corners, rows 4 pt by 8 pt around a 13 pt label on 19.5 in
-//! `text-strong`, lit in `surface-raised-base-hover`, a shortcut or a submenu's chevron at the
-//! end, and one-pixel rules 4 pt above and below.
+//! Draw application menus with a raised surface, shortcuts and submenu chevrons.
 
 use rune::{El, Icon, Shadow, TextStyle, Tx, col, el, icon, row, text};
 use crate::palette::Pal;
@@ -19,12 +15,12 @@ const ROW_RADIUS: f32 = 4.0;
 const ROW_X: f32 = 8.0;
 const ROW_H: f32 = 4.0 + 19.5 + 4.0;
 const GAP: f32 = 8.0;
-/// A submenu's narrowest (`min-width: 8rem`).
+/// Minimum submenu width in points.
 const SUB_MIN_W: f32 = 128.0;
 const LABEL: TextStyle = TextStyle::new(13.0, 530.0).lh(19.5);
 const SHORTCUT: TextStyle = TextStyle::new(11.0, 530.0).lh(11.0).tracking(0.05);
 
-/// `menu-v2-item-chevron`.
+/// Chevron marking a row that opens a submenu.
 static CHEVRON: Icon = Icon {
     name: "menu-v2-chevron",
     view: 16.0,
@@ -49,7 +45,7 @@ pub(super) fn root<S: PopupHost + 'static>(p: &Pal, menu: &Menu, active: Option<
             Entry::Group(title) => heading(p, n, title),
         }
     });
-    // It holds focus and takes the keys from there, as Kobalte's menus do (`menu-v2-content`).
+    // Let the menu receive key events without adding the surface to the Tab order.
     surface::<S>(p, "popup-menu", menu, hair)
         .w(menu.min_w)
         .on_pointer_move_local(|s: &mut S, e: rune::PointerEvent, tx: &mut Tx| moved(s, [e.window_x, e.window_y], tx))
@@ -68,7 +64,7 @@ pub(super) fn sub<S: PopupHost + 'static>(p: &Pal, menu: &Menu, active: Option<u
             .on_press_tx(move |s: &mut S, tx: &mut Tx| choose_sub(s, m, tx)),
         Entry::Separator => rule(p, m, hair),
         Entry::Group(title) => heading(p, m, title),
-        // One level deep, as Desktop's app menu is.
+        // The standard renderer displays one submenu level.
         Entry::Sub(_) => el(),
     });
     let w = (2.0 * (PAD + hair) + menu.entries.iter().map(row_w).fold(0.0, f32::max)).max(SUB_MIN_W);
@@ -113,10 +109,9 @@ fn surface<S: 'static>(p: &Pal, key: &str, menu: &Menu, hair: f32) -> El {
         .padding(PAD + hair)
         .radius(RADIUS)
         .border(hair, p.border_muted)
-        // Desktop clips its background to the padding box. The translucent stroke sees
-        // the surface under the menu, not another layer of the menu's own opaque fill.
+        // Clip the opaque fill inside the translucent border so the underlying surface
+        // remains visible through the stroke.
         .child(el().pin(Some(hair), Some(hair), Some(hair), Some(hair)).radius(RADIUS - hair).fill(p.standard.surface))
-        // `shadow-md`.
         .box_shadow(shadow(6.0, 12.0, -2.0, 0.075, 0.1))
         .box_shadow(shadow(4.0, 8.0, -2.0, 0.075, 0.15))
         .box_shadow(shadow(1.0, 2.0, 0.0, 0.1, 0.15))

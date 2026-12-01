@@ -1,11 +1,8 @@
-//! OpenCode Desktop's window-wide shortcuts: one declarative dispatch table (`packages/app`
-//! `tab-strip.tsx`, `use-session-commands.tsx`, `titlebar.tsx`, the View menu), tab stepping, and
-//! canonical zoom helpers re-exported from `highstate-runtime`.
+//! Window-wide shortcut dispatch, tab navigation, and zoom helpers.
 //!
-//! Every static built-in shortcut lives once in [`TABLE`] tagged with its [`Phase`], browser-claim
-//! policy, and dispatch [`Target`]. Duplicate `Bind` entries fail to compile; `Target::Command`
-//! entries whose `Bind::id()` has no registered kernel command fail loudly at start-up in
-//! [`validate`].
+//! [`TABLE`] defines each static built-in shortcut's dispatch [`Phase`], browser-claim policy, and
+//! [`Target`]. Duplicate bindings fail at compile time. At startup, [`validate`] checks that each
+//! `Target::Command` binding names a registered kernel command.
 
 #[allow(unused_imports)]
 pub use highstate_runtime::ZOOM_LEVELS;
@@ -127,9 +124,9 @@ const TABLE: &[Entry] = &[
         s.close_tab_key(tx);
         true
     }),
-    // Archive session, which toggles (`use-session-commands.tsx:609-614`, `keybind: "mod+shift+s"`).
+    // Archive Session toggles the session's archived state.
     cmd(Bind::ArchiveSession, Phase::AfterPlugins, true),
-    // Desktop numbers the first nine it shows (`titlebar-tab-numbers`).
+    // Numbered shortcuts select the first nine visible tabs.
     direct(Bind::Tab1, Phase::AfterPlugins, true, |s, tx| {
         s.select_nth(0, tx);
         true
@@ -166,13 +163,12 @@ const TABLE: &[Entry] = &[
         s.select_nth(8, tx);
         true
     }),
-    // ── Global (checked ahead of field editing in composer/Home search, and after picker_key) ───
-    // Top tabs have no sidebar: the keys pass through, as Desktop registers no command there.
+    // Global shortcuts run after `picker_key` and before the composer or Home search edits text.
+    // The sidebar shortcut passes through on top tabs, which have no sidebar.
     direct(Bind::Sidebar, Phase::Global, false, |s, tx| s.shows_sidebar() && s.toggle_sidebar(tx)),
-    // Matches Desktop's `home.toggle` (`packages/app/src/shell/titlebar/titlebar.tsx`): opens the
-    // project browser when project navigation is active, toggles back to the previous tab when
-    // already on Home, and focuses Home search when entering Home. Kept direct rather than routed
-    // through the hidden `"home"` command (which currently calls `go_home`) to avoid changing behaviour.
+    // `home.toggle` opens the project browser during project navigation, returns to the previous tab
+    // from Home, and focuses search when entering Home. The hidden `home` command calls `go_home` and
+    // lacks this toggle behavior.
     direct(Bind::Home, Phase::Global, false, |s, tx| {
         if s.toggle_home(tx) {
             s.focus_home_search(tx);

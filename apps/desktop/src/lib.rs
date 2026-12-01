@@ -1,11 +1,8 @@
-//! OpenCode Desktop in Rune: OpenCode's home and session pages in Rune, live against the local OpenCode server or
-//! from a synthetic fixture. Live, it sends prompts, answers permission requests and questions,
-//! stops runs and starts sessions (`--read-only` turns all of that off).
+//! Shared Highstate application shell for the native and WebGPU clients. The inherited
+//! session views support a live OpenCode connection or offline fixture data.
 
-/// mimalloc commits each medium and large page whole when a thread heap takes it; on demand it
-/// commits a page only as blocks are carved from it. Every thread that allocates holds such pages
-/// for its size classes, mostly untouched: on Home this is 60-75 MB of commit charge that is never
-/// written (private bytes ~205 MB to ~145 MB, the private working set unchanged).
+/// Commit memory for medium and large mimalloc pages as blocks are allocated,
+/// rather than committing the whole page when a thread heap acquires it.
 #[cfg(not(target_arch = "wasm32"))]
 #[allow(unsafe_code)]
 fn commit_pages_on_demand() {
@@ -139,7 +136,7 @@ pub(crate) fn init_features() {
     });
 }
 
-/// The app's fonts (`packages/app/src/index.css`, `opencode#64797`): Inter (variable) for UI,
+/// The app's fonts: Inter (variable) for UI,
 /// and OpenMono Regular (weights below 600), Bold (600 and up), Italic, and Nerd Fonts icons for
 /// both code and the terminal, plus optional CommitMono cuts.
 #[cfg(all(not(target_arch = "wasm32"), not(bundle_assets)))]
@@ -205,7 +202,6 @@ pub(crate) const TERMINAL_FONTS: &[&str] = &["fonts/OpenMono-Icons.ttf"];
 pub(crate) fn spec(init: fn() -> App) -> AppSpec<App> {
     init_features();
     rune::text::set_face_weights(appearance::FACE_WEIGHTS);
-    // Desktop's base.css sets `text-wrap-style: pretty` on every element.
     rune::text::set_pretty_wrap(true);
     AppSpec {
         scenes: stories::scenes(),
@@ -241,18 +237,10 @@ pub(crate) fn rune_app(spec: AppSpec<App>) -> rune::App<App> {
             .turn_scope(servers::runtime::enter, servers::runtime::leave)
             .on_modifiers(view::home_modifiers)
             .on_visibility(visibility)
-            // Tab reaches every control on a Mac whatever its Keyboard navigation setting says,
-            // as official's page does in Chromium: with the setting off (macOS's default), shipped
-            // 2.2.7 Tabs through Home, Search sessions, New session, a reply's buttons and the
-            // prompt, where AppKit's rule left only the prompt and the tab strip.
+            // Include controls in Tab navigation regardless of the macOS keyboard navigation setting.
             .tab_visits_controls(true)
-            // The timeline's jump-to-latest button and the composer's drop zone blur what is behind
-            // them: the app's only effect. Rune compiles that pipeline on a low-priority thread once
-            // the window rests (opt-in since rune#2006, per effect since rune#2011), so the button's
-            // first showing in a scroll does not wait for the GPU driver (about 80 to 100 ms on a
-            // cold shader cache). Nothing else is named: no layer blur, no blend is compiled ahead.
-            // On Linux/glibc, C libraries (Mesa/Vulkan, GLib/GIO, fontconfig) still allocate via
-            // glibc while Rust uses mimalloc; opt in to Rune's rest-only off-UI-thread malloc_trim.
+            // Compile backdrop blur when the window rests, before the timeline button or composer
+            // drop zone needs it. On Linux, also trim C-library allocations off the UI thread.
             .trim_c_heap_at_rest(true)
             .prewarm_effects(rune::PrewarmEffects::BACKDROP_BLUR)
             .titlebar(rune::Titlebar::new(view::TITLEBAR_H))
@@ -278,7 +266,7 @@ thread_local! {
 #[cfg(not(target_arch = "wasm32"))]
 fn quit_last() {
     // Release waiters on local server startup and stop the local daemon when the user turned
-    // off "Keep running in the background" (`opencode#66499`).
+    // off "Keep running in the background".
     servers::sidecar::shutdown_on_quit(background_notice::should_stop_service_on_quit());
     // First, so its threads have left their writes by the time the process ends.
     browser_pane::installer::quit();
@@ -286,10 +274,8 @@ fn quit_last() {
     // Landed and closed: the file's lock goes before the update helper takes over.
     storage::close();
     rune::marks::mark("storage.flushed");
-    // Nothing of the app's is left to lose: whatever the rest waits on, the process ends within
-    // 2 s, saying what it waited for. A training build (`apps/desktop/scripts/pgo.ps1`) writes ~50 MB of counts
-    // last; on a loaded machine that outlasted 2 s and left truncated, unmergeable files. A macOS
-    // install-on-quit verifies and swaps the staged `.app` before exit.
+    // After storage closes, allow extra shutdown time to flush training profiles or
+    // verify and swap a staged macOS update before enforcing the exit deadline.
     let deadline = if cfg!(pgo_generate) {
         120
     } else if updater::installs_on_quit() {
@@ -413,17 +399,13 @@ pub fn run_native() {
     telemetry::startup("launch.platform", rune_mac::launch);
     telemetry::startup("launch.notifications", notifications::identify);
     telemetry::startup("launch.gpu", rune::prewarm_gpu);
-    // Windows: no GPU before the first frame. Rune paints it on the CPU and makes the window's GPU
-    // on a below-normal thread once it's on screen, then hands over. Warming the GPU here put its
-    // driver loads beside the launch's: the first frame came 8 ms and the first input 15 ms later
-    // (p50, visible desktop), for a hand-over ~50 ms sooner that nobody sees.
+    // On Windows the CPU draws the first frame; GPU initialization follows off the UI thread.
     telemetry::startup("launch.icon", launch::apply_app_icon);
     let diagnostics = diagnostics::Diagnostics::default();
     if !headless() {
         launch::defer();
         rune::marks::mark("windows.launch");
-        // Quitting ends the process right after `quit_last`: no window, GPU device or allocation
-        // is torn down (on Windows that was the graphics drivers' detach, hundreds of ms).
+        // Exit after quit_last without waiting for window and GPU teardown.
         QUIT_DIAGNOSTICS.with(|d| *d.borrow_mut() = Some(diagnostics.clone()));
         rune::fast_exit(quit_last);
         // Every window saved at the last quit, each with its own tabs (`windows`).

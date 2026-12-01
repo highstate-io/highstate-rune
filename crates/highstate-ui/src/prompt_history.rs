@@ -1,18 +1,18 @@
-//! ↑ and ↓ in the composer recall sent prompts (`p254`), matching OpenCode Desktop's
-//! `composer/editor/interaction.ts` (`navigateHistory`).
+//! Composer history keeps the 200 most recent sent prompts per mode, newest first. Normal and shell histories are separate.
 //!
-//! - Up to 200 prompts newest-first, kept apart for normal vs shell mode (`MAX_HISTORY`).
-//! - ↑ starts only on an empty composer with the caret at 0. Once a recalled prompt is showing,
-//!   ↑ and ↓ step while the caret sits at 0 or at the end; anywhere else the arrow moves the caret.
-//! - ↑ places the caret at 0, ↓ at the end, and ↓ past the newest restores the earlier draft.
-//! - Editing recalled text, switching scope/session, or toggling shell mode ends the walk.
+//! Up starts recall only in an empty composer with the caret at the start. While browsing, Up and
+//! Down step through history from either end of the text; elsewhere they move the caret normally.
+//! Up places the caret at the start and Down at the end. Moving past the newest prompt restores the
+//! draft.
+//!
+//! Editing a recalled prompt, changing scope or session, or switching modes ends recall.
 
 use std::ops::Range;
 
 use rune::{Key, KeyEvent, Mark, MarkRange, TextEdit};
 use serde_json::{Value, json};
 
-/// `MAX_HISTORY` (`packages/app/src/composer/history/entry.ts:12`).
+/// Maximum number of entries retained in prompt history.
 const MAX: usize = 200;
 
 /// A prompt as typed: its text and its `@` pills (byte range, id).
@@ -64,9 +64,8 @@ impl Entry {
     }
 }
 
-/// Where ↑ and ↓ are in the sent prompts, as Desktop's composer machine keeps it
-/// (`composer/suggestions/machine.ts`, its `browsing` popover). A host without events of its
-/// own sees the walk end when the shown text, the scope or the mode changed under it.
+/// Tracks the current history position and the draft to restore. Changes to the displayed
+/// text, scope, or mode end recall even if the host doesn't send an explicit event.
 #[derive(Clone, Debug)]
 enum Recall<Scope> {
     Idle,
@@ -152,8 +151,8 @@ impl<Scope: Clone + PartialEq> PromptHistory<Scope> {
         true
     }
 
-    /// Removes entries matching `entry` (`removeHistoryEntry`, `entry.ts:67-76`), used when a
-    /// failed send restores its draft back into the composer. Returns `true` if the list changed.
+    /// Removes all matches for `entry` from the selected history. A failed send uses this when
+    /// restoring the draft to the composer. Returns `true` if any entries were removed.
     pub fn remove(&mut self, entry: &Entry, shell: bool) -> bool {
         let list = if shell { &mut self.shell } else { &mut self.normal };
         let before = list.len();

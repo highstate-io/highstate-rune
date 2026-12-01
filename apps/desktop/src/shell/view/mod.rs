@@ -1,5 +1,4 @@
-//! Views: the shell (sidebar + panel), the home page and the session page. Values follow
-//! OpenCode Desktop's v2 styles (`packages/app`, `packages/session-ui`, `packages/ui` tokens).
+//! Shell, Home and session views.
 
 use crate::pickers::PickerHost as _;
 
@@ -56,9 +55,8 @@ pub(crate) use session_view::style::{CODE, DOCK_SIDE, H2, INSTANT, UI, UI_MED, U
 /// What a layout switch flies its tabs and controls on (`layouts-design.md`'s GLIDE).
 pub(crate) const GLIDE: Spring = rune::tok::motion::GLIDE;
 
-/// The window, at the app's zoom (Desktop's `setZoomFactor`): Rune lays the view out in the
-/// window's points over the zoom at its scale times the zoom (`Cx::zoom`), as Chromium folds a
-/// page zoom into the device scale, so every size, border, icon and motion is the zoomed one.
+/// Apply page zoom at the window root. Rune divides the available layout size by the zoom
+/// factor and multiplies the device scale by it, matching Chromium’s page zoom.
 pub fn app(s: &App, cx: &mut Cx<App>) -> El {
     s.bump_view_runs();
     cx.zoom(*s.zoom);
@@ -72,9 +70,10 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
     crate::themes::set_raised_contrast(cx.system_increased_contrast());
     s.appearance_state.motion.note_system(cx.system_reduced_motion());
     let p = pal(s.dark(cx));
-    // Pages draw in the app's scheme, as Desktop's follow its `nativeTheme.themeSource`.
+    // Use the app’s light or dark scheme for embedded browser pages.
     s.workspace_panes.browser.host.set_color_scheme(s.dark(cx));
-    // Desktop's `(max-width: 767px)`: the shell's width, read once it crosses or while narrow.
+    // Track the shell width for the 767 px narrow layout. Capping the measurement at the
+    // breakpoint avoids updates while the shell stays wide.
     let width = cx.layout_with("zoom", move |r| r[2].min(crate::narrow::machine::BREAKPOINT));
     let was_narrow = s.layout.narrow.is_narrow();
     let narrow = width.is_some_and(|w| s.layout.narrow.measure(w)) && s.fixture_run.stage.is_none();
@@ -101,21 +100,19 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
     } else {
         cx.titlebar_height(titlebar_height(*s.zoom));
     }
-    // A system contrast theme draws them in its text colour, as Desktop's `window-text` (opencode#65324).
+    // In system contrast mode, caption controls use the system text colour.
     cx.caption_color(if p.forced { p.text } else { caption_color(p.bg_deep) });
-    // Text and fields left uncoloured take the theme's text, and focusable controls without a
-    // ring of their own draw the shared one (`highstate_ui::focus`, base.css `:focus-visible`).
+    // Text and fields inherit the theme foreground. Controls without a custom focus ring use the shared focus-visible style.
     cx.foreground(p.text);
     cx.focus_ring(highstate_ui::focus::WIDTH, highstate_ui::focus::OFFSET, highstate_ui::focus::color(p));
-    // Every button, link and tab is a Tab stop in document order, and dialogs open focused, as
-    // in Desktop's DOM.
+    // Match browser focus behaviour: Tab visits buttons, links and tabs in document order, and
+    // opening a dialog moves focus into it.
     cx.web_focus();
     // The debug bar's FOCUS: every control shows its focus ring.
     if s.plugins.force_focus {
         cx.force_focus_rings();
     }
-    // Tooltips are Desktop's compact `Tooltip` (`tooltip.css`, `opencode#66789`), placed and timed
-    // as its Kobalte: 4px 6px padding and `--line-height-compact` (16px) line-height.
+    // Compact tooltips use 4 px vertical padding, 6 px horizontal padding, and a 16 px line height.
     let tip = rune_kit::TooltipStyle::from_kit(crate::palette::kit(p), rune_kit::TooltipAppearance::Compact);
     let tip_font = highstate_ui::tooltip::compact_text_style(tip.text_style());
     let (tip_px, tip_py) = highstate_ui::tooltip::COMPACT_PADDING;
@@ -138,8 +135,7 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
     // edge; the shell's surfaces reach under the side and bottom insets themselves (`shell`).
     let [top, right, bottom, left] = safe;
     let root = if top + right + bottom + left > 0.0 { root.pt(top).pr(right).pb(bottom).pl(left).fill(p.bg_deep) } else { root };
-    // Arabic, Hebrew, Persian, Urdu… mirror the whole window, as Desktop's `dir` on the
-    // document root does (`language.tsx:397`); the caption buttons Rune draws stay put.
+    // Mirror the shell for right-to-left locales. Rune’s window caption buttons stay in place.
     let root = root.dir(ui_direction());
     root.on_key_preview(|s: &mut App, ev, tx| {
             s.sidebar_inbox.focus.note_key(ev);
@@ -176,15 +172,15 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
             if !crate::narrow::settle(s, tx) && !flipped && !closed_popup { tx.live_only(); }
         })
         .on_magnify(|s: &mut App, ev, tx| s.pinch(ev, tx))
-        // A text field's menu shows and flips Settings › General › Spellcheck, as Desktop's
-        // context menu does (`spellcheck.ts`).
+        // Text fields share the spellcheck setting with Settings › General. Toggling it in
+        // a context menu updates the setting.
         .on_spellcheck(s.settings.spellcheck, |s: &mut App, on, _| s.change_settings(|x| x.spellcheck = on))
         // Off macOS it also picks the dictionaries (Spellcheck Languages).
         .on_spellcheck_languages(|s: &mut App, tags, _| s.change_settings(|x| x.spellcheck_languages = tags))
         .w_full()
         .h_full()
         .center()
-        // Hovers land and leave at once, like Desktop.
+        // Apply and clear hover styles immediately.
         .hover_motion_within(INSTANT, INSTANT)
         .child(crate::glitch::wrap(s, el().key("zoomed").w_full().h_full().child(inner)))
         // Stays outside `OverlayDispatcher` and `glitch::wrap(zoomed(inner))`: the developer knobs
@@ -252,14 +248,12 @@ fn shell(s: &App, cx: &mut Cx<App>) -> El {
             if chrome().bottom { band.pin(Some(0.0), None, Some(0.0), Some(0.0)) } else { band.pin(Some(0.0), Some(0.0), Some(0.0), None) }
         });
     let (band_below, band) = if switching { (band, None) } else { (None, band) };
-    // Desktop's `<main>` has `contain: content` (`shell.tsx`), so Chromium rounds its origin to a
-    // device pixel on its own and everything in it against that: at 1.875x, 44 pt is 82.5 px and
-    // its content sits on the pixel below where its own position would round. What Desktop puts
-    // in `<main>` snaps against it here too.
+    // Snap descendants relative to the rounded origin of the main content area. At 1.875× scale,
+    // a 44 pt offset lands at 82.5 device pixels, so rounding in window coordinates can shift
+    // content by a pixel.
     let main = [s.sidebar_shown_w(), chrome().main_top()];
-    // `session/screen.tsx`'s frame: bg-base, 10 pt corners, `--v2-elevation-raised`. Its edge rides
-    // the side region's flight by layout in Desktop too, on whole device pixels. Under a phone's
-    // side insets the frame reaches the screen's edge and the page (`panel`) sits inside them.
+    // Keep the session frame’s edge aligned to device pixels as the side panel moves. On phones,
+    // the frame extends under the side insets while the page stays inside them.
     let surface = |frame: El| {
         let frame = frame.grow(1.0).shrink().ml(inset).mt(chrome().top()).mr(inset).mb(8.0 + bottom_reserve + chrome().foot())
             .radius(10.0).fill(p.bg_base).elevate(p.raised).clip_soft(0.0);
@@ -273,8 +267,7 @@ fn shell(s: &App, cx: &mut Cx<App>) -> El {
             side.focus.blur();
             side.menu.close();
         })
-        // Files dropped anywhere on the page attach, as in Desktop; a timeline image
-        // dragged out of the page attaches only on the composer.
+        // Accept external files anywhere on the page. Only the composer accepts images dragged from the timeline.
         .on_drop_files(crate::dropzone::drop)
         .accepts_files(|path| !session_view::images::drag::is_own(path))
         .on_drop_hover(crate::dropzone::hover)
@@ -296,8 +289,8 @@ fn shell(s: &App, cx: &mut Cx<App>) -> El {
         .fill(p.bg_deep)
         .w_full()
         .h_full();
-    // Desktop keeps its route history in memory (`titlebar.tsx:206-213`, UP-116 #65129), so mouse
-    // Back/Forward side buttons step it on release; wasm32 lets the host browser traverse its own.
+    // On native builds, releasing a mouse Back or Forward button navigates the in-memory route
+    // history. On the web, the browser handles those buttons.
     #[cfg(not(target_arch = "wasm32"))]
     {
         root = root
@@ -318,13 +311,11 @@ fn shell(s: &App, cx: &mut Cx<App>) -> El {
         // The empty inset above the panels moves the window, as the titlebar does; on Windows
         // it's the titlebar row itself.
         .child(el().key("drag-inset").pin(Some(0.0), Some(0.0), Some(chrome().caption_w), None).h(chrome().top()).window_drag().unmirrored())
-        // The titlebar row before the page, as in Desktop's DOM, so Tab reaches it first.
+        // Place the titlebar before the page in Tab order.
         .children(band)
-        // Toggle review comes next, before the page (`screen.tsx`: its `z-30` row ahead of the
-        // chat panel), and paints over the page and the panels after it.
-        // It is drawn at the window's level over the session header's slot, and Desktop's is inside the
-        // header (`message-timeline.tsx:644`), inside the timeline's scroll bar hover target: the
-        // pointer on it shows the timeline's thumb, as the pointer on the header does.
+        // The review toggle comes before the page but paints over it and the following panels. It sits
+        // at window level over the session header's slot. Hovering over it shows the timeline's scroll
+        // thumb, just as hovering over the header does.
         .children(crate::panels::view::side_toggle(s, p).map(|toggle| {
             let toggle = match s.active_session_id() {
                 Some(id) => rune_kit::ScrollBar::scroll_bar_hover(toggle, &format!("scroll-{id}")),
@@ -333,7 +324,7 @@ fn shell(s: &App, cx: &mut Cx<App>) -> El {
             toggle.paint_order(1).paint_contained(main)
         }))
         // `paint_contained` establishes its children's pixel grid. The painted frame is
-        // itself inside <main> (shell.tsx:304), not the element establishing containment.
+        // itself inside <main>, not the element establishing containment.
         // Keep its ring, shadow and clip on the same grid as the content they surround.
         .child(row().key("main-content").grow(1.0).min_w(0.0).h_full().paint_contained(main).child(panel))
         .child(crate::panels::view::side_region(s, p, win_w, bottom_reserve, main, cx));
@@ -356,12 +347,11 @@ fn shell(s: &App, cx: &mut Cx<App>) -> El {
     if let Some(handle) = crate::panels::view::resize_handle(s, p, win_w) {
         root = root.child(handle);
     }
-    // Without a titlebar row, the toggle rides the sidebar header's line (`sidebar-toggle.tsx`).
+    // Without a titlebar row, the toggle rides the sidebar header's line.
     if side_tabs && chrome().sidebar_header() {
         root = root.child(sidebar_toggle(s, p, *s.sidebar_open, w));
     }
-    // Plugins' `window.bottom` slot (the debug bar) runs across the window's foot, under the
-    // panels, taking its own room (`shell.tsx`'s last `PluginSlot`).
+    // Reserve a full-width row below the panels for the `window.bottom` plugin slot (used by the debug bar).
     let sid = match &*s.route {
         Route::Session { id, .. } => id.as_str(),
         _ => "",
@@ -382,9 +372,8 @@ fn shell(s: &App, cx: &mut Cx<App>) -> El {
         .children((!bottom.is_empty()).then(|| col().key("plugin-window-bottom").w_full().children(bottom)))
         .children(touch_bar)
         .pb(foot_clear);
-    // The web app's `#root` is `p-px` (`packages/app/index.html`; Desktop's renderer isn't): the
-    // whole shell sits 1 pt in from the page's edges, and the panels' shadows end there, as `<main>`'s
-    // overflow clips them. Sheets and menus, fixed to the page, don't.
+    // The web app’s `#root` has 1 px of padding (`packages/app/index.html`). Clip panel shadows at
+    // that inset; page-fixed sheets and menus can extend past it.
     if !cfg!(target_arch = "wasm32") {
         return window;
     }

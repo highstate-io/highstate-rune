@@ -1,10 +1,6 @@
-//! The Customize sidebar (Settings › Experimental › Organize vertical sidebar, Customize;
-//! `sidebar-customized.tsx`): a Sessions header with View options and New session, then the open
-//! tabs and the server's sessions grouped, sorted and filtered (`grouping`), each group's tabs under
-//! its header and its other sessions after them, five at a time (ten in one ungrouped list).
-//!
-//! The tabs are every server's; the sessions that aren't open are those of the server the window
-//! works against.
+//! The Customize sidebar groups, sorts and filters open tabs from all servers and additional
+//! sessions from the active server. Each group lists tabs first, then other sessions five at a time
+//! (ten when ungrouped).
 
 use std::collections::{HashMap, HashSet};
 
@@ -30,8 +26,8 @@ struct Item<'a> {
     project: Option<&'a model::Project>,
 }
 
-/// The rows (`rows` memo, `sidebar-customized.tsx:178-286`): the open tabs in their order, then
-/// the server's root sessions (and its subagents, when shown) that no tab holds.
+/// Gather open tabs in tab order, then add sessions from the active server that have no open
+/// tab. Include subagents when requested.
 fn gather(s: &App, show_subagents: bool) -> (Vec<Row>, Vec<Item<'_>>) {
     let current = if s.settings_open() { None } else { s.current_tab() };
     let here = crate::servers::runtime::active(s).clone();
@@ -185,7 +181,7 @@ pub(crate) fn customized(s: &App, p: &Pal) -> El {
     col().key("customize").w_full().grow(1.0).shrink().min_h(0.0).child(header).child(scroll)
 }
 
-/// The Sessions header (`sidebar-customized.tsx:675-697`): its label, View options and New session.
+/// The Sessions header: its label, View options and New session.
 fn header(s: &App, p: &Pal, servers: Vec<(String, String)>, projects: Vec<(String, String)>, unread: Vec<String>) -> El {
     let open = s.popup.open_at(super::menu::TRIGGER);
     let options = super::super::home::projects::icon_button(p, super::menu::TRIGGER, t!("sidebar.view.options"), &ic::OUTLINE_SLIDERS, open).menu_button(super::menu::TRIGGER, move |s: &mut App, tx: &mut Tx| {
@@ -206,7 +202,7 @@ fn header(s: &App, p: &Pal, servers: Vec<(String, String)>, projects: Vec<(Strin
         .child(new)
 }
 
-/// "No other sessions match" and its Reset filters (`sidebar-customized.tsx:700-711`).
+/// "No other sessions match" and its Reset filters.
 fn no_match(p: &Pal) -> El {
     row()
         .key("customize-no-match")
@@ -233,15 +229,9 @@ struct Ctx<'a, 'g> {
 }
 
 impl Ctx<'_, '_> {
-    /// The sections as official's one list has them (`sidebar-customized.tsx:481-496`,
-    /// `tab-strip.tsx:1052-1073`): ONE strip of every section's open tabs, each section's header
-    /// before its first tab and its other rows after its last, everything 3 apart
-    /// (`tab-nav.css:179-181`). One strip, so the window's one drag names one tab, and a drag
-    /// stays between its section's header and footer (`tab-strip.tsx:1205-1206`).
-    ///
-    /// An open tab's subagents stand after the section's tabs, not under their own tab as
-    /// official's do (`tabFooter`, `sidebar-customized.tsx:522-532`): a row between two tabs
-    /// would end the drag there.
+    /// Use one tab strip so each drag identifies a tab unambiguously. Section headers and
+    /// footers bound reordering. Subagent rows follow the section's tabs because placing a row
+    /// directly after its parent tab would also create a drag boundary.
     fn sections(&self, plans: &[Plan]) -> El {
         // What stands between the tabs: its key, the tab it stands before, and its height.
         let mut parts: Vec<(String, usize, El, f32)> = vec![];

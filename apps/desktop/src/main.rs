@@ -4,9 +4,7 @@
 //! desktop binary and `apps/web` (`wasm32`) compile the same library target without manifest
 //! duplication.
 
-/// Counts each thread's allocations for the frame diagnostics and the benchmarks, over mimalloc:
-/// the system heap costs a Luau plugin's rebuild (its tables, strings and elements) about a fifth
-/// more on Windows.
+/// Count per-thread allocations over mimalloc for frame diagnostics and benchmarks.
 #[cfg(all(not(target_arch = "wasm32"), not(code_layers)))]
 #[global_allocator]
 static ALLOC: procwatch::alloc::Counting<highstate_desktop::OomGuard<mimalloc::MiMalloc>> =

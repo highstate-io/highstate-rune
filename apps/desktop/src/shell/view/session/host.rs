@@ -122,9 +122,9 @@ impl session_view::TimelineHost for App {
     fn timeline_busy(&self, t: &Transcript) -> bool {
         // Unified busy definition (`App::subtree_busy` / `App::session_busy`): covers server
         // running set (with `/api/session/active` retry and SSE overlay), queued/steered/compaction
-        // inbox work (`project-avatar-state.ts:98-114`), running or approval-waiting sub-agents,
+        // inbox work, running or approval-waiting sub-agents,
         // and unsettled-turn fallback before `/api/session/active` syncs, while keeping settled
-        // idle sessions idle (`message-timeline.tsx:468-483,549`, `turn-phase-machine.ts:57`).
+        // idle sessions idle.
         self.subtree_busy(&t.session)
     }
     fn working_label_for(&self, session: &str) -> Option<&'static str> {
@@ -258,8 +258,7 @@ impl session_view::TimelineHost for App {
             r.send(req).ok();
         }
     }
-    /// Official `packages/app/src/session/composer/timeline-actions.ts:45`: child sessions hide
-    /// the Switch model action on error cards.
+    /// Child-session error cards omit the Switch model action.
     fn can_switch_model(&self) -> bool {
         self.subagent_page().is_none()
     }
@@ -364,7 +363,7 @@ impl session_view::TimelineHost for App {
         self.kernel.slots.get(&crate::rewind::REWIND).menu_open_on(id)
     }
     fn inline_quotes(&self) -> bool {
-        // Enabled in every build channel (`opencode#66823`).
+        // Enabled in every build channel.
         true
     }
     fn quote_more_open(&self, id: &str) -> bool {

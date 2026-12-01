@@ -5,7 +5,7 @@ use highstate_kit::servers::ServerKey;
 use highstate_i18n::t;
 
 // ---------------------------------------------------------------------------------------------
-// Home's projects (`home/projects/view.tsx`, `view.css`, `menu.tsx`): the column beside the
+// Home's projects: the column beside the
 // sessions, its rows with their hover actions and menu, and Settings and Help under them; on a
 // narrow window the same rows in a dropdown.
 
@@ -17,31 +17,32 @@ fn add_project(s: &mut App, tx: &mut Tx) {
     super::picked(s, tx);
 }
 
-/// `HomeProjectsPanel`. Wide: 280 pt, 56 down and sticking there (`lg:sticky lg:top-14 lg:mt-14`),
-/// its header 52 below that, on the first group's line (`lg:pt-[52px]`), and Settings and Help
-/// under the list; as tall as the page leaves under those 56 (`lg:h-[calc(100cqh-56px)]`, the page
-/// `page_h` tall when known), its rows scrolling inside it, so it stays put at any height.
-/// Stacked above the sessions: 10 down (`mt-2.5`), Settings and Help at the foot.
+/// On wide layouts, the 280 pt project column sticks 56 pt below the top. Its header sits 52 pt
+/// lower, level with the first session group. When the page height is known, the column fills the
+/// remaining height; its rows scroll inside it, with Settings and Help below the list. When
+/// stacked above the sessions, the column starts 10 pt down, with Settings and Help at the foot of
+/// the page.
 pub(super) fn column(s: &App, p: &Pal, selected: Option<&model::Project>, wide: bool, page_h: f32) -> El {
     let used = s.used_projects();
     let server = crate::servers::runtime::active(s);
     let failed = s.kernel.slots.get(&crate::projects::HOME_STATE).servers.iter().any(|v| v.key == *server && v.failed());
-    // `h-7 pl-1.5 pr-3`: Projects in muted 530, and, with one server, the large ghost-muted
-    // folder-add button (disabled while it's down).
+    // The 28 pt Projects header has 6 pt left and 12 pt right padding and a muted label at
+    // weight 530. With one server, it shows the large ghost-muted folder-add button,
+    // disabled while the server is down.
     let mut header = row().key("home-projects-header").w_full().h(28.0).pl(6.0).pr(12.0).center_y().child(text(t!("home.projects")).font(HOME_MED).color(p.muted)).child(spacer());
     if s.kernel.slots.get(&crate::projects::HOME_STATE).servers.len() <= 1 {
         let add = el().key("home-add-project").role("button").label_static(t!("home.project.add")).help(t!("home.project.add")).size(28.0, 28.0).radius(6.0).focus_inset(p).center();
         let add = if failed { add.opacity(0.5).disabled(true).hit().cursor(rune::Cursor::NotAllowed) } else { add.hover(p.hover).press(p.pressed).on_press_tx(|s: &mut App, tx: &mut Tx| add_project(s, tx)) };
         header = header.child(add.child(icon(&ic::FOLDER_ADD_LEFT, 16.0).color(p.icon_muted)));
     }
-    // `pr-3`, rows `gap-1`; a row is as wide as the list leaves it, less the scroll bar's gutter
-    // while the rows overflow.
+    // The list has 12 pt right padding and 4 pt between rows. Each row fills the remaining
+    // width, less the scrollbar gutter when the rows overflow.
     let row_w = PROJECTS_W - 12.0 - if wide { session_view::scroller::gutter("home-projects-scroll") } else { 0.0 };
     let mut rows = col().key("home-projects-list").w_full().pr(12.0).gap(4.0);
     if super::servers::grouped(s) {
         rows = rows.child(super::servers::groups(s, p, false, row_w));
     } else if used.is_empty() {
-        // `HomeProjectEmpty`: Add project, disabled (60%) while the server is down (`view.tsx:619`).
+        // Dim Add project and disable it while the server is unavailable.
         let add = nav_row(p, "home-add-project-empty", &ic::FOLDER_ADD_LEFT, t!("home.project.add")).w_full();
         rows = rows.child(if failed {
             add.opacity(0.6).disabled(true)
@@ -58,18 +59,17 @@ pub(super) fn column(s: &App, p: &Pal, selected: Option<&model::Project>, wide: 
         return col().key("home-projects").w_full().mt(10.0).gap(16.0).child(header).child(rows);
     }
     // `home-projects-viewport`: the rows scroll in what the column leaves them, their edges
-    // masked 16 pt while rows hide past them (`index.css:353-376`), with a plain
-    // `overflow-y-auto` box's bar (`view.tsx:227`).
+    // masked 16 pt while rows hide past them, with a plain
+    // `overflow-y-auto` box's bar.
     let viewport = col().w_full().shrink().min_h(0.0).scroll_fade(rune::ScrollFade::strength(16.0).linear().full_at(0.01));
     let rows = session_view::scroller::scroller("home-projects-scroll").build::<App>(p, viewport, rows);
     let c = col().key("home-projects").w(PROJECTS_W).gap(16.0).child(header).child(rows);
     let c = if page_h > 56.0 { c.h(page_h - 56.0).self_start() } else { c };
-    // `HomeUtilityNav` `mb-8 mt-4`, after the panel's `gap-4`.
     c.mt(56.0).pt(52.0).sticky_top(56.0).child(utility(p, true).mt(16.0).mb(32.0))
 }
 
-/// `HomeUtilityNav`: Automations, Settings and Help. Under the projects (`lg:flex-col lg:pr-3`, full-width
-/// rows `gap-1`), or along Home's foot, one at each end.
+/// Automations, Settings and Help appear under the projects as full-width rows 4 pt apart with 12 pt right
+/// padding, or spread across the foot of Home.
 pub(super) fn utility(p: &Pal, stacked: bool) -> El {
     let automations = nav_row(p, "home-automations", &crate::automations::CLOCK, t!("automations.title"))
         .on_press_tx(|s: &mut App, tx: &mut Tx| crate::automations::open(s, tx));
@@ -95,8 +95,9 @@ pub(super) fn utility(p: &Pal, stacked: bool) -> El {
     row().w_full().gap(4.0).justify_between().child(automations).child(settings).child(help)
 }
 
-/// `HomeProjectNavButton`: 28 tall, `px-1.5 gap-2`, the normal (16 pt) icon in icon-muted, the
-/// label muted at 440 going to the text colour over the layer-01 hover.
+/// The navigation row is 28 pt tall, with 6 pt horizontal padding and an 8 pt gap. The 16 pt
+/// icon and weight-440 label are muted; on hover, the label uses the text colour over the
+/// layer-01 background.
 fn nav_row(p: &Pal, key: &str, glyph: &'static Icon, label: &str) -> El {
     row()
         .key(key)
@@ -111,7 +112,7 @@ fn nav_row(p: &Pal, key: &str, glyph: &'static Icon, label: &str) -> El {
         .hover_group()
         .hover(p.layer1)
         .child(icon(glyph, 16.0).key("icon").color(p.icon_muted))
-        // `text-left` on a `flex-1` label: at the left edge right to left too.
+        // The label fills the remaining width and stays left-aligned even in right-to-left layouts.
         .child(text(label).font(HOME).color(p.muted).group_color(p.text).grow(1.0).shrink().truncate().align(text_left()))
 }
 
@@ -131,7 +132,7 @@ pub(super) fn project_row(s: &App, p: &Pal, server: &ServerKey, proj: &model::Pr
     let (menu_id, ctx_id, menu_dir, ctx_dir, new_dir, dir) = (proj.id.clone(), proj.id.clone(), proj.directory.clone(), proj.directory.clone(), proj.directory.clone(), proj.directory.clone());
     let (menu_server, ctx_server, new_server, server) = (server.clone(), server.clone(), server.clone(), server.clone());
     let surface = if active { p.layer3 } else { p.layer1 };
-    // `pl-2`, two 20 pt buttons `gap-1`: the fade runs over the first 8.
+    // The fade covers the first 8 pt of left padding, followed by two 20 pt buttons with a 4 pt gap.
     let actions_w = 8.0 + 20.0 + 4.0 + 20.0;
     let actions = row()
         .key("actions")
@@ -151,9 +152,8 @@ pub(super) fn project_row(s: &App, p: &Pal, server: &ServerKey, proj: &model::Pr
             s.new_session_in(&new_dir, tx);
         }));
     let failed = s.kernel.slots.get(&crate::projects::HOME_STATE).servers.iter().any(|v| v.key == server && v.failed());
-    // The nav button: hovered itself, its label goes to the text colour; the pointer on the
-    // actions leaves it muted while the row keeps its hover surface. Unreachable servers dim and
-    // disable selection (`home/projects/view.tsx`: `disabled={serverUnreachable()}` `disabled:opacity-60`).
+    // Hovering the navigation button highlights its label. Hovering a row action keeps the row highlighted
+    // but leaves the label muted. An unreachable server dims the button and disables selection.
     let nav = row()
         .key("nav")
         .role("button")
@@ -197,8 +197,8 @@ pub(super) fn project_row(s: &App, p: &Pal, server: &ServerKey, proj: &model::Pr
     r
 }
 
-/// A small ghost-muted IconButton: 20 pt, `rounded-[4px]`, the 16 pt icon in icon-muted, the
-/// overlay hovered and the pressed overlay (with icon-base) pressed or while its menu is open.
+/// The 20 pt button has 4 pt corners and a muted 16 pt icon. Hover shows an overlay; pressing
+/// the button or opening its menu shows the pressed overlay and base icon colour.
 pub(crate) fn icon_button(p: &Pal, key: &str, label: &str, glyph: &'static Icon, expanded: bool) -> El {
     let b = el()
         .key(key.to_owned())
@@ -237,7 +237,7 @@ fn open_project_menu_in(s: &mut App, id: &str, dir: Option<&str>, anchor: String
     let server = crate::servers::runtime::active(s).clone();
     let unread = project_unread(s, &proj).next().is_some();
     let local = matches!(&*s.source, crate::Source::Live { server, .. } if server.is_local());
-    // `ProjectMenuItems` (`home/projects/menu.tsx:28-64`): New session, View history (when
+    // `ProjectMenuItems`: New session, View history (when
     // project navigation is on), Import session, Edit project, Reveal in ..., Clear notifications,
     // separator, Close.
     let mut menu = Menu::new(t!("command.category.project"))
@@ -323,8 +323,8 @@ impl App {
     }
 }
 
-/// The focused server's name, when the picker names it in place of "All projects": under
-/// Consolidated, with several servers and no project chosen (`scopedServer`, opencode#66265).
+/// In Consolidated navigation, the picker shows the focused server instead of “All projects”
+/// when several servers are listed and no project is selected.
 fn scoped_server(s: &App, selected: Option<&model::Project>) -> Option<String> {
     if selected.is_some() || !s.settings.navigation_prototype() {
         return None;
@@ -339,9 +339,9 @@ fn picker_label(selected: Option<&model::Project>, scoped: Option<&str>) -> Stri
     selected.map(|proj| proj.name.as_str()).or(scoped).unwrap_or(t!("home.projects.all")).to_owned()
 }
 
-/// The narrow window's projects dropdown (`home-projects-dropdown`): 40 tall and full width,
-/// `px-1.5 gap-2`, bg-base going to layer-01 hovered; the selected project's avatar (a small
-/// folder for all of them), its name, and a small chevron in icon-muted.
+/// The narrow window's projects dropdown is full width and 40 pt tall, with 6 pt horizontal
+/// padding and an 8 pt gap. Its base background changes to layer-01 on hover. The project
+/// avatar, server icon or folder precedes the label and a small muted chevron.
 pub(super) fn dropdown_trigger(s: &App, p: &Pal, selected: Option<&model::Project>) -> El {
     let open = s.project_state.home_menu_open;
     let scoped = scoped_server(s, selected);
@@ -350,8 +350,7 @@ pub(super) fn dropdown_trigger(s: &App, p: &Pal, selected: Option<&model::Projec
         None => icon(if scoped.is_some() { &ic::SERVER } else { &ic::FOLDER }, 16.0).color(p.text),
     };
     let label = picker_label(selected, scoped.as_deref());
-    // With several servers, the focused one's name under it, muted at 70%
-    // (`leading-[var(--line-height-compact)]`); not when the first line already names it.
+    // When several servers are listed, show the focused server below the label unless the label already names it.
     let name = text(label).key("name").font(UI).color(p.text).truncate().dir(rune::Direction::Auto);
     let server = (scoped.is_none() && s.kernel.slots.get(&crate::projects::HOME_STATE).servers.len() > 1).then(|| {
         let key = crate::projects::home::server(s);
@@ -428,8 +427,10 @@ pub(super) fn scope_trigger(s: &App, p: &Pal, selected: Option<&model::Project>)
         .child(icon(&ic::CHEVRON_DOWN, 16.0).color(p.icon_muted))
 }
 
-/// The dropdown's popover: as wide as its trigger and 6 below it, `rounded-[10px] bg-base p-1.5`,
-/// the floating elevation; All projects, the project rows, then Add project.
+/// The popover sits 6 pt below its trigger. It is 280 pt wide in scoped mode; otherwise it
+/// matches the trigger width with a 160 pt minimum. It has 10 pt corners, a base background, 6 pt
+/// padding and floating elevation. The unscoped menu lists All projects, the project rows, then
+/// Add project.
 pub(crate) fn home_projects_popover(s: &App, p: &Pal) -> Option<[El; 2]> {
     if s.route != Route::Home || !s.project_state.home_menu_open {
         return None;
@@ -443,10 +444,10 @@ pub(crate) fn home_projects_popover(s: &App, p: &Pal) -> Option<[El; 2]> {
     let viewport = col().w_full().max_h(320.0).scroll_fade(rune::ScrollFade::strength(16.0).linear().full_at(1.0));
     let scroll = |viewport: El, rows: El| session_view::scroller::scroller("home-projects-menu-scroll").build::<App>(p, viewport, rows);
     let row_w = width - 12.0 - session_view::scroller::gutter("home-projects-menu-scroll");
-    // Grouped by server, the rows are the whole panel (`view.tsx:236-325`): no All projects, no
+    // Grouped by server, the rows are the whole panel: no All projects, no
     // Add project row.
     let (all, body, add) = if super::servers::grouped(s) {
-        // `max-h-[min(60dvh,…)]`: the whole panel is the list.
+        // The whole panel scrolls as one list, capped at 60% of the window height minus 12 pt for panel padding.
         let window_h = rune::memo::layout_with("window", |r| r[3]).unwrap_or(800.0);
         (None, scroll(viewport.max_h(0.6 * window_h - 12.0), super::servers::groups(s, p, true, row_w)), None)
     } else {

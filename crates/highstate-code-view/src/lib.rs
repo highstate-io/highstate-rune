@@ -31,19 +31,17 @@ pub use fold::{ExpandMode, Fold, FoldEffect, FoldEvent, GapFacts, Reveal};
 pub use notes::{Handoff, LineNotes, LineRange, diff_range};
 pub use prepared::{BAND_LINES, Prepared, Prior, band_keys, drop_off_ui, ensure_band_keys, fresh_line_ids};
 
-/// Desktop's code row: Pierre's line at session-ui's `--diffs-line-height: 24px`
-/// (`session-ui/src/pierre/index.ts:325`), in its 13 px mono (`--font-size-small`, `:324`).
+/// Height of an unwrapped code row.
 pub const LINE_H: f32 = 24.0;
 pub const HEADER_H: f32 = 33.0;
-/// Desktop's fold separator row (session-ui `[data-separator] { height: 24px }`).
+/// Height of a folded-context separator.
 pub const GAP_H: f32 = 24.0;
 pub const NOTE_H: f32 = 36.0;
-/// A changed line's bar, over the left edge of its number cell (session-ui's
-/// `[data-indicators='bars'] [data-column-number]::before { width: 2px }`, `index.ts:119-122`).
+/// Width of the change indicator at the leading edge of a line number.
 pub const BAR_W: f32 = 2.0;
-/// Pierre's tab stops (`--diffs-tab-size: 2`, `index.ts:326`).
+/// Tab-stop interval in monospace columns.
 pub const TAB: u32 = 2;
-/// How far in, in mono columns, a line's number starts (`padding-left: 2ch`).
+/// Leading inset of a line number in monospace columns.
 const NUMBER_INSET: f32 = 2.0;
 /// Width of the fade where long lines run under the no-wrap viewers' edges.
 pub const EDGE_FADE: f32 = 24.0;
@@ -80,11 +78,7 @@ pub struct TraceHooks {
     pub row: fn(&str, u32),
 }
 
-/// Desktop's code views (and the narrow Changes list) scroll in a plain `overflow-y: auto` box
-/// (`[data-scrollable]`), so `scrollbar.css` styles their bar: while the rows overflow it takes an 8 px gutter from their
-/// width (`::-webkit-scrollbar { width: 8px }`), and its 4 px pill shows only while the pointer
-/// is over the box (`:hover::-webkit-scrollbar-thumb`). The end padding the rows leave for it,
-/// from the viewport's and the rows' last laid-out heights.
+/// Reserve the scrollbar strip when the last measured row layout exceeds the viewport height.
 pub fn scroll_gutter(bar: &rune_kit::ScrollBarStyle, viewport: &str, rows: &str) -> f32 {
     let Some(view) = rune::memo::layout_with(viewport, |r| r[3]) else { return 0.0 };
     if rune::memo::layout_with(rows, move |r| r[3] > view + 0.5) == Some(true) {
@@ -99,7 +93,7 @@ pub fn scroll_bar(p: &Pal) -> rune_kit::ScrollBarStyle {
     rune_kit::ScrollBarStyle::native(p.border_muted, p.q.border_strong).inside()
 }
 
-/// A changed line's colours (`session-ui/src/pierre/index.ts:39-65,119-157`).
+/// Palette for the row, number, change indicator and changed words on a diff line.
 #[derive(Clone, Copy)]
 pub struct DiffTints {
     /// The row and its number cell, laid over the diff's background.
@@ -122,14 +116,13 @@ pub struct CodeLook {
     pub bg: Color,
     pub header_bg: Color,
     pub text: Color,
-    /// Code no token colours (Pierre's `editor.foreground`, the v1 `text-base`): a Markdown or
-    /// plain text file's words, and a fold separator's button under the pointer.
+    /// Foreground for code without syntax highlighting and hovered fold controls.
     pub plain: Color,
     pub muted: Color,
     pub faint: Color,
     pub border: Color,
     pub border_muted: Color,
-    /// An unchanged row under the pointer (Pierre's `lineHoverHighlight: "both"`).
+    /// Hover fill for unchanged lines.
     pub hover: Color,
     pub add: DiffTints,
     pub del: DiffTints,
@@ -154,12 +147,9 @@ fn tint(base: Color, hue: Color, t: f32) -> Color {
 impl CodeLook {
     pub fn new(p: &Pal) -> Self {
         let k = kit(p);
-        // Desktop draws code on `background-stronger` (session-ui's `--diffs-bg`, `index.ts:33`).
         let bg = p.code_bg;
         let dark = p.dark;
         let d = &p.diff;
-        // Pierre's number cell is the computed weight 440 of the page; IBM Plex Mono's Text cut
-        // draws every weight below 600 (`app/src/index.css`).
         let mono = TextStyle::new(13.0, 440.0).mono().lh(LINE_H);
         let mono_small = TextStyle::new(11.5, 400.0).mono().lh(16.0);
         let label = TextStyle::new(12.5, 450.0).lh(18.0).tracking(-0.04);
@@ -193,29 +183,22 @@ impl CodeLook {
             empty_bg: d.empty,
             selected: d.selected,
             selected_number: p.accent,
-            // `[data-diff]::selection`: `--timeline-quote-background` (session-ui `pierre/index.ts:76-79`).
             selection: p.timeline_selection,
             match_bg: tint(bg, p.warning, if dark { 0.28 } else { 0.22 }),
             active_match_bg: tint(bg, p.warning, if dark { 0.48 } else { 0.38 }),
             accent: p.info,
-            // Desktop colours code with its own theme's `syntax-*` tokens in every theme
-            // (`OpenCodeTheme`), the default's included.
             syntax: p.syntax.syntax(SyntaxTheme::from_kit(k), p.diff_add, p.diff_del),
             version: h.finish(),
         }
     }
 
-    /// A line-number cell: Pierre's `[data-column-number]`, 2ch in (`padding-left: 2ch`, room for
-    /// the bar), the number right-aligned in at least 3ch (session-ui's
-    /// `--diffs-min-number-column-width: 3ch`, `index.ts:331`), then 1ch (`padding-inline: 1ch`).
+    /// Reserve the indicator inset, at least three digit columns and one trailing space.
     pub fn number_w(&self, digits: u32) -> f32 {
         (NUMBER_INSET + digits.max(3) as f32 + 1.0) * self.adv
     }
 
-    /// `highlights` coloured, with `bgs` (word changes, find matches) under them: a Markdown
-    /// heading in Desktop's bold mono (its highlight theme's `title`, weight 700). A changed
-    /// word (`word`, its fill and text colour) takes that colour over its syntax colour, as
-    /// session-ui's `[data-diff-span] { color: … !important }` does (`index.ts:148-157`).
+    /// Layer word and search backgrounds under syntax spans. Use bold for headings and
+    /// the changed-word foreground in place of syntax ink on matching backgrounds.
     pub fn spans(&self, len: usize, highlights: &[(Range<usize>, Paint)], bgs: &[(Range<usize>, Color)], word: Option<(Color, Color)>) -> Vec<Span> {
         let syntax: Vec<(Range<usize>, Color)> = highlights.iter().map(|(r, p)| (r.clone(), self.syntax.paint(*p))).collect();
         let mut spans = layer_spans(len, &syntax, bgs);
@@ -233,8 +216,7 @@ impl CodeLook {
     }
 }
 
-/// The language Desktop's diffs and file views colour `path` as (Pierre's file-name map), when
-/// Highlights has a lexer for it.
+/// Return the syntax highlighter’s language for the file path, if known.
 pub fn lang_for_path(path: &str) -> Option<&'static str> {
     rune_kit::syntax::lang_for_path(path)
 }
@@ -318,9 +300,8 @@ pub struct HighlightChunk {
     line_hashes: Box<[u64]>,
 }
 
-/// Bytes of the lines before a chunk that its highlighting reads, so a comment or string opened
-/// above it keeps its colour, as Desktop colours a whole file at once. Within `rune_kit::syntax`'s
-/// 128 KiB, so every chunk of a file up to that size is coloured exactly as the whole file is.
+/// Read preceding bytes when highlighting a chunk so strings and comments opened
+/// on earlier lines retain their colour.
 const CONTEXT_BYTES: usize = 120 * 1024;
 
 fn hash_paint(paint: Paint, h: &mut impl Hasher) {

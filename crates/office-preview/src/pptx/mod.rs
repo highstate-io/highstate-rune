@@ -1,4 +1,4 @@
-//! PowerPoint (`presentation.worker.ts`): the deck opens with no faces of its own, every family it
+//! PowerPoint: the deck opens with no faces of its own, every family it
 //! names is registered with the face PowerPoint would draw it with (`presentationFace`), and each
 //! slide is laid out and becomes a scene on request. After BetterOffice's native viewer
 //! (`pptx_editing.rs`, Apache-2.0).

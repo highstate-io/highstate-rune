@@ -88,8 +88,8 @@ impl App {
     }
 }
 
-/// Snapshots `dock_face`, drains live SSE/WS events and due fixture playback events, and runs
-/// `stop::poll` at the exact mid-ingest boundary (`31a59a9:apps/desktop/src/main.rs`).
+/// Snapshot `dock_face` before processing live stream events, then apply due fixture events.
+/// Run `stop::poll` after both so it sees their updates.
 pub(crate) fn poll_stream(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     let asked = s.dock_face();
     s.kernel.slots.get_or_default(&TICK_FRAME).asked_dock_face = asked;
@@ -185,8 +185,8 @@ pub(crate) fn setup(s: &mut App, waker: Waker) {
     launch::setup(s);
 }
 
-/// A window shown or hidden: hidden, what it changed lands at once, without waiting for it
-/// (Desktop flushes its stores on `visibilitychange` to hidden, `renderer/platform/storage.ts`).
+/// Notify the scheduler when window visibility changes. When the window is hidden, flush pending
+/// changes immediately if persistence is enabled.
 pub(crate) fn visibility(s: &mut App, shown: bool, tx: &mut Tx) {
     let scheduler = s.kernel.scheduler.clone();
     scheduler.run_visibility(s, shown, tx);

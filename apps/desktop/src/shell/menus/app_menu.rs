@@ -1,7 +1,6 @@
-//! Desktop's app menu off macOS (`windows-menu.tsx`): ≡ at the titlebar row's start opens
-//! "OpenCode" and its File, Edit, View, Go, Window and Help submenus (`desktop-menu.ts`, the
-//! entries Windows shows), drawn in the window in menu-v2's standard look. An item shows its
-//! command's keys or the menu's own accelerator, and runs what Desktop's does.
+//! On platforms other than macOS, the titlebar menu button opens the in-window OpenCode menu
+//! with File, Edit, View, Go, Window, and Help submenus. Items show their command's current
+//! shortcut or a menu-specific accelerator.
 
 use crate::popup::MenuButton as _;
 use highstate_ui::focus::FocusExt;
@@ -16,7 +15,7 @@ use crate::popup::{self, Item, Menu};
 
 /// The button's key, which the menu opens under.
 const KEY: &str = "app-menu";
-/// The menu's width (`.desktop-app-menu`).
+/// Width of the app menu in points.
 const W: f32 = 160.0;
 
 /// What an item does.
@@ -133,8 +132,7 @@ const MENUS: [(&str, highstate_i18n::Key, &[Row]); 6] = [
     ]),
 ];
 
-/// The button at the titlebar row's start (`IconButton` ghost-muted, large) in its 36pt slot
-/// (`h-7 w-9 px-1`): lit as pressed while its menu is open.
+/// The button in the 36 pt slot at the start of the titlebar row appears pressed while its menu is open.
 pub fn button(s: &App, p: &Pal) -> El {
     rune::row().key("app-menu-slot").size(36.0, 28.0).center().child(glyph_button(s, p))
 }
@@ -154,7 +152,7 @@ fn glyph_button(s: &App, p: &Pal) -> El {
         .hover(if open { rune::Color::TRANSPARENT } else { p.hover })
         .press(p.pressed)
         .hover_motion(crate::view::INSTANT, crate::view::INSTANT)
-        // Desktop remembers the focused field and puts it back for the Edit items.
+        // Preserve the focused field's text selection so Edit menu actions can use it.
         .keeps_text_selection()
         .menu_button(KEY, |s: &mut App, tx: &mut Tx| {
             tx.instant();
@@ -219,8 +217,7 @@ fn label(keys: Keys) -> String {
     }
 }
 
-/// Toggle Terminal needs a session, as Desktop's `terminal.toggle` command does, and Toggle
-/// Sidebar a sidebar, which top tabs don't have.
+/// Toggle Terminal requires an active session. Toggle Sidebar requires a view with a sidebar.
 fn enabled(s: &App, act: Act) -> bool {
     match act {
         Act::ToggleTerminal => s.active_session_id().is_some(),
@@ -248,7 +245,7 @@ pub(crate) fn run(s: &mut App, act: Act, tx: &mut Tx) {
         Act::CloseWindow => s.close_window(tx),
         Act::CloseAll => s.close_all_windows(tx),
         Act::Edit(key) => {
-            // Back to the field focused as the menu opened, then the key (`windows-menu.tsx:69`).
+            // Back to the field focused as the menu opened, then the key.
             if let Some(field) = s.popup.remembered().map(str::to_owned) {
                 tx.focus(field, false);
             }
@@ -287,8 +284,7 @@ pub(crate) fn run(s: &mut App, act: Act, tx: &mut Tx) {
     }
 }
 
-/// The key an Edit item sends, as Electron's `webContents` edit commands act on the focused
-/// field: Rune's text fields take the primary modifier's letters, and Delete.
+/// The key an Edit item sends to the focused text field: a letter with the primary modifier, or Delete.
 fn edit_key(key: EditKey) -> KeyEvent {
     let primary = Mods { cmd: true, ctrl: !cfg!(target_os = "macos"), ..Mods::default() };
     let (key, mods) = match key {

@@ -1,10 +1,9 @@
-//! Desktop's colour themes (Settings › Appearance › Theme). `assets/themes.json` holds each
-//! of Desktop's theme files resolved as Desktop resolves them (`tools/themes.ts`), so a theme
-//! here paints what it paints there. The default, OpenCode, keeps `assets/theme.json` and
-//! takes only its code colours from there.
+//! Colour themes for Settings › Appearance › Theme. `tools/themes.ts` resolves Desktop's
+//! theme files into `assets/themes.json`. The default OpenCode theme uses `assets/theme.json`
+//! for its palette and `assets/themes.json` for code colours.
 //!
-//! The chosen theme is per thread, like Rune's blend mode: the view reads it through
-//! `palette::pal`, and tests on other threads keep the default.
+//! Theme selection is thread-local, like Rune's blend mode. Views read the selection through
+//! `palette::pal`; tests on other threads retain the default.
 
 use std::cell::Cell;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -14,7 +13,7 @@ use serde_json::{Map, Value};
 
 const THEMES: &str = include_str!("../../../apps/desktop/assets/themes.json");
 
-/// Desktop's id for its default theme.
+/// Identifier for the default OpenCode theme.
 pub const DEFAULT: &str = "oc-2";
 
 pub struct Info {
@@ -25,8 +24,8 @@ pub struct Info {
 
 /// A theme's tokens for light and dark, laid over `assets/theme.json`'s.
 enum Tokens {
-    /// One of Desktop's: its object in `themes.json`, read when the theme is first painted or
-    /// compared. Reading every theme at start kept 1 MB that only the theme in use needs.
+    /// Built-in theme from `themes.json`. Parse and cache its tokens on first use for
+    /// painting or comparison. Parsing every theme at startup would retain about 1 MB.
     Asset { json: &'static str, read: OnceLock<[Map<String, Value>; 2]> },
     /// A registered theme's own.
     Given([Map<String, Value>; 2]),
@@ -79,12 +78,13 @@ fn desktop() -> &'static [Info] {
             .collect()
     })
 }
-/// The list, Desktop's themes then the ones the host registered. Each list is built once per
-/// registration and kept, so a `&'static` slice stays valid.
+/// Cached theme list in picker order: bundled themes first, then host registrations. Each
+/// list is retained when a registration replaces it so previously returned slices remain
+/// valid.
 static LIST: RwLock<Option<&'static [&'static Info]>> = RwLock::new(None);
 
-/// Every theme in Desktop's picker order (OpenCode, then the rest by id), then the host's own
-/// (a plugin's, registered at run time).
+/// Returns themes in picker order: OpenCode first, then the remaining bundled themes by ID,
+/// then themes registered by the host at runtime.
 pub fn all() -> &'static [&'static Info] {
     if let Some(list) = *LIST.read().unwrap_or_else(|e| e.into_inner()) {
         return list;
@@ -190,8 +190,7 @@ pub fn contrast(c: &rune::SystemContrast) -> &'static str {
     if last.as_ref() == Some(c) {
         return CONTRAST;
     }
-    // OpenCode's theme as it paints: `theme.json` with Desktop's own tokens over it (its code
-    // colours among them).
+    // Overlay Desktop's tokens, including syntax colors, on OpenCode's `theme.json`.
     let src = json(0, crate::palette::THEME).unwrap_or_else(|| crate::palette::THEME.to_owned());
     let base: Value = serde_json::from_str(&src).unwrap_or_default();
     let mut names: Vec<String> = ["light", "dark", "palette"].iter().filter_map(|k| base[*k].as_object()).flat_map(|m| m.keys().cloned()).collect();

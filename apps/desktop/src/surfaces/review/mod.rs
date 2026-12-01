@@ -111,8 +111,7 @@ impl ReviewHost for App {
 }
 
 impl App {
-    /// Opens the review tab, and the side region with it (Desktop's `show`): added to the
-    /// strip when it isn't there, selected, its changes read.
+    /// Open the side region, add the review tab if needed, select it, and load the session's changes.
     pub fn show_review(&mut self, sid: &str, tx: &mut Tx) {
         show(self, sid, tx);
     }

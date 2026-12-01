@@ -1,16 +1,12 @@
-//! A menu button's press, as Kobalte's `Menu.Trigger` takes it (`@kobalte/core` menu trigger):
-//! [`El::press_on_down`] runs its press handler as a primary mouse button goes down and swallows
-//! that press's release, while keys, screen readers and taps still run it on the click. Kobalte's
-//! items select on the pointer's release from any press origin (`allowsDifferentPressOrigin`), so
-//! this machine keeps only whether a mouse press opened the menu, to pick the row under a release
-//! away from the trigger.
+//! Mouse presses open the menu on button-down. If the user drags off the trigger,
+//! pick the item under the release. Keyboard, accessibility and tap activation use
+//! the regular press handler.
 
 use rune::{Drag, El, Phase, PointerButton, Tx};
 
 use super::PopupHost;
 
-/// Whether a held mouse press opened `anchor`'s drawn menu, so a release off the trigger picks the
-/// row under it (`allowsDifferentPressOrigin`).
+/// Track the drawn menu opened by a held mouse press until release or cancellation.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub enum Press {
     #[default]

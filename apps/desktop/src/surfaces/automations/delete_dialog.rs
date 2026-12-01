@@ -1,4 +1,4 @@
-//! Delete automation confirmation dialog (packages/app/src/automations/route.tsx:confirmDelete).
+//! Confirmation dialog for deleting an automation.
 
 use highstate_i18n::t;
 use highstate_ui::palette::{Elevate as _, Pal, flat, kit};

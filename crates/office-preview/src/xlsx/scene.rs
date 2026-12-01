@@ -14,7 +14,7 @@ use xlsx_render::{Align, DisplayList, DrawCmd, GeometryPathCommand, PatternType,
 use super::text::{PreparedText, cell_face, measure_text};
 use crate::shared::{PageScene, Skipped, strict_color, with_clip_layers, with_dashes};
 
-/// `ratio`: device pixels per px, which bordered lines snap to as Desktop's canvas snaps them.
+/// `ratio`: device pixels per px, used to snap border lines to device pixels.
 pub fn translate_sheet(display_list: &DisplayList, ratio: f32) -> Result<PageScene> {
     let width = frame_dimension(display_list.width, "width")?;
     let height = frame_dimension(display_list.height, "height")?;
@@ -298,9 +298,9 @@ impl PreparedLine {
         })
     }
 
-    /// The line on the device pixel grid at `ratio`, as `canvas2d.ts` `paintLine` puts a bordered
-    /// one: an odd device width centred on a pixel, its ends on pixel edges, and a dashed or solid
-    /// border a whole number of device pixels wide. Gridlines and old-style doubles stay put.
+    /// Snap border centres and endpoints to the device pixel grid at `ratio`, offsetting odd widths by half
+    /// a pixel. Dashed and solid borders use whole device-pixel widths. Leave gridlines and doubles without
+    /// rails unchanged.
     fn snapped(mut self, ratio: f32) -> Self {
         let Some(style) = self.style.as_deref() else { return self };
         let device = (self.width * ratio).round().max(1.0);

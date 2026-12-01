@@ -1,6 +1,5 @@
-//! A copy of cells as they show, not the formulas behind them (`spreadsheet.worker.ts` `copy`):
-//! tab-separated text as `@betteroffice/xlsx`'s `toTsv` writes it, and the same cells as an
-//! HTML table beside it for apps that paste tables (a spreadsheet, a document).
+//! Copies displayed cell values rather than formula source. Produces tab-separated text matching
+//! `@betteroffice/xlsx`’s `toTsv` and an HTML table for applications that support table pastes.
 
 use super::CellText;
 

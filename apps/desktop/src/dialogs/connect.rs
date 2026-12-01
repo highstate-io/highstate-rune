@@ -258,8 +258,8 @@ impl App {
     }
 }
 
-/// Handles `session.step.failed` ChatGPT usage-limit errors (`usage-exceeded-dialogs.tsx:145-154`,
-/// `#64926`): opens the personal dialog for `provider.chatgpt-limit` (including older servers) and
+/// Handles `session.step.failed` ChatGPT usage-limit errors: opens the personal dialog for
+/// `provider.chatgpt-limit` (including older servers) and
 /// the Business workspace-admin variant for `provider.chatgpt-workspace-limit`.
 pub(crate) fn on_step_failed(s: &mut App, data: &Value) -> bool {
     if s.settings_open() || !s.kernel.overlays.is_empty() {

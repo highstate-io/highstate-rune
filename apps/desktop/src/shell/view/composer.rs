@@ -37,8 +37,7 @@ pub(super) fn composer_dock(s: &App, p: &Pal) -> El {
     );
     rune::region_with("composer-dock", inputs, || {
         // Child/subagent sessions hide the prompt composer, queue, and free-limit panel, showing
-        // only any active question/permission dock (mb-2) above the quiet `SubagentBar`
-        // (`packages/app/src/session/composer/session-composer-region.tsx:41,68-111`).
+        // only any active question/permission dock (mb-2) above the quiet `SubagentBar`.
         if let Route::Session { id, .. } = &*s.route
             && s.session(id).is_some_and(|i| i.parent.is_some())
         {
@@ -53,8 +52,7 @@ pub(super) fn composer_dock(s: &App, p: &Pal) -> El {
                 .children(dock)
                 .children(status);
         }
-        // A session whose folder is gone shows its card in the composer's place, and nothing
-        // over it (`region.tsx`: `above` hides while `missing()`).
+        // The missing-folder card replaces the composer and hides the queue above it.
         let missing = crate::location_missing::replaces_composer(s);
         let queue = match &*s.route {
             Route::Session { id, .. } => {
@@ -111,7 +109,7 @@ impl session_view::dock::DockHost for App {
         self.settings.auto_accept
     }
     fn dock_question_composer(&self) -> bool {
-        // Test fixtures keep the Classic dock unless a scene opts in (`settings/model.tsx:492-496`).
+        // Test fixtures keep the Classic dock unless a scene opts in.
         self.settings.question_composer_with_default(self.live())
     }
     fn dock_question_submit(&self) -> session_view::dock::question::SubmitKey {
@@ -211,8 +209,8 @@ impl ComposerHost for App {
     fn composer_has_extra_payload(&self) -> bool {
         self.kernel.slots.get(&crate::quote::QUOTE).any()
     }
-    /// Desktop's (`composer/model.ts:113-120`): a shell example, a follow-up while the session
-    /// works or has prompts queued, else the question.
+    /// The placeholder shows a shell example in shell mode. Otherwise it shows a follow-up
+    /// while the session works or has prompts queued, and the question when neither applies.
     fn composer_placeholder(&self) -> String {
         let queued = matches!(&*self.route, Route::Session { id, .. } if self.inbox_for(id).is_some_and(|i| i.queued().next().is_some()));
         if self.kernel.slots.get(&crate::add_menu::ADD_MENU).shell() {
@@ -232,8 +230,7 @@ impl ComposerHost for App {
     fn composer_dictating(&self) -> bool {
         crate::dictation::is_active(self)
     }
-    /// A session's composer sits on its docks (`region.tsx` passes `borderUnderlay`); the
-    /// new-session page's doesn't.
+    /// A session's composer sits on its docks; the new-session page's composer does not.
     fn composer_border_underlay(&self) -> bool {
         matches!(*self.route, Route::Session { .. })
     }
@@ -264,7 +261,7 @@ impl ComposerHost for App {
     fn composer_on_change(&mut self, tx: &mut Tx) {
         crate::tab_hints::cancel(self, tx);
         if self.composer_typed() {
-            // The + button and the pickers fade out over 200 ms (`editor.tsx:178-182`).
+            // The + button and the pickers fade out over 200 ms.
             tx.animated();
             return;
         }
@@ -286,7 +283,8 @@ impl ComposerHost for App {
     }
     fn composer_on_key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
         crate::tab_hints::key_down(self, ev, tx);
-        // editor.tsx:343: even above suggestions, Return writes a line, never sends a prompt.
+        // With docked actions, Enter inserts a newline even when suggestions are open.
+        // Cmd/Ctrl+Enter submits or stops.
         if ev.key == Key::Enter && self.composer_docked_actions() && !self.composer.is_composing() {
             if ev.mods.cmd || ev.mods.ctrl {
                 if !tx.key_repeat() { session_view::composer::submit_or_stop(self, tx); }
@@ -296,9 +294,8 @@ impl ComposerHost for App {
             }
             return true;
         }
-        // A plugin's popover or dialog over the page takes Escape though the composer has the
-        // keys (session details opens without taking focus), and the new-session page's location
-        // keys work from its composer, as Desktop matches command keys on the document.
+        // Handle overlay and page shortcuts while the composer has focus. Session details can
+        // open without taking focus, and new-session location shortcuts work from the editor.
         if crate::popup::key(self, ev, tx)
             || crate::plugin_host::popover_key(self, ev, tx)
             || crate::plugin_host::dialog_key(self, ev, tx)
@@ -320,8 +317,7 @@ impl ComposerHost for App {
         if ev.key == Key::Escape && crate::dictation::is_active(self) && crate::dictation::key(self, ev, tx) {
             return true;
         }
-        // Escape closes the topmost layer and the caret stays put: a contenteditable keeps focus
-        // on Escape, so Desktop's composer never drops the keys that follow.
+        // Close the topmost layer without moving focus so subsequent typing stays in the composer.
         if ev.key == Key::Escape {
             crate::escape::key(self, ev, tx);
             return true;
@@ -371,12 +367,10 @@ fn toolbar_items(s: &App, p: &Pal, scope: &str, queues: bool) -> Vec<El> {
     };
     let mic = crate::dictation::toolbar(s, p);
     let dictating = crate::dictation::is_active(s);
-    // Desktop's `Default` shows only under the pointer and otherwise keeps its room past the
-    // row's end, which scrolls (`editor.tsx`, `overflow-x-auto`): it folds nothing. The row folds as
-    // if it weren't there, and it shows where it fits without folding anything.
+    // The hover-only `Default` effort label must never force another control to fold. Compute the
+    // fold without it, then show it only if the same controls still fit.
     let default_effort = model.variant.is_empty() || model.variant == "default";
-    // The speed's button, after the effort's and folded with it; none at the standard speed
-    // (`editor.tsx`, opencode#65749).
+    // The speed's button, after the effort's and folded with it; none at the standard speed.
     let speed = s.speed_shown().then(|| model::capitalize(&s.picker_current(Kind::Speed)));
     let fold_with = |effort: Option<&str>| folds(s, scope, agent.as_deref(), &model_label, [effort, speed.as_deref()], mic.is_some(), dictating);
     let fold = fold_with(s.has_effort().then_some(effort.as_str()).filter(|_| !default_effort));
@@ -400,8 +394,7 @@ fn toolbar_items(s: &App, p: &Pal, scope: &str, queues: bool) -> Vec<El> {
     let actions = if s.kernel.slots.get(&crate::add_menu::ADD_MENU).shell() {
         Some(crate::add_menu::exit_shell_button(p, s.layout.narrow.sm()))
     } else {
-        // An open queued prompt's other delivery steers it, whether or not a turn runs
-        // (`editor.tsx:1430-1440`).
+        // An open queued prompt's other delivery steers it, whether or not a turn runs.
         let editing = s.queue_editing().is_some() && session_view::composer::ready(s);
         let steer = editing || s.settings.follow_up == crate::settings::FollowUp::Queue;
         let has_queue = !editing
@@ -414,7 +407,7 @@ fn toolbar_items(s: &App, p: &Pal, scope: &str, queues: bool) -> Vec<El> {
             .flatten()
     };
     out.push(spacer().key("room").h(28.0).min_w(0.0).justify_end().center_y().children(actions));
-    // Shell mode keeps only Exit beside Send (`editor.tsx:491-528`), unless a dictation runs.
+    // Shell mode keeps only Exit beside Send, unless a dictation runs.
     // It goes and comes back at once, so Exit never lands over it; while it shows, it rides the
     // composer's edge as Send does (an instant-changes slot would jump to where it lands).
     out.extend(mic.filter(|_| (fold.mic && !s.kernel.slots.get(&crate::add_menu::ADD_MENU).shell()) || dictating).map(|m| m.transition(rune::Transition::none())));

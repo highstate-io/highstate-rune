@@ -1,5 +1,4 @@
-//! Review panel data model: server & fixture diff loading, off-main-thread patch parsing,
-//! depth-first directory-first path sorting (`review/kinds.ts`), and file filtering.
+//! Review data: server and fixture loading, background patch parsing, path sorting and filtering.
 
 use std::collections::{HashMap, HashSet};
 
@@ -74,8 +73,7 @@ pub struct ReviewFileMeta {
     pub status: FileStatus,
     pub additions: u32,
     pub deletions: u32,
-    /// Its place in the server's list, the order the narrow Changes view keeps (`mobile.tsx`
-    /// passes `review.diffs()` unsorted; only the wide tree sorts).
+    /// Original server list position, used for the narrow Changes view.
     pub listed: usize,
 }
 
@@ -123,8 +121,7 @@ pub struct FetchedDiffs {
     pub no_git: bool,
 }
 
-/// The counted rows and the previewable files are different sets: Git returns one `dir/` row
-/// for an untracked folder, not every file below it (`review/model.ts`, `untracked: "folders"`).
+/// An untracked directory counts as one entry even when it contains multiple previewable files.
 pub struct ChangeList {
     pub files: Vec<FileDiff>,
     pub meta: Vec<ReviewFileMeta>,
@@ -151,7 +148,7 @@ impl ChangeList {
 }
 
 
-/// Depth-first file order with directories before sibling files (`review/kinds.ts::sortReviewPaths`).
+/// Sort paths depth first, placing directories before sibling files.
 pub fn sort_review_paths(paths: &[String]) -> Vec<String> {
     #[derive(Clone)]
     struct Node {
@@ -282,13 +279,11 @@ pub fn parse_diff_entry(v: &Value) -> Option<FileDiff> {
     Some(FileDiff::between(old_p, new_p, "", ""))
 }
 
-/// Unchanged lines kept around each change when a whole-file patch folds, as Desktop's review
-/// splits one (`hunkContext` in session-ui's `session-diff.ts`).
+/// Unchanged lines to retain around each change when folding a whole-file patch.
 const REVIEW_CONTEXT: u32 = 4;
 
-/// Whether the patch comes from a producer that writes full context (a git header, or jsdiff's
-/// `---`/`+++` lines ending in a tab), so a single hunk from its first line is the whole file:
-/// Desktop's `completePatch` test.
+/// Recognize header formats used by the full-context patch check: a Git diff header
+/// or adjacent tab-terminated old and new file headers.
 fn full_context_header(patch: &str) -> bool {
     let header = patch.find("\n@@ ").map_or(patch, |i| &patch[..i]);
     let tabbed = |l: &str, p: &str| l.starts_with(p) && l.trim_end_matches('\r').ends_with('\t');
@@ -425,9 +420,7 @@ pub fn prepare_narrow_paths(paths: &[String], files: &[FileDiff]) -> Vec<(String
         .collect()
 }
 
-/// Reads branch metadata and provider presence for `directory` (`/api/vcs`), independent of
-/// `/api/vcs/diff` so review diffs never wait on VCS metadata (`packages/client/src/solid/data.ts:1596`,
-/// `packages/gui-plugins/src/review/model.ts:183, 241-253`).
+/// Read branch and provider metadata independently so it does not block the diff request.
 pub fn fetch_live_vcs(server: &Server, directory: &str) -> Option<FetchedVcs> {
     if directory.is_empty() {
         return None;
@@ -445,8 +438,7 @@ pub fn fetch_live_vcs(server: &Server, directory: &str) -> Option<FetchedVcs> {
     let provider = vcs_val["data"]["provider"]
         .as_str()
         .or_else(|| vcs_val["provider"].as_str());
-    // Before the server's first read of the repository `/api/vcs` has neither: the project list
-    // says whether the folder has version control (Desktop's `!project.vcs`).
+    // Fall back to the project’s VCS metadata when the repository has not reported its own.
     let lacks_provider = provider.is_none()
         && branch_current.is_none()
         && highstate_kit::project::directory_vcs(directory) != Some(true);

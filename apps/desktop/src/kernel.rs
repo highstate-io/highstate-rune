@@ -189,7 +189,7 @@ pub fn build() -> Kernel<App> {
                 crate::status_toast::view(s, p).into_iter().collect()
             }),
     );
-    // `KeySequenceHint` (`key-sequence.tsx`): the chord in progress, at the window's foot.
+    // `KeySequenceHint`: the chord in progress, at the window's foot.
     b.register_overlay(
         OverlayRegistration::<App>::new("overlay.key_sequence")
             .with_render(crate::overlays::layer::TOAST, |s, cx| {

@@ -217,12 +217,10 @@ impl TerminalSurfaceHost for App {
     }
 
     fn quote_terminal_selection(&mut self, selected: &str, comment: Option<highstate_feature_terminal_surface::grid::QuotePlace>, tx: &mut Tx) {
-        // The terminal names itself as the quote's source (`packages/gui-plugins/src/terminal/
-        // panel.tsx`): its card reads Terminal under the terminal's icon, and the model reads
-        // `From the terminal:` over the quoted lines.
+        // Label the quote card with the localized terminal name and introduce the quoted lines
+        // to the model with `From the terminal:`.
         let source = highstate_kit::quote::source(highstate_i18n::t!("plugin.terminal.quote.label"), "terminal", "the terminal");
-        // Its comment editor opens beside the rows it came from, inside the terminal's pane
-        // (`panel.tsx:52-62`: `composer.focus(commentID, { anchor })`).
+        // Anchor the comment editor beside the quoted rows when their bounds are available.
         let anchor = comment.as_ref().filter(|place| !place.boxes.is_empty()).map(|place| crate::quote::comment::Anchor {
             bounds: crate::quote::comment::Bounds::Element(place.bounds.to_owned()),
             path: place.origin.to_owned(),

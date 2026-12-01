@@ -1,5 +1,4 @@
-//! Grouped side tabs view (`packages/app/src/shell/titlebar/tab-groups-ui.tsx`, `tab-groups.css`,
-//! #64407): inline filter + grouping menu (`controls`), collapsible colored group headers, RTL-safe
+//! Grouped side tabs view: inline filter + grouping menu (`controls`), collapsible colored group headers, RTL-safe
 //! colored rails, direct tab rows (no shared-`TabDragState` cross-group bleed, no 0-height first-frame
 //! collapse), full 4-intent drag indicators/shifts, and horizontal tear-out support.
 
@@ -407,8 +406,7 @@ fn tab_row(s: &App, p: &Pal, g: &Group, t: &crate::tabs::Tab, tab_index: usize, 
         .press(p.pressed)
         .on_press_tx(move |s: &mut App, tx: &mut Tx| s.close_tab(&close_uid, tx))
         .child(icon(&ic::XMARK_SMALL, 14.0).color(p.icon_muted));
-    // Status mark and close button share the same 20×20 slot (`tab-nav.css:1-8, 40-50`),
-    // both positioned at (0, 0) so the hover close button never pushes the spinner aside.
+    // Overlay the status mark and close button in one slot so revealing the button cannot shift the spinner.
     let mark_el = status_el.map(|m| {
         row()
             .key("mark")

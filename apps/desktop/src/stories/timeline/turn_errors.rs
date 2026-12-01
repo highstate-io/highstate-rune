@@ -1,5 +1,5 @@
 //! The storybook's Errors, Retry and Notices stories (Timeline › …), on the fixture's session:
-//! a prompt whose step fails with each kind of error Desktop tells apart, a step the server is
+//! a prompt whose step fails with each kind of error Highstate distinguishes, a step the server is
 //! retrying with its countdown, and each notice. R replays; on Retry, N schedules the next
 //! attempt and F fails it.
 

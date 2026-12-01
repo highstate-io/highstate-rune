@@ -63,7 +63,7 @@ fn open(s: &mut App, _: &mut Play<App>) {
         });
         crate::subagents::jobs::event(s, "experimental.job.updated", &serde_json::json!({ "info": info }));
     }
-    // A script counts once its `execute` call has ended with the job's id (opencode#65303): the
+    // A script counts once its `execute` call has ended with the job's id: the
     // first moved to the background; the second still runs in the foreground, so it isn't listed.
     name_script(s, &parent, "cm_story_script_1", "await reindex(workspace)");
     crate::subagents::shells::set_open(s, true);

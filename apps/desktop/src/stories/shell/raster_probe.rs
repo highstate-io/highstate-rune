@@ -2,13 +2,11 @@
 //!
 //! - **Raster probe:** a 1 pt black border and a 1 pt black fill on white, side by side in a box
 //!   keyed `raster-probe`, for checking that a capture rasters at the scale it was asked for.
-//!   `--fixture assets/fixture.json --scene "Harness/Raster probe" --snap out.png --crop
-//!   raster-probe --scale <s>` gives 16 x 16 points of each; the harness reads the device pixels
-//!   (`harness/rune-raster.ts`).
+//!   `--fixture apps/desktop/assets/fixture.json --scene "Harness/Raster probe" --snap out.png --crop
+//!   raster-probe --scale <s>` gives 16 x 16 points of each for inspection in device pixels.
 //! - **Thin lines:** black lines 0.5 to 2 pt wide at tops 20 to 20.75 pt, 8 pt wide and 4 apart, as
 //!   a border (`border-top` on an empty box), a fill (a box that tall), a canvas stroke centred on
-//!   the top and a canvas fill from it, in a box keyed `thin-lines` laid out as
-//!   `harness/probe-thin-lines.ts` lays out its overlay on official, so the two read alike.
+//!   the top and a canvas fill from it, in a box keyed `thin-lines`.
 
 use rune::{Color, El, LineCap, Shape, canvas, col, el, row};
 

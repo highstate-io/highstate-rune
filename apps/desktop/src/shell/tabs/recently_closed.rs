@@ -1,8 +1,8 @@
-//! `+` and New session's right-click: Desktop's "Recently closed" menu
-//! (`recently-closed-tabs-menu.tsx`), 224 pt wide, under its "Search recently closed" field. Up
-//! to ten closed tabs that had a prompt, newest first, reopen at the end of the strip; recent
-//! sessions without a tab fill the rest of ten and open as a new tab. Each row leads with its
-//! project's avatar, and the field narrows both lists by title.
+//! Recently closed menu for right-clicks on `+` or New session. It lists up to ten sessions,
+//! starting with closed tabs that had a prompt, newest first. Recent sessions without an open
+//! tab fill the remaining slots. Selecting a closed tab reopens it at the end of the strip;
+//! selecting a recent session opens a new tab. Each row shows its project avatar, and search
+//! filters both sections by title.
 
 use rune::{PopupAnchor, Tx};
 
@@ -13,11 +13,11 @@ use crate::tabs::tab_title;
 /// How many entries the menu lists in all.
 const LIMIT: usize = 10;
 
-/// The menu's width (`w-56`). Its two titles and ten rows fit without scrolling, as in
-/// Desktop's two-thirds-of-the-window cap.
+/// The menu's width. Its two titles and ten rows fit without scrolling.
 const WIDTH: f32 = 224.0;
 
-/// Opens the menu at `at`, drawn on every platform for its search field, as Desktop draws it.
+/// Opens the searchable Recently closed menu at the given anchor. The app draws it on every
+/// platform to support the search field.
 pub fn open(s: &mut App, at: impl Into<PopupAnchor>, tx: &mut Tx) {
     tx.instant();
     popup::open_searchable(

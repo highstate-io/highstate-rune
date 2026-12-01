@@ -58,9 +58,9 @@ impl Group<'_> {
 pub(crate) use crate::home_search::HomeHold as Hold;
 
 impl App {
-    /// Home's day groups for `selected` project (`groupSessions`); while Consolidated's inline
-    /// search has text, its matches grouped the same way (`search.ts`'s `groups`), preserving
-    /// Flow automation folding and hover-held order (`ours.md` §5.8).
+    /// Groups sessions by day for the selected project. Consolidated inline search groups its
+    /// matches the same way, preserving Flow automation folding and the order held while
+    /// hovering.
     pub(crate) fn home_groups(&self, selected: Option<&Project>) -> Vec<Group<'_>> {
         if self.settings.navigation_prototype() && !self.search.text.trim().is_empty() {
             return self.home_groups_in(self.home_search_results(selected));

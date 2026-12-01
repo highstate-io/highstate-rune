@@ -42,7 +42,7 @@ impl DiffDocState {
         self.rows[r].file() == sel.file && (a as usize..=b as usize).contains(&r)
     }
 
-    /// A press on line `at`'s number (rune-kit's shared gesture, as Pierre's line numbers).
+    /// Begin a line selection from the number gutter.
     pub(crate) fn press_line(&mut self, file: usize, at: LineRef, shift: bool) {
         let event = LineEvent::Press { at: DiffLine { file, at }, column: Column::Numbers, shift };
         let row_of = &self.row_of;
@@ -54,8 +54,7 @@ impl DiffDocState {
         let _ = self.lines.step(LineEvent::Move { at: DiffLine { file, at } }, |_| None);
     }
 
-    /// A click on line `at`'s code: it selects that line, or clears it when it was the
-    /// selection (`selection-machine.ts`, the `text` column).
+    /// Clicking code selects its line or clears an existing selection of just that line.
     pub(crate) fn click_code(&mut self, file: usize, at: LineRef) {
         let row_of = &self.row_of;
         let _ = self.lines.step(
@@ -187,7 +186,7 @@ impl DiffDocState {
         matches!(self.rows.get(r), Some(DiffRow::Line { .. } | DiffRow::Ctx { .. } | DiffRow::Pair { .. }))
     }
 
-    /// The line row that is the diff's Tab stop: the cursor, else the first line.
+    /// Return the cursor row if it still identifies a line; otherwise use the first line.
     pub(super) fn cursor_row(&self) -> Option<usize> {
         self.cursor
             .map(|c| c as usize)

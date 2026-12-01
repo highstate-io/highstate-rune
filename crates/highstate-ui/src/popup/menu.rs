@@ -30,7 +30,7 @@ pub struct Item {
     pub(super) title: String,
     pub(super) enabled: bool,
     pub(super) checked: bool,
-    /// One of a radio group's rows (`Menu.RadioItem`): a `menuitemradio` checked when it's the value.
+    /// Expose the row as a radio item with its checked state.
     pub(super) radio: bool,
     pub(super) danger: bool,
     /// The folder whose project avatar leads the row (drawn menus only).
@@ -41,7 +41,7 @@ pub struct Item {
     pub(super) keycaps: Vec<String>,
     /// The glyph before the title (drawn menus only).
     pub(super) glyph: Option<Glyph>,
-    /// A row that only tells (`SessionLocationDetail`): never lit or picked, in the base ink.
+    /// Informational row that cannot be highlighted or picked.
     pub(super) detail: bool,
     /// Lines added and removed after the title, in the diff's inks (drawn menus only).
     pub(super) diff: Option<(u32, u32)>,
@@ -113,7 +113,7 @@ impl Item {
         }
     }
 
-    /// Medium-weight (530) label (`session-identity-header.tsx:278`, drawn menus only).
+    /// Render the label at medium weight in a drawn menu.
     pub fn medium(mut self) -> Item {
         self.medium = true;
         self
@@ -162,8 +162,7 @@ impl Item {
         self
     }
 
-    /// A check at the row's end, as a picker marks its current value.
-    /// A radio group's row (`Menu.RadioItem`), checked when `on`: read as a `menuitemradio`.
+    /// Expose the row as a radio item and mark it checked when `on`.
     pub fn radio(mut self, on: bool) -> Item {
         self.radio = true;
         self.checked = on;
@@ -175,7 +174,7 @@ impl Item {
         self
     }
 
-    /// A destructive action, in Desktop's critical ink (drawn menus only).
+    /// Use the danger colour for a destructive action in a drawn menu.
     pub fn danger(mut self, on: bool) -> Item {
         self.danger = on;
         self
@@ -187,13 +186,13 @@ impl Item {
         self
     }
 
-    /// A 14 pt icon before the title, as menu-v2's items lead with one (`menu.tsx`).
+    /// Place a 14-point glyph before the title.
     pub fn icon(mut self, glyph: &'static Icon) -> Item {
         self.glyph = Some(Glyph::Ink(glyph));
         self
     }
 
-    /// A 14 pt icon in Desktop's weak icon ink, as Open in's Copy path has.
+    /// Place a subdued 14-point glyph before the title.
     pub fn weak_icon(mut self, glyph: &'static Icon) -> Item {
         self.glyph = Some(Glyph::Weak(glyph));
         self
@@ -212,14 +211,13 @@ impl Item {
         self
     }
 
-    /// A change count's lines after the title, as Desktop's `DiffChanges` reads them.
+    /// Show added and removed line counts after the title.
     pub fn diff(mut self, added: u32, removed: u32) -> Item {
         self.diff = Some((added, removed));
         self
     }
 
-    /// The keys that do the same as Desktop's neutral `Keybind` chips (`CTRL` `＋`), and as the native
-    /// menu's text.
+    /// Show the shortcut as keycaps in a drawn menu and as text in a native one.
     pub fn keycaps(mut self, caps: Vec<String>) -> Item {
         self.shortcut = (!caps.is_empty()).then(|| caps.join("+"));
         self.keycaps = caps;
@@ -238,7 +236,7 @@ impl Item {
 pub(super) enum Entry {
     Item(Item),
     Separator,
-    /// A group's title (`Menu.GroupLabel`).
+    /// Label for the group of rows that follows.
     Group(String),
     /// A row that opens another menu beside it.
     Sub(Box<Sub>),
@@ -259,10 +257,10 @@ pub(super) struct Sub {
 /// How a drawn menu looks.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum Look {
-    /// `menu-v2`'s own: [`crate::popover::MENU`].
+    /// Default drawn menu styling ([`crate::popover::MENU`]).
     #[default]
     Menu,
-    /// `menu-v2`'s `appearance="standard"`, which Desktop's app menu takes.
+    /// Standard application-menu styling.
     Standard,
 }
 
@@ -275,25 +273,24 @@ pub struct Menu {
     pub(super) selected: Option<String>,
     pub(super) align: Align,
     pub(super) min_w: f32,
-    /// A fixed width, as a menu with `w-56` has.
+    /// Explicit width in points.
     pub(super) width: Option<f32>,
     /// How tall it gets before its rows scroll.
     pub(super) max_h: f32,
     pub(super) look: Look,
     /// Which side of an element it opens on, flipping when it doesn't fit.
     pub(super) side: Side,
-    /// Remembers the field focused as it opens, for its Edit items (`windows-menu.tsx`).
+    /// Remember the focused field so Edit commands can act on it.
     pub(super) remembers_focus: bool,
-    /// Its distance from the element it opens beside (Kobalte's `gutter`), when not the default.
+    /// Override the default gap between the menu and its anchor.
     pub(super) gap: Option<f32>,
-    /// Its rows' start padding, when not the look's (`.settings-server-switcher-menu`'s 8).
+    /// Optional leading padding for rows.
     pub(super) item_inset: Option<f32>,
-    /// Its rows' end padding, when not the look's (`.session-options-menu`'s 30).
+    /// Optional trailing padding for rows.
     pub(super) item_end: Option<f32>,
-    /// The location card's rows (`session-location-card`): 2 apart, 8 in on both sides, and the
-    /// card 4 to the start of its trigger (`shift={-4}`).
+    /// Use the location-card row spacing and offset the card toward the trigger’s leading edge.
     pub(super) card: bool,
-    /// A select's list (`select-v2-content`): its rows' look, height cap and narrowest.
+    /// Use picker row styling and size limits.
     pub(super) select: bool,
     /// Home's row uses a 1 pt dropdown trigger at the pointer, not ContextMenu's virtual point.
     pub(super) pointer_trigger: bool,
@@ -397,8 +394,7 @@ impl Menu {
         self
     }
 
-    /// [`Menu::submenu_icon`] for a filesystem path that truncates parent folders while keeping
-    /// the final separator + segment whole (`session-identity-header.tsx:404-407`).
+    /// Like [`Menu::submenu_icon`], but truncate the parent path before the final segment.
     pub fn submenu_path(mut self, id: impl Into<String>, path: impl Into<String>, glyph: &'static Icon, menu: Menu) -> Menu {
         let title = path.into();
         let split_at = title.rfind(['/', '\\']).filter(|&i| i > 0);
@@ -412,14 +408,13 @@ impl Menu {
         self
     }
 
-    /// At least `w` wide, as menu-v2's content is 160 pt (`menu.css:12`).
+    /// Require a minimum drawn width of `w` points.
     pub fn min_width(mut self, w: f32) -> Menu {
         self.min_w = w;
         self
     }
 
-    /// As wide as its widest row (`menu-v2`'s `w-max`), its entries added, and at least its
-    /// [`Menu::min_width`].
+    /// Size the menu to its widest row, subject to [`Menu::min_width`].
     pub fn hug(mut self) -> Menu {
         self.width = Some(hug_width(&self).max(self.min_w));
         self
@@ -431,7 +426,7 @@ impl Menu {
         self
     }
 
-    /// Opens `gap` from its element rather than 4 (`gutter={6}`).
+    /// Override the gap between the menu and its anchor.
     pub fn gap(mut self, gap: f32) -> Menu {
         self.gap = Some(gap);
         self
@@ -460,15 +455,14 @@ impl Menu {
         self
     }
 
-    /// Drawn in menu-v2's standard look, at least `min_w` wide, as Desktop's app menu is.
+    /// Use standard application-menu styling and a minimum width of `min_w`.
     pub fn standard(mut self, min_w: f32) -> Menu {
         self.look = Look::Standard;
         self.min_w = min_w;
         self
     }
 
-    /// Remembers the field focused as it opens ([`super::Popup::remembered`]), so its Edit items
-    /// reach it, as Desktop's app menu puts focus back before it runs them (`windows-menu.tsx:50-70`).
+    /// Remember the focused field for subsequent Edit commands ([`super::Popup::remembered`]).
     pub fn remembers_focus(mut self) -> Menu {
         self.remembers_focus = true;
         self
@@ -551,7 +545,6 @@ pub(super) fn hug_width(menu: &Menu) -> f32 {
         Entry::Sub(sub) => sub.glyph.map_or(0.0, |_| 16.0 + MENU.gap) + w(&sub.title, label) + MENU.gap + 16.0,
         Entry::Separator => 0.0,
     });
-    // `w-max` with no border (`menu.css:6-18`: the ring is the box shadow, outside the box). A label
-    // as wide as its text fits: text fades only past half a point over.
+    // The menu ring lies outside the measured width. Keep labels wide enough to avoid a truncation fade.
     rows.fold(0.0, f32::max) + menu.item_inset.unwrap_or(MENU.pad_l) + menu.item_end.unwrap_or(MENU.pad_r) + 2.0 * MENU.inset
 }

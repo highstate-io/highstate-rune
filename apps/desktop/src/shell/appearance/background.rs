@@ -1,12 +1,7 @@
-//! Moving a run's blocking work to the background, as OpenCode Desktop does
-//! (`session/requests/steer-background.ts`, `requests/model.ts`, `timeline/message-timeline.tsx`).
-//!
-//! A steer moves the run's blocking shells and subagents to the background, so the agent reads
-//! it at its next step. The move follows admission: the steer already waits in the inbox when
-//! the moved work ends the step. It reads the blocking work once admitted, so work that started
-//! meanwhile moves too, and makes no call when nothing blocks. Nothing is claimed: the server
-//! moves each job once and ignores repeats. A steer's move drops its errors; ⌃B and the "Move
-//! to background" hint beside Working report theirs.
+//! After the server admits a steer to the inbox, move the session’s blocking work to the
+//! background so the agent can read the steer on its next step. Checking at admission includes
+//! newly started calls. Skip the request if nothing blocks; the server ignores repeated moves.
+//! Automatic moves ignore errors, while the shortcut and hint report them.
 
 use std::collections::HashSet;
 
@@ -24,11 +19,9 @@ pub fn hint_label() -> String {
     highstate_i18n::t!("session.background.moveInline", keybind = crate::keymap::Bind::Background.label())
 }
 const HINT_H: f32 = 24.0;
-/// How long the latest blocking call runs before the hint shows, counted from when the call
-/// started, so a quick command never flashes it and one already running shows it at once.
-/// Official waits 300 (`message-timeline.tsx`'s `started + 300 - Date.now()`); here the hint
-/// fades in over [`FADE_IN`], and a call that ends between 300 and 1000 would flash it for a
-/// frame or two half drawn, so it waits 1000.
+/// Measure the delay from the call’s start so an already eligible call shows the hint
+/// immediately. Waiting one second avoids briefly showing a partially faded-in hint for
+/// short calls.
 const HINT_DELAY_MS: i64 = 1000;
 /// The hint's fade in and out, in seconds.
 const FADE_IN: f32 = 0.18;
@@ -52,10 +45,9 @@ impl Default for Background {
     }
 }
 
-/// Whether the hint shows for the open session's latest blocking call, as Desktop's
-/// `settledBlockingPartID` (`message-timeline.tsx`): it waits for the call to have run
-/// [`HINT_DELAY_MS`], then shows until another call is the latest or none blocks. It is
-/// mounted, unseen, while it waits, so it fades in, and stays mounted while it fades out.
+/// Visibility of the hint for the latest blocking call. Mount it invisibly during the
+/// delay so it can fade in. When blocking ends, keep it mounted until the fade-out
+/// finishes.
 #[derive(Clone, Default, PartialEq)]
 enum Hint {
     #[default]
@@ -152,10 +144,9 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     fx.changed
 }
 
-/// The session's blocking work: the running shell calls and backgroundable Code Mode scripts
-/// (`metadata.background == true`) of its latest unfinished reply, by part id
-/// (`requests/background.ts`'s `blocking`, anomalyco/opencode#63391, #64790). Subagents always
-/// run in the background, and a subagent's own session has no blocking moves.
+/// Return part IDs for running shells and Code Mode scripts with `metadata.background == true`
+/// in the latest unfinished reply. Subagents already run in the background, so their sessions
+/// have no work to move.
 pub fn blocking(s: &App, session: &str) -> Vec<String> {
     if s.root_of(session) != session || s.stops.has(session) || !s.session_busy(session) {
         return Vec::new();
@@ -242,8 +233,8 @@ pub fn admitted(s: &mut App, ty: &str, data: &serde_json::Value, sid: &str) {
     }
 }
 
-/// ⌃B, Desktop's `session.background` keybind, while the open session has blocking work. With
-/// none it passes on, so a text field's ⌃B still moves the caret back.
+/// Handle the background shortcut only when the open session has blocking work. Otherwise
+/// Ctrl+B remains available to move the caret back in a text field.
 pub fn key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     if !crate::keymap::Bind::Background.matches_tx(ev, tx) {
         return false;
@@ -256,14 +247,8 @@ pub fn key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     true
 }
 
-/// "Move to background ⌃B" beside Working once the open run's latest blocking call has run a
-/// moment ([`Hint`]), fading in and out as Desktop's does, on its own track. `lane`: the lane
-/// is the run's, or the open session's last (where a hint fades out once the run ends). The lane's row places it, 8 after
-/// Working's words and centred on them, or at its start while a thought stands in for them
-/// (`session_view::timeline::tail::status_row`). Desktop's small ghost-faint
-/// `Button` (`message-timeline.tsx:57-68`, `button.css:6-26,46-50,304-322`): 24 tall, 9 a side,
-/// 4 corners, 6 between its words and keys, 13 px at 530 in `text-faint`, `overlay-hover` under
-/// the pointer and `overlay-pressed` held, with no fade; its keys the neutral `Keybind`.
+/// Show “Move to background” beside Working once the latest blocking call qualifies. `lane` identifies the active
+/// run’s lane, or the open session’s last lane so the hint can finish fading after the run ends.
 pub fn hint(s: &App, p: &Pal, session: &str, lane: bool) -> Option<El> {
     let bg = &s.appearance_state.background;
     let mounted = match &bg.hint {

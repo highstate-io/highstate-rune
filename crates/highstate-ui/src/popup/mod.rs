@@ -1,11 +1,7 @@
-//! Reusable popup/context menus and pickers for Rune apps: native AppKit menus on macOS
-//! (`Tx::popup_menu`) and themed, keyboard-accessible in-window menus (`menu-v2` and
-//! `appearance="standard"`) everywhere else, built on [`crate::popover::MENU`].
-//!
-//! Pure menu data ([`Menu`], [`Item`]) is non-generic so feature crates can construct menus without
-//! depending on host app state. Runtime state ([`Popup<S>`]), dispatch ([`open`], [`open_drawn`],
-//! [`open_searchable`], [`dismiss`], [`poll`], [`key`]), trigger wiring ([`MenuButton`]), and
-//! rendering ([`view`], [`surface`]) are parameterized over any host implementing [`PopupHost`].
+//! Reusable menu data and popup controls. [`open`] uses native AppKit menus on macOS
+//! and drawn menus elsewhere; [`open_drawn`] uses the in-window renderer on every
+//! platform. [`Menu`] and [`Item`] are independent of host state. [`PopupHost`] supplies
+//! the state and callbacks for input, placement and rendering.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -43,14 +39,13 @@ pub const PRESS_ON_DOWN: bool = true;
 /// The tallest a drawn menu gets before its rows scroll: eleven rows and most of the twelfth.
 pub(super) const MAX_H: f32 = 2.0 * MENU.inset + 11.5 * MENU.row_h;
 
-/// A drawn menu's narrowest, as Desktop's: a dropdown's, and a right-click menu's.
+/// Minimum width for a drawn dropdown; point-anchored menus use CONTEXT_MIN_W.
 pub(super) const MIN_W: f32 = 96.0;
 
-/// The location card's rows (`session-identity-header.css`): 2 apart, 8 in on both sides.
+/// Spacing for menu rows in the location card.
 pub(super) const CARD: popover::Look = popover::Look { row_gap: 2.0, pad_l: 8.0, pad_r: 8.0, ..MENU };
 
-/// A select's list (`select.css`): 4 in around its rows and 2 between them, at most 12rem tall
-/// (its rows scroll past that) and at least 160 wide.
+/// Row spacing for a select picker. The list scrolls above SELECT_MAX_H.
 pub(super) const SELECT: popover::Look = popover::Look { inset: 4.0, row_gap: 2.0, ..MENU };
 pub(super) const SELECT_MAX_H: f32 = 192.0;
 pub(super) const SELECT_MIN_W: f32 = 160.0;
@@ -60,7 +55,7 @@ pub(super) const CONTEXT_MIN_W: f32 = 160.0;
 /// From a point (a right-click) or an element to the menu's corner.
 pub(super) const GAP: f32 = 2.0;
 
-/// A group's title (`menu-v2-group-label`): a 28 pt row, 11/530, faint, on the labels' edge.
+/// Height of a group label row.
 pub(super) const GROUP_H: f32 = 28.0;
 pub(super) const GROUP: TextStyle = TextStyle::new(11.0, 530.0).lh(14.0).tracking(0.05);
 
@@ -100,8 +95,8 @@ pub trait PopupHost: Sized {
         None
     }
 
-    /// Renders the 16 pt server health mark for [`Item::status`]. Defaults to Desktop's standard
-    /// dot, lock, loader, or warning mark.
+    /// Render the server health mark requested by [`Item::status`]. The default uses
+    /// a dot, lock, spinner or warning icon according to the supplied indicator.
     fn status_indicator(&self, p: &Pal, indicator: Indicator) -> El {
         rows::status_mark(p, indicator)
     }
@@ -144,8 +139,7 @@ impl<S> Clone for Search<S> {
     }
 }
 
-/// What an editing field draws before its text, what each edit does, and what choosing a radio
-/// row does (the menu stays open, as Kobalte's `Menu.RadioItem` leaves it).
+/// Value editor callbacks. A radio choice updates the value without closing the menu.
 pub(super) struct Field<S> {
     pub(super) lead: Rc<dyn Fn(&S, &Pal) -> El>,
     pub(super) changed: Rc<dyn Fn(&mut S, &str, &mut Tx)>,
@@ -177,8 +171,8 @@ pub(super) struct Shown<S> {
 }
 
 impl<S> Shown<S> {
-    /// Whether the open menu takes focus, as Kobalte's do: not one whose search field keeps it.
-    /// A menu under an editing field takes it as any menu does; the field takes it when pressed.
+    /// Whether the menu owns focus on open. A filtering field takes focus instead;
+    /// a value editor can take focus later on press.
     pub(super) fn holds_focus(&self) -> bool {
         self.search.as_ref().is_none_or(|x| x.field.is_some())
     }
@@ -267,7 +261,7 @@ impl<S> Popup<S> {
         self.shown.is_some()
     }
 
-    /// A menu showing now holds the keyboard (Kobalte's focus their items, outside every pane).
+    /// Whether a drawn menu currently owns keyboard input rather than its search field.
     pub fn holds_focus(&self) -> bool {
         self.shown.as_ref().is_some_and(Shown::holds_focus)
     }

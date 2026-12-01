@@ -1,8 +1,8 @@
-//! The titlebar row (`titlebar.tsx`): Desktop's `titlebar-v2` header across the window's top.
-//! Top tabs put the app menu (off macOS), Home, Search sessions, the tab strip and `+` in it;
-//! side tabs and the inbox, on Windows, only the app menu and the sidebar toggle. Its gaps, the
-//! bands above and below the controls and the stretch after `+` move the window, double-click
-//! to maximize it and, on Windows, right-click for the window menu.
+//! With top tabs, the titlebar contains navigation, the tab strip, and the new-tab button.
+//! Native Windows and Linux builds also show the app menu. With side tabs or the inbox, the
+//! Windows titlebar keeps just the app menu and sidebar toggle. Drag empty space to move the
+//! window, double-click it to toggle maximization, or right-click it on Windows for the window
+//! menu.
 
 use rune_kit::shell::{TabOrientation, TabOverflow, WindowTitlebar};
 
@@ -13,7 +13,7 @@ use highstate_i18n::t;
 /// The tab strip's key, whose width at the last layout the tabs share.
 const STRIP: &str = "tab-strip";
 
-/// The width Desktop keeps for the traffic lights before top tabs (`macTrafficLightsBaseWidth`).
+/// Width reserved for the macOS window controls before the top tabs (`macTrafficLightsBaseWidth`).
 const LIGHTS_W: f32 = 74.0;
 
 /// Matched-flight ids for the controls that move between the titlebar and the sidebar.
@@ -36,15 +36,15 @@ pub(super) fn titlebar(s: &App, p: &Pal, cx: &mut Cx<App>) -> Option<El> {
         .top_padding(chrome.row_pad)
         .leading_padding(leading_pad(top, chrome.caption_row, insets.leading, *s.zoom))
         .fill(p.bg_deep)
-        // Right to left the row runs from the caption buttons, which stay on the right
-        // (`titlebar.tsx:192`), as the traffic lights stay on the left.
+        // Right to left the row runs from the caption buttons, which stay on the
+        // right, as the traffic lights stay on the left.
         .direction(ui_direction());
-    // Desktop's app menu is Windows' and Linux's (`windows-menu.tsx`); a browser has none.
+    // Show the app menu on native Windows and Linux builds.
     if !cfg!(any(target_os = "macos", target_arch = "wasm32")) {
         bar = bar.leading(crate::app_menu::button(s, p).motion(GLIDE));
     }
-    // A narrow window's row holds one trigger for the tabs' drawer, `px-2` (`titlebar.tsx:755`),
-    // and the titlebar items' row 6 after it (`gap-1.5`).
+    // A narrow window's row has 8 pt horizontal padding and one tabs drawer trigger.
+    // Titlebar items, when present, follow the trigger by 6 pt.
     if chrome.narrow {
         let items = crate::plugin_host::titlebar_items(s, p);
         let mut built = bar.trailing_padding(if items.is_some() { 8.0 } else { 8.0 + 6.0 }).tabs(crate::narrow::tabs::trigger(s, p));
@@ -61,15 +61,15 @@ pub(super) fn titlebar(s: &App, p: &Pal, cx: &mut Cx<App>) -> Option<El> {
     if !top {
         return Some(bar.leading(toggle_button(s, p, *s.sidebar_open)).build(crate::palette::kit(p)));
     }
-    // `-me-0.5`: the first tab's avatar 10 from Search, past the row's gap and the tab's own inset (#63108).
-    // Consolidated navigation searches inline on Home (`titlebar.tsx`, #64668).
+    // The first tab's avatar sits 10 pt from Search, including the row's gap and the tab's own inset.
+    // Consolidated navigation searches inline on Home.
     let proto = s.settings.navigation_prototype();
     let search = (!proto).then(|| search_button(p));
     let nav = row().key("titlebar-nav").gap(2.0).mr(-2.0).center_y().child(home_button(s, p)).children(search).child(automations_button(s, p));
     let pinned_bar = super::sidebar::pinned_area::horizontal(s, p);
-    // Under Settings › Group tabs each project's or server's tabs stand together, the tabs with
-    // no project after them (`grouped.horizontal()`, `titlebar.tsx:922`), a 16 × 1 divider
-    // between two groups (`tab-strip.tsx:1060-1068`).
+    // With Group tabs enabled, horizontal tabs are grouped by project or server, with
+    // projectless tabs last. A divider 1 pt wide and 16 pt tall separates adjacent nonempty
+    // groups.
     let mut sections = super::tab_strip::Sections::default();
     let visible_indices: Vec<usize> = match crate::tabs::auto_groups::groups(s) {
         Some(groups) => groups.iter().filter(|g| !g.tabs.is_empty()).fold(vec![], |mut shown, g| {
@@ -105,10 +105,10 @@ pub(super) fn titlebar(s: &App, p: &Pal, cx: &mut Cx<App>) -> Option<El> {
     Some(bar.tabs(strip).build(crate::palette::kit(p)))
 }
 
-/// Points before the row's first control: `ps-3.5` on Windows, `ps-[sidebar-inset - 2]` beside
-/// side tabs (so the menu's glyph lines up with the sidebar's icons), past the traffic lights'
-/// 74pt and `pl-2.5` on macOS, and `px-2` elsewhere and in full screen. Linux's row under Rune's
-/// own frame (`caption_row`) is Windows'.
+/// Points before the row's first control: on Windows, 14 with top tabs or the sidebar inset
+/// minus 2 with side tabs so the menu glyph lines up with the sidebar icons. On macOS, allow
+/// 10 pt beyond the traffic lights' 74 window points. Use 8 elsewhere and in full screen.
+/// Linux uses the Windows spacing under Rune's own frame (`caption_row`).
 fn leading_pad(top: bool, caption_row: bool, lights: f32, zoom: f32) -> f32 {
     match () {
         _ if caption_row && top => 14.0,

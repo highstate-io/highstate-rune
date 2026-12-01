@@ -1,7 +1,7 @@
-//! A side tab in the sections list: pixel-identical to vertical `TabStrip` (`tab_strip/tab.rs`):
-//! 28 pt tall, `px(8) gap(8)`, a 16 pt avatar, `text-[13px] font-medium` in `p.faint` (`p.text`
-//! when open or picked) running the full pill width at rest, and an out-of-flow 20 pt status/close
-//! slot pinned 4 pt from the pill's end so inactive titles lose zero width.
+//! A side tab in the sections list is 28 pt tall, with 8 pt horizontal padding, an 8 pt gap,
+//! and a 16 pt avatar. Its 13 pt medium-weight title uses `p.faint` (`p.text` when open or picked).
+//! The 20 pt status/close slot sits 4 pt from the pill's end without reserving space, so inactive
+//! titles use the full available width.
 
 use super::*;
 use crate::tabs::sections::drag::Carried;
@@ -10,9 +10,8 @@ use highstate_i18n::t;
 use rune::{Drag, PointerPress};
 use rune_kit::shell::TabItemStatus;
 
-/// The slot at a row's end, 4 pt in from it (matching `TabStrip`, `tab-nav.css:4`): a tab's
-/// mark, a folded section's, and the button that takes the mark's place under the pointer, all
-/// on one column down the list.
+/// Tab marks, collapsed-section marks and their hover buttons share a trailing column inset 4
+/// pt from the row edge, matching `TabStrip`.
 pub(super) const SLOT: f32 = 20.0;
 const SLOT_END: f32 = 4.0;
 const END_CLEAR: f32 = SLOT + SLOT_END;

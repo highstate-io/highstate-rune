@@ -1,8 +1,7 @@
-//! How a tile catches the light: flat, as Desktop draws it, or lit like a sweet. Candy puts a
-//! glossy band across the top third, deepens the body toward the bottom and sets the tile on a
-//! drop shadow; Glass is OpenCode iOS's drawer tile (`DrawerListProjectTile`), a soft highlight
-//! and a fine fading edge. The light is one bitmap per size, drawn over the image or the letter,
-//! so every tile of a size shares it.
+//! Visual finishes for project tiles. Flat uses a sheen and a half-point ring. Candy adds a glossy
+//! band across the top third, darkens the lower body and casts a drop shadow. Glass has a soft
+//! highlight and a fading edge. Tiles of the same size share a lighting bitmap drawn over the
+//! image or letter.
 
 use rune::{Color, El, Shadow};
 
@@ -12,7 +11,7 @@ use crate::styles::{RADIUS, lerp, round_box, smooth};
 /// How project icons catch the light.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Finish {
-    /// Desktop's tile: its sheen and half-point ring, no shadow.
+    /// A sheen and a half-point ring, without a drop shadow.
     #[default]
     Flat,
     /// A glossy band across the top third, a body deeper at the bottom, a drop shadow.
@@ -33,7 +32,7 @@ impl Finish {
         self != Finish::Flat
     }
 
-    /// Keeps Desktop's half-point ring in the avatar's border colour; lit tiles draw their edge.
+    /// Returns whether to draw the half-point ring in the avatar border colour. Lit finishes supply their own edge.
     pub(crate) fn ringed(self) -> bool {
         self == Finish::Flat
     }

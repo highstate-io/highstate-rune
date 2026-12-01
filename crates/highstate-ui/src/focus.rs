@@ -1,13 +1,12 @@
-//! The one keyboard focus ring (anomalyco/opencode#64909, `packages/ui/src/styles/base.css`
-//! `:focus-visible`): 2 points of `border-focus` (`blue-500` light, `blue-400` dark, the theme's
-//! own colour elsewhere), keyboard focus only, following the control's corners.
+//! The keyboard focus ring is 2 points wide, uses `border-focus` and follows the control's
+//! corners. It appears only for keyboard focus.
 //!
 //! - **Outside (`focus_default`):** 2 points out, for a control with room around it. It is the
 //!   view's default ring too (`Cx::focus_ring` in the app's root view), so most controls set
 //!   nothing.
-//! - **Inside (`focus_inset`):** 2 points in (`outline-offset: -2px`), for full-width rows, tabs,
-//!   scroll viewports and controls flush with an edge that clips, where an outside ring would be
-//!   cut off or cover a neighbour.
+//! - **Inside (`focus_inset`):** 2 points in, for full-width rows, tabs, scroll viewports and
+//!   controls flush with an edge that clips, where an outside ring would be cut off or cover a
+//!   neighbour.
 //!
 //! A selection is never drawn in `border-focus`: that colour means keyboard focus.
 
@@ -28,8 +27,7 @@ pub fn color(p: &Pal) -> Color {
 }
 
 /// One half of a split button: it rounds its own outer corners and keeps the ring inside its
-/// edge, so the ring follows them where the group's clip would cut an outside ring
-/// (`split-button.css`, opencode#65783). `trailing` is the menu trigger's half.
+/// edge, so the ring follows them where the group's clip would cut an outside ring. `trailing` is the menu trigger's half.
 pub fn split_half(half: El, p: &Pal, radius: f32, trailing: bool) -> El {
     let rtl = highstate_i18n::direction() == highstate_i18n::Direction::Rtl;
     let corners = if trailing == rtl { [radius, 0.0, 0.0, radius] } else { [0.0, radius, radius, 0.0] };

@@ -1,6 +1,6 @@
-//! Desktop host for `highstate-feature-tab-groups` (`packages/app/src/shell/titlebar/tab-groups-ui.tsx`,
-//! #64407): window-scoped `tabs.groups` persistence, 4-intent vertical drag execution (with 220 ms
-//! dwell combine and horizontal tear-out handoff), immediate canonical ordering, and inline rename.
+//! Desktop integration for `highstate-feature-tab-groups`. Persists `tabs.groups` per window, applies
+//! group order immediately, and supports inline rename and vertical dragging. Dragging can combine tabs
+//! after a 220 ms dwell or hand off to horizontal tear-out.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -58,7 +58,7 @@ pub fn torn_out(s: &App) -> bool {
     s.kernel.slots.untracked(&LAYOUT).tearing.get()
 }
 
-/// Whether grouped side tabs are active (`isGroupedSidebarList`, `titlebar.tsx:638`).
+/// Whether tab groups are enabled for the vertical sidebar's list view.
 pub fn on(s: &App) -> bool {
     s.settings.tab_groups()
         && s.tab_layout() == crate::layout_state::TabLayout::Vertical
@@ -137,7 +137,8 @@ pub fn groups(s: &App, items: &[Meta]) -> Option<Vec<Group>> {
     model::build(items, &st.doc, known.len(), &known, &st.filter.text, highstate_i18n::t!("sidebar.view.other"))
 }
 
-/// Visible tab UIDs in exact visual grouped order (for `nav_order()`, ⌘1–9, and `#63089` hints).
+/// Returns visible tab UIDs in the order they appear in the grouped view. `nav_order()`, ⌘1–9,
+/// and the shortcut hints (#63089) use this order.
 pub fn visible_uids(s: &App) -> Option<Vec<String>> {
     if !on(s) {
         return None;
@@ -155,9 +156,8 @@ pub fn visible_uids(s: &App) -> Option<Vec<String>> {
     Some(out)
 }
 
-/// Next visible tab UID when closing `uid` while grouped side tabs are active (`closeTab`,
-/// `tab-groups-ui.tsx:396-415`, #65165). Keeps collapsed groups closed instead of stepping into a
-/// hidden tab-order neighbour and auto-expanding its group.
+/// When closing a grouped side tab, prefer the next visible tab, then the previous one. Selecting
+/// only visible tabs keeps collapsed groups closed.
 pub fn next_visible_after_closing(s: &App, uid: &str) -> Option<String> {
     let visible = visible_uids(s)?;
     let at = visible.iter().position(|u| u == uid)?;

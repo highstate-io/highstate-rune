@@ -1,4 +1,4 @@
-//! Project navigation on desktop (`home/projects/{landing,start,browse-view}.tsx`, e85035a36c).
+//! Project navigation on desktop.
 use super::*;
 use crate::{servers::runtime, widgets};
 use highstate_kit::servers::ServerKey;

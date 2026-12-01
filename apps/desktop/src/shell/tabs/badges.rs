@@ -11,9 +11,7 @@ use serde_json::{Value, json};
 use crate::App;
 use crate::tabs::Tab;
 
-/// The Rune app's icon, written two folders down in the repos below as an embedded app repo has it: an ICNS
-/// holding only the representation the icon finder takes from the app's (`icns_png`: the 256 px
-/// PNG), 57 KB where the whole `icon.icns` was 1.4 MB of the exe.
+/// Embedded ICNS containing the 256 px PNG representation used by the icon finder.
 const STRAY_ICON: &[u8] = include_bytes!("../../../assets/stray-icon.icns");
 
 const SIGNAL_SVG: &str = "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI+PHJlY3Qgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiBmaWxsPSIjMTExIi8+PGNpcmNsZSBjeD0iOCIgY3k9IjgiIHI9IjQiIGZpbGw9IiNmZjdhMWEiLz48L3N2Zz4=";

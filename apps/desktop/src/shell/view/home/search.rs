@@ -1,10 +1,11 @@
 use super::*;
 
-// ---------------------------------------------------------------------------------------------
-// Home's session search (`HomeSessionSearch` in `home/sessions/view.tsx`): the field, and while
-// it has focus and text, its results in a floating panel that holds the field 6 in from its top.
+// Home session search. A focused field with search text shows a floating results panel, with the
+// field inset 6 pt from the top.
 
-/// `h-9 rounded-[6px] py-1 ps-3 pe-2 gap-2`, `bg-layer-02/60`, `bg-layer-02` hovered or focused.
+/// The 36 pt search field has 6 pt corners, 4 pt vertical padding, 12 pt at the start, 8 pt at
+/// the end and an 8 pt gap. Its layer-02 background goes from 60% to full opacity on hover or
+/// focus.
 pub(super) fn field(s: &App, p: &Pal, selected: Option<&model::Project>, width: f32, window_h: f32, narrow: bool, scoped: bool) -> El {
     let open = s.home_search_open();
     let placeholder = placeholder(s, selected);
@@ -61,7 +62,7 @@ pub(super) fn field(s: &App, p: &Pal, selected: Option<&model::Project>, width: 
                 .child(icon(&ic::CLOSE, glyph).color(p.icon_muted)),
         );
     }
-    // searchScope: the project picker in the field (oute.tsx scoped).
+    // Embed the project picker in the search field for scoped layouts.
     if scoped {
         if !s.search.text.is_empty() {
             field = field.child(el().key("scope-divider").mx(2.0).w(1.0).h(16.0).fill(p.border_muted).a11y_hidden());
@@ -75,7 +76,7 @@ pub(super) fn field(s: &App, p: &Pal, selected: Option<&model::Project>, width: 
     root.child(panel(s, p, selected, width, window_h, narrow)).child(field)
 }
 
-/// `search.ts:101-113`: "Search sessions in <project>" for a selected project; with several
+/// "Search sessions in <project>" for a selected project; with several
 /// servers, "Search sessions in <server>"; else "Search sessions".
 fn placeholder(s: &App, selected: Option<&model::Project>) -> String {
     if let Some(proj) = selected {
@@ -89,23 +90,26 @@ fn placeholder(s: &App, selected: Option<&model::Project>) -> String {
     }
 }
 
-/// The results panel: `rounded-[12px] bg-base`, the floating elevation, 6 out from the field on
-/// every side but the bottom; `pt-9` keeps the field's room, then `pt-4` before the results.
+/// The results panel has 12 pt corners, a base background and floating elevation. It extends 6
+/// pt past the field on every side but the bottom. It reserves 36 pt for the field, then leaves
+/// 16 pt before the results.
 fn panel(s: &App, p: &Pal, selected: Option<&model::Project>, width: f32, window_h: f32, narrow: bool) -> El {
     let results = s.home_search_results(selected);
     let ids: Vec<String> = results.iter().map(|r| r.id.clone()).collect();
     let active = s.home_search_active(&ids);
     let show_project = selected.is_none();
-    // A result: `pl-[18px] pr-6`, the avatar and `gap-1.5`, inside the panel 12 wider than the field.
+    // The panel is 12 pt wider than the field. Result labels use the space left after 18 pt of left
+    // padding, 24 pt of right padding, a 16 pt avatar and its gap (8 pt on wasm32, 6 pt otherwise).
     let labels_w = (width + 12.0 - 18.0 - 24.0 - 16.0 - if cfg!(target_arch = "wasm32") { 8.0 } else { 6.0 }).max(0.0);
     let partial = s.indexing_history(crate::fulltext::Surface::Home);
     let body = if partial && results.is_empty() {
         el()
     } else if s.home_search_loading() && results.is_empty() {
-        // `px-4 py-3`, a 16 pt Loader.
+        // The loading row centres a 16 pt activity ring with 16 pt horizontal and 12 pt vertical padding.
         row().key("home-search-loading").w_full().px(16.0).py(12.0).center().child(activity_ring_sized(p, 16.0))
     } else if results.is_empty() {
-        // `my-1.5 px-4 pb-2`, 13/16 muted.
+        // The empty row uses muted 13 pt text with a 16 pt line height, 6 pt vertical
+        // margins, 16 pt horizontal padding and 8 pt bottom padding.
         row()
             .key("home-search-empty")
             .w_full()
@@ -144,10 +148,9 @@ fn panel(s: &App, p: &Pal, selected: Option<&model::Project>, width: f32, window
         col()
             .key("home-search-results")
             .w_full()
-            // `my-1.5 pl-[18px] pr-6`.
             .child(row().key("home-search-label").w_full().pl(18.0).pr(24.0).my(6.0).child(text(highstate_i18n::t!("home.sessions.search.sessions")).font(UI).color(p.muted)))
-            // `max-h-[min(20rem,40dvh)]`.
-            // `MenuScroll` (`home/sessions/view.tsx:459`): its thumb shows while the list scrolls.
+            // The list height is capped at the smaller of 320 pt and 40% of the window height.
+            // Its scrollbar thumb shows while the list scrolls.
             .child(
                 session_view::scroller::scroller("home-search-list").bar(session_view::scroller::Bar::MenuScroll).build::<App>(
                     p,
@@ -173,8 +176,8 @@ fn panel(s: &App, p: &Pal, selected: Option<&model::Project>, width: f32, window
             .child(text(highstate_i18n::t!("rune.search.partial")).font(session_view::style::UI_SMALL).color(p.muted))))
 }
 
-/// `HomeSessionSearchResultRow`: 40 tall, `pl-[18px] pr-6`, the overlay when hovered or
-/// highlighted; the pointer highlights it.
+/// Each search result row is 40 pt tall, with 18 pt left padding and 24 pt right
+/// padding. Hovering highlights the row; hovered or highlighted rows show the overlay.
 fn result_row(s: &App, p: &Pal, ses: &SessionInfo, selected: bool, show_project: bool, labels_w: f32, stacked: bool) -> El {
     let parts = Parts::of(s, p, ses, labels_w, show_project, stacked, 6.0);
     let (id, hover_id) = (ses.id.clone(), ses.id.clone());
@@ -206,7 +209,7 @@ fn result_row(s: &App, p: &Pal, ses: &SessionInfo, selected: bool, show_project:
             {
                 s.sessions.push(ses);
             }
-            // In the background the search stays open (`search.ts` `select`).
+            // In the background the search stays open.
             if super::opens_in_background(tx) {
                 return s.open_in_background(&id);
             }

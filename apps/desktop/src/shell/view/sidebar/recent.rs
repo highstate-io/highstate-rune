@@ -1,8 +1,8 @@
 //! The Recent sidebar (Settings › Experimental › Organize vertical sidebar, Recent & Consolidated
-//! List; local and dev builds only; `recent-sessions.tsx`, #64668):
+//! List; local and dev builds only):
 //! - Under `Organize::Recent`: pinned sessions from `sidebar.recent`, then root sessions active in
 //!   the last 7 days by recency (at most 30 until Show more reveals 30 more).
-//! - Under `Organize::Consolidated` + `Navigation::List`: `PinnedArea` (`navigation.pins`) above,
+//! - Under `Organize::Consolidated` + `Navigation::List`: pinned items from `navigation.pins` above,
 //!   then Recent organized by `recent_view` (Group by, Sort by, Direction, Show Metadata/Empty
 //!   groups, collapsible group headers with attention/unread dots, and View all -> Sessions).
 
@@ -91,7 +91,7 @@ pub(crate) fn recent(s: &App, p: &Pal) -> El {
 }
 
 /// The Recent group header button currently under the pointer (not its Group and sort button),
-/// so only hovering the heading button brightens the label (`recent-sessions.tsx:1201`, `opencode#66265`).
+/// so only hovering the heading button brightens the label.
 pub(crate) static HOVERED_HEADER: highstate_kernel::Slot<Option<String>> = highstate_kernel::Slot::new();
 
 /// Visible session UIDs for Consolidated List (`nav_order()`).
@@ -287,14 +287,12 @@ fn group_header(
             .center_y()
             .radius(6.0)
             .focus_inset(p)
-            // Commit without `tx.instant()` so the chevron rotates smoothly over 150 ms (`CHEVRON`,
-            // `recent-sessions.tsx:1222-1225`, `opencode#66265`).
+            // An instant transaction would skip the chevron’s 150 ms rotation.
             .on_press_tx(move |s: &mut App, _tx: &mut Tx| {
                 recent_view::toggle_collapsed(s, &toggle_key);
             })
             // Track pointer hover on the heading button itself so hovering the sibling Group and
-            // sort button keeps the heading label muted while keeping the chevron visible
-            // (`packages/app/src/shell/titlebar/recent-sessions.tsx:1201`, `opencode#66265`).
+            // sort button keeps the heading label muted while keeping the chevron visible.
             .on_hover_change({
                 let key = button_key.clone();
                 move |s: &mut App, inside: bool, tx: &mut Tx| {
@@ -321,9 +319,8 @@ fn group_header(
             let dot_color = if m == RecentStatus::Attention { p.warning } else { p.accent };
             btn = btn.child(el().key("group-dot").size(6.0, 6.0).radius(3.0).fill(dot_color).a11y_hidden());
         }
-        // Under Consolidated the chevron shows with the pointer over the header or the keyboard's
-        // focus on the header's button, on a 150 ms fade (`recent-sessions.tsx:1222-1225`,
-        // `GroupHeader`'s `hoverReveal`, opencode#66265); otherwise it always shows.
+        // In Consolidated, the chevron fades in over 150 ms on header hover or heading-button
+        // focus. Other views always show it.
         btn.child(if s.settings.navigation_prototype() {
             super::pinned_area::group_chevron(p, !collapsed, &button_key)
         } else {
@@ -342,7 +339,7 @@ fn group_header(
             .child(text(label.to_owned()).font(UI_MED).color(p.muted).shrink().truncate())
     };
     // Only the pointer lights the header (`group-hover/header`): the Group and sort button shows
-    // for the header's hover or its own focus (`recent-sessions.tsx:1231`), not for focus on
+    // for the header's hover or its own focus, not for focus on
     // the header's button.
     row().key(format!("recent-head-row-{group_key}")).w_full().h(24.0).center_y().hover_group_pointer().child(heading).child(sliders)
 }
@@ -450,7 +447,7 @@ fn open_menu(
     press: rune::PointerPress,
     tx: &mut Tx,
 ) {
-    // `recent-sessions.tsx:1339-1372` (opencode#66576): Rename, Pin/Unpin, Mark read/unread, Mute,
+    // Recent session menu: Rename, Pin/Unpin, Mark read/unread, Mute,
     // Hide, (Move up/down when pinned), ---, Copy >, Export…, ---, Archive, Delete….
     let target = Target::on(server, id, Spot::Row);
     let read = crate::session_menu::lines(s, &target).into_iter().find_map(|line| match line {

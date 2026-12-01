@@ -1,11 +1,11 @@
 //! The document behind a CSV or TSV preview. Drawing and Find must read the same decoded
 //! cells: a quote escaped as `""` is one visible character, not two hits in the file source.
-//! Mirrors `gui-plugins/src/file/artifact.ts::parseDelimited`. The first retained row is the
-//! header; empty lines are omitted, but a row of empty fields separated by a delimiter is real.
+//! The first retained row is the header. Ignore empty lines but keep rows made up
+//! of empty fields separated by delimiters.
 
 use std::ops::Range;
 
-const ROW_LIMIT: usize = 1_000; // Includes the header, as in official.
+const ROW_LIMIT: usize = 1_000; // Includes the header.
 // Rows virtualize vertically. Until columns virtualize too, leave very wide sheets in the
 // source viewer instead of building thousands of off-screen cells for a single visible row.
 const COLUMN_LIMIT: usize = 128;
@@ -29,8 +29,7 @@ pub struct Table {
     text: String,
     cells: Vec<Range<usize>>,
     rows: Vec<Range<usize>>,
-    /// Intrinsic column widths in character units, capped at the upstream 40ch. Calculated
-    /// when the read lands, not when scrolling or when a search result changes.
+    /// Column widths in characters, capped at 40 and computed once when parsing the file.
     widths: Vec<u8>,
     /// One SEARCH slab row per displayed cell, including embedded newlines in that cell.
     slab: highstate_search::SlabFind,

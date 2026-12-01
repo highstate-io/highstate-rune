@@ -7,15 +7,14 @@ use rune_theme_opencode::icons as ic;
 use crate::palette::{Pal, kit};
 use crate::popover::MENU;
 
-/// `menu-v2-item-chevron`: a submenu row's end.
+/// Trailing chevron for a row that opens a submenu.
 pub(super) static CHEVRON: Icon = Icon {
     name: "menu-v2-chevron",
     view: 16.0,
     body: r#"<path d="M6 4L10 8L6 12V4Z" fill="currentColor"/>"#,
 };
 
-/// `· +added -removed`: the separator muted, the counts in the diff's inks as `DiffChanges`
-/// standard draws them (the mono face at 14, 8 apart).
+/// Display added and removed line counts after a muted separator.
 pub(super) fn diff_note(p: &Pal, added: u32, removed: u32) -> El {
     let st = TextStyle::new(13.0, 440.0).lh(16.0).tracking(-0.04);
     let count = TextStyle::new(14.0, 440.0).mono().lh(21.0);
@@ -32,8 +31,7 @@ pub(super) fn diff_note(p: &Pal, added: u32, removed: u32) -> El {
         )
 }
 
-/// A row that only tells (`SessionLocationDetail`): its 16 pt glyph in the muted ink and its
-/// line, 13/440 in the base ink, 28 tall.
+/// Non-interactive detail row with a muted glyph and a text label.
 pub(super) fn detail_row(p: &Pal, key: &str, i: &super::menu::Item) -> El {
     row()
         .key(key.to_owned())
@@ -47,7 +45,7 @@ pub(super) fn detail_row(p: &Pal, key: &str, i: &super::menu::Item) -> El {
         .child(text(i.title.clone()).font(TextStyle::new(13.0, 440.0).lh(16.0).tracking(-0.04)).color(p.text).truncate_fade().shrink())
 }
 
-/// Desktop's default `ServerHealthIndicator` mark for [`super::Item::status`].
+/// Default server health indicator for [`super::Item::status`].
 pub(super) fn status_mark(p: &Pal, indicator: Indicator) -> El {
     let dot = |color| el().size(6.0, 6.0).my(3.5).radius(3.0).fill(color);
     let slot = || row().w(6.0).h(14.0).center().role("status");

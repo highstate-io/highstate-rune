@@ -1,5 +1,4 @@
-//! Rendering for the toast notification stack (`Toast.Region` / `.toast-v2`), composer/dock
-//! clearance placement, card chrome, and action buttons.
+//! Renders the toast stack, including the cards and their action buttons, and positions it clear of the composer or dock.
 
 use rune::{Anim, Color, El, Icon, Shadow, Spring, TextStyle, Transition, Tx, col, el, icon, row, spacer, text};
 use rune_kit::{ToastEntry, ToastEvent};
@@ -12,20 +11,16 @@ const INSTANT: Anim = Anim::INSTANT;
 const TITLE: TextStyle = TextStyle::new(13.0, 530.0).lh(20.0).tracking(-0.04);
 const DESC: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0).tracking(-0.04);
 
-/// Sonner's close glyph, which `toast.css` draws at 16 px: two strokes 6 to 18 across 24, 1.5
-/// wide with round caps.
+/// Toast close icon, rendered at 16 px.
 static CLOSE: Icon = Icon {
     name: "toast-close",
     view: 24.0,
     body: r#"<path d="M18 6L6 18M6 6L18 18" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"#,
 };
 
-/// The stack (Sonner's `ol`): 32 in from the window's right and 48 up from its bottom
-/// (`packages/ui/src/feedback/toast/toast.tsx:48-51`), at 600 pt or narrower 16 in from both
-/// sides (`max-width: calc(100vw - 32px)`, `toast.css:226-233`, `mobileOffset={16}`). Official's
-/// `<Toast.Region />` (`packages/app/src/shell/notifications/toast.tsx:26`) stays at `bottom: 16`
-/// on narrow screens and covers the composer; here [`toast_bottom`] lifts the stack 8 pt above
-/// `"dock"` / `"composer"` whenever the two overlap horizontally (deliberate difference).
+/// The stack sits 32 pt from the window's right edge and 48 pt above the bottom. At window widths
+/// of 600 pt or less, it leaves 16 pt on both sides and 16 pt below. [`toast_bottom`] lifts the
+/// stack 8 pt above `"dock"` or `"composer"` when they overlap the stack horizontally.
 pub fn view<S: ToastHost>(s: &S, p: &Pal) -> Option<El> {
     let entries = s.toast().stack.entries();
     if entries.is_empty() {
@@ -86,7 +81,7 @@ pub fn view<S: ToastHost>(s: &S, p: &Pal) -> Option<El> {
         let was = s.toast().stack.stack();
         step(s, event, Some(tx));
         if s.toast().stack.stack() != was {
-            // Every toast moves and resizes on Sonner's curve (`toast.css`).
+            // Every toast uses `MOVE` for both position and size changes.
             tx.motion_curve(MOVE);
         }
     });
@@ -139,10 +134,10 @@ fn toast_bottom<S: ToastHost>(s: &S, narrow: bool, w: f32, reach: f32) -> f32 {
     base.max(wy + wh - top_y + 8.0)
 }
 
-/// The card (`.toast-v2`): 12 in, its icon's, content's and close button's columns 12 apart,
-/// the actions 12 under the content in its column; a title with one action is a single 40 pt
-/// line instead, the action beside the words. Behind the front toast of a collapsed stack
-/// its contents hide (`[data-expanded="false"][data-front="false"] > *`).
+/// Renders a toast card with 12 pt of padding and 12 pt between the icon, content, and close button. Actions sit 12
+/// pt below the content. A title with a single action instead shares a 40 pt row with the action.
+///
+/// In a collapsed stack, only the front card shows its contents.
 fn card<S: ToastHost>(s: &S, p: &Pal, entry: &Entry<S::CustomAction>, content_shows: bool) -> El {
     let id = entry.id;
     let close = row()
@@ -280,7 +275,7 @@ fn action_button<S: ToastHost>(s: &S, p: &Pal, id: u64, action: &ToastAction<S::
         .child(text(label).font(TITLE).color(p.text))
 }
 
-/// A button in a multi-button toast's action row (`button-v2` small, neutral or ghost, 13/530).
+/// Renders one small neutral or ghost `button-v2` in a multi-button toast, with 13 pt text at weight 530.
 fn extra_button<S: ToastHost>(p: &Pal, id: u64, i: usize, button: &ToastButton<S::CustomAction>) -> El {
     let key = button.key.map(str::to_owned).unwrap_or_else(|| format!("toast-action-{i}"));
     let label = button.label.clone();
@@ -298,14 +293,14 @@ fn extra_button<S: ToastHost>(p: &Pal, id: u64, i: usize, button: &ToastButton<S
         .child(text(label).font(TITLE).color(p.text))
 }
 
-/// `button-v2` neutral at size small (`button.css`). Dark's fill is `alpha-light-6` over the
-/// toast, which the theme's token flattened over `bg-base` isn't.
+/// Fill for a small neutral button. In the OpenCode dark theme, composite white at 6%
+/// opacity over the toast itself; the palette's neutral fill is already composited over
+/// the base background.
 fn neutral_fill(p: &Pal) -> Color {
     if p.dark && p.theme == 0 { Color::WHITE.alpha(0.06) } else { p.q.neutral }
 }
 
-/// `--v2-elevation-button-neutral`: a drop and the 0.5px ring outside the button, and in dark the
-/// 0.5px lit top edge (`theme.css`).
+/// Neutral button shadows: a drop shadow, a 0.5 px outer ring, and, in dark mode, a 0.5 px highlight along the top edge.
 pub fn neutral_lift(p: &Pal) -> [Shadow; 4] {
     let (y, blur) = if p.dark { (1.0, 2.0) } else { (1.0, 1.5) };
     let top = if p.dark { Shadow { y: -0.5, color: Color::WHITE.alpha(0.1), ..Shadow::default() } } else { Shadow::default() };

@@ -1,11 +1,12 @@
-//! Pinned tabs, from every server the app keeps live, in one list per window, as OpenCode
-//! Desktop keeps them (`shell/tabs/schema.ts`): each tab carries its server, so a window mixes
-//! sessions of the app's own server, servers added by address and plugins' servers. The list,
-//! the saved titles and the closed tabs live in the window's own rows (`windows::store`,
-//! `opencode.window.<id>.dat`'s `tabs`, `tabs.info` and `tabs.closed`), never on a server.
+//! Pinned tabs from every server the app keeps live share one list per window. Each tab
+//! carries its server, so a window can mix sessions from the app's own server, servers added
+//! by address and plugins' servers. The list, the saved titles and the closed tabs live in the
+//! window's own rows (`windows::store`, `opencode.window.<id>.dat`'s `tabs`, `tabs.info` and
+//! `tabs.closed`), never on a server.
 //!
-//! A fresh profile's first window reads Desktop's list after its first frame (read-only, in
-//! process) so the two show the same tabs; without Desktop it starts with none.
+//! After its first frame, a fresh profile's first window reads the saved OpenCode Desktop list
+//! (read-only, in process) to import sidecar session tabs. Without OpenCode Desktop it starts
+//! with none.
 
 pub mod actions;
 pub mod auto_groups;
@@ -22,8 +23,7 @@ use highstate_kit::servers::{ServerKey, TabKey};
 
 use crate::Route;
 
-/// What a tab holds: a session, or Desktop's "New session" draft (`TabStorage.Draft`), which
-/// becomes a session tab in its place when its first prompt goes.
+/// A tab holds a session or a “New session” draft. Sending the first prompt converts the draft to a session in place.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TabKind {
     Session,
@@ -77,9 +77,9 @@ impl Tab {
         }
     }
 
-    /// What the strips, menus and keys call it: unique among a window's tabs, as Desktop's
-    /// `tabKey` is. A draft's id, a session's id on the app's own server, and on another server the
-    /// id marked with its server, so a session two keys list (one server added twice) is two tabs.
+    /// Returns the window-local tab key used by tab strips, menus, and keyboard shortcuts. Drafts
+    /// and sidecar sessions use their IDs directly. Other sessions include the server key, so two
+    /// entries for the same server can open separate tabs for the same session.
     pub fn uid(&self) -> String {
         match self.kind {
             TabKind::Session => session_uid(&self.server, &self.id),
@@ -155,13 +155,13 @@ fn is_iso_stamp(s: &str) -> bool {
         })
 }
 
-/// A fresh draft id, unique as a session id is (Desktop uses a UUID).
+/// Generates a unique draft ID using the session ID generator and a `draft_` prefix.
 pub fn draft_id() -> String {
     let id = highstate_kit::client::session_id();
     format!("draft_{}", id.strip_prefix("ses_").unwrap_or(&id))
 }
 
-/// How many closed tabs Desktop keeps for reopening (`CLOSED_TAB_LIMIT`).
+/// Maximum number of tabs kept for reopening.
 pub const CLOSED_LIMIT: usize = 100;
 
 /// A closed session tab and the place it had (`TabStorage.ClosedTab`). `prompted`: its session
@@ -173,10 +173,9 @@ pub struct ClosedTab {
     pub prompted: bool,
 }
 
-/// Closed tabs, oldest first, as Desktop's `tabs.closed`: a session appears once, at its latest
-/// close, keyed by its server and id (`shell/tabs/closed.ts`). Beyond Desktop, which disposes a
-/// closed draft with its words, a draft tab closed with something in it is kept too, with when it
-/// closed (`DRAFT_DAYS`), and ⇧⌘T reopens it whole; `Recently closed` lists sessions only.
+/// Closed tabs, oldest first. In `tabs.closed`, a session appears once, at its latest close,
+/// keyed by its server and id. A nonempty draft is kept with its close time for `DRAFT_DAYS`
+/// days, and ⇧⌘T reopens it whole; `Recently closed` lists sessions only.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Closed(Vec<ClosedTab>, Vec<(String, i64)>);
 
@@ -288,10 +287,10 @@ impl Closed {
     }
 }
 
-/// The app-wide keys (Desktop's `opencode.global.dat`).
+/// Desktop's storage file for app-wide settings.
 const GLOBAL: &str = "opencode.global.dat";
 
-/// The saved UI zoom (1.0 is 100%), Desktop's global `zoom`.
+/// Loads the global UI zoom factor, where 1.0 means 100%.
 pub fn load_zoom() -> Option<f32> {
     crate::storage::json(GLOBAL, "zoom")?.as_f64().map(|z| z as f32)
 }
@@ -300,15 +299,14 @@ pub fn save_zoom(zoom: f32) {
     crate::storage::set_json(GLOBAL, "zoom", &serde_json::json!(f64::from((zoom * 100.0).round()) / 100.0));
 }
 
-/// Project IDs this client has used on `server` (an address), most recent first: Desktop's
-/// `server.usedProjectIDs`, by the server's scope.
+/// Loads `server.usedProjectIDs` for the scope of the server address, most recently used first.
 pub fn load_projects(server: &str) -> Option<Vec<String>> {
     let v = crate::storage::json(GLOBAL, "server")?;
     let list = v["usedProjectIDs"].get(scope(server))?.as_array()?;
     Some(list.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect())
 }
 
-/// Project IDs used on `key` (`ServerScope.fromServerKey`, `runtime/server/scope.ts:25-30`),
+/// Project IDs used on `key`,
 /// falling back to `server_base` for legacy address-keyed entries.
 pub fn load_projects_for_key(key: &ServerKey, server_base: &str) -> Option<Vec<String>> {
     let v = crate::storage::json(GLOBAL, "server")?;
@@ -336,13 +334,12 @@ fn scope(server: &str) -> String {
     key.scope().to_string()
 }
 
-/// Desktop's tabs for its own sidecar server (the local `:4096` service) from the window it
-/// wrote last, read once into a fresh profile's first window after the first frame. Read-only
-/// and in process (`highstate_storage::native::seed`): the newest of Desktop's databases (its
-/// production, Beta and Dev builds).
+/// Imports sidecar session tabs from the last window saved in the newest Desktop database
+/// (production, Beta, or Dev). A fresh profile reads them once, after its first window's
+/// first frame, without modifying the source database.
 pub fn from_beta() -> Option<Vec<Tab>> {
     let (tabs, info) = highstate_storage::desktop_recent_tabs(&crate::dirs::official())?;
-    // Desktop's rows are already in the mixed-server shape; its own sidecar's tabs are this app's.
+    // Desktop windows can contain tabs from several servers. Only sidecar sessions belong to this app's local server.
     let beta = highstate_servers::migration::window::from_beta(&tabs, &info);
     let list = beta.tabs.iter().flatten().filter(|t| matches!(t, doc::Tab::Session(s) if s.server.is_sidecar())).map(|t| Tab::from_doc(t, beta.info(&t.key()))).collect();
     Some(list)

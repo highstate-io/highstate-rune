@@ -17,7 +17,8 @@ impl App {
             }
         }
         if self.persists() {
-            // The mixed list and what `tabs.info` keeps of each, as Desktop's window file has them.
+            // Preserve tab order in the window file’s mixed tab list. Store nonempty per-tab
+            // metadata separately in `tabs.info`, keyed by the encoded tab key.
             let (mut list, info): (Vec<_>, serde_json::Map<String, Value>) = self.tabs.iter().map(Tab::to_doc).fold((Vec::new(), serde_json::Map::new()), |(mut list, mut info), (tab, i)| {
                 if !i.is_empty() {
                     info.insert(tab.key().encode(), i.to_json());
@@ -167,7 +168,7 @@ impl App {
         }
     }
 
-    /// Picks the folder for the open draft (Desktop's `updateDraft`), and for drafts to come.
+    /// Sets the folder for the current draft and the default for future drafts.
     pub fn set_draft_dir(&mut self, dir: String) {
         if self.can_reveal_outside() && !dir.is_empty() {
             let _ = self.pinned_local_root(&dir);
@@ -194,8 +195,7 @@ impl App {
         *self.route = Route::Draft(id.clone());
         let _ = self.show_draft();
         self.apply_default_destination();
-        // Official's `LocationProvider` (`workspaces/location.tsx:63-64`) resolves the draft's
-        // directory on mount, bumping the project's `time.active` above untouched projects.
+        // Opening a draft counts as project activity, so its project sorts ahead of untouched projects.
         if let Some(pid) = self.project_at(&dir).map(|p| p.id.clone()) {
             self.touch_project(&pid);
         }
@@ -235,13 +235,14 @@ impl App {
         tx.settle();
     }
 
-    /// The draft the open page shows becomes session `id`'s tab, in its place (Desktop's
-    /// `prepareSession`). The draft's id, or None when no draft is open.
+    /// Promotes the current draft to session `id`, reusing its tab position except in
+    /// Inbox. Returns the former draft ID, or `None` if the current page has no draft
+    /// tab.
     pub(crate) fn promote_draft(&mut self, id: &str, directory: &str) -> Option<String> {
         let Route::Draft(draft) = (*self.route).clone() else { return None };
         let idx = self.tabs.iter().position(|t| t.id == draft)?;
         if self.tab_layout() == crate::layout_state::TabLayout::Inbox {
-            // Inbox keeps no session tabs; drop the draft slot once its session starts (`opencode#66496`).
+            // Inbox keeps no session tabs; drop the draft slot once its session starts.
             self.tabs.remove(idx);
         } else {
             self.tabs[idx] = Tab::session(id, "", directory);
@@ -287,8 +288,7 @@ impl App {
                 self.gestures.closed.push(ClosedTab { tab, index: i, prompted });
                 *self.gestures.tab_closed_ms = Some(*self.now_ms);
             }
-            // A draft with something in it is kept, words, files and all, and can be reopened
-            // (⇧⌘T, or the toast's Undo); Desktop disposes of it (`disposeTab`).
+            // Closing a nonempty draft keeps its text and files so it can be reopened with ⇧⌘T or the toast's Undo.
             TabKind::Draft if self.draft_has_content(&id) => {
                 self.forget_draft_history(&id);
                 if shown {
@@ -317,8 +317,7 @@ impl App {
                 None => {
                     self.close_picker(false);
                     self.go_home(tx);
-                    // Desktop leaves nothing focused on Home after its last tab (`fn-key-tab.close`),
-                    // where the closed page's focus would fall to New session.
+                    // Closing the last tab leaves nothing focused on Home; focus would otherwise fall to New session.
                     tx.blur();
                 }
             }
@@ -336,8 +335,8 @@ impl App {
 
     /// ⇧⌘T: the newest closed tab back in its place.
     pub(crate) fn reopen_tab(&mut self, tx: &mut Tx) {
-        // The side panel's tab when it closed since the last titlebar tab (`reopensSideTab`,
-        // `use-session-commands.tsx:129-136`), wherever focus is.
+        // Prefer reopening the side-panel tab if it closed at or after the last titlebar
+        // tab, regardless of focus (`reopensSideTab`).
         let side = self.panel_session_id().and_then(|sid| self.kernel.slots.get(&crate::panels::SIDE).sessions.get(sid)).and_then(|s| s.closed.first()).map(|c| c.closed_ms);
         if side.is_some_and(|side| self.gestures.tab_closed_ms.is_none_or(|tab| side >= tab)) && self.reopen_closed_side_tab(None, tx) {
             return;
@@ -370,8 +369,9 @@ impl App {
         self.save_tabs();
     }
 
-    /// Whether session `id` had a prompt, so "Recently closed" lists it once closed (Desktop's
-    /// `TabInfo.prompted`). One whose messages never loaded counts when the server has it.
+    /// Whether `id` qualifies for Recently closed. A loaded transcript must contain a user
+    /// message; if the transcript hasn’t loaded, the session’s presence on the server is
+    /// enough.
     fn prompted(&self, id: &str) -> bool {
         match self.transcripts.get(id) {
             Some(t) => t.messages.iter().any(|m| matches!(m, Message::User { .. })),
@@ -420,8 +420,7 @@ impl App {
                     }
                 }
             } else {
-                // Under Settings › Group tabs, the groups' shown tabs in the groups' order: a
-                // collapsed group's hidden tabs take no key (`tab-strip.tsx:715-719`, `:916-917`).
+                // Assign shortcuts in group display order. Hidden tabs in collapsed groups do not use a number.
                 let shown_uids: Vec<String> = match crate::tabs::auto_groups::groups(self) {
                     Some(groups) => groups.iter().flat_map(|g| g.tabs.iter().copied()).map(|i| self.tabs[i].uid()).collect(),
                     None => crate::tabs::sections::visible_uids(self).unwrap_or_else(|| {
@@ -478,8 +477,7 @@ impl App {
     pub(crate) fn select_nth(&mut self, n: usize, tx: &mut Tx) {
         if let Some(id) = self.nav_order().get(n).cloned() {
             self.nav_select(&id, tx);
-            // A numbered pick scrolls the inbox's row into view; stepping doesn't (`inbox.tsx`
-            // `navigate(key, reveal)`, `tab-strip.tsx` `createSessionRowNavigation`).
+            // A numbered pick scrolls the inbox's row into view; stepping doesn't.
             if self.tab_layout() == crate::layout_state::TabLayout::Inbox {
                 crate::view::inbox::reveal(self, &id, tx);
             }
@@ -496,16 +494,15 @@ impl App {
         }
     }
 
-    /// ⌥⇧↑ and ⌥⇧↓, Previous and Next unread session: the nearest tab or inbox row that way
-    /// whose dot shows, a question or permission waiting on you or something new, wrapping; none
-    /// without an open tab (`session.previous.unseen`, tab-strip.tsx:578-591, `adjacentTabKey`).
+    /// Select the previous (⌥⇧↑) or next (⌥⇧↓) unread item, wrapping at either end. In the tab
+    /// strip, follow the unread dot; in the inbox, look for a completed or failed result.
+    /// Requires a current item in the navigation order.
     pub(crate) fn select_unread(&mut self, offset: i32, tx: &mut Tx) {
         let order = self.nav_order();
         let Some(current) = self.nav_current().filter(|c| order.contains(c)) else { return };
         let order: Vec<&str> = order.iter().map(String::as_str).collect();
-        // In the inbox a row is unread while a result waits to be read: done or failed
-        // (`inbox.tsx` `createSessionRowNavigation`'s `unread`, opencode#66327). One that waits
-        // on a person stands in Needs attention and isn't stepped to.
+        // Inbox navigation counts Done and Failed as unread. Rows waiting for user input appear
+        // under Needs attention and are skipped.
         let inbox_unread: Option<Vec<String>> = (self.tab_layout() == crate::layout_state::TabLayout::Inbox).then(|| {
             let ui = self.kernel.slots.get(&crate::restore::RESTORE).inbox;
             let unread = |e: &&crate::inbox_model::Entry<'_>| matches!(e.status, crate::inbox_model::InboxStatus::Done | crate::inbox_model::InboxStatus::Failed);

@@ -14,9 +14,7 @@ use crate::fold::{FoldEffect, Reveal};
 use crate::notes::hand_off;
 use crate::{BAR_W, CodeLook, GAP_H, HEADER_H, LINE_H, NOTE_H, expand_tabs};
 
-// Pierre's separator glyphs (`diffs-icon-expand`, `diffs-icon-expand-all`). Its "up" button
-// shows the chevron as drawn, pointing down into the lines it opens; its "down" button flips it
-// (`[data-expand-down] [data-icon] { transform: scaleY(-1) }`).
+// Chevron glyphs for revealing hidden lines in either direction or opening the entire range.
 static EXPAND_UP: Icon = Icon {
     name: "oc-diff-expand-up",
     view: 16.0,
@@ -33,9 +31,9 @@ static EXPAND_ALL: Icon = Icon {
     body: r#"<path fill="currentColor" d="M11.47 9.47a.75.75 0 1 1 1.06 1.06l-4 4a.75.75 0 0 1-1.06 0l-4-4a.75.75 0 1 1 1.06-1.06L8 12.94zM7.526 1.418a.75.75 0 0 1 1.004.052l4 4a.75.75 0 1 1-1.06 1.06L8 3.06 4.53 6.53a.75.75 0 1 1-1.06-1.06l4-4z"/>"#,
 };
 
-/// The separator's "N unmodified lines": the page's sans at Pierre's 13 px on the 24 px row.
+/// Label for the number of hidden lines in a fold separator.
 const SEPARATOR_TEXT: TextStyle = UI.lh(GAP_H);
-/// Pierre's 2 px of diff background right of the buttons, and between two stacked ones.
+/// Spacing beside and between separator buttons.
 const SEPARATOR_GAP: f32 = 2.0;
 
 const STATUS: TextStyle = TextStyle::new(11.0, 530.0).lh(11.0).tracking(-0.04).features("'tnum' 1, 'lnum' 1");
@@ -43,8 +41,7 @@ const FILE_NAME: TextStyle = TextStyle::new(13.0, 530.0).lh(16.0).tracking(-0.04
 const FILE_PATH: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0).tracking(-0.04).features("'tnum' 1, 'lnum' 1");
 const COUNT: TextStyle = TextStyle::new(11.0, 440.0).lh(11.0).tracking(0.05);
 
-/// Default per-file header chrome (`session-review-v2-file-header`, 33 tall with its bottom rule):
-/// its status letter, the file's coloured icon, its name and folder, and `+N -M` counts.
+/// Per-file header: status, file icon, path and added/removed line counts.
 pub fn default_file_header(p: &Pal, path: &str, status: FileStatus, adds: usize, dels: usize) -> El {
     let (letter, color) = match status {
         FileStatus::Added => ("A", p.diff.add_text),
@@ -63,7 +60,7 @@ pub fn default_file_header(p: &Pal, path: &str, status: FileStatus, adds: usize,
         .child(icon(rune_theme_opencode::file_icons::file(path), 16.0).key("file-icon"))
         .child(text(name.to_owned()).key("name").font(FILE_NAME).color(p.text))
         .children((!dir.is_empty()).then(|| text(dir.to_owned()).key("dir").font(FILE_PATH).color(p.muted).shrink().min_w(0.0).truncate_fade()));
-    // `DiffChanges` compact: both counts, 8 apart, in 11 px.
+    // Show both change counts beside the path.
     let counts = row()
         .key("counts")
         .gap(8.0)
@@ -102,8 +99,7 @@ fn number_cell_base(
     digits: u32,
 ) -> (El, Option<LineRef>) {
     let unified = st.mode() == DiffMode::Unified;
-    // Pierre's `[data-column-number]`: 2ch in, the number right-aligned, 1ch after it; a
-    // wrapped line's number on its first row.
+    // Right-align the line number alongside the first visual row of wrapped code.
     let mut c = row()
         .w(l.number_w(digits))
         .min_h(LINE_H)
@@ -152,10 +148,7 @@ fn code_cell_base(
     let spans = l.spans(c.text.len(), &st.highlights(f, src_side, n), &word_bgs, line_tints.map(|t| (t.word, t.word_text)));
     let (shown, spans) = expand_tabs(c.text, spans);
     let ink = l.plain;
-    // Pierre's `[data-diff-span] { border-radius: 3px }` (`@pierre/diffs` `dist/style.js`).
     let mut t = rich(shown, spans).font(l.mono).color(ink).span_radius(3.0).key("text");
-    // Pierre's `[data-overflow='wrap'] [data-line] { white-space: pre-wrap; word-break:
-    // break-word }`: at spaces, inside a word only when it alone overflows.
     t = if st.wraps() { t.w_full().wrap_anywhere() } else { t.single_line() };
     if copy {
         t = t.selectable(true).selection_color(l.selection);
@@ -163,10 +156,8 @@ fn code_cell_base(
             t = t.key(crate::notes::text_key(f, Some(side), at.line));
         }
     }
-    // `[data-line] { padding-inline: 1ch }`.
     let mut code = col().grow(1.0).min_w(0.0).px(l.adv).child(t);
-    // Pierre's `[data-no-newline]` row under the line, in its colour: the code's face and
-    // `--diffs-fg` at 60% (`[data-no-newline] span { opacity: .6 }`).
+    // Show a muted marker below a line that has no final newline.
     if c.no_newline {
         code = code.child(text(highstate_i18n::t!("rune.diff.noNewline")).font(l.mono).color(l.plain).opacity(0.6).key("eof"));
     }
@@ -281,9 +272,7 @@ pub(super) fn note_row(l: &CodeLook, st: &DiffDocState, f: usize) -> El {
 
 #[allow(clippy::too_many_arguments)]
 fn file_header_wrap(pal: &Pal, st: &DiffDocState, f: usize, sticky: bool, full_path: &str, adds: usize, dels: usize, inner: El) -> El {
-    // Hug `inner`'s device-snapped border height (33 pt at 1x, 49 px = 32.67 pt at 1.5x) rather
-    // than forcing `HEADER_H` (33 pt = 49.5 px), which leaves a 1-device-px gap below the border
-    // and shifts every diff line down 1 px at 1.5x (`session-review-v2.css:372, 374`).
+    // Use the inner header’s snapped height so fractional display scales do not leave a gap below it.
     let mut h = col()
         .w_full()
         .role("heading")
@@ -292,9 +281,7 @@ fn file_header_wrap(pal: &Pal, st: &DiffDocState, f: usize, sticky: bool, full_p
         h = h.w(w).sticky_left(0.0);
     }
     h = h.child(inner);
-    // Stacked under a rendered file before it (never on the first rendered file, including
-    // single-file preview where `st.only == Some(f)` and `f > 0`), pin a 1 pt top rule so it does
-    // not shift `inner` down 1 pt and clip its bottom border (`session-review-v2.css:374`).
+    // Overlay the top rule between files so it does not displace or clip the inner header.
     let has_prev = !sticky && st.rows.first() != Some(&super::state::DiffRow::File(f as u32));
     if has_prev {
         h = h.child(el().key("top-rule").pin(Some(0.0), Some(0.0), Some(0.0), None).h(1.0).fill(pal.border));
@@ -418,20 +405,16 @@ impl<S: 'static> Inner<S> {
         code
     }
 
-    /// The unchanged lines between two hunks, folded, as Desktop's review draws them (Pierre's
-    /// `line-info-basic` separator on session-ui's 24 px row): buttons across the gutter, then
-    /// "N unmodified lines" in the page's sans where the code starts. A range of more than
-    /// twenty lines between hunks gets two half-height buttons, each opening twenty more lines at
-    /// its end; a shorter one gets one button that opens it all; the first and last ranges get
-    /// one button that opens toward their hunk. The count opens twenty lines at each end, and
-    /// Shift on a button opens the whole range.
+    /// Fold controls sit in the gutter beside the hidden-line count. Interior gaps up to a
+    /// single step open at once; longer gaps have one button per end. Edge gaps expand
+    /// toward their hunk. Click the count to reveal lines at both ends or Shift-click a
+    /// button to reveal the whole range.
     pub(super) fn gap_row(&self, st: &DiffDocState, f: usize, gap: usize) -> El {
         let p = &self.pal;
         let hidden = st.hidden(f, gap).unwrap_or(0);
         let (first, last) = (gap == 0, gap == st.files()[f].hunks.len());
         let can_expand = hidden > 0 && (st.has_full_text(f) || self.d.on_fetch_text.is_some());
         let fill = p.diff.separator;
-        // Pierre's text, which Desktop's review shows untranslated.
         let count = if hidden == 1 { "1 unmodified line".to_owned() } else { format!("{hidden} unmodified lines") };
         if !can_expand {
             return gap_row_static(p, st, fill, count);

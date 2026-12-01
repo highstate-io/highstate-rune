@@ -1,11 +1,11 @@
 //! The storybook's Compaction story (Timeline › Compaction): the conversation is summarised in a
-//! quiet divider, as Desktop's `quiet-compaction` draws it. Light gathers along its lines while it
-//! runs, then Compacting turns to Compacted. Variants: done, running, one a person asked for (as
-//! quiet), by the provider, ending inside its grace, opened, failed (the loud form), queued, and
-//! right under a model switch's divider after a prompt, over Working (Kit's capture, p265): the
-//! pair, then a variant switch makes a run of three; and one whose session page was read, already
-//! holding it settled, before its events arrived (Kit's capture, t1400: it showed twice). R
-//! replays, E ends the running one, F fails it, and G starts one that ends inside its grace.
+//! quiet divider. Light gathers along its lines while it runs, then Compacting turns to Compacted.
+//! Variants cover done, running, a quiet user-requested compaction, provider compaction, ending
+//! inside the grace period, opened, failed (the loud form), and queued. After a prompt, a
+//! compaction divider appears directly below a model switch's divider and above Working; a variant
+//! switch makes a run of three. A compaction already settled on the session page appears only once
+//! when its events arrive. R replays, E ends the running one, F fails it, and G starts one that
+//! ends inside its grace.
 
 use highstate_kit::model::{Assistant, Compaction, CompactionStatus, Message, Part, Tokens};
 use rune::{Key, Play, Tx};
@@ -155,13 +155,12 @@ fn story(s: &App) -> Option<&highstate_kit::model::Compaction> {
     })
 }
 
-// ---------------------------------------------------------------------------------------------
-// Timeline › Compacted summary: Kit's capture (p162). A quiet compaction with a summary several
-// screens long sits near the end of a timeline that's at its bottom. O folds it open or shut on
-// the tool group's spring with the end held, as Desktop's pinned timeline keeps it, S presses Page Down to scroll into
-// the open summary so the divider sticks to the top, and R replays: open and shut at the end,
-// open and shut again mid-glide so it springs back, then open, page down, and shut from the stuck
-// divider.
+// Timeline › Compacted summary (p162) places a multi-screen summary near the bottom of a pinned timeline. O
+// toggles the summary using the tool-group spring while keeping the end pinned. S pages down into the summary
+// until its divider sticks to the top.
+//
+// R replays three cases: toggle at the bottom, reverse the spring mid-animation, then page into the open summary
+// and close it from the sticky divider.
 
 pub const LONG_KEYS: &[Trigger] = &[
     replay(long_open),

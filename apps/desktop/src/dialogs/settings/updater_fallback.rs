@@ -1,5 +1,4 @@
-//! Native fallback for Settings › Preferences › Updates (`packages/gui-plugins/src/updater/section.tsx`
-//! + `action.ts`).
+//! Native fallback for Settings › Preferences › Updates.
 //!
 //! Shown ONLY while the bundled `updater` Luau plugin has not produced its own live section on
 //! `page_id == "general"` (normally a single frame while `updater` wakes from `Dormant`, `boot.later`,
@@ -9,10 +8,10 @@
 //! Neither control is inert:
 //! - The **Release notes** switch reads and writes the exact same `plugin.updater` / `releaseNotes`
 //!   store row (`{"enabled": bool}`) that `plugins/updater/init.luau` reads and watches.
-//! - The **Check now** / **Install and restart** button mirrors `action.ts` (`Check now` disabled
-//!   while `state_view` is `None` / `View::Starting`; `Updates unavailable` disabled when `disabled`;
-//!   enabled actions wake `updater` when possible or invoke `highstate_feature_updater::{check_with,
-//!   install_with}` directly with the same loading/outcome toasts).
+//! - The **Check now** / **Install and restart** button is disabled for `Check now` while `state_view`
+//!   is `None` or `View::Starting`, and shows `Updates unavailable` when `disabled`. Enabled actions
+//!   wake `updater` when possible or invoke `highstate_feature_updater::{check_with, install_with}`
+//!   directly with the same loading/outcome toasts.
 
 use rune::{El, Tx};
 
@@ -89,8 +88,7 @@ fn install_on_quit_enabled() -> bool {
         .unwrap_or(false)
 }
 
-/// Why updates are off: the isolated-run text when the updater said so (`ISOLATED`), else the
-/// package-manager text `action.ts` shows.
+/// Explain whether updates are disabled for an isolated run or managed by a package manager.
 fn disabled_description(error: Option<&str>) -> String {
     #[cfg(not(target_arch = "wasm32"))]
     if error == Some(highstate_feature_updater::ISOLATED) {

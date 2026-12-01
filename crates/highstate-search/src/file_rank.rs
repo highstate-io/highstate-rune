@@ -38,8 +38,7 @@ pub fn normalize_path(value: &str) -> String {
 ///
 /// - the `/` an absolute path starts at: a file outside the folder is `/Users/kit/notes.md`
 ///   (a drive path, `C:/notes.md`, has none to lose);
-/// - a skill's virtual file's scheme, `skill://<id>/<file>` (official
-///   `packages/app/src/workspaces/files/model.tsx:245`): it is no path of the folder.
+/// - the scheme of a virtual skill file, `skill://<id>/<file>`: it is not a folder path.
 ///
 /// A file of the folder is its normalized path.
 pub fn document_path(value: &str) -> String {
@@ -50,9 +49,8 @@ pub fn document_path(value: &str) -> String {
     if value.starts_with('/') && !path.is_empty() { format!("/{path}") } else { path }
 }
 
-/// A file tab's id: `//` and the file's path, whole, so the path read back from it
-/// (`file_tab_path`) is the one the file was opened by: `///Users/kit/notes.md` for a file
-/// outside the folder (official `packages/gui-plugins/src/file/path.ts:9-11`).
+/// Prefixes the document path with `//` so `file_tab_path` can recover it. For example,
+/// `/Users/kit/notes.md` becomes `///Users/kit/notes.md`.
 pub fn file_tab_id(path: &str) -> String {
     format!("//{}", document_path(path))
 }
@@ -147,8 +145,8 @@ pub fn filter_review_files(paths: &[String], query: &str) -> Vec<String> {
         .collect()
 }
 
-/// Depth-first file order with directories before sibling files (`review/kinds.ts::sortReviewPaths`),
-/// using [`compare_names_natural`] to order sibling entries.
+/// Depth-first file order with directories before sibling files, using [`compare_names_natural`] to
+/// order sibling entries.
 pub fn sort_review_paths(paths: &[String]) -> Vec<String> {
     sort_review_paths_with(paths, compare_names_natural)
 }

@@ -8,28 +8,27 @@ use crate::restore::{InboxUi, WorkingPlacement};
 use crate::tabs::pins::{self, PinRef};
 use highstate_i18n::t;
 
-// ---------------------------------------------------------------------------------------------
-// Inbox: Desktop's Inbox layout in the sidebar (`shell/titlebar/inbox.tsx`): Drafts, Needs
-// attention, the pinned and the recent sessions and Archived in a scrolling list, and Working
-// on a shelf below it or in the list above Archived.
+// The sidebar inbox lists drafts, sessions needing attention, pinned and recent sessions, and
+// archived sessions. Working sessions appear above Archived or on a separate shelf below the
+// list.
 
-/// A card's title (`text-[13px] leading-4 font-medium tracking-[-0.04px]`).
+/// A card's title uses 13 pt type on a 16 pt line, with medium weight and −0.04 pt tracking.
 const TITLE: TextStyle = TextStyle::new(13.0, 500.0).lh(16.0).tracking(-0.04);
-/// The project line under it, and a group's header (`text-[13px] leading-4`).
+/// The project line under the card title and the group header both use 13 pt type on a 16 pt line.
 const LINE: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0).tracking(-0.04);
 const HEADER: TextStyle = TextStyle::new(13.0, 500.0).lh(16.0);
-/// The age (`text-[12px] tabular-nums`).
+/// The age uses 12 pt type with tabular digits.
 const AGE: TextStyle = TextStyle::new(12.0, 440.0).lh(16.0).tracking(-0.04).features("\"tnum\"");
-/// Show more and Archived: a ghost-muted Button (`button.css`), 13/20, 440.
+/// Show more and Archived: a ghost-muted Button, 13/20, 440.
 const BUTTON: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0).tracking(-0.04).features("\"tnum\"");
-/// The chevron's turn (`transition-transform`: 150 ms, Tailwind's default ease).
+/// The chevron eases into and out of its turn over 150 ms.
 const TURN: Curve = Curve::tween(0.15, Easing::cubic(0.4, 0.0, 0.2, 1.0));
 
 /// The inbox in the sidebar's list slot. `inset` is the sidebar's start and end padding, which
 /// the Working shelf's hairline bleeds across to the panel's edge.
 pub(crate) fn inbox(s: &App, p: &Pal, inset: (f32, f32)) -> El {
     if s.sidebar_inbox.loading() {
-        // Until the first load settles: Desktop's `Loader`, centred 8 in (`flex justify-center p-2`).
+        // Show the loader until the initial inbox load settles.
         return col().key("sidebar-inbox").role("list").label_static(t!("settings.general.row.interfaceMode.inbox")).w_full().grow(1.0).shrink().min_h(0.0).child(
             row().key("inbox-loading").w_full().padding(8.0).justify_center().child(rune_kit::Loader::new().build(crate::palette::kit(p))),
         );
@@ -143,8 +142,8 @@ enum Line {
 
 /// The list's rows in order: `drafts` drafts under their header, the open session's card when no
 /// group shows it, Needs attention under its header, the pinned and the recent sessions under the
-/// Recent header (`opencode#66494`, with Show more), Working when it isn't the shelf (peeking the
-/// selected session when collapsed, `opencode#66500`), Archived under its toggle, and the empty line.
+/// Recent header (with Show more), Working when it isn't the shelf (peeking the selected session
+/// when collapsed), Archived under its toggle, and the empty line.
 fn items(order: &Order, ui: InboxUi, drafts: usize) -> Vec<Line> {
     let mut out = Vec::new();
     if drafts > 0 {
@@ -162,7 +161,7 @@ fn items(order: &Order, ui: InboxUi, drafts: usize) -> Vec<Line> {
         out.push(Line::Header(Group::Needs));
         card(&mut out, Group::Needs, &needs);
     }
-    // Recent shows its visible section header (`inbox.tsx:414-420`, `opencode#66494`).
+    // Recent shows its visible section header.
     let recent = order.shows(Group::Recent, folds);
     if !recent.is_empty() {
         out.push(Line::Header(Group::Recent));
@@ -172,7 +171,7 @@ fn items(order: &Order, ui: InboxUi, drafts: usize) -> Vec<Line> {
         }
     }
     // Between the active and the archived sessions when Working is not the bottom shelf; collapsed,
-    // still shows the selected working session (`inbox.tsx:440-450`, `opencode#66500`).
+    // still shows the selected working session.
     if ui.working_placement == WorkingPlacement::Inline && !order.group(Group::Working).is_empty() {
         out.push(Line::Toggle(Group::Working));
         let shown = order.shows(Group::Working, folds);
@@ -189,11 +188,9 @@ fn items(order: &Order, ui: InboxUi, drafts: usize) -> Vec<Line> {
     }
     out
 }
-/// What the list's row keys carry besides their element: the open session while it stands
-/// first as the unheaded current row. A virtual list holds the reader's place when rows come in
-/// above the ones in view, so that row coming in at the top of a list at its top would push
-/// itself out of sight, where Desktop's list (a page at `scrollTop` 0) shows it. With every
-/// row's key new, there's no place to hold and the list stays where it is.
+/// Include the standalone current session’s ID in every row key. When that row appears, the
+/// virtual list cannot anchor to an old row and scroll the new current session out of view at
+/// the top.
 fn epoch(items: &[Line], order: &Order) -> String {
     items.iter().find_map(|l| match l {
         Line::Card { g: Group::Current, at, .. } => Some(order.rows[*at].id.clone()),
@@ -229,9 +226,9 @@ fn end_key(s: &App, last: bool) -> Option<(String, String)> {
         items.iter().find_map(reach).or_else(|| shelf.first().map(shelved))
     }
 }
-/// Scrolls the inbox's row of the session keyed `key` (`Entry::key`) into view, just far enough
-/// (`inbox.tsx` `navigate`'s `reveal`: `scrollIntoView({ block: "nearest" })`): a row of the
-/// list by the list's own key for it, built or not, else the card on the Working shelf.
+/// Scroll just far enough to reveal the session identified by `Entry::key`. Use the virtual
+/// list’s row key even if the row has not been built; otherwise reveal the card on the Working
+/// shelf.
 pub(crate) fn reveal(s: &App, key: &str, tx: &mut Tx) {
     let order = s.inbox_order();
     let drafts = draft_ids(s);
@@ -303,8 +300,8 @@ impl Line {
             },
             Line::More => {
                 let label = if s.kernel.slots.get(&crate::restore::RESTORE).inbox.recent_expanded { t!("sidebar.inbox.showLess") } else { t!("sidebar.inbox.showMore") };
-                // Focus stays on the button, which goes to the group's end as Show less, and
-                // the list stays where it is (`inbox.tsx`: the same button, its label changed).
+                // Keep focus on the toggle and preserve the scroll position when it moves to
+                // the end of the expanded group as “Show less”.
                 ghost_button(p, "inbox-more", label).on_press_tx(|s: &mut App, tx: &mut Tx| {
                     if !tx.by_keys() { s.sidebar_inbox.focus.note_pointer(); }
                     tx.instant();
@@ -324,8 +321,7 @@ impl Line {
                     }
                 })
             }
-            // `px-1.5 py-2`, a block whose words wrap at the sidebar's width (`inbox.tsx:421`).
-            // `inbox.tsx`: `text-[13px] leading-4 text-v2-text-text-faint` (no negative tracking).
+            // Let the empty message wrap to the sidebar width. Its text uses the default letter spacing.
             Line::Empty => col().key("inbox-empty").w_full().px(6.0).py(8.0).child(text(t!("sidebar.inbox.empty")).font(TextStyle::new(13.0, 440.0).lh(16.0)).color(p.faint).wrap().w_full()),
         }
     }
@@ -350,14 +346,13 @@ fn group_label(g: Group) -> &'static str {
     }
 }
 
-/// Which of the inbox's two scroll areas.
-/// A plain `overflow-y-auto` area, with `scrollbar.css`'s bar in the gutter it takes while it overflows.
+/// Each inbox scroll area reserves a scrollbar gutter only while its content overflows.
 fn scroller(p: &Pal, key: &str, content: El) -> El {
     session_view::scroller::scroller(key).build::<App>(p, col().w_full().shrink().min_h(0.0), content)
 }
 
 /// Working sessions, in a shelf pinned below the list: at most 40% of the inbox, behind a
-/// full-bleed hairline. Collapsed, still shows the selected working session (`opencode#66500`).
+/// full-bleed hairline. Collapsed, still shows the selected working session.
 fn working(s: &App, p: &Pal, order: &Order, inset: (f32, f32)) -> El {
     let ui = s.kernel.slots.get(&crate::restore::RESTORE).inbox;
     let open = ui.working_expanded;
@@ -432,7 +427,7 @@ fn toggle_header(s: &App, p: &Pal, g: Group, open: bool, shimmer: bool) -> El {
         )
 }
 
-/// A ghost-muted, full-width Button with its label at the start (`w-full justify-start px-2`).
+/// A muted, full-width button with a start-aligned label and 8 pt horizontal padding.
 fn ghost_button(p: &Pal, key: &str, label: &str) -> El {
     row()
         .key(key)
@@ -474,7 +469,7 @@ fn card(s: &App, p: &Pal, e: &Entry<'_>, in_shelf: bool, group: Group, card_epoc
         place = place.child(icon(&ic::BRANCH, 16.0).key("branch").color(p.icon_muted).help(branch.to_owned()).help_side(rune::Side::Right));
     }
     // The session's server, where tabs of several servers mix (`servers.tag`): a 16 pt server
-    // glyph at the line's start, under the avatar, naming it on hover (`inbox.tsx:617-623`).
+    // glyph at the line's start, under the avatar, naming it on hover.
     let server = crate::servers::runtime::tag(e.server).map(|name| {
         el().key("server").absolute(0.0, 0.0).size(16.0, 16.0).center().label(name.clone()).help(name).help_side(rune::Side::Right).child(icon(&SERVER, 16.0).color(p.icon_muted))
     });
@@ -497,7 +492,7 @@ fn card(s: &App, p: &Pal, e: &Entry<'_>, in_shelf: bool, group: Group, card_epoc
     let key = e.key();
     let (id, menu_id) = (key.clone(), key.clone());
     let archived = info.archived.is_some();
-    // `inbox.tsx` `InboxSessionCard`: a pinned session's pin after its title, muted.
+    // Show a muted pin after the title of a pinned session.
     let pin = pins::state(s).doc.is_pinned(&PinRef::new(e.server.clone(), info.id.clone())).then(|| icon(&PIN, 16.0).key("pin").color(p.icon_muted).label_static(t!("sidebar.recent.pinned")));
     let card_key = format!("ib-{key}");
     let follow_key = card_key.clone();
@@ -516,7 +511,7 @@ fn card(s: &App, p: &Pal, e: &Entry<'_>, in_shelf: bool, group: Group, card_epoc
         .focus_selected(selected)
         // Follow a focused session card across section/placement/epoch remounts, and rescue focus
         // to a surviving neighbour on removal or section collapse; show ring and scroll only when
-        // driven by NAVIGATION keys (`focus-rescue.tsx:58-209`, `inbox.tsx:329`, `opencode#65690`, `opencode#66547`).
+        // driven by NAVIGATION keys.
         .on_focus_change(move |s: &mut App, focused: bool, tx: &mut Tx| {
             if s.tab_layout() != crate::layout_state::TabLayout::Inbox {
                 tx.live_only();
@@ -590,7 +585,7 @@ fn card(s: &App, p: &Pal, e: &Entry<'_>, in_shelf: bool, group: Group, card_epoc
                 .gap(8.0)
                 .center_y()
                 .child(el().key("avatar").size(16.0, 16.0).center().child(crate::icons::badge(s, p, project, &name)))
-                // Title and project in their own direction (`inbox.tsx:610`, `:625`).
+                // Infer text direction independently for the title and project name.
                 .child(text(title).font(TITLE).color(p.text).grow(1.0).shrink().min_w(0.0).truncate().dir(rune::Direction::Auto))
                 .children(pin),
         )
@@ -608,8 +603,8 @@ fn card(s: &App, p: &Pal, e: &Entry<'_>, in_shelf: bool, group: Group, card_epoc
     } else {
         card = card.hover(p.hover);
     }
-    // An archived session is dimmed, but not while it waits on a person: it stands in Needs
-    // attention then (`inbox.tsx` `InboxSessionCard`, opencode#66327).
+    // Keep selected archived sessions at full opacity, as well as archived sessions waiting
+    // for a response in Needs attention.
     if archived && !selected && !e.waiting() {
         card = card.opacity(0.5);
     }
@@ -627,7 +622,7 @@ fn open_menu(s: &mut App, key: &str, archived: bool, at: rune::PointerPress, tx:
         crate::session_menu::Line::Item(i) if matches!(i.id, "read" | "unread") => Some(Item::new(i.id, i.title)),
         _ => None,
     })).flatten();
-    // `inbox.tsx:830-845,989-998` (opencode#66576): Rename, Pin/Unpin, Mark read/unread, ---, Copy >, Export…, ---, Archive/Unarchive, Delete….
+    // Rename, Pin/Unpin, Mark read/unread, ---, Copy >, Export…, ---, Archive/Unarchive, Delete….
     let copy_sub = crate::servers::runtime::with_server(s, &server, |s| crate::session_menu::copy::submenu(s, &server, &id)).flatten();
     let mut menu = Menu::new(t!("command.category.session"))
         .item(Item::new("rename", t!("common.rename")))
@@ -663,9 +658,9 @@ fn open_menu(s: &mut App, key: &str, archived: bool, at: rune::PointerPress, tx:
     });
 }
 
-/// The inbox lists sessions, not tabs, so drafts get their own group (`inbox.tsx` `drafts`,
-/// opencode#65525): the open draft and every other draft tab still holding words, newest first.
-/// Without it a draft left for a session can't be reached again from the inbox.
+/// The inbox lists sessions, not tabs, so drafts get their own group: the open draft and every
+/// other draft tab still holding words, newest first. Without it a draft left for a session can't
+/// be reached again from the inbox.
 pub(crate) fn draft_ids(s: &App) -> Vec<String> {
     s.tabs
         .iter()
@@ -721,14 +716,14 @@ fn draft_card(s: &App, p: &Pal, tab: &crate::tabs::Tab) -> El {
     if selected { card.fill(p.pressed) } else { card.hover(p.hover) }
 }
 
-/// Desktop's `pin` glyph (`packages/ui/src/icons/catalog.ts`).
+/// Pin icon from `packages/ui/src/icons/catalog.ts`.
 static PIN: Icon = Icon {
     name: "pin",
     view: 16.0,
     body: r#"<path d="M9.5 2.5L13.5 6.5M10.5 3.5L7.5 6.5H5.5L9.5 10.5V8.5L12.5 5.5M7.5 8.5L2.5 13.5" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>"#,
 };
 
-/// Desktop's `server` glyph (`additional-icons.ts`), on a 20 pt grid drawn at 16.
+/// Server icon from `additional-icons.ts`, rendered at 16 pt from a 20-unit view box.
 static SERVER: Icon = Icon {
     name: "server",
     view: 20.0,

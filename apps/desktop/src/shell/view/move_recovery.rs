@@ -1,7 +1,6 @@
-//! Session details' recovery dialog (`WorkspaceMoveDialog`): the new worktree a move made is
-//! ready, but the session didn't move into it. Keep it, delete it, or move the session again.
-//! What it does follows Desktop's `workspace-move-machine.ts`: every move and delete carries an
-//! attempt, so a late answer can't reach a dialog opened since.
+//! Recovery dialog for a move that created a worktree but failed to move the session. The user
+//! can keep the worktree, delete it, or retry the move. Each move and deletion has an attempt
+//! ID so a late result cannot affect a newer dialog.
 
 use highstate_i18n::t;
 use rune::machine::{Attempt, Seq};
@@ -39,9 +38,8 @@ enum Dialog {
     Dismissed,
 }
 
-/// The new worktree's part of Desktop's `WorkspaceMoveState` (`workspace-move-machine.ts`): the
-/// session moving into it, the dialog offering to retry or delete it, and the delete. Once
-/// nothing is left to do, the app holds none (`idle`).
+/// Track the session move into the new worktree, the dialog offering to retry the move or
+/// delete the worktree, and deletion. Once nothing is left to do, the app holds no move state.
 #[derive(Clone, Debug, PartialEq)]
 enum State {
     /// `dialog` is the one a retry runs from; none for the first move.
@@ -229,8 +227,7 @@ fn run(s: &mut App, effects: Vec<Effect>) {
     }
 }
 
-/// The server's error as a failure; the client's own timeout (30 s for a move, two minutes for
-/// a delete, Desktop's `op.timed-out`) as one that took too long.
+/// Report client timeouts separately from server errors. The timeout is 30 seconds for a move and two minutes for a deletion.
 fn failure(e: highstate_kit::wire_error::WireError) -> Reason {
     use highstate_kit::wire_error::WireKind;
     match e.kind {
@@ -351,7 +348,7 @@ pub fn view(s: &App, p: &Pal, cx: &rune::Cx<App>) -> Vec<El> {
     let body = match error {
         // `ErrorDetails`: the error in a selectable block above the actions.
         Some(e) => col().key("move-recovery-error").w_full().gap(12.0).px(16.0).pb(16.0)
-            // `error-details-text`: a plain `overflow: auto` box's bar (`error-details.css:12-14`).
+            // `error-details-text`: a plain `overflow: auto` box's bar.
             .child(session_view::scroller::scroller("move-recovery-error-text").build::<App>(
                 p,
                 col().w_full().max_h(240.0).py(8.0).px(12.0).radius(6.0).fill(p.layer3),
