@@ -297,11 +297,9 @@ function intlMessages(tag: string, spellcheckTags: string[]) {
     return { "intl.currency.usd": cents }
   }
 
-  // File sizes as the file viewer's toolbar writes them (`formatBytes`, artifact-view.tsx:
-  // `Intl.NumberFormat(tag, { style: "unit", unit, unitDisplay })`, bytes long and the rest
-  // short): each unit's pattern around the number for each plural category, a whole number's
-  // where one reaches it and else one tenth's (Russian's `other`), with the number left to the
-  // app's own decimal formatter, which this checks writes the same digits.
+  // Generate a unit pattern per plural category for file sizes: long for bytes, short otherwise.
+  // Some categories need a fractional sample (for example, Russian `other`). The app formats
+  // the number separately; check that those digits agree with Intl.
   function units() {
     const rules = new Intl.PluralRules(tag)
     const whole = [...Array.from({ length: 2000 }, (_, i) => i), 1_000_000]

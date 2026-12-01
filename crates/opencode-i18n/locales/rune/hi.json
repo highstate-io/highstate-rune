@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "यह सेशन एक्सपोर्ट नहीं है",
   "rune.home.noServer.checking": "सर्वर की जांच हो रही है",
   "rune.home.noServer.copyCommand": "कमांड कॉपी करें",
-  "rune.home.noServer.description": "OpenCode Desktop शुरू करें, या चलाएं:",
+  "rune.home.noServer.description": "स्थानीय सर्वर शुरू करने के लिए यह कमांड चलाएँ:",
   "rune.home.noServer.remoteDescription": "{{address}} पर कोई जवाब नहीं मिला।",
   "rune.home.noServer.remoteTitle": "OpenCode तक नहीं पहुंच सकते",
   "rune.home.noServer.retry": "कनेक्शन फिर से आज़माएं",

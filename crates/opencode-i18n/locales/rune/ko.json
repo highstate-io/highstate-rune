@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "세션 내보내기 파일이 아닙니다",
   "rune.home.noServer.checking": "서버 확인 중",
   "rune.home.noServer.copyCommand": "명령어 복사",
-  "rune.home.noServer.description": "OpenCode Desktop을 시작하거나 다음을 실행하세요:",
+  "rune.home.noServer.description": "로컬 서버를 시작하려면 다음 명령을 실행하세요:",
   "rune.home.noServer.remoteDescription": "{{address}}에서 응답이 없습니다.",
   "rune.home.noServer.remoteTitle": "OpenCode에 연결할 수 없습니다",
   "rune.home.noServer.retry": "연결 재시도",

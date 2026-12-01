@@ -1,7 +1,6 @@
-//! Numbers, plural categories and lists as Desktop's `Intl.NumberFormat`, `Intl.PluralRules`
-//! and `Intl.ListFormat` give them, from the symbols, rules and separators `sync.ts` reads out of
-//! Desktop's own Electron. Chromium's ICU data is cut down, so some locales write these as en-US
-//! or root does there, and so do these.
+//! Formats numbers and lists and selects plural categories using data from Desktop's Electron
+//! runtime. `sync.ts` records the results of `Intl.NumberFormat`, `Intl.ListFormat` and
+//! `Intl.PluralRules`, including the en-US and root fallbacks in Chromium's reduced ICU data.
 
 use crate::{PluralCategory, t};
 

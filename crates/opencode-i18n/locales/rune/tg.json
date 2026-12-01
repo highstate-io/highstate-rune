@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "Содироти сессия нест",
   "rune.home.noServer.checking": "Сервер ҷустуҷӯ мешавад",
   "rune.home.noServer.copyCommand": "Нусха бардоштани фармон",
-  "rune.home.noServer.description": "OpenCode Desktop-ро оғоз кунед ё иҷро кунед:",
+  "rune.home.noServer.description": "Барои оғоз кардани сервери маҳаллӣ ин фармонро иҷро кунед:",
   "rune.home.noServer.remoteDescription": "Аз {{address}} ҷавоб наомад.",
   "rune.home.noServer.remoteTitle": "Ба OpenCode расидан мумкин нест",
   "rune.home.noServer.retry": "Пайвастро аз нав кӯшиш кунед",

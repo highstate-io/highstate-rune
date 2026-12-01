@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "Không phải bản xuất phiên",
   "rune.home.noServer.checking": "Đang kiểm tra máy chủ",
   "rune.home.noServer.copyCommand": "Sao chép lệnh",
-  "rune.home.noServer.description": "Khởi động OpenCode Desktop, hoặc chạy:",
+  "rune.home.noServer.description": "Để khởi động máy chủ cục bộ, hãy chạy:",
   "rune.home.noServer.remoteDescription": "Không có phản hồi tại {{address}}.",
   "rune.home.noServer.remoteTitle": "Không thể kết nối với OpenCode",
   "rune.home.noServer.retry": "Thử kết nối lại",

@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "See pole seansi eksport",
   "rune.home.noServer.checking": "Serverit otsitakse",
   "rune.home.noServer.copyCommand": "Kopeeri käsk",
-  "rune.home.noServer.description": "Käivita OpenCode Desktop või käivita:",
+  "rune.home.noServer.description": "Kohaliku serveri käivitamiseks käivita järgmine käsk:",
   "rune.home.noServer.remoteDescription": "Aadressilt {{address}} ei vastatud.",
   "rune.home.noServer.remoteTitle": "OpenCode’iga ei saa ühendust",
   "rune.home.noServer.retry": "Proovi ühendust uuesti",

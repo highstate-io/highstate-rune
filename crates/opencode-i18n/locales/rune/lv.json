@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "Nav sesijas eksports",
   "rune.home.noServer.checking": "Meklē serveri",
   "rune.home.noServer.copyCommand": "Kopēt komandu",
-  "rune.home.noServer.description": "Startējiet OpenCode Desktop vai palaidiet:",
+  "rune.home.noServer.description": "Lai palaistu lokālo serveri, izpildiet komandu:",
   "rune.home.noServer.remoteDescription": "Adresē {{address}} neviens neatbildēja.",
   "rune.home.noServer.remoteTitle": "Nevar sasniegt OpenCode",
   "rune.home.noServer.retry": "Atkārtot savienojumu",

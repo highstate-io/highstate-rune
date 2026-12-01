@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "Kein Sitzungsexport",
   "rune.home.noServer.checking": "Server wird gesucht",
   "rune.home.noServer.copyCommand": "Befehl kopieren",
-  "rune.home.noServer.description": "Starten Sie OpenCode Desktop oder führen Sie Folgendes aus:",
+  "rune.home.noServer.description": "Starten Sie den lokalen Server mit folgendem Befehl:",
   "rune.home.noServer.remoteDescription": "Unter {{address}} hat niemand geantwortet.",
   "rune.home.noServer.remoteTitle": "OpenCode ist nicht erreichbar",
   "rune.home.noServer.retry": "Verbindung erneut versuchen",

@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "ليس تصديرًا لجلسة",
   "rune.home.noServer.checking": "جارٍ البحث عن الخادم",
   "rune.home.noServer.copyCommand": "نسخ الأمر",
-  "rune.home.noServer.description": "شغّل OpenCode Desktop، أو نفّذ:",
+  "rune.home.noServer.description": "لتشغيل الخادم المحلي، نفّذ:",
   "rune.home.noServer.remoteDescription": "لم يستجب شيء على {{address}}.",
   "rune.home.noServer.remoteTitle": "تعذّر الوصول إلى OpenCode",
   "rune.home.noServer.retry": "إعادة محاولة الاتصال",

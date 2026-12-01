@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "Δεν είναι εξαγωγή συνεδρίας",
   "rune.home.noServer.checking": "Έλεγχος για διακομιστή",
   "rune.home.noServer.copyCommand": "Αντιγραφή εντολής",
-  "rune.home.noServer.description": "Ξεκινήστε το OpenCode Desktop ή εκτελέστε:",
+  "rune.home.noServer.description": "Για να ξεκινήσετε τον τοπικό διακομιστή, εκτελέστε:",
   "rune.home.noServer.remoteDescription": "Τίποτα δεν απάντησε στο {{address}}.",
   "rune.home.noServer.remoteTitle": "Δεν είναι δυνατή η σύνδεση με το OpenCode",
   "rune.home.noServer.retry": "Επανάληψη σύνδεσης",

@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "Bukan ekspor sesi",
   "rune.home.noServer.checking": "Memeriksa server",
   "rune.home.noServer.copyCommand": "Salin perintah",
-  "rune.home.noServer.description": "Jalankan OpenCode Desktop, atau jalankan:",
+  "rune.home.noServer.description": "Untuk memulai server lokal, jalankan:",
   "rune.home.noServer.remoteDescription": "Tidak ada yang menjawab di {{address}}.",
   "rune.home.noServer.remoteTitle": "Tidak dapat menjangkau OpenCode",
   "rune.home.noServer.retry": "Coba lagi koneksi",

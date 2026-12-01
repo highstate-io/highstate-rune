@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "အပိုင်း ထုတ်ယူမှု မဟုတ်ပါ",
   "rune.home.noServer.checking": "ဆာဗာကို စစ်ဆေးနေသည်",
   "rune.home.noServer.copyCommand": "အမိန့်ကို ကူးယူရန်",
-  "rune.home.noServer.description": "OpenCode Desktop ကို စတင်ပါ သို့မဟုတ် လုပ်ဆောင်ပါ-",
+  "rune.home.noServer.description": "စက်တွင်း ဆာဗာကို စတင်ရန် ဤအမိန့်ကို အသုံးပြုပါ-",
   "rune.home.noServer.remoteDescription": "{{address}} တွင် မည်သူမျှ မတုံ့ပြန်ပါ။",
   "rune.home.noServer.remoteTitle": "OpenCode သို့ ဆက်သွယ်၍ မရပါ",
   "rune.home.noServer.retry": "ချိတ်ဆက်မှု ထပ်ကြိုးစားရန်",

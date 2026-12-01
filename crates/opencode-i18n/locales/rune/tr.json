@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "Bir oturum dışa aktarımı değil",
   "rune.home.noServer.checking": "Sunucu denetleniyor",
   "rune.home.noServer.copyCommand": "Komutu kopyala",
-  "rune.home.noServer.description": "OpenCode Desktop'ı başlatın veya şunu çalıştırın:",
+  "rune.home.noServer.description": "Yerel sunucuyu başlatmak için şu komutu çalıştırın:",
   "rune.home.noServer.remoteDescription": "{{address}} adresinden yanıt gelmedi.",
   "rune.home.noServer.remoteTitle": "OpenCode'a ulaşılamıyor",
   "rune.home.noServer.retry": "Bağlantıyı yeniden dene",

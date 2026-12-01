@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "සැසි අපනයනයක් නොවේ",
   "rune.home.noServer.checking": "සේවාදායකය සොයමින්",
   "rune.home.noServer.copyCommand": "විධානය පිටපත් කරන්න",
-  "rune.home.noServer.description": "OpenCode Desktop ආරම්භ කරන්න, නැතහොත් ධාවනය කරන්න:",
+  "rune.home.noServer.description": "දේශීය සේවාදායකය ආරම්භ කිරීමට මෙම විධානය ක්‍රියාත්මක කරන්න:",
   "rune.home.noServer.remoteDescription": "{{address}} හි කිසිවක් ප්‍රතිචාර දැක්වූයේ නැත.",
   "rune.home.noServer.remoteTitle": "OpenCode වෙත ළඟා විය නොහැක",
   "rune.home.noServer.retry": "සම්බන්ධතාවය නැවත උත්සාහ කරන්න",
