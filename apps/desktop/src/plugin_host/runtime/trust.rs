@@ -54,7 +54,7 @@ pub fn dialog(s: &App, p: &Pal, cx: &rune::Cx<App>) -> Vec<El> {
                 .child(button("luau-trust-later", "Not now", p.text, None).on_press_tx(move |s: &mut App, tx: &mut Tx| answer(s, &later, TrustEvent::Later, tx)))
                 .child(button("luau-trust-enable", "Enable", p.on_fill, Some(p.bg_accent)).on_press_tx(move |s: &mut App, tx: &mut Tx| answer(s, &ok, TrustEvent::Accept, tx))),
         );
-    // No Desktop counterpart: a confirmation, so the normal size.
+    // Use the normal dialog size for this confirmation.
     let card = crate::widgets::sized(card, crate::widgets::DialogSize::Normal, crate::widgets::Fit::Content, crate::widgets::dialog_window(cx, *s.zoom));
     vec![
         el().key("luau-trust-scrim").absolute(0.0, 0.0).w_full().h_full().fill(p.dim),

@@ -6,7 +6,7 @@ use super::{GENERATED, Out};
 
 pub fn api(c: &Contract) -> String {
     let mut o = Out::default();
-    o.line(&format!("# OpenCode plugin API reference (contract {})", c.contract));
+    o.line(&format!("# Highstate plugin API reference (contract {})", c.contract));
     o.blank();
     o.line(&format!("> {GENERATED} For a walkthrough, read [Writing a plugin](writing-a-plugin.md)."));
     o.blank();
@@ -74,7 +74,7 @@ pub fn api(c: &Contract) -> String {
     o.blank();
     o.line("Every `Add*` method returns a handle the host withdraws with the plugin half. Callbacks run on the UI thread; render callbacks (`render`, `label`, `show`, `match`) must not yield, and the rest run as coroutines that may.");
     o.blank();
-    o.line("| Kind | Method | Halves | Spec | Desktop's name |");
+    o.line("| Kind | Method | Halves | Spec | OpenCode plugin API name |");
     o.line("|---|---|---|---|---|");
     for k in &c.contributions {
         let official = c.type_def(&k.spec).and_then(|t| t.official.as_deref()).unwrap_or("—");
@@ -179,7 +179,7 @@ fn manifest_row(o: &mut Out, prefix: &str, f: &super::model::ManifestField) {
 fn type_section(o: &mut Out, t: &TypeDef) {
     o.line(&format!("### {}", t.name));
     o.blank();
-    let official = t.official.as_ref().map(|n| format!(" Desktop's plugin API calls it `{n}`.")).unwrap_or_default();
+    let official = t.official.as_ref().map(|n| format!(" OpenCode plugin API name: `{n}`.")).unwrap_or_default();
     let generics = t.generics.as_ref().map(|g| format!(" Written `{}<{g}>`.", t.name)).unwrap_or_default();
     o.line(&format!("{}{official}{generics}", t.doc));
     o.blank();

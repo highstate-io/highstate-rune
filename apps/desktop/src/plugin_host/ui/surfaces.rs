@@ -235,7 +235,7 @@ fn titlebar_pills(app: &App, p: &Pal, vertical: bool) -> Vec<El> {
         .collect()
 }
 /// Titlebar items at the trailing end of the horizontal titlebar row (`WindowTitlebar::trailing`),
-/// including narrow windows regardless of tab layout (`shell.tsx:61`, `titlebar.tsx:1049-1053`).
+/// including narrow windows regardless of tab layout.
 /// In wide side tabs and the inbox, they belong in the sidebar's footer ([`sidebar_items`]).
 pub fn titlebar_items(app: &App, p: &Pal) -> Option<El> {
     let chrome = crate::view::chrome();
@@ -281,8 +281,6 @@ pub fn pill_views(app: &App, p: &Pal, session: &str) -> Vec<El> {
                 None => p.icon_muted,
             };
             let mut pill = crate::subagents::chip(app, p, &anchor, name, open).shrink().min_w(0.0);
-            // A leading icon sits 8 pt from the edge and 6 pt from its label, in a 16 pt box
-            // (`composer-lane.css:62-66`, `plugin-pills.tsx`'s `PillIcon`).
             if let Some(icon) = &view.icon {
                 let glyph = rune::icon(crate::plugin_host::icons::resolve(&plugin, icon), 14.0).color(ink);
                 pill = pill.pl(8.0).gap(6.0).child(el().size(16.0, 16.0).center().child(glyph));
@@ -325,14 +323,14 @@ pub fn popover_view(app: &App, p: &Pal) -> Vec<El> {
         let view: Option<highstate_plugin_spec::ComposerPillView> = script.and_then(|s| cx::enter(app, || s.eval_fn::<Data>(show.as_ref()?, data.clone()).ok())).and_then(|d| d.decode().ok());
         let content = render(app, p, i, &format!("pill:{id}"), &menu, data.clone());
         // The host keeps only the frame: everything inside, any heading included, is the
-        // plugin's, and the view's title (else its label) names it (`plugin-pills.tsx`).
+        // plugin's, and the view's title (else its label) names it.
         let name = view.map(|v| v.title.unwrap_or(v.label)).unwrap_or_default();
         let card = col()
             .key(format!("plugin-pill-popover-{key}"))
             .role("dialog")
             .label(name)
             .w(320.0)
-            // `w-80 p-1` inside a 0.5 transparent border (`[data-composer-pill-panel]`).
+            // The 4.5 inset includes 4 of padding and 0.5 for the transparent border.
             .padding(4.5)
             .radius(10.0)
             .fill(p.layer1)
@@ -406,8 +404,7 @@ pub fn dialog_card(app: &App, p: &Pal, win: [f32; 2]) -> Option<(&'static str, E
     dialog_card_at(app, p, win).map(|(key, card, _)| (key, card))
 }
 
-/// [`dialog_card`], and the top edge the card keeps when it's one that only grows downward (a
-/// tall one: `dialog.css:163-170`).
+/// Build the card for [`dialog_card`]. For a tall dialog, also return its fixed top edge so the card grows downward.
 fn dialog_card_at(app: &App, p: &Pal, win: [f32; 2]) -> Option<(&'static str, El, Option<f32>)> {
     use crate::widgets::{DialogSize, Fit};
     let open = app.plugins.dialog.as_ref()?;
@@ -420,8 +417,8 @@ fn dialog_card_at(app: &App, p: &Pal, win: [f32; 2]) -> Option<(&'static str, El
         Some(highstate_plugin_spec::DialogSize::XLarge) => DialogSize::XLarge,
         _ => DialogSize::Normal,
     };
-    // A tall one is `<Dialog size="tall" fit>` (`site-chooser.tsx:356`): as tall as its content up
-    // to its size's height, on bg-base like the larger ones (`dialog.css:172-176`).
+    // A tall one is `<Dialog size="tall" fit>`: as tall as its content up
+    // to its size's height, on bg-base like the larger ones.
     let (fit, default_radius, fill) = match size {
         DialogSize::Normal => (Fit::Content, 6.0, p.layer1),
         DialogSize::Tall => (Fit::Content, 12.0, p.bg_base),
@@ -429,15 +426,13 @@ fn dialog_card_at(app: &App, p: &Pal, win: [f32; 2]) -> Option<(&'static str, El
     };
     let radius = spec.radius.map_or(default_radius, |r| r as f32);
     let content = render(app, p, i, &format!("dialog:{}", open.id), &f, map([("data", open.data.clone())]));
-    // The clip goes on a child: on the card it would clip the card's own shadow too.
-    // A normal one's content scrolls past its height, as `DialogBody`'s `overflow-y-auto` box does
-    // in `runtime/plugin/ui.tsx`; a large one's fills it.
+    // Clip the content on an inner element so the card’s shadow stays visible. Fixed-height
+    // dialogs fill the card; normal dialogs scroll when their content exceeds the height limit.
     let inner = col().w_full().clip_rounded(radius);
     let inner = if fit == Fit::Fixed {
         inner.h_full().child(content)
     } else if size == DialogSize::Tall {
-        // Its body doesn't scroll as a whole: at the size's height, what in it may shrink (its
-        // list) gives way and scrolls by itself (`site-chooser.tsx:375-378`, `min-h-0`).
+        // Let the list shrink and scroll at the height limit so the rest of the tall dialog stays in place.
         inner.shrink().min_h(0.0).child(content)
     } else if spec.hide_scrollbar == Some(true) {
         inner.shrink().min_h(0.0).child(session_view::scroller::scroller(format!("plugin-dialog-scroll-{key}")).hidden(col().w_full().shrink().min_h(0.0), content))
@@ -475,11 +470,9 @@ pub fn dialog_layer(app: &App) -> Option<highstate_plugin_spec::DialogLayer> {
     Some(layer)
 }
 
-/// The open plugin dialog over a scrim, as the app's own dialogs sit: in Desktop's dialog frame
-/// at the plugin's size preset (`runtime/plugin/ui.tsx` `Dialog`): a normal one as tall as its
-/// content (`<Dialog fit>`), a tall one as tall as its content up to its size's height with its top
-/// edge kept, a large or x-large one its size's height, each of those on bg-base with 12 pt corners.
-/// Esc or a press outside closes it and runs its `onDismiss`.
+/// Shows the open plugin dialog over a scrim. Normal and tall dialogs fit their content; tall
+/// dialogs keep their top edge fixed as their height changes. Large and extra-large dialogs use
+/// their preset height. Escape or a press outside dismisses the dialog and runs `onDismiss`.
 pub fn dialog_view(app: &App, p: &Pal, cx: &rune::Cx<App>) -> Vec<El> {
     let Some((key, card, top)) = dialog_card_at(app, p, crate::widgets::dialog_window(cx, *app.zoom)) else { return Vec::new() };
     let card = card.modal_tx(true, requests::dismiss_dialog);
@@ -586,9 +579,8 @@ pub fn has_live_settings_section(app: &App, plugin_id: &str, page: &str) -> bool
     })
 }
 
-/// The settings pages plugins add on host page `page` (`general`, `servers`), as sections of
-/// that page (`PluginSettingsSections`). A section draws its own title and list
-/// (`ui.settingsList`), as Desktop's do.
+/// Renders plugin sections on the requested host settings page (`general` or `servers`).
+/// Each section supplies its own title and settings list.
 pub fn settings_pages(app: &App, p: &Pal, page: &str) -> Vec<El> {
     let found = page_specs(app, Some(page));
     let indices: Vec<(usize, ())> = found.iter().map(|(i, ..)| (*i, ())).collect();
@@ -743,8 +735,8 @@ pub fn file_viewer(app: &App, p: &Pal, session: &str, directory: &str, path: &st
     let abs = if std::path::Path::new(path).is_absolute() { path.to_owned() } else { format!("{}/{path}", directory.trim_end_matches(['/', '\\'])) };
     let props = map([("path", Data::String(abs.clone())), ("sessionId", Data::String(session.to_owned())), ("directory", Data::String(directory.to_owned()))]);
     let body = render(app, p, i, &format!("file:{}:{abs}", spec.id), &f?, props);
-    // `artifact-view.tsx:168`: a `flex min-h-0 flex-1 flex-col` container so the viewer owns its
-    // scrollport, pinned zoom controls and centred placeholders (`office-scroll`, `office-workbook`).
+    // Let the viewer shrink to the available height so it controls scrolling and keeps its zoom
+    // controls pinned and placeholders centered.
     Some(col().key(format!("plugin-file-{key}")).w_full().grow(1.0).min_h(0.0).child(body))
 }
 

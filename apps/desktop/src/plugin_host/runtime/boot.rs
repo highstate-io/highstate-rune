@@ -347,8 +347,7 @@ pub(super) fn background(id: &str) -> bool {
     }
 }
 
-/// In a page, how long after the first frame its other built-ins start: a key typed in that time
-/// isn't held behind their Luau start-up on the page's one thread (about 200 ms in all).
+/// Defer remaining built-ins after the first web frame so keyboard input can run first.
 #[cfg(target_arch = "wasm32")]
 const PAGE_LATER_AFTER: std::time::Duration = std::time::Duration::from_millis(400);
 
@@ -411,9 +410,7 @@ fn start_one_later(app: &mut App, tx: &mut Tx) {
     if app.plugins.boot.later().is_empty() {
         return;
     }
-    // In a page, a start waits for a second without input: Safari's engine takes 200-650 ms to
-    // start a built-in (Chromium about 17), so one started between keys holds the next key that
-    // long. Typing pushes them back; the first pause starts them, one per timer task.
+    // Wait for input to settle before starting a deferred plugin on the browser thread.
     #[cfg(target_arch = "wasm32")]
     if let Some(wait) = rune::last_input()
         .map(|at| PAGE_IDLE.saturating_sub(at.elapsed()))

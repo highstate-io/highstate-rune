@@ -1,5 +1,4 @@
-//! `Layout:OpenProject(serverKey, title)` (Desktop's `layout.project`, `ProjectRequestState` in
-//! `runtime/plugin/host-layout-machine.ts`): desktop wiring over
+//! `Layout:OpenProject(serverKey, title)`: desktop wiring over
 //! `highstate_plugin_runtime::machines::ProjectRequest`.
 
 pub use highstate_plugin_runtime::machines::{

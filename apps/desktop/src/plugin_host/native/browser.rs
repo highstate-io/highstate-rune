@@ -265,11 +265,11 @@ fn open(lua: &Lua, a: MultiValue, done: Completer) -> mlua::Result<()> {
                 _ => None,
             };
             // Opening a page from the browser's own chrome (New tab bar, Recent pages, shortcut)
-            // takes the session's browser back from another window (`model.ts:868`, opencode#66818).
+            // takes the session's browser back from another window.
             if driver.is_none() && scope.is_builtin_browser && let Some(sid) = &sid {
                 crate::surfaces::browser::rpc::person_came(s, sid);
             }
-            // Third-party plugins may never mint preview/artifact grants (`notes/review-rd281.md` §9).
+            // Third-party plugins may never mint preview/artifact grants.
             let id = if !scope.is_builtin_browser
                 && !matches!(
                     s.resolve_preview_target(sid.as_deref(), &candidate, true),
@@ -644,7 +644,7 @@ pub fn version(app: &App) -> u64 {
 
 /// Each open page's id and a number that moves with its address, title, loading and refusal, for
 /// `Browser.Changed`. `include_find` is `true` only for the bundled built-in `browser` plugin so
-/// third-party plugins never observe user Find-bar state ticks (`review-rd274.md` #311 §5).
+/// third-party plugins never observe user Find-bar state ticks.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn pages(app: &App, include_find: bool) -> Vec<(String, u64)> {
     app.workspace_panes.browser

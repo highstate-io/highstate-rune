@@ -10,7 +10,7 @@ use std::sync::{Mutex, MutexGuard};
 
 use rune::Icon;
 
-/// Desktop's `terminal` icon (`additional-icons.ts`): a prompt in a box.
+/// Boxed prompt glyph used for terminal tabs.
 pub static TERMINAL_ICON: Icon = Icon {
     name: "terminal-tab",
     view: 20.0,
@@ -194,11 +194,9 @@ pub fn icon(id: u32) -> Option<&'static Icon> {
     guard.as_ref()?.icons.get(id.checked_sub(1)? as usize).copied()
 }
 
-/// Plugin `plugin`'s icon `name`, else Desktop's icon by that name (`window-analytics`,
-/// `chevron-right` …), else the host's panel icon by that name. `file:<file name>` is the file
-/// icon Desktop's `FileIcon` draws for that file.
+/// Resolves `file:<name>` to the file type icon for that filename. Other names are looked up
+/// in the plugin, then the theme, with the host's panel icons as the fallback.
 pub fn resolve(plugin: &str, name: &str) -> &'static Icon {
-    // `file:<name>`: the file type icon Desktop's `FileIcon` draws for that name.
     if let Some(file) = name.strip_prefix("file:") {
         return rune_theme_opencode::file_icons::file(file);
     }
@@ -233,7 +231,6 @@ pub fn panel_icon(name: &str) -> &'static Icon {
     use rune_theme_opencode::icons as ic;
     match name {
         "globe" => &ic::GLOBE,
-        // Desktop's `terminal` icon: the prompt in its box, as the terminal tabs draw it.
         "terminal" => &TERMINAL_ICON,
         "console" => &ic::CONSOLE,
         "review" => &ic::REVIEW,
@@ -262,7 +259,7 @@ fn resolve_fresh(plugin: &str, name: &str) -> &'static Icon {
         .unwrap_or_else(|| panel_icon(name))
 }
 
-/// Desktop's icon named `name`, from a map built on first use.
+/// Looks up a theme icon by name using a lazily initialized index.
 fn theme_icon(name: &str) -> Option<&'static Icon> {
     static BY_NAME: std::sync::OnceLock<HashMap<&'static str, &'static Icon>> = std::sync::OnceLock::new();
     BY_NAME

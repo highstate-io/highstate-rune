@@ -1,7 +1,6 @@
-//! One image's load, as an explicit machine (Desktop's `<img>` behind `site-icon.tsx`'s
-//! `loading | loaded | failed`): its bytes are fetched on the store's worker, decoded by Rune's
-//! image cache on its own threads, and then it has pixels or it failed. Where the bytes come
-//! from is a [`Source`]; reading one runs on the worker, never on the UI thread.
+//! Tracks an image from loading to decoded pixels or failure. The store's worker reads the
+//! bytes from a [`Source`], and Rune's image cache decodes them on its own threads. Neither
+//! operation runs on the UI thread.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -40,7 +39,7 @@ impl Load {
             (Load::Decoding { image, bytes }, LoadEvent::Decoded) => {
                 let next = match (image.error(), image.size()) {
                     (Some(e), _) => Load::Failed(e.to_string()),
-                    // An image with no pixels failed, as Desktop checks `naturalWidth > 0`.
+                    // Loading succeeds only when both decoded dimensions are positive.
                     (None, Some(size @ [w, h])) if w > 0 && h > 0 => Load::Loaded { image, bytes, size },
                     (None, _) => Load::Failed("the image has no pixels".into()),
                 };

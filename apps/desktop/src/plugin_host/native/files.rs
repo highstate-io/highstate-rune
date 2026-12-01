@@ -94,7 +94,7 @@ pub fn build(lua: &Lua, t: &Table) -> mlua::Result<()> {
             }
             // Any tool-scoped call (built-in `file` `open_file` included) is an agent request:
             // hidden/secret HTML entries are refused synchronously and allowed HTML previews are
-            // marked `agent_driven` (`notes/review-rd281.md` PR 2 2nd read #2).
+            // marked `agent_driven`.
             #[cfg(not(target_arch = "wasm32"))]
             if is_builtin && in_tool && lines.is_none() && app.opens_as_page(&path) {
                 match app.resolve_workspace_file_target(&sid, &path, true) {
@@ -125,8 +125,7 @@ pub fn build(lua: &Lua, t: &Table) -> mlua::Result<()> {
                 let builtin_now = caller.as_deref().is_some_and(|id| s.plugins.is_builtin_plugin(id));
                 if !builtin_now {
                     // Third-party plugins always open workspace files in the Files source viewer
-                    // on the allowed session only — never minting an `oc-preview://` grant
-                    // (`notes/review-rd281.md` PR 2 Blocker #1).
+                    // on the allowed session only — never minting an `oc-preview://` grant.
                     let allowed_sid = tool_sid
                         .as_ref()
                         .map(|c| c.as_deref() == Some(sid.as_str()))

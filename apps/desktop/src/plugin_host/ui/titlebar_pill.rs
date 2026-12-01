@@ -1,11 +1,10 @@
-//! A titlebar item's pill (Desktop's `TitlebarItemButton`, `titlebar-items.tsx`,
-//! `titlebar-items.css`): a round blue-tinted pill over `bg-deep` holding its icon, which grows on
-//! hover or focus to show its label (11/16 at 530). In the titlebar it is 20 across with the
-//! label before the icon; in the sidebar's footer (`vertical`) 28 across with the label after it.
+//! A titlebar item expands on hover or focus to reveal its label. In the titlebar, the collapsed
+//! pill is 20 pt wide and the label precedes the icon. In the sidebar footer, it is 28 pt wide and
+//! the label follows the icon.
 //!
-//! It springs open and shut (Desktop snaps), its label sliding out from beside the icon as the
-//! pill widens and fading before the closing edge reaches it. Each hover drops a fresh arrow in
-//! from above as the last one falls out the bottom. Reduce Motion lands all of it at once.
+//! The width follows a spring. The label slides in as the pill opens and fades before the closing
+//! edge reaches it. On hover, a new arrow drops in as the previous one falls out. Reduce Motion
+//! applies the final state immediately.
 
 use highstate_ui::focus::FocusExt;
 use rune::{Curve, Easing, El, MotionIntent, Spring, SpringPair, Transition, Tx, el, row, text};
@@ -14,7 +13,7 @@ use rune_knobs::{Group, Knob};
 use crate::App;
 use crate::palette::Pal;
 
-/// Desktop's default titlebar item icon: a download arrow (`titlebar-items.tsx`).
+/// Default download arrow for titlebar items.
 pub static DOWNLOAD: rune::Icon = rune::Icon { name: "titlebar-download", view: 14.0, body: r#"<path d="M7 11V3M3.5 7.63128L7 11L10.5 7.63128" stroke="currentColor" fill="none"/>"# };
 
 pub const OPEN: Knob = Knob::new("Pill open", 0.12, 0.6, 0.3).step(0.01).about("Spring seconds to grow out");
