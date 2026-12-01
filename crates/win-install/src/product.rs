@@ -2,22 +2,19 @@
 
 /// The app's executable in the install root.
 pub const EXE: &str = "highstate-desktop.exe";
-/// Who Apps & features and the exe's version resource (CompanyName) say made the app: `OpenCode`,
-/// as OpenCode Desktop shows in both. A display name only; the signature the updater trusts is
-/// the certificate's (`updater::windows::EXPECTED_PUBLISHER` in the app).
+/// Publisher displayed in Apps & features and in the executable's `CompanyName` field. The
+/// updater checks the signing certificate against `updater::windows::EXPECTED_PUBLISHER`.
 pub const PUBLISHER: &str = "Highstate";
 pub const HOMEPAGE: &str = "https://highstate.io";
-/// The scheme OpenCode Desktop registers. The install takes it too, so `opencode://open?project=…`
-/// opens the project here; OpenCode Desktop takes it back each time it starts.
+/// OpenCode Desktop's project-link scheme (for example, `opencode://open?project=…`). Used when
+/// restoring its Windows registration.
 pub const OPENCODE_SCHEME: &str = "opencode";
 /// The id every build's own id starts with (`io.highstate.rune.dev`, `….pr.12`).
 pub(crate) const FAMILY: &str = "io.highstate.rune";
 
-/// The release channel `channel` names when it is an app of its own beside dev's: `stable` or
-/// `beta`, as OpenCode Desktop ships Dev, Beta and its production app side by side, each under
-/// its own name, AppUserModelID, scheme, install folder and data folder
-/// (`electron-builder.config.ts`). Dev keeps the family's own identity, so every dev install
-/// updates in place.
+/// Returns `stable` or `beta` when `channel` names a release installed alongside dev. Each has
+/// its own name, AppUserModelID, scheme, install folder and data folder. Dev keeps the
+/// family's own identity, so every dev install updates in place.
 pub fn side_by_side(channel: Option<&str>) -> Option<&'static str> {
     match channel {
         Some("stable") => Some("stable"),

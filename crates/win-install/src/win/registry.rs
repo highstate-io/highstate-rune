@@ -123,11 +123,9 @@ fn identity_key(p: &Product) -> String {
     format!(r"Software\Classes\AppUserModelId\{}", p.id())
 }
 
-/// Gives `opencode://` back to OpenCode Desktop when an earlier Rune build took it: the scheme
-/// still starts an `highstate-desktop.exe` (any Rune build, in any folder) or a program that's
-/// gone. It points at OpenCode Desktop's executable when OpenCode Desktop is installed (found from
-/// its own Apps & features entry: OpenCode, then Beta, then Dev), as OpenCode Desktop registers it
-/// (`app.setAsDefaultProtocolClient`), and is removed otherwise. Any other program's stays.
+/// Restores `opencode://` when its handler points to `highstate-desktop.exe` or a missing
+/// executable. Prefers OpenCode Desktop stable, then Beta, then Dev; removes the stale
+/// registration if none is installed. Other existing handlers are preserved.
 pub fn hand_back_opencode() -> Option<String> {
     let path = format!(r"Software\Classes\{OPENCODE_SCHEME}");
     let command = CURRENT_USER.open(format!(r"{path}\shell\open\command")).ok()?.get_string("").ok()?;
@@ -145,7 +143,7 @@ pub fn hand_back_opencode() -> Option<String> {
     Some(if written { format!("handed HKCU\\{path} back to {} (it started {})", official.display(), program.display()) } else { format!("removed HKCU\\{path}; couldn't point it at {}", official.display()) })
 }
 
-/// OpenCode Desktop's executable, from its Apps & features entry: OpenCode, then Beta, then Dev.
+/// Finds OpenCode Desktop through its Apps & features entry, preferring stable, then Beta, then Dev.
 fn highstate_desktop() -> Option<PathBuf> {
     let uninstall = CURRENT_USER.open(UNINSTALL).ok()?;
     let rank = |exe: &Path| match exe.file_name().map(|n| n.to_string_lossy().to_lowercase()).as_deref() {

@@ -3,21 +3,14 @@
 
     layers-exports.py <folder of the built exe> <exe>
 
-build-app.sh runs it after cargo when OPENCODE_RUNE_LAYERS=1. Why: at every launch dyld walks every
-exported name of every library it loads (mach_o::GenericTrie::validate) and looks up each name one
-file takes from another (GenericTrie::find); measured on the Air, 51,700 exported names and 12,600
-taken ones cost 15 ms before `main`. A Rust `dylib` exports every public function of every crate in
-it, because rustc cannot know who will link it. Here everything is built, so the set is known: for
-each library, highest first, the names the exe and the libraries above it take from it. With only
-those exported the linker also drops the code nothing reaches.
+build-app.sh runs this after cargo when OPENCODE_RUNE_LAYERS=1. Cargo's initial link
+reveals which exported symbols the executable and other libraries import. Relink each
+library, highest layer first, keeping just those exports so the linker can drop
+unreachable code. link-order.sh saves the necessary objects and arguments in
+<library>.relink/. The executable does not need to be relinked.
 
-link-order.sh kept each library's link (its arguments and the objects rustc deletes afterwards) in
-<library>.relink/. The exe is not linked again: the names it takes are all still there.
-
-The names are also made short. dyld's look-up walks the name, and a Rust name is 100 characters
-and more: a toy that takes 2,763 names from a library pays 2.0 ms a launch for long names and
-0.5 ms for short ones. The library exports each taken name under a short alias only (the linker's
--alias_list), and short_names.py writes the alias over the long name in the files that take it.
+By default the linker exports short aliases (-alias_list), and short_names.py
+rewrites the corresponding import names. This reduces the names dyld must traverse.
 OPENCODE_RUNE_LAYER_NAMES=long keeps the names as they are.
 """
 import os

@@ -3,12 +3,9 @@
 // own (`__warm`), with the stack pointer (`__warm_sp`) and each lane's length and each function's
 // parameter types (custom section `rune.warm`).
 //
-// Chromium compiles a WebAssembly function the first time it runs, on the thread that runs it:
-// about 7,000 functions, some 180 ms of the page's thread, before the first frame, and 700 more
-// under the first click and key. Workers given the same module share its compiled code with the
-// page. Each calls its lane's functions with zeros and the stack pointer near 0: a function
-// compiles, then traps at its first write to its stack frame, or runs to its end on zeros. What
-// runs never reaches the page: each worker's instance has its own memory and throwing imports.
+// Workers warm the compiled module outside the page thread. Each passes zero or null for each
+// parameter and uses a low stack pointer so stack writes trap. The worker instance has its own
+// memory and throwing imports.
 //
 // The list (apps/web/warm.txt) holds keys of the functions' names, so it outlives a build; a name the
 // module no longer has is skipped, and a function new to the path compiles on the page as before.

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Trains the Apple silicon release profile (apps/desktop/pgo/aarch64-apple-darwin.profdata, its
-# stamp) and the link order (apps/desktop/pgo/startup-order.txt) on a Mac, from the training exe
-# that PR CI builds. No build on the Mac; about four minutes.
+# Train the Apple silicon PGO profile and startup order from an instrumented release bundle.
 #
-#   apps/desktop/scripts/pgo-train-macos.sh <the training .app> [<server URL>]
+#   apps/desktop/scripts/pgo-train-macos.sh <training.app> [<server URL>]
 #
-# The app is the build-highstate-rune-pr-macos-arm64 artifact of a draft pull request from a branch
-# with "order-train" in its name (build-app.sh builds that one instrumented), unzipped. Run this
-# from a checkout of that pull request's commit: the fixture and the input scripts are read from
-# this tree, and the stamp names its commit. Never install that build.
+# Build locally on any branch with OPENCODE_RUNE_PGO_TRAIN=1 (apps/desktop/pgo/README.md).
+# PR CI only considers matching same-repository PRs into dev, not main.
+# On an eligible CI build, "order-train" in the head branch name enables instrumentation.
+#
+# Use the checkout that produced the bundle: this script reads its fixtures and stamps
+# the results with its commit. Do not install or distribute the training bundle.
 #
 # What it runs, each part a process of its own in a scratch root (your own profile, settings and
 # saved windows are not read or written):

@@ -4,9 +4,7 @@
 // each crate it mentions (`Cs<base 62>_<len><crate>`; a crate-local function's profile name also
 // starts with its codegen unit, `<crate>.<the same hash in hex>-cgu.<n>;`). cargo derives that hash
 // from the crate's source revision and its dependencies' hashes, so a Rune pin bump changes the hash
-// of every crate from the Rune repository and of every crate that depends on one, and a profile
-// trained before the bump names almost nothing after it, although almost no function changed
-// (apps/desktop/pgo/README.md).
+// of dependent crates. LLVM may then fail to match an unchanged function to its recorded counts.
 //
 // Given the counts (trained on the old build) and the new build's list of functions (read from the
 // new instrumented exe itself, no run needed; or the profile any run of it wrote, merged without

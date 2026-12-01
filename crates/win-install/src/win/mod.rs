@@ -84,12 +84,11 @@ pub fn settle_identity(p: &Product, root: &Path) -> Identity {
     Identity::Copy
 }
 
-/// The registered install's URL scheme, put back when it went missing or now starts another
-/// program, as OpenCode Desktop registers its scheme at every launch
-/// (`app.setAsDefaultProtocolClient`) besides its installer. Only the install the uninstall entry
-/// names writes it, under its own name and outside a scratch `RUNE_DIRS_ROOT` run: another copy
-/// (a zip, a build folder, a harness run, the exe renamed) never touches the user's registration
-/// (`scheme::may_write_scheme`). Returns what it changed, for the log. Call it off the UI thread.
+/// Restores the registered install's URL scheme when it is missing or starts another program.
+/// Only the install the uninstall entry names writes it, under its own name and outside a scratch
+/// `RUNE_DIRS_ROOT` run: another copy (a zip, a build folder, a harness run, the exe renamed)
+/// never touches the user's registration (`scheme::may_write_scheme`). Returns what it changed,
+/// for the log. Call it off the UI thread.
 pub fn repair_scheme(p: &Product, root: &Path) -> Option<String> {
     let exe = root.join(EXE);
     let running = std::env::current_exe().ok();

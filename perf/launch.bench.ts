@@ -1,6 +1,5 @@
-// The launch of Highstate, measured by strobe from the process's spawn: the four launches a
-// person gets, against three sizes of profile. README.md beside this file says how to run it and
-// how to get a build with symbols.
+// Measure Highstate startup from process spawn. Each case selects the profile targets it supports.
+// See perf/README.md for the scenarios, commands and build instructions for profiling with symbols.
 //
 //   strobe bench perf/launch.bench.ts --base exe:<old>/highstate-desktop.exe --head exe:<new>/highstate-desktop.exe --filter warm --target small
 //   strobe bench perf/launch.bench.ts --head exe:<exe> --check                         # every case once, no verdict
@@ -8,7 +7,7 @@
 //
 // Cases (the launch):
 //   first            a fresh profile, never run before (target `none` only)
-//   first-desktop    a fresh profile on a machine where OpenCode Desktop (the official app) left a database:
+//   first-desktop    a fresh profile on a machine where OpenCode Desktop left a database:
 //                    the first launch seeds its windows, tabs and drafts from it (target `none` only)
 //   first-desktop-running   the same while Desktop runs: its database has a WAL with frames
 //   first-new-build  a profile an earlier run made, a new exe file, none of the exe's own caches: the launch after an update
@@ -90,9 +89,7 @@ async function template(exe: string, env: Record<string, string>, from: string, 
   mkdirSync(dir, { recursive: true })
   await settle(exe, env, from, dir, shape, ["--session", SESSION])
   await settle(exe, env, from, dir, shape, [])
-  // The browser engine downloads in the background while those two launches run, and how far it got
-  // is chance: one build's template held 32 MB of it and the other's 82 MB, copied into every launch's
-  // home right before the timed launch. A template holds none of it.
+  // Exclude opportunistic engine downloads so the profile copied for each launch is comparable.
   rmSync(join(dir, "state", "co.anomaly.opencode", "browser-engine"), { recursive: true, force: true })
   writeFileSync(join(dir, "ready"), new Date().toISOString())
   return dir
@@ -131,10 +128,7 @@ function coldExe(exe: string) {
   if (process.platform === "linux") evict(exe)
 }
 
-/** Every page of the exe's image in memory, as after a launch a moment ago (Windows). A machine
- *  short of memory drops them between launches, and a "warm" launch then reads them again before
- *  `main`: 85-1,873 ms to `main` instead of 20 in 5 of 24 launches on a busy machine (exp_9fb654). On Linux the
- *  file is read into the page cache. */
+/** Prepare a warm launch: touch the executable image pages on Windows or read the file into the Linux page cache. */
 function warmExe(exe: string) {
   if (process.platform === "linux") warm(exe)
   if (process.platform !== "win32") return
@@ -223,7 +217,8 @@ async function before(ctx: Before) {
   } else if (process.env.OPENCODE_LAUNCH_WARM_EXE !== "0") images(ctx.exe).forEach(warmExe)
 }
 
-// Each milestone is a line the app prints with the mark's own time (epoch ms, to the microsecond in builds from 24 Nov).
+// launch-mark <name> <ns since process creation> at=<Unix epoch ms>.
+// The app prints three decimal places; the matcher also accepts whole milliseconds.
 const mark = (name: string) => ({ match: new RegExp(`launch-mark ${name.replace(/\./g, "\\.")} \\d+ at=(?<at>\\d{13}(?:\\.\\d+)?)`), in: "output" as const })
 const milestones = {
   main: mark("main.entered"),
@@ -233,7 +228,7 @@ const milestones = {
   server: mark("server.answered"),
   content_live: mark("content.live"),
 }
-// `main.entered` and `window.created` are printed by builds from 24 Nov on: OPENCODE_LAUNCH_EARLY=0 leaves them out for an older one.
+// Set OPENCODE_LAUNCH_EARLY=0 to omit launch.main and launch.window from the reported metrics.
 const early = process.env.OPENCODE_LAUNCH_EARLY === "0" ? [] : ["launch.main", "launch.window"]
 const metrics = [...early, "launch.input_ready", "launch.server", "launch.content_live", "launch.painted", "cpu.work"]
 const app = (shape: Shape, name: string) => native("highstate-rune", { name, output: true, viewport: { width: 1280, height: 800 }, args: ["--server", serverUrl(shape)] })

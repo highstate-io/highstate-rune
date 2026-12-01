@@ -3,9 +3,7 @@
 # compiled so that its functions unwind by the linker's compact table (__unwind_info), not by a
 # DWARF entry each in __eh_frame.
 #
-# Without it 79 % of the exe's functions (47,212 of 59,537 in a fat-LTO build, 125,183 of 145,052
-# in a thin one) carry a DWARF entry: 3.7 MiB and 9.2 MiB of the exe, which macOS reads before a
-# first run like every other byte. Two defaults cause it, and each flag below lifts one:
+# Two flags let Rust functions use compact unwind entries:
 #   -Zuse-sync-unwind=yes   rustc asks for unwind rows at every instruction ("async"), epilogues
 #                           included, which the compact form cannot say. Rows at calls are what a
 #                           panic needs; clang builds arm64 macOS code this way.

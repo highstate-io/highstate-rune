@@ -77,7 +77,7 @@ footnotes = session("quill", "Fix footnote numbering in exported PDFs", 26 * HOU
 session("atlas-cli", "Add --json output to the status command", 3 * DAY)
 session("kiln", "Upgrade the build to the 2026 toolchain", 6 * DAY)
 
-# Read state (`time.idle` after `time.viewed` is unread) and the pinned tabs Desktop keeps client-side.
+# Read state and client-side pinned tabs. A session is unread when `time.idle` is later than `time.viewed`.
 by_id = {x["id"]: x for x in sessions}
 
 

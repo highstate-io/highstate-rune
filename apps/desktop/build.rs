@@ -48,28 +48,18 @@ fn main() {
     if env("CARGO_CFG_TARGET_OS").as_deref() != Some("windows") {
         return;
     }
-    // A release build is a windowed program: no console window opens beside it from the Start
-    // menu, a link or a toast (`launch::attach_console` still prints to a terminal that starts
-    // it), and no console host starts with it (about 17,000 µs per launch on a Windows dev box). A local
-    // `--release` build is one too, so what it measures is what ships. Debug builds keep their
-    // console for logs.
+    // Release and packaged builds use the windowed subsystem. Debug builds retain a console for logs.
     if env("OPENCODE_RUNE_BUILD_CHANNEL").is_some_and(|c| c != "local") || env("PROFILE").as_deref() == Some("release") {
         println!("cargo:rustc-link-arg-bin=highstate-desktop=/SUBSYSTEM:WINDOWS");
         println!("cargo:rustc-link-arg-bin=highstate-desktop=/ENTRY:mainCRTStartup");
     }
-    // System DLLs a first frame doesn't call load on first use instead of before `main`: the
-    // loader maps every static import first (43 DLLs, about 14,100 µs on a Windows dev box; comctl32 alone
-    // 2,800). The delay-load helper resolves each on its first call.
+    // Resolve these DLLs at first use, after the first frame.
     for dll in DELAY_LOADED {
         println!("cargo:rustc-link-arg-bin=highstate-desktop=/DELAYLOAD:{dll}");
     }
     println!("cargo:rustc-link-arg-bin=highstate-desktop=delayimp.lib");
-    // The main thread reserves 8 MiB of stack, as macOS and Linux give a main thread; Windows'
-    // default is 1 MiB. Layout recurses once per nesting level (about 14 KB a Markdown list level
-    // in a release build), so a reply nested 60 deep overflowed 1 MiB and closed the app. Only
-    // address space is reserved: pages are committed as the stack reaches them. Here rather than
-    // in .cargo/config.toml so it holds for every profile and for builds that set RUSTFLAGS (the
-    // PGO recording does), and only for this executable.
+    // Deeply nested layouts can exhaust the default Windows stack. Reserve more address space;
+    // pages are committed on demand. Set the linker flag here so it also applies with custom RUSTFLAGS.
     if env("CARGO_CFG_TARGET_ENV").as_deref() == Some("msvc") {
         println!("cargo:rustc-link-arg-bin=highstate-desktop=/STACK:8388608");
     }
@@ -105,11 +95,8 @@ pub static LUAURC: &str = \"\";
     }
 }
 
-/// The built-in plugins (every `plugins/<id>/` with a `plugin.toml`), embedded file by file as
-/// `luau_builtins.rs`: the fallback when no folder on disk has them. Each `.luau` file's bytecode
-/// replaces its text in the module table, compiled here with Rune's settings,
-/// so a launch doesn't compile them: compiling was most of each plugin's start (about 120,000 µs of
-/// the 175,000 µs plugins took before the first frame on a Windows dev box).
+/// Embed plugins as the fallback when no on-disk bundle is available. Compile Luau modules
+/// to bytecode at build time so starting a plugin need not compile its source.
 fn embed_luau_plugins(manifest_dir: &std::path::Path, out: &std::path::Path) {
     use std::fmt::Write as _;
     let root = manifest_dir.join("../../plugins");
