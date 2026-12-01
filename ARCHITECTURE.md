@@ -2,6 +2,8 @@
 
 `highstate-io/highstate-rune` uses **progressive disclosure** in its folder layout so contributors and agents can ship features without navigating core internals.
 
+This inventory describes the current implementation, including the inherited agent-session features. For the Designer workflow and product priorities see [What we are building](AGENTS.md#what-we-are-building).
+
 ## 1. Progressive-Disclosure Layout
 
 Start at the top and go deeper only when a feature needs lower-level control. Every workspace member in the root `Cargo.toml` (plus the excluded `apps/browser-engine` sidecar) is listed once below.
@@ -61,7 +63,7 @@ Shell kernel, UI foundation, headless runtime, platform utilities, and embeddabl
 | `crates/hex-client` | `hex-client` | Local HTTP/capture client for driving Hex voice dictation |
 | `crates/office-preview` | `office-preview` | Read-only Word, Excel, and PowerPoint layout and Vello display-list engine over BetterOffice |
 | `crates/highstate-code-view` | `highstate-code-view` | Virtualized syntax-highlighted code and diff viewers plus review, delimited table, and label-find data models (built on `highstate-ui`, zero `session-view` dependency) |
-| `crates/opencode-i18n` | `highstate-i18n` | Desktop message catalogs and Rune strings with compile-time validated keys (`t!`, `plural!`, locale date/number formatting) |
+| `crates/opencode-i18n` | `highstate-i18n` | Highstate strings and imported OpenCode catalogs with compile-time validated keys (`t!`, `plural!`, locale date/number formatting) |
 | `crates/highstate-kernel` | `highstate-kernel` | Shell kernel registries (`StateSlots`/`Slot`, `OverlayStack`/`OverlayDispatcher`, `LifecycleScheduler`, `CommandRegistry`), shared host traits (`AppEnv`, `AppFeedback`, `AppOverlays`), and `Feature<S>` (`#![forbid(unsafe_code)]`) |
 | `crates/highstate-kit` | `highstate-kit` | Reusable OpenCode HTTP/SSE/WS client, local `service.json` discovery, general server primitives (`servers/{key,probe,fs,link,sync}`), and session/transcript model (free of app-specific concepts) |
 | `crates/highstate-platform` | `highstate-platform` | OS and WASM host utilities: `wall`, `telemetry`, `askpass`, `web_fetch`, `host` (`PlatformPaths`/`PlatformInfo`), and `storage` (`StoragePort`, zero `highstate-storage` dependency) (`#![forbid(unsafe_code)]`) |
@@ -89,7 +91,7 @@ Host shells, installer, and sidecar binary.
 | `apps/desktop` | `highstate-desktop` | Shared desktop library (`highstate_desktop`) plus thin native binary (`src/main.rs`) |
 | `apps/web` | `highstate-web` | Thin `wasm32`/WebGPU browser entrypoint depending directly on `highstate-desktop` (`src/lib.rs`, `src/web.rs`, `src/browser_history.rs`) with zero duplicated `features/*` dependencies |
 | `apps/installer` | `highstate-rune-setup` | Windows per-user setup bootstrapper |
-| `apps/desktop-thin` | `highstate-desktop-thin` | The exe of a packaged Windows build (`highstate-desktop.exe` in an install): loads the app from the library beside it. Windows Defender checks a new exe before its first process exists at 30-36 ms per MiB, and a library not at all |
+| `apps/desktop-thin` | `highstate-desktop-thin` | The exe of a packaged Windows build (`highstate-desktop.exe` in an install): loads the app from the library beside it |
 | `apps/desktop-library` | `highstate-desktop-library` | `highstate-desktop` as a library (`highstate-desktop.dll` in an install): `apps/desktop/src/main.rs` with an export in place of `main`. Empty off Windows |
 | `apps/browser-engine` | `opencode-browser-engine` | Standalone out-of-process CEF sidecar bundle (`OpenCode Browser Engine`), excluded from the Cargo workspace in root `Cargo.toml` |
 
@@ -297,7 +299,7 @@ pwsh scripts/guardrails.ps1   # Windows PowerShell
 
 - **`scripts/file-size.sh`:** repo-wide line-count monitor and 1,500-line ratchet across every tracked `.rs` file under `apps/`, `crates/`, and `features/` — including files excluded from `scripts/arch-check.sh` Rule 8 (`apps/web/`, `apps/installer/`, `apps/browser-engine/`, `crates/browser-pane/`, and `crates/highstate-plugin-spec/src/generated/`). Warns above `800` lines and errors above `1500` unless listed in `scripts/file-size-exceptions.txt` (ceilings only go down; currently empty). `scripts/arch-check.sh` Rule 8 enforces the stricter `<= 800` hard cap (no exceptions) on `apps/desktop/`, `features/`, and hand-written workspace `crates/`.
 - **`scripts/folder-shape.sh`:** checks tracked `.rs`, `.ts`, `.tsx`, and `.swift` sources (skipping generated/vendored/test files and Rust `examples/`, `benches/`, `bin/`). Errors on prefix families (`x.rs` or `x/` plus 2+ `x_*.rs` siblings, or 3+ `x_*.rs` alone; move into `x/`) and flags folder breadth (`> 40` files warn, `> 60` error) unless listed in `scripts/folder-shape-exceptions.txt` (currently empty).
-- **`scripts/dialog-size.sh`:** scans every tracked `.rs` file under `apps/`, `crates/`, and `features/` containing `role("dialog")` or `role("alertdialog")` (except `crates/highstate-ui/src/dialog.rs`) and errors on dialog-scale literals (`>= 380`) passed to `.w`/`.h`/`.max_w`/`.max_h` or `W`/`H`/`WIDTH`/`HEIGHT` consts, and on window-derived dimensions, unless marked `// dialog-size: ok`. Every dialog must take an `highstate_ui::dialog::DialogSize` preset (`Normal` 480 × 368, `Large` 680 × 600, `XLarge` 880 × 680).
+- **`scripts/dialog-size.sh`:** scans every tracked `.rs` file under `apps/`, `crates/`, and `features/` containing `role("dialog")` or `role("alertdialog")` (except `crates/highstate-ui/src/dialog.rs`) and errors on dialog-scale literals (`>= 380`) passed to `.w`/`.h`/`.max_w`/`.max_h` or `W`/`H`/`WIDTH`/`HEIGHT` consts, and on window-derived dimensions, unless marked `// dialog-size: ok`. Every dialog must take an `highstate_ui::dialog::DialogSize` preset (`Normal` 480 × 368, `Tall` 480 × 600, `Large` 680 × 600, `XLarge` 880 × 680).
 - **`scripts/tables-check.sh`:** verifies hand-maintained tables and generated bindings:
   - `apps/desktop/src/stories/order.rs` matches every story registered in `STORY_LIST` (no duplicates, stale entries, or unordered stories).
   - `apps/desktop/src/shell/commands/order.rs` assigns a unique order constant to every registered built-in `CommandEntry` (no raw literals, duplicate values, shared slots, unused constants, or duplicate command IDs).
@@ -314,6 +316,5 @@ pwsh scripts/guardrails.ps1   # Windows PowerShell
 
 - **Non-generic (`dyn`) crate boundaries:** keep `features/*` entrypoints concrete or `&dyn *Host` / `&mut dyn *Host` (limiting generic `H: *Host + 'static` wrappers to `rune::El` / `Tx` callback edges) so `apps/desktop` does not re-monomorphize leaf feature codegen on every edit (see [`docs/fast-builds.md`](docs/fast-builds.md)).
 - **Semantic crate scoping:** keep `session-view` free of `highstate-desktop`-only window/tab/sidebar assumptions and `highstate-kit` free of app-specific concepts.
-- **Explicit state machines & official parity:** model modal/phased behaviour with an explicit `enum State` and `step(&mut State, Event) -> Effects`, and match official OpenCode desktop behaviour with source-file citations (see `AGENTS.md`).
-- **Rune `dev` branch policy:** pin `anomalyco/rune` only to revs on Rune's `dev` branch and land upstream fixes there first (rev equality across `Cargo.toml` is enforced by Rule 11).
-- **Non-Rust test artefacts & sensitive data:** keep mocks, fuzzers, golden/snapshot files, motion audits, test benchmarks, CI test steps, personal paths, tailnet hostnames, real session IDs, and credentials out of the repository.
+- **Explicit state machines:** model phased behaviour with an explicit state and transition function; see [AGENTS.md](AGENTS.md#explicit-state-machines).
+- **Sensitive data:** keep personal paths, tailnet hostnames, real session IDs and credentials out of the repository.

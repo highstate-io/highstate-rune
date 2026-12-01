@@ -1,7 +1,7 @@
 [package]
 name = "highstate-desktop"
 version = "0.0.1"
-description = "Highstate, the native Rune desktop client for OpenCode"
+description = "Highstate Designer desktop client for Pulumi infrastructure architecture"
 edition.workspace = true
 license.workspace = true
 
@@ -18,13 +18,10 @@ test = false
 
 [features]
 default = ["knobs", "office", "stories"]
-# Word, Excel and PowerPoint previews (`office`): BetterOffice's engines and Vello, which draws
-# their display lists on the GPU. About 6 MB of font packs and the engines; a build without it
-# shows Office files as binary.
+# Word, Excel and PowerPoint previews use BetterOffice and Vello. Without this feature Office files open as binary.
 office = ["dep:office-preview", "dep:highstate-feature-office"]
-# The office engines in a library beside the app (`crates/office-library`), loaded at the first
-# office file, instead of in the exe: 24 MiB the system does not read before a first launch. The
-# build must ship the library (macOS: `build-app.sh` with `OPENCODE_RUNE_OFFICE_LIBRARY=1`).
+# Load the document engines on first use from a library shipped beside the app.
+# On macOS, build-app.sh packages it with OPENCODE_RUNE_OFFICE_LIBRARY=1.
 office-library = ["office", "highstate-feature-office/library"]
 # Standalone storybook modules under `stories/{composer,shell,timeline}/`.
 stories = []
@@ -126,9 +123,9 @@ ureq = { workspace = true, features = ["rustls"] }
 # The build's identity everywhere; its install, uninstall and update registration on Windows.
 win-install = { path = "../../crates/win-install" }
 
-# Browser (`wasm32`) equivalents used by desktop's own cross-target modules (ureq-web, audio
-# playback, page sign-out, and wasm_js getrandom). `apps/desktop/src/lib.rs` embeds Inter and
-# IBM Plex Mono directly on wasm32, so Rune's `embedded-fonts` faces are unreachable.
+# Browser dependencies for HTTP requests, audio playback, sign-out, and random bytes on
+# wasm32. `src/lib.rs` embeds Inter and IBM Plex Mono directly, so this target does not need
+# Rune's `embedded-fonts`.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 getrandom = { version = "0.3", features = ["wasm_js"] }
 js-sys = "0.3"
