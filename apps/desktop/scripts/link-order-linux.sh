@@ -89,25 +89,16 @@ if ! command -v nm >/dev/null 2>&1 || [ "${#objects[@]}" -eq 0 ]; then
 fi
 
 order=$(mktemp "${TMPDIR:-/tmp}/opencode-order.XXXXXX") || exec cc "$@"
-trap 'rm -f "$order" "$order.ranked"' EXIT
+trap 'rm -f "$order" "$order.ranked" "$order.comparison"' EXIT
 # nm prints archive member headers (ending in ':') and complaints about non-object members: skip
 # headers and whitespace, and match any listed symbol (Rust, C, or main). The two regexes in plain()
 # are the list's own (startup-order.sh).
-{ nm --defined-only --format=just-symbols "${objects[@]}" 2>/dev/null || true; } | awk -v list="$list" '
-  function plain(name) {
-    sub(/\.llvm\.[0-9]+$/, "", name)
-    gsub(/Cs[0-9A-Za-z][0-9A-Za-z]?[0-9A-Za-z]?[0-9A-Za-z]?[0-9A-Za-z]?[0-9A-Za-z]?[0-9A-Za-z]?[0-9A-Za-z]?[0-9A-Za-z]?[0-9A-Za-z]?[0-9A-Za-z]?[0-9A-Za-z]?_/, "C", name)
-    gsub(/B[0-9A-Za-z]?[0-9A-Za-z]?[0-9A-Za-z]?_/, "B_", name)
-    return name
-  }
-  BEGIN {
-    while ((getline line < list) > 0) if (line != "" && line !~ /^#/ && !(line in rank)) rank[line] = ++count
-  }
-  $0 != "" && $0 !~ /[: \t]/ { key = plain($0); if (key in rank && !($0 in seen)) { seen[$0] = 1; print rank[key] "\t" $0 } }
-' | sort -n -s -k1,1 > "$order.ranked"
+{ nm --defined-only --format=just-symbols "${objects[@]}" 2>/dev/null || true; } | awk -v list="$list" -v baseline="${OPENCODE_RUNE_ORDER_BASELINE:-}" \
+  -v macho=0 -v report="$order.comparison" -f "$(dirname "$0")/order-symbols.awk" | sort -n -s -k1,1 > "$order.ranked"
 cut -f2 "$order.ranked" > "$order"
 found=$(cut -f1 "$order.ranked" | uniq | wc -l | tr -d ' ')
 listed=$(grep -c -v -e '^#' -e '^$' "$list")
+[ ! -s "$order.comparison" ] || tee -a "$out.link-order.txt" < "$order.comparison" >&2
 if [ ! -s "$order" ]; then
   note "none of the $listed listed functions are in this build; linked without the order"
   exec cc "$@"

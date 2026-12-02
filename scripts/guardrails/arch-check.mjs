@@ -36,14 +36,12 @@ const CORE_ISOLATION = {
   "highstate-kernel": new Set([
     "session-view",
     "terminal",
-    "browser-pane",
     "office-preview",
     "highstate-storage",
   ]),
   "highstate-runtime": new Set([
     "session-view",
     "terminal",
-    "browser-pane",
     "office-preview",
     "highstate-storage",
   ]),
@@ -51,7 +49,6 @@ const CORE_ISOLATION = {
     "session-view",
     "highstate-storage",
     "terminal",
-    "browser-pane",
     "office-preview",
     "highstate-runtime",
   ]),
@@ -59,7 +56,6 @@ const CORE_ISOLATION = {
     "session-view",
     "highstate-storage",
     "terminal",
-    "browser-pane",
     "office-preview",
     "highstate-runtime",
   ]),
@@ -69,7 +65,6 @@ const CORE_ISOLATION = {
     "highstate-code-view",
     "highstate-storage",
     "terminal",
-    "browser-pane",
     "office-preview",
     "highstate-runtime",
   ]),
@@ -77,12 +72,10 @@ const CORE_ISOLATION = {
     "session-view",
     "highstate-storage",
     "terminal",
-    "browser-pane",
     "office-preview",
   ]),
 };
 
-const EXCLUDED_MANIFESTS = new Set(["apps/browser-engine/Cargo.toml"]);
 const EXCEPTIONS_FILE = "scripts/arch-check-exceptions.txt";
 
 const errors = [];
@@ -486,8 +479,7 @@ for (const f of trackedRs) {
     f.startsWith("apps/desktop/") ||
     f.startsWith("features/") ||
     (f.startsWith("crates/") &&
-      !f.startsWith("crates/highstate-plugin-spec/src/generated/") &&
-      !f.startsWith("crates/browser-pane/"));
+      !f.startsWith("crates/highstate-plugin-spec/src/generated/"));
   if (inHardCapScope) {
     const lines = countLines(raw);
     if (lines > HARD_LINE_CAP) {
@@ -542,7 +534,6 @@ for (const info of wsMeta.values()) {
 // 11b: Every tracked Cargo.toml under apps/, crates/, features/ (except excluded sidecars) is in workspace.members
 const wsManifestSet = new Set([...wsMeta.values()].map((m) => m.manifestRel));
 for (const m of allTracked.filter((f) => /^(apps|crates|features)\/[^/]+\/Cargo\.toml$/.test(f))) {
-  if (EXCLUDED_MANIFESTS.has(m)) continue;
   if (!wsManifestSet.has(m)) {
     errors.push(`${m}: crate manifest is missing from root Cargo.toml [workspace.members]`);
   }

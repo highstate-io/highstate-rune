@@ -110,23 +110,6 @@ icon_rpm_files+=$'\n'"/usr/$icon"
 icon_rpm_files=${icon_rpm_files#$'\n'}
 install -Dm644 "$repo_root/LICENSE" "$root/usr/$doc/LICENSE"
 install -Dm644 "$repo_root/THIRD_PARTY_NOTICES.md" "$root/usr/$doc/THIRD_PARTY_NOTICES.md"
-# Ubuntu 24.04+ restricts unprivileged user namespaces (`kernel.apparmor_restrict_unprivileged_userns=1`).
-# Ship an AppArmor 4.0 profile (loaded in postinst only when apparmor_parser supports abi/4.0)
-# so Chromium's Linux sandbox works without --no-sandbox.
-apparmor_src=share/highstate-rune/apparmor-profile
-mkdir -p "$root/usr/share/highstate-rune"
-cat > "$root/usr/$apparmor_src" <<'EOF'
-abi <abi/4.0>,
-include <tunables/global>
-
-profile highstate-rune-browser-engine "@{HOME}/.local/state/co.anomaly.opencode/browser-engine/[0-9]*/OpenCode Browser Engine/opencode-browser-engine{,-helper}" flags=(unconfined) {
-  userns,
-
-  # Site-specific additions and overrides. See local/README for details.
-  include if exists <local/highstate-rune-browser-engine>
-}
-EOF
-chmod 0644 "$root/usr/$apparmor_src"
 mkdir -p "$root/usr/share/applications"
 cat > "$root/usr/$desktop" <<EOF
 [Desktop Entry]
@@ -191,19 +174,10 @@ $icon_rpm_files
 /usr/$desktop
 /usr/$doc/LICENSE
 /usr/$doc/THIRD_PARTY_NOTICES.md
-/usr/$apparmor_src
 $office_rpm_files
 $cli_rpm_files
 
 %post
-if command -v apparmor_status >/dev/null 2>&1 && apparmor_status --enabled >/dev/null 2>&1; then
-  if command -v apparmor_parser >/dev/null 2>&1 && apparmor_parser --skip-kernel-load --debug /usr/$apparmor_src >/dev/null 2>&1; then
-    install -Dm644 /usr/$apparmor_src /etc/apparmor.d/highstate-rune-browser-engine || true
-    if ! { [ -x /usr/bin/ischroot ] && /usr/bin/ischroot; }; then
-      apparmor_parser --replace --write-cache --skip-read-cache /etc/apparmor.d/highstate-rune-browser-engine || true
-    fi
-  fi
-fi
 # The desktop file's scheme and hicolor icons, known to the desktop at once.
 if command -v update-desktop-database >/dev/null 2>&1; then update-desktop-database -q /usr/share/applications || true; fi
 if [ -d /usr/share/icons/hicolor ]; then
@@ -224,12 +198,6 @@ if [ -d /usr/share/icons/hicolor ]; then
   elif command -v gtk4-update-icon-cache >/dev/null 2>&1; then
     gtk4-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
   fi
-fi
-if [ "\$1" = "0" ] && [ -f /etc/apparmor.d/highstate-rune-browser-engine ]; then
-  if command -v apparmor_parser >/dev/null 2>&1 && ! { [ -x /usr/bin/ischroot ] && /usr/bin/ischroot; }; then
-    apparmor_parser --remove /etc/apparmor.d/highstate-rune-browser-engine >/dev/null 2>&1 || true
-  fi
-  rm -f /etc/apparmor.d/highstate-rune-browser-engine
 fi
 EOF
 # Keep __strip a no-op: opencode-cli is a Bun single-file executable whose payload sits at EOF.
@@ -257,16 +225,6 @@ cat > "$root/DEBIAN/postinst" <<'EOF'
 #!/bin/sh
 set -e
 if [ "${1:-}" = "configure" ]; then
-  if command -v apparmor_status >/dev/null 2>&1 && apparmor_status --enabled >/dev/null 2>&1; then
-    SRC=/usr/share/highstate-rune/apparmor-profile
-    DST=/etc/apparmor.d/highstate-rune-browser-engine
-    if command -v apparmor_parser >/dev/null 2>&1 && apparmor_parser --skip-kernel-load --debug "$SRC" >/dev/null 2>&1; then
-      install -Dm644 "$SRC" "$DST"
-      if ! { [ -x /usr/bin/ischroot ] && /usr/bin/ischroot; }; then
-        apparmor_parser --replace --write-cache --skip-read-cache "$DST" || true
-      fi
-    fi
-  fi
   # The desktop file's scheme and hicolor icons, known to the desktop at once.
   if command -v update-desktop-database >/dev/null 2>&1; then update-desktop-database -q /usr/share/applications || true; fi
   if [ -d /usr/share/icons/hicolor ]; then
@@ -283,13 +241,6 @@ cat > "$root/DEBIAN/postrm" <<'EOF'
 #!/bin/sh
 set -e
 if [ "${1:-}" = "remove" ] || [ "${1:-}" = "purge" ]; then
-  DST=/etc/apparmor.d/highstate-rune-browser-engine
-  if [ -f "$DST" ]; then
-    if command -v apparmor_parser >/dev/null 2>&1 && ! { [ -x /usr/bin/ischroot ] && /usr/bin/ischroot; }; then
-      apparmor_parser --remove "$DST" >/dev/null 2>&1 || true
-    fi
-    rm -f "$DST"
-  fi
   if command -v update-desktop-database >/dev/null 2>&1; then update-desktop-database -q /usr/share/applications || true; fi
   if [ -d /usr/share/icons/hicolor ]; then
     touch --no-create /usr/share/icons/hicolor || true

@@ -10,7 +10,6 @@ return plugin.defineWindow(function(ctx)
     local Terminal = ctx:GetService("Terminal")
     local Workspace = ctx:GetService("Workspace")
     local Diff = ctx:GetService("Diff")
-    local Browser = ctx:GetService("Browser")
     local Sessions = ctx:GetService("Sessions")
     local Store = ctx:GetService("Store")
     local Layout = ctx:GetService("Layout")
@@ -25,7 +24,6 @@ return plugin.defineWindow(function(ctx)
     local terminals: { [string]: PtySession } = {}
     local diffs: { [string]: DiffDocument } = {}
     local trees: { [string]: FileTreeModel } = {}
-    local preview: BrowserTab? = nil
     local changed = ctx:CreateSignal()
 
     local function terminalFor(sessionId: string, instance: string): PtySession
@@ -260,38 +258,6 @@ return plugin.defineWindow(function(ctx)
             if session then
                 openTerminal(session.id):Write(props.code .. "\n")
             end
-        end,
-    })
-
-    ctx:AddLinkHandler({
-        id = "localhost",
-        priority = 10,
-        match = function(link)
-            return link.href:match("^https?://localhost[:/]") ~= nil
-        end,
-        open = function(link)
-            if preview then
-                preview:Navigate(link.href)
-            else
-                preview = Browser:Open({ url = link.href, sessionId = link.sessionId })
-            end
-            Layout:OpenPanel("preview", { sessionId = link.sessionId, background = link.background })
-        end,
-    })
-
-    ctx:AddPanel({
-        id = "preview",
-        title = "Preview",
-        icon = "globe",
-        launcher = false,
-        render = function()
-            local tab = preview
-            if not tab then
-                return ui.col({ w = "full", h = "full", center = true }, {
-                    ui.text("Open a localhost link to preview it.", { color = "text-weak" }),
-                })
-            end
-            return ui.browserSurface({ key = `page-{tab.Id}`, tab = tab, w = "full", h = "full" })
         end,
     })
 

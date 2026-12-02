@@ -83,14 +83,12 @@ async function settle(exe: string, env: Record<string, string>, from: string, ho
  *  opens the session and one that settles its caches. Kept per exe (path, size, time) and size. */
 async function template(exe: string, env: Record<string, string>, from: string, shape: Shape) {
   const st = statSync(exe)
-  const dir = join(SCRATCH, "profiles", `${basename(dirname(exe))}-${st.size}-${Math.round(st.mtimeMs)}-${shape}-noengine`)
+  const dir = join(SCRATCH, "profiles", `${basename(dirname(exe))}-${st.size}-${Math.round(st.mtimeMs)}-${shape}`)
   if (existsSync(join(dir, "ready"))) return dir
   rmSync(dir, { recursive: true, force: true })
   mkdirSync(dir, { recursive: true })
   await settle(exe, env, from, dir, shape, ["--session", SESSION])
   await settle(exe, env, from, dir, shape, [])
-  // Exclude opportunistic engine downloads so the profile copied for each launch is comparable.
-  rmSync(join(dir, "state", "co.anomaly.opencode", "browser-engine"), { recursive: true, force: true })
   writeFileSync(join(dir, "ready"), new Date().toISOString())
   return dir
 }

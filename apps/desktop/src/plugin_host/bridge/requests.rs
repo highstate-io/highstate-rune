@@ -203,7 +203,7 @@ fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request, tx: &mut Tx
                 let is_http = trimmed.get(..7).is_some_and(|s| s.eq_ignore_ascii_case("http://"))
                     || trimmed.get(..8).is_some_and(|s| s.eq_ignore_ascii_case("https://"));
                 if !browser_policy::is_safe_os_external_url(trimmed) {
-                    if browser_policy::classify_app_link(trimmed, browser_policy::AppSchemeSource::Conversation).is_some() {
+                    if browser_policy::classify_app_link(trimmed).is_some() {
                         tx.copy(trimmed.to_owned());
                         app.toast_say(highstate_i18n::t!("common.copied").to_owned(), String::new());
                     }

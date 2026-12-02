@@ -226,13 +226,8 @@ fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics:
             crate::storage::presented();
             // Stream batches wake the window for a quiet poll, which draws only what they change.
             let wake = crate::launch::inbox_waker(ready.clone());
-            // The web has no browser engine: nothing for its messages to wake.
-            #[cfg(not(target_arch = "wasm32"))]
-            let browser = crate::launch::browser_waker(ready.clone());
             ready.update_if(move |s, tx| {
                 s.launch.inbox_wake = Some(wake);
-                #[cfg(not(target_arch = "wasm32"))]
-                s.workspace_panes.browser.host.set_message_waker(browser);
                 crate::launch::ready(s, tx)
             })
         })
@@ -245,7 +240,6 @@ fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics:
         .on_frame_drawn(move |rt| {
             if let Some(hz) = display_hz.get() {
                 rt.state.set_display_hz(hz);
-                rt.state.workspace_panes.browser.host.set_display_hz(hz);
             }
             drawn.drawn(rt);
             if let Some((sid, msgs)) = rt.state.painted_session()
@@ -285,9 +279,6 @@ fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics:
         // closing the last window does; the second call of the two does nothing.
         .on_quit(|s, _| {
             crate::background_notice::on_quit(s);
-            // Before the state is saved: the engine's download has that long to leave its write.
-            #[cfg(not(target_arch = "wasm32"))]
-            browser_pane::installer::quit();
             s.plugins.restarts.cancel_all();
             let scheduler = s.kernel.scheduler.clone();
             scheduler.run_close(s);

@@ -52,7 +52,7 @@ fn web_url(href: &str) -> bool {
 fn is_remote_session(app: &App) -> bool {
     let non_local = app.live_server().is_some_and(|s| !s.is_local());
     #[cfg(not(target_arch = "wasm32"))]
-    let non_sidecar = !app.browser_server_for_session(app.active_session_id()).is_sidecar();
+    let non_sidecar = !app.link_server(app.active_session_id()).is_sidecar();
     #[cfg(target_arch = "wasm32")]
     let non_sidecar = false;
     non_local || non_sidecar
@@ -183,7 +183,7 @@ pub(crate) fn menu(app: &mut App, href: &str, press: PointerPress, tx: &mut Tx) 
         let menu = menu.item(Item::new("external", t!("rune.browser.menu.external")))
             .item(Item::new("copy", t!("rune.browser.menu.copyLink")));
         popup::open(app, menu, press, tx, move |app, id, tx| match id {
-            Some("external") => app.route_web_or_app_link(None, &url, crate::surfaces::browser::links::LinkSource::Chat, Some(true), tx),
+            Some("external") => app.route_web_or_app_link(None, &url, false, tx),
             Some("copy") => tx.copy(url),
             _ => {}
         });

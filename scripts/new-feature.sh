@@ -102,7 +102,7 @@ if [ "$LANE" = "plugin" ]; then
 id = "${ID}"
 name = "${TITLE_ESC}"
 version = "0.1.0"
-contract = "1.4"
+contract = "2.0"
 description = "${TITLE_ESC} panel and command"
 EOF
 

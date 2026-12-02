@@ -167,7 +167,7 @@ impl ToastHost for App {
                         if !is_http || self.external_url_allowed_for_session(self.active_session_id(), trimmed) {
                             crate::open_in::open_external(tx, trimmed);
                         }
-                    } else if browser_policy::classify_app_link(trimmed, browser_policy::AppSchemeSource::Conversation).is_some() {
+                    } else if browser_policy::classify_app_link(trimmed).is_some() {
                         tx.copy(trimmed.to_owned());
                         say(self, highstate_i18n::t!("common.copied").to_owned(), String::new());
                     }

@@ -2,7 +2,7 @@
 id = "updater"
 name = "Updater"
 version = "1.0.0"
-contract = "1.7"
+contract = "2.0"
 description = "Shows update status and controls for checking and installing available updates."
 app = "app.luau"
 

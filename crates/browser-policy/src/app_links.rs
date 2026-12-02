@@ -5,36 +5,15 @@
 //! 2. The RFC 6068 query-key allow-list for `mailto:` permits only `to`, `cc`, `bcc`, `subject`,
 //!    and `body`. Any other key downgrades the link to `Copy`.
 
-/// Where an app-scheme link originated.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AppSchemeSource {
-    /// Chat Markdown or terminal output.
-    Conversation,
-    /// A user-activated link inside an embedded browser page.
-    Page,
-}
-
 /// Safe route for a non-web app-scheme URL.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AppSchemeAction {
     /// Direct handoff to the system mail client (`mailto:` passing RFC 3986 + RFC 6068 allow-list;
     /// the OS mail client's compose window displays every recipient).
     Mail,
-    /// Allows the review bar to offer Open after a 500 ms guard, subject to full visibility and a 60 s token lifetime.
-    Open,
     /// Copy-only (never launches an external OS handler).
     Copy,
 }
-
-const APPS: &[&str] = &[
-    "mailto", "tel", "sms", "facetime", "slack", "msteams", "zoommtg", "zoomus",
-    "discord", "spotify", "figma", "linear", "notion", "obsidian", "tg", "whatsapp",
-    "x-github-client", "github-windows", "github-mac",
-];
-
-const PAGE_ONLY: &[&str] = &[
-    "vscode", "vscode-insiders", "cursor", "zed", "jetbrains",
-];
 
 const DENIED: &[&str] = &[
     "http", "https", "file", "javascript", "data", "vbscript", "chrome", "chrome-extension",
@@ -96,7 +75,7 @@ pub fn is_strict_rfc3986_uri(value: &str) -> bool {
 /// Validates the original `value` and returns its safe route, or `None` when denied/malformed.
 /// Any URI violating strict RFC 3986 character rules (`"`, space, `\`, control, non-ASCII, bad
 /// `%XX`) is refused immediately (`None`) before a review bar or OS open can occur.
-pub fn classify_app_link(value: &str, source: AppSchemeSource) -> Option<AppSchemeAction> {
+pub fn classify_app_link(value: &str) -> Option<AppSchemeAction> {
     if !is_strict_rfc3986_uri(value) || has_unsafe_chars(value) {
         return None;
     }
@@ -129,39 +108,13 @@ pub fn classify_app_link(value: &str, source: AppSchemeSource) -> Option<AppSche
         if tail.is_empty() || tail.starts_with("//") || percent_decode_strict(tail).is_none() {
             return None;
         }
-        let fits_len = source != AppSchemeSource::Page || value.len() <= 200;
-        return Some(if fits_len && mailto_query_allowed(tail) {
+        return Some(if mailto_query_allowed(tail) {
             AppSchemeAction::Mail
         } else {
             AppSchemeAction::Copy
         });
     }
-    if source == AppSchemeSource::Conversation && scheme == "obsidian" {
-        let ok_obsidian = tail == "//open"
-            || tail.starts_with("//open?")
-            || tail == "//search"
-            || tail.starts_with("//search?");
-        if !ok_obsidian {
-            return Some(AppSchemeAction::Copy);
-        }
-    }
-    let permitted = APPS.contains(&scheme.as_str())
-        || (source == AppSchemeSource::Page && PAGE_ONLY.contains(&scheme.as_str()));
-    Some(if permitted && value.len() <= 200 {
-        AppSchemeAction::Open
-    } else {
-        AppSchemeAction::Copy
-    })
-}
-
-/// Whether `value` uses one of the page-only editor schemes (`vscode:`, `vscode-insiders:`, `cursor:`,
-/// `zed:`, `jetbrains:`) that require host-recorded document input before offering Open.
-pub fn is_page_only_app_scheme(value: &str) -> bool {
-    let Some((raw, _)) = value.split_once(':') else {
-        return false;
-    };
-    let scheme = raw.to_ascii_lowercase();
-    PAGE_ONLY.contains(&scheme.as_str())
+    Some(AppSchemeAction::Copy)
 }
 
 /// Explicit allow-list of URLs permitted to reach the OS shell automatically or without the
@@ -178,20 +131,9 @@ pub fn is_safe_os_external_url(value: &str) -> bool {
         return crate::destination_origin(value).is_some();
     }
     if value.get(..7).is_some_and(|s| s.eq_ignore_ascii_case("mailto:")) {
-        return classify_app_link(value, AppSchemeSource::Conversation) == Some(AppSchemeAction::Mail);
+        return classify_app_link(value) == Some(AppSchemeAction::Mail);
     }
     false
-}
-
-/// Explicit allow-list of app-scheme URLs permitted to launch ONLY after the user confirms the
-/// 500 ms guarded native review bar: strictly RFC 3986 URIs whose scheme is in `APPS` (+
-/// `PAGE_ONLY` when `source == AppSchemeSource::Page`), including RFC 6068 allow-listed `mailto:`.
-pub fn is_confirmed_app_scheme_url(value: &str, source: AppSchemeSource) -> bool {
-    is_strict_rfc3986_uri(value)
-        && matches!(
-            classify_app_link(value, source),
-            Some(AppSchemeAction::Open | AppSchemeAction::Mail)
-        )
 }
 
 /// Allows only `to`, `cc`, `bcc`, `subject`, and `body` as decoded query keys. Keys are not

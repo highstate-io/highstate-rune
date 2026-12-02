@@ -2,5 +2,5 @@
 id = "microsoft-office"
 name = "Microsoft Office"
 version = "1.0.0"
-contract = "1.0"
+contract = "2.0"
 description = "Read-only previews of Word, Excel and PowerPoint files in the file view"

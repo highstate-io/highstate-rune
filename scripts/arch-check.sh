@@ -10,7 +10,7 @@
 #   6. apps/web depends directly on highstate-desktop (normal dep) and never duplicates features/* deps (resolved via `cargo metadata`)
 #   7. No automated tests (#[test], #[cfg(...test...)], tests.rs, *_tests.rs, *_test.rs, tests/) in tracked sources (AGENTS.md)
 #   8. Hard <= 800-line cap (no exceptions) on every tracked .rs file in apps/desktop/, features/,
-#      and hand-written workspace crates/ (excluding crates/highstate-plugin-spec/src/generated/ and crates/browser-pane/).
+#      and hand-written workspace crates/ (excluding crates/highstate-plugin-spec/src/generated/).
 #   9. Pure feature crates under features/*/src/lib.rs forbid unsafe_code (outside explicit FFI/GPU allowlist)
 #  10. Zero `use crate::*;` ambient crate-root wildcard imports in apps/desktop/src/
 #  11. Feature crate naming (highstate-feature-*), workspace manifest completeness, single anomalyco/rune rev pin, and --!strict built-in Luau plugins

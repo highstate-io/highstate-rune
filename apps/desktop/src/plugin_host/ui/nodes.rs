@@ -248,11 +248,6 @@ fn bare_field(a: &NodeArgs, edit: &rune::TextEdit, plugin: String, index: usize)
             if super::editors::is_composing(app, &on_key, index) {
                 return false;
             }
-            // Note Mod+V paste without swallowing it so the next `Changed` cancels inline completion.
-            if ev.key == rune::Key::Command('v') && !ev.mods.shift && !ev.mods.alt {
-                super::editors::mark_pasted(&on_key, index);
-                return false;
-            }
             let Some(&(_, _, name)) = handed.iter().find(|(key, shift, _)| {
                 ev.key == *key && ev.mods.shift == *shift && !ev.mods.cmd && !ev.mods.ctrl && !ev.mods.alt
             }) else {

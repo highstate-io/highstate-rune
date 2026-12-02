@@ -191,8 +191,7 @@ impl App {
     }
 
     /// Process-wide local root pin for callers that already verified the target session belongs
-    /// to this machine's sidecar (e.g. `browser_file_roots` for a parked sidecar tab while a
-    /// remote server is checked out).
+    /// to this machine's sidecar.
     pub fn pinned_sidecar_root(&self, raw_dir: &str) -> Option<String> {
         #[cfg(not(target_arch = "wasm32"))]
         {

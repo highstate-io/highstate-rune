@@ -84,8 +84,7 @@ pub fn open_url(tx: &mut rune::Tx, url: &str) -> bool {
 }
 
 /// Shows `path` in the file manager, or records it instead when recording is on. Every reveal in the
-/// app goes through here, so none can skip the record; the browser engine links
-/// `browser_policy::reveal_in_file_manager` itself, so the record cannot live there.
+/// app goes through here, so none can skip the record.
 #[allow(clippy::disallowed_methods)]
 pub fn reveal(path: &str) -> Result<browser_policy::VerifiedLocalPath, browser_policy::LocalPathError> {
     let verified = browser_policy::verify_local_path(path)?;

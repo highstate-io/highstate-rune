@@ -316,8 +316,7 @@ fn strip_file_scheme_slashes(s: &str) -> Option<&str> {
 }
 
 /// Allow-lists ONLY non-redirecting local Windows reparse tags carried by ordinary files and
-/// Windows 11 OneDrive / Cloud Filter folders (shared by `browser-policy` and
-/// `opencode-browser-engine`'s `oc-preview://` handler):
+/// Windows 11 OneDrive / Cloud Filter folders:
 /// - `IO_REPARSE_TAG_CLOUD`..`IO_REPARSE_TAG_CLOUD_F` (`(tag & !0x0000_F000) == 0x9000_001A`)
 ///   and legacy `IO_REPARSE_TAG_ONEDRIVE` (`0x8000_0021`): Windows Cloud Filter (`cldflt.sys`)
 ///   placeholders (OneDrive Known Folder Move Desktop/Documents, iCloud, Dropbox, Google Drive);

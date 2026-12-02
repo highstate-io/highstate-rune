@@ -149,11 +149,6 @@ impl App {
             agent,
             model,
         };
-        // Associate the session's browser with the window that submitted the prompt.
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Route::Session { id, .. } = (*self.route).clone() {
-            crate::surfaces::browser::rpc::person_came(self, &id);
-        }
         if prompt.command.is_some() {
             return self.send_command(prompt, alternate, tx);
         }

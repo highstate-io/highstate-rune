@@ -36,8 +36,6 @@ members = [
     "features/updater",
     "features/workspace-tools",
     "crates/authenticode",
-    "crates/browser-extensions",
-    "crates/browser-pane",
     "crates/browser-policy",
     "crates/harness-log",
     "crates/hex-client",
@@ -64,7 +62,6 @@ members = [
     "crates/ureq-web",
     "crates/win-install",
 ]
-exclude = ["apps/browser-engine"]
 
 [workspace.package]
 edition = "2024"

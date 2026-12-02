@@ -70,8 +70,6 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
     crate::themes::set_raised_contrast(cx.system_increased_contrast());
     s.appearance_state.motion.note_system(cx.system_reduced_motion());
     let p = pal(s.dark(cx));
-    // Use the app’s light or dark scheme for embedded browser pages.
-    s.workspace_panes.browser.host.set_color_scheme(s.dark(cx));
     // Track the shell width for the 767 px narrow layout. Capping the measurement at the
     // breakpoint avoids updates while the shell stays wide.
     let width = cx.layout_with("zoom", move |r| r[2].min(crate::narrow::machine::BREAKPOINT));
@@ -150,9 +148,6 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
         .on_window_focus(|s: &mut App, focused, tx| {
             s.plugins.window_blurred.set(!focused);
             if !focused {
-                #[cfg(not(target_arch = "wasm32"))]
-                s.workspace_panes.browser.host.close_extension_popup();
-                s.clear_app_link_reviews();
                 s.clear_preview(tx);
                 crate::tab_hints::window_left(s, tx);
                 crate::tabs::sections::window_left(s, tx);
@@ -163,13 +158,8 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
             crate::tips::on_focus(s, focused);
         })
         // A resize across the breakpoint reaches the drawers in the frame it lands.
-        .on_layout_tx(|s: &mut App, rect, tx: &mut Tx| {
-            #[cfg(not(target_arch = "wasm32"))]
-            let closed_popup = s.workspace_panes.browser.host.observe_window_size(rect[2], rect[3]);
-            #[cfg(target_arch = "wasm32")]
-            let closed_popup = false;
-            let flipped = s.observe_app_link_window_rect(rect, tx);
-            if !crate::narrow::settle(s, tx) && !flipped && !closed_popup { tx.live_only(); }
+        .on_layout_tx(|s: &mut App, _, tx: &mut Tx| {
+            if !crate::narrow::settle(s, tx) { tx.live_only(); }
         })
         .on_magnify(|s: &mut App, ev, tx| s.pinch(ev, tx))
         // Text fields share the spellcheck setting with Settings › General. Toggling it in

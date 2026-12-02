@@ -2,7 +2,7 @@
 //! fallback. No video in a reply loads without a user click: local video files (inside the
 //! workspace, or outside on local sessions) render a play control disclosing the real path and
 //! verify + load only on click; `http(s)` video links remain ordinary links that open in the
-//! embedded browser pane.
+//! system browser.
 mod seek;
 mod transport;
 

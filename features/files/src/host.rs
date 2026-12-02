@@ -312,26 +312,6 @@ pub trait FilesHost: highstate_kernel::AppEnv + highstate_kernel::AppFeedback {
         None
     }
 
-    /// Whether workspace-relative `path` should open as a live page in the embedded browser pane.
-    fn opens_as_page(&self, path: &str) -> bool {
-        let _ = path;
-        false
-    }
-    /// Opens workspace-relative `rel_path` as an isolated `oc-preview://` tab for session `sid`.
-    /// Lands at once in an open side region; a closed one flies open (`show_pane_tab`).
-    fn open_workspace_preview(&mut self, sid: &str, rel_path: &str, tx: &mut Tx) {
-        let _ = (sid, rel_path, tx);
-    }
-    /// Opens `href` as an isolated `artifact://` preview tab if it targets an artifact on the active server.
-    fn try_open_artifact_link(&mut self, sid: &str, href: &str) -> bool {
-        let _ = (sid, href);
-        false
-    }
-    /// Opens a URL in a new embedded browser tab for session `sid`.
-    fn open_page_tab(&mut self, sid: &str, url: &str) {
-        let _ = (sid, url);
-    }
-
     /// Ensures session `sid`'s review diff metadata is loaded (called when opening a file link).
     fn ensure_session_review(&mut self, sid: &str) {
         let _ = sid;

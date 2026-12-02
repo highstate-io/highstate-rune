@@ -101,10 +101,6 @@ pub fn build() -> Kernel<App> {
     b.with_feature(&crate::surfaces::office::OfficeFeature);
     #[cfg(not(target_arch = "wasm32"))]
     b.with_feature(&crate::surfaces::updater::UpdaterFeature);
-    #[cfg(not(target_arch = "wasm32"))]
-    b.with_feature(&crate::surfaces::browser::BrowserFeature);
-    #[cfg(not(target_arch = "wasm32"))]
-    b.with_feature(&crate::surfaces::browser::BrowserRpcFeature);
     b.with_feature(&crate::line_comments::AnnotationsFeature);
     b.with_feature(&crate::attachments::ComposerInputFeature);
     b.with_feature(&crate::connect::ConnectFeature);
@@ -500,18 +496,6 @@ fn register_core_systems(b: &mut KernelBuilder<App>) {
     });
 
     // ── Phase 3: React ───────────────────────────────────────────────────────────────────────────
-    // Precaution: `browser.poll` fires `Browser.Picked` into plugins; run after review/files/terminal.
-    #[cfg(not(target_arch = "wasm32"))]
-    b.schedule(stage::REACT_PANELS, "browser.poll", |s, _, tx| {
-        crate::plugin_host::native::browser::poll(s, tx)
-    })
-    .after_all(&["review.poll", "files.poll", "terminal.poll"]);
-    // Known: `plugin_watched_stamp` hashes `review::REVIEW` and `workspace_panes.browser` and `browser.poll`
-    // completes CDP promises / fires `Browser.Picked` before plugin VMs poll.
-    #[cfg(not(target_arch = "wasm32"))]
-    b.schedule(stage::REACT_PANELS, "plugin_host.poll", |s, _, tx| s.poll_plugins(tx))
-        .after("browser.poll");
-    #[cfg(target_arch = "wasm32")]
     b.schedule(stage::REACT_PANELS, "plugin_host.poll", |s, _, tx| s.poll_plugins(tx))
         .after_all(&["review.poll", "files.poll", "terminal.poll"]);
     // Precaution: `plugin_host.poll` and `workspace_tools.rune_mcp` (`tools::execute`) can mutate

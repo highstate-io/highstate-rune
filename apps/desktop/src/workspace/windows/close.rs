@@ -77,7 +77,6 @@ impl App {
                     self.window.hidden = true;
                     self.window.focused = false;
                     super::set_focused(&self.window.id, false);
-                    self.sync_visible_browser_tabs();
                     app.hide();
                 }
                 None => tx.close_window(),
@@ -98,7 +97,6 @@ impl App {
                 self.window.hidden = true;
                 self.window.focused = false;
                 super::set_focused(&self.window.id, false);
-                self.sync_visible_browser_tabs();
                 app.hide();
             }
             _ => tx.close_window(),

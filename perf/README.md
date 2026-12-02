@@ -69,7 +69,6 @@ OPENCODE_BENCH_SERVER=http://127.0.0.1:<port> OPENCODE_BENCH_PASSWORD=<password>
 Milestones: `launch.first_frame`, `launch.input_ready`, `launch.rows` (the first frame with the session's messages: the saved copy's), `launch.server`, `launch.content_live`, `launch.session_read`. No case ends at a row of the timeline: the saved copy puts the session's last turns in the first frame, so strobe finds them in its first read of the window and refuses to time them.
 
 - The server is yours to start: any `opencode serve` whose port is not 4096 (the app's default address, which a launch falls back to when the registered server is away: the bench refuses to run while something listens there).
-- `OPENCODE_BENCH_ENGINE=<folder>`: an installed browser engine (`<state>/co.anomaly.opencode/browser-engine/<version>` of a profile that has one), linked into each launch's home. Without it every launch starts the engine's download once its content is up.
 - Layout shifts: start the app with `--launch-trace <file> --launch-trace-shifts` and read `shifts` in its line (frames in which an element on screen moved, how many moved, and the first of them by name). It walks every frame's elements, so it is off in a timed launch.
 ## Tool version
 
@@ -102,7 +101,7 @@ bun perf/linux-launch.ts /usr/bin/highstate-rune        # or the path of an unpa
 | `warm` | A later launch, everything in memory. |
 
 - The script probes `/api/info` once before the runs. If the probe fails, it launches the app against `127.0.0.1:9` and omits both `server.answered` and `content.live` from the report. Without a content mark, the app requests quit after the first frame’s content-wait deadline plus the configured trace-quit delay. Independently, the script terminates any launch still running after 45 seconds.
-- Fresh profiles retain the cached browser engine across launches. Set `OPENCODE_LAUNCH_SCRATCH` to choose the scratch directory.
+- Set `OPENCODE_LAUNCH_SCRATCH` to choose the scratch directory.
 - A launch that goes wrong is listed under the table: how long the process ran, how it ended, and the app's last word on stderr. The app writes its trace as the last step of its quit, so a launch whose window came up and whose quit then stalled is counted by the marks it printed and listed as "the quit wrote no trace"; one that printed no mark drew nothing and is not counted.
 - The app's clock on Linux starts at `/proc/self/stat`'s start time, which has 10 ms steps; the script counts from its own spawn call and `main.entered`'s wall-clock time instead.
 - `launch.bench.ts` on Linux: `cold` and `first-new-build` drop the new file's pages (`linux-pages.ts`), `warm` and `first` read the exe into the page cache.

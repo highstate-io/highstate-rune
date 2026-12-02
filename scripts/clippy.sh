@@ -5,8 +5,6 @@
 #   - highstate-desktop (--no-default-features --features knobs)  [dev-fast / no office or stories]
 #   - highstate-desktop (--features alloc-sites)                  [heap-dump measuring build]
 #   - session-view (--features open-bench)                       [open_bench example]
-#   - browser-pane (--no-default-features)                       [no-engine fallback branches]
-#   - browser-pane (--features faults)                           [harness fault injection + engine]
 #   - win-install (--features resources)                         [build-script Windows resources]
 # Extra cargo arguments (such as --target, -p, --locked) pass through; passing -p
 # scopes both the default run and the matching feature-set checks to those packages.
@@ -144,8 +142,6 @@ if [ "$has_features" -eq 0 ]; then
   run_feature_pass highstate-desktop "highstate-desktop (--no-default-features --features knobs)" --no-default-features --features knobs
   run_feature_pass highstate-desktop "highstate-desktop (--features alloc-sites)" --features alloc-sites
   run_feature_pass session-view "session-view (--features open-bench)" --features open-bench
-  run_feature_pass browser-pane "browser-pane (--no-default-features)" --no-default-features
-  run_feature_pass browser-pane "browser-pane (--features faults)" --features faults
   run_feature_pass win-install "win-install (--features resources)" --features resources
 fi
 

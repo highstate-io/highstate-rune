@@ -171,7 +171,6 @@ impl PanelsHost for App {
             .hash(&mut h);
         [
             (slots.cell_id(&SIDE), slots.version(&SIDE)),
-            (Tracked::id(&self.workspace_panes.browser), Tracked::version(&self.workspace_panes.browser)),
             (slots.cell_id(&crate::files::FILES), slots.version(&crate::files::FILES)),
             (slots.cell_id(&crate::review::REVIEW), slots.version(&crate::review::REVIEW)),
             (slots.cell_id(&crate::line_comments::LINE_COMMENTS), slots.version(&crate::line_comments::LINE_COMMENTS)),
@@ -266,16 +265,6 @@ impl PanelsHost for App {
         crate::plugin_host::panels::tab_lead_stamp(self, p, plugin, tab, selected)
     }
 
-    fn panel_tab_extra_w(&self, plugin: &str, tab: &PanelTabDesc) -> f32 {
-        #[cfg(not(target_arch = "wasm32"))]
-        if plugin == crate::surfaces::browser::PLUGIN
-            && tab.id.parse::<u64>().ok().is_some_and(|id| self.browser_tab_asking(id) || self.browser_tab_unseen(id))
-        {
-            return 12.0;
-        }
-        let _ = (plugin, tab);
-        0.0
-    }
 
     fn panel_home_pane(&self, plugin: &str) -> Option<SessionPane> {
         crate::plugin_host::panels::home_pane(self, plugin)
@@ -319,13 +308,6 @@ impl PanelsHost for App {
         }
     }
 
-    fn browser_tab_external_url(&self, id: u64) -> Option<String> {
-        App::browser_tab_external_url(self, id)
-    }
-
-    fn open_browser_tab_externally(&mut self, id: u64, tx: &mut Tx) {
-        App::open_browser_tab_externally(self, id, tx);
-    }
 }
 
 impl App {
@@ -631,7 +613,6 @@ fn plugin_watched_stamp(app: &App) -> u64 {
         stamp(Tracked::id(&app.context_windows), Tracked::version(&app.context_windows)),
         stamp(Tracked::id(&app.transcripts), Tracked::version(&app.transcripts)),
         stamp(Tracked::id(&app.route), Tracked::version(&app.route)),
-        stamp(Tracked::id(&app.workspace_panes.browser), Tracked::version(&app.workspace_panes.browser)),
         stamp(slots.cell_id(&crate::review::REVIEW), slots.version(&crate::review::REVIEW)),
         stamp(Tracked::id(&app.services.server_links), Tracked::version(&app.services.server_links)),
         stamp(Tracked::id(&app.plugins), Tracked::version(&app.plugins)),

@@ -177,12 +177,11 @@ impl TerminalSurfaceHost for App {
         App::open_link(self, sid, None, href, tx);
     }
 
-    fn open_web_link(&mut self, sid: &str, href: &str, shift: bool, tx: &mut Tx) {
+    fn open_web_link(&mut self, sid: &str, href: &str, _shift: bool, tx: &mut Tx) {
         self.route_web_or_app_link(
             Some(sid),
             href,
-            crate::surfaces::browser::links::LinkSource::Terminal,
-            Some(shift),
+            false,
             tx,
         );
     }

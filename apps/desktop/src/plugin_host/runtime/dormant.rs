@@ -30,7 +30,6 @@ use std::time::Duration;
 
 pub use highstate_plugin_runtime::dormant::{Asleep, Record, Wait, Why};
 use highstate_plugin_runtime::dormant::{Records, RecordsEffect, RecordsEvent, contribs_of, parse_records, record_kinds};
-use highstate_plugin_spec as spec;
 use rune::Tx;
 
 use super::plugin::Contribs;

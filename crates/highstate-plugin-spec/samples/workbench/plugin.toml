@@ -2,8 +2,8 @@
 id = "workbench"
 name = "Workbench"
 version = "1.0.0"
-contract = "1.0"
-description = "Scratch terminals, a changes tab, a source viewer and a page preview: the native nodes driven from Luau"
+contract = "2.0"
+description = "Scratch terminals, a changes tab, and a source viewer: the native nodes driven from Luau"
 os = ["windows", "macos", "linux"]
 
 [[stores]]

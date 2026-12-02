@@ -1,4 +1,4 @@
-# Highstate plugin API reference (contract 1.13)
+# Highstate plugin API reference (contract 2.0)
 
 > Generated from crates/highstate-plugin-spec/contract.json by `cargo run -p highstate-plugin-spec -- --write`. Do not edit. For a walkthrough, read [Writing a plugin](writing-a-plugin.md).
 
@@ -6,13 +6,13 @@ Contents: [Versioning](#versioning) · [Modules and globals](#modules-and-global
 
 ## Versioning
 
-Contract versions are `MAJOR.MINOR`. This is contract `1.13`.
+Contract versions are `MAJOR.MINOR`. This is contract `2.0`.
 
-- A plugin names the contract it targets in plugin.toml: `contract = "1.0"`.
-- Minor versions (1.1, 1.2, …) only add: new optional properties on `ui.*` nodes and specs, new semantic tokens (each with a 1.0 fallback token), new services, methods, signals, contribution kinds and enum values. A plugin that targets 1.0 runs unchanged on every 1.x host.
+- A plugin names the contract it targets in plugin.toml: `contract = "2.0"`.
+- Minor versions (2.1, 2.2, …) only add: new optional properties on `ui.*` nodes and specs, new semantic tokens (each with a 2.0 fallback token), new services, methods, signals, contribution kinds and enum values. A plugin that targets 2.0 runs unchanged on every 2.x host.
 - A host runs a plugin whose contract has the same major version. When the plugin targets a newer minor version than the host, the host still loads it and logs one warning in the console.
 - Unknown optional keys in a `ui.*` props table or a spec table log one warning per key in the console and fall back to the default. They never raise an error.
-- A deprecated property, method or token carries `@deprecated` in highstate.d.luau and in the docs, and keeps working for the whole 1.x line. Only contract 2.0 can remove it.
+- A deprecated property, method or token carries `@deprecated` in highstate.d.luau and in the docs, and keeps working for the whole 2.x line. Only a new major version can remove it.
 - Names never change meaning within a major version: a token, enum value or method keeps its behavior and its type.
 
 ## Modules and globals
@@ -21,7 +21,7 @@ Contract versions are `MAJOR.MINOR`. This is contract `1.13`.
 
 | Member | Type | Description |
 |---|---|---|
-| `.contract` | `string` | The contract version the host implements, such as `"1.0"`. |
+| `.contract` | `string` | The contract version the host implements, such as `"2.0"`. |
 | `.defineWindow` | `(setup: (ctx: WindowContext) -> ()) -> PluginHalf` | Defines the window half: `setup` runs once per window. Return the result from `init.luau`. |
 | `.defineApp` | `(setup: (ctx: AppContext) -> ()) -> PluginHalf` | Defines the app half: `setup` runs once per process, before any window half. Return the result from `app.luau`. |
 
@@ -64,11 +64,11 @@ What a plugin half's setup function receives.
 |---|---|---|
 | `id` | `string` | The plugin's id. |
 | `half` | `Half` | Which half this is. |
-| `contract` | `string` | The contract version the host implements, such as `"1.0"`. |
+| `contract` | `string` | The contract version the host implements, such as `"2.0"`. |
 | `CreateSignal` | `<T...>() -> ScriptSignal<T...>` | A signal this plugin fires itself. |
 | `CreateEditor` | `(initial: string?) -> Editor` | A host-owned text field's content. The n-th editor a setup creates is the same field after a hot reload. |
 | `BindHotState` | `(save: () -> any, load: (state: any) -> ()) -> ()` | Carries plain data across a hot reload: the host calls `save` on the old code and `load` on the new. |
-| `GetService` | `(name) -> <Name>Service` | One of: [`Sessions`](#sessions), [`Models`](#models), [`Server`](#server), [`Servers`](#servers), [`Http`](#http), [`Process`](#process), [`Store`](#store), [`Contracts`](#contracts), [`Console`](#console), [`Toast`](#toast), [`Popover`](#popover), [`Dialog`](#dialog), [`Menu`](#menu), [`Layout`](#layout), [`Links`](#links), [`Commands`](#commands), [`Theme`](#theme), [`App`](#app), [`System`](#system), [`Notifications`](#notifications), [`Workspace`](#workspace), [`Diff`](#diff), [`Terminal`](#terminal), [`Browser`](#browser), [`Composer`](#composer), [`Office`](#office), [`Updater`](#updater), [`Diagnostics`](#diagnostics), [`Power`](#power), [`Qr`](#qr), [`Images`](#images), [`I18n`](#i18n). |
+| `GetService` | `(name) -> <Name>Service` | One of: [`Sessions`](#sessions), [`Models`](#models), [`Server`](#server), [`Servers`](#servers), [`Http`](#http), [`Process`](#process), [`Store`](#store), [`Contracts`](#contracts), [`Console`](#console), [`Toast`](#toast), [`Popover`](#popover), [`Dialog`](#dialog), [`Menu`](#menu), [`Layout`](#layout), [`Links`](#links), [`Commands`](#commands), [`Theme`](#theme), [`App`](#app), [`System`](#system), [`Notifications`](#notifications), [`Workspace`](#workspace), [`Diff`](#diff), [`Terminal`](#terminal), [`Composer`](#composer), [`Office`](#office), [`Updater`](#updater), [`Diagnostics`](#diagnostics), [`Power`](#power), [`Qr`](#qr), [`Images`](#images), [`I18n`](#i18n). |
 | `AddCommand` | `(spec: CommandSpec) -> Contribution` | Adds a command to the palette, its keybind and its slash command. |
 | `AddPanel` | `(spec: PanelSpec) -> Contribution` | Adds a panel: tabs in the session's side region. |
 | `AddSetting` | `(spec: SettingSpec) -> Contribution` | Adds a row to Settings › Plugins. |
@@ -95,7 +95,7 @@ What a plugin half's setup function receives.
 |---|---|---|
 | `id` | `string` | The plugin's id. |
 | `half` | `Half` | Which half this is. |
-| `contract` | `string` | The contract version the host implements, such as `"1.0"`. |
+| `contract` | `string` | The contract version the host implements, such as `"2.0"`. |
 | `CreateSignal` | `<T...>() -> ScriptSignal<T...>` | A signal this plugin fires itself. |
 | `BindHotState` | `(save: () -> any, load: (state: any) -> ()) -> ()` | Carries plain data across a hot reload: the host calls `save` on the old code and `load` on the new. |
 | `GetService` | `(name) -> <Name>Service` | One of: [`Sessions`](#sessions), [`Models`](#models), [`Server`](#server), [`Servers`](#servers), [`Http`](#http), [`Process`](#process), [`Store`](#store), [`Contracts`](#contracts), [`Console`](#console), [`Toast`](#toast), [`Theme`](#theme), [`App`](#app), [`System`](#system), [`Notifications`](#notifications), [`Workspace`](#workspace), [`Terminal`](#terminal), [`Updater`](#updater), [`Diagnostics`](#diagnostics), [`Power`](#power), [`Qr`](#qr), [`Askpass`](#askpass), [`I18n`](#i18n). |
@@ -407,26 +407,6 @@ Terminal sessions on the server, for `ui.terminalSurface`. Halves: window, app.
 | `:Select` | `(sessionId: string, id: string, focus: boolean) -> ()` | Makes terminal `id` the session's active one, and with `focus` gives it the keyboard. |
 | `:OpenAsync` | `(sessionId: string, newTerminal: boolean) -> TerminalOpened` | Shows session `sessionId`'s terminal tab, starting a terminal when `newTerminal` or it has none, and leaves the keyboard where it was. Yields. |
 
-### Browser
-
-Pages in this window's embedded browser, each a tab of a session's side region. Halves: window.
-
-| Member | Type | Description |
-|---|---|---|
-| `:OpenAsync` | `(spec: BrowserOpenSpec) -> BrowserTab` | Opens a page in a new tab of a session's side region, and returns it once its tab is there. Yields. |
-| `:Tabs` | `(sessionId: string?) -> { BrowserTab }` | Session `sessionId`'s open pages, oldest first; without a session, every open page. |
-| `:Get` | `(id: string) -> BrowserTab?` | An open page by id. |
-| `:List` | `(sessionId: string, open: { string }) -> { BrowserTabInfo }` | The pages of the stored tabs `open` names, in that order, for a panel's `list`. |
-| `:Active` | `(sessionId: string) -> BrowserTab?` | The page a session shows: its selected browser tab, else its newest open page, else the page the engine shows. |
-| `:Selected` | `(sessionId: string?) -> BrowserTab?` | The page whose tab is selected in a session's open side region (the routed session by default). |
-| `:Focused` | `() -> BrowserTab?` | The routed session's selected page while the keyboard is in its pane: its page, or a field of this plugin's. |
-| `:Available` | `() -> boolean` | Pages can open here: this build has a browser engine for its platform. |
-| `:Engine` | `() -> BrowserEngine` | Where the browser engine stands. |
-| `:NormalizeUrl` | `(url: string, sessionId: string?) -> string` | Normalizes a URL for `sessionId`'s URL policy (adding `http://` or `https://` when omitted), or raises the agent refusal message when the URL is not supported. |
-| `:Prepare` | `(seconds: number?) -> ()` | A page is likely to open within `seconds` (5 by default, at most 60): the pointer is on a launcher for one, or an agent that uses the browser starts a turn. The engine's process starts now, so the page doesn't wait for it, and stops again once `seconds` pass with no page opened; a later call's `seconds` replace the earlier's. Does nothing while a page is open or the engine runs, and never downloads it: call it on a sign of intent, not at launch or on a timer. |
-| `.Changed` | `Signal<string>` | Fires with a page's id when its address, title or loading changes, or it closes. |
-| `.Picked` | `Signal<BrowserPick>` | Fires when the element picker picks an element. |
-
 ### Composer
 
 The active session's or draft's composer. Halves: window.
@@ -574,7 +554,6 @@ The plugin's own messages in the interface language, and numbers, dates and list
 | `ui.virtualList(props: UiVirtualListProps) -> UiNode` | native | [`UiVirtualListProps`](#uivirtuallistprops) | A long list that builds only its visible rows. |
 | `ui.terminalSurface(props: UiTerminalSurfaceProps) -> UiNode` | native | [`UiTerminalSurfaceProps`](#uiterminalsurfaceprops) | A terminal. |
 | `ui.terminalTabLabel(props: UiTerminalTabLabelProps) -> UiNode` | native | [`UiTerminalTabLabelProps`](#uiterminaltablabelprops) | A terminal tab's label: its prompt glyph and title, at most 160 wide. |
-| `ui.browserSurface(props: UiBrowserSurfaceProps) -> UiNode` | native | [`UiBrowserSurfaceProps`](#uibrowsersurfaceprops) | A web page. |
 | `ui.codeView(props: UiCodeViewProps) -> UiNode` | native | [`UiCodeViewProps`](#uicodeviewprops) | A highlighted file. |
 | `ui.diffView(props: UiDiffViewProps) -> UiNode` | native | [`UiDiffViewProps`](#uidiffviewprops) | Changes, split or unified. |
 | `ui.fileTree(props: UiFileTreeProps) -> UiNode` | native | [`UiFileTreeProps`](#uifiletreeprops) | A folder's file tree. |
@@ -594,7 +573,6 @@ Heavy engines stay native in the host. Luau composes them as opaque nodes and dr
 | `ui.virtualList` | Virtualized rows | Viewport windowing, height cache, scroll anchoring, incremental mounting | Row count, version and each row's content |
 | `ui.terminalSurface` | Terminal emulator over the server's PTY stream | VT parsing, scrollback, cell grid, IME and key encoding, the PTY stream | Tabs and their titles, commands, the + menu row, the narrow view |
 | `ui.terminalTabLabel` | The terminal's rename | Double-click and the label's menu rename it in a field over the title | The title it shows |
-| `ui.browserSurface` | Embedded browser engine | The out-of-process browser, GPU texture sharing, the DevTools transport, input forwarding | Address bar, history, element picker notes, commands, MCP tools |
 | `ui.codeView` | Code view with an asynchronous highlighter | Highlighting, the line buffer, the virtualized gutter, selection, find in file | Tab routing, breadcrumb header, line links, viewer choice, MCP tools |
 | `ui.diffView` | Diff engine and code view | Hunk layout, intraline diffing, highlighting, virtualized hunks, comment anchors | Source switcher, totals, split and unified toggle, contracts, MCP tools |
 | `ui.fileTree` | Tree model | Tree flattening, file icons, keyboard navigation | Folder loading, filter input, expanded state, open and context menus |
@@ -1100,31 +1078,6 @@ A text field's look.
 | `"default"` | The app's bordered field. |
 | `"filter"` | A panel sidebar's filter: a search icon, no fill until hovered or focused, and a clear button while it holds text. |
 | `"bare"` | Only the text, caret and selection, at 13 points: the box around it is the plugin's, such as a browser's address field. |
-
-### BrowserEngineState
-
-Where the browser engine stands.
-
-| Value | Meaning |
-|---|---|
-| `"unsupported"` | This build has no engine for its platform. |
-| `"missing"` | Not downloaded yet. |
-| `"downloading"` | Downloading. |
-| `"verifying"` | Checking the download. |
-| `"paused"` | The background download waits, on a metered network or on battery. |
-| `"failed"` | The download or the engine failed. |
-| `"starting"` | Installed, and starting or connecting. |
-| `"ready"` | Running. |
-
-### BrowserZoom
-
-A page zoom step.
-
-| Value | Meaning |
-|---|---|
-| `"in"` | One step closer. |
-| `"out"` | One step further. |
-| `"reset"` | Back to 100%. |
 
 ### ImageFit
 
@@ -2038,31 +1991,6 @@ Also takes every field of [`UiLayoutProps`](#uilayoutprops).
 | `title` | `string` | Its label. |
 | `selected` | `boolean?` | The tab is selected. |
 
-### UiBrowserSurfaceProps
-
-`ui.browserSurface` props. Native: the browser engine, its compositor, and input forwarding stay in the host.
-
-Also takes every field of [`UiLayoutProps`](#uilayoutprops).
-
-| Field | Type | Description |
-|---|---|---|
-| `areaWidth` | `number?` | Available width of the device preview area. |
-| `areaHeight` | `number?` | Available height of the device preview area. |
-| `tab` | `BrowserTab` | The page, from the `Browser` service. Until the engine runs, the surface shows the engine's state instead: its download, the download's progress, or why it failed. |
-| `focused` | `boolean?` | Takes keyboard focus. |
-
-### BrowserViewport
-
-Device dimensions in CSS pixels and optional display scale.
-
-| Field | Type | Description |
-|---|---|---|
-| `width` | `number` | Width from 1 to 4096. |
-| `height` | `number` | Height from 1 to 4096. |
-| `profile` | `string` | desktop, phone, tablet or windows_tablet. |
-| `preset` | `string?` | Device preset id. |
-| `scale` | `number?` | Display factor, or nil to fit the pane. |
-
 ### UiCodeViewProps
 
 `ui.codeView` props. Native: highlighting, the line buffer, the gutter, selection and find stay in the host.
@@ -2817,119 +2745,6 @@ The terminal tab `Terminal:OpenAsync` showed.
 | `id` | `string?` | The terminal's id; nil when the session has none and can't start one. |
 | `placement` | `string` | Where a session's first terminal opens (Settings > Terminal): `side` or `bottom`. |
 
-### BrowserOpenSpec
-
-A page to open.
-
-| Field | Type | Description |
-|---|---|---|
-| `url` | `string` | The URL, or a local `:port`. Defaults to `about:blank`. |
-| `sessionId` | `string?` | The session whose side region gets the page's tab. Defaults to the routed session. |
-| `background` | `boolean?` | Opens the tab without moving the keyboard: focus stays where it is. |
-| `pane` | `string?` | The side-region pane (`side`, `split`, or `bottom`) to open the page's tab in. |
-
-### BrowserShowOptions
-
-Where to show a page's tab.
-
-| Field | Type | Description |
-|---|---|---|
-| `sessionId` | `string?` | The session whose side region shows it. Defaults to the routed session. |
-| `background` | `boolean?` | Selects the tab without moving the keyboard. |
-
-### BrowserTabInfo
-
-One page of a session, as its tab lists it.
-
-| Field | Type | Description |
-|---|---|---|
-| `id` | `string` | The host's id for it. |
-| `url` | `string` | Its address; empty for a blank page. |
-| `title` | `string` | Its title; empty before the page names itself. |
-| `open` | `boolean` | The page exists. A stored tab the engine never opened in this run is listed, not open. |
-
-### BrowserEngine
-
-Where the browser engine stands.
-
-| Field | Type | Description |
-|---|---|---|
-| `state` | `BrowserEngineState` | Its state. |
-| `message` | `string?` | Why it failed, for `failed`. |
-| `downloads` | `boolean` | The engine that runs (or last ran) keeps a page's downloads for `BrowserTab:Files`; false before one has run, and for an engine from before downloads. |
-| `policy` | `boolean` | The engine that runs (or last ran) confines frame and sub-resource requests to the page's URL policy; false before one has run, and for an engine from before URL policy. |
-
-### BrowserPick
-
-An element the user picked in a page with the element picker.
-
-| Field | Type | Description |
-|---|---|---|
-| `tabId` | `string` | The page. |
-| `ref` | `string` | The element's `@eN` reference. |
-| `selector` | `string` | A CSS selector for it. |
-
-### BrowserTab
-
-A page in the app's browser, for `ui.browserSurface`.
-
-| Member | Type | Description |
-|---|---|---|
-| `.Id` | `string` | The host's id for it. |
-| `:IsOpen` | `() -> boolean` | The page exists: it hasn't closed. |
-| `:Url` | `() -> string` | The current URL. |
-| `:Title` | `() -> string` | The page title. |
-| `:Loading` | `() -> boolean` | A load is in flight. |
-| `:CanGoBack` | `() -> boolean` | History has an earlier page. |
-| `:CanGoForward` | `() -> boolean` | History has a later page. |
-| `:Zoom` | `() -> number` | The page's zoom: 1 at 100%. |
-| `:Inspecting` | `() -> boolean` | The element picker waits for a click in the page. |
-| `:Files` | `() -> { BrowserFile }` | What the page downloaded, oldest first: each file in the engine's private downloads folder, with no dialog, until its tab closes or the engine ends; one over 5 MiB is cancelled, and a tab keeps at most 64. Empty with an engine that doesn't keep downloads (`Browser:Engine().downloads`). |
-| `:LoadError` | `() -> string?` | Why the page shows no document: the engine's error for a load that failed (`net::ERR_CONNECTION_REFUSED`), or `page_crashed` when its renderer went away; nil while it shows one. A reload or another address loads it again. |
-| `:Refusal` | `() -> string?` | Why the last navigation was refused while keeping the page (`browser.address.credentials`, `browser.address.workspace`, `browser.address.web`, or `ERR_BLOCKED_BY_CLIENT`); nil once an allowed navigation starts. |
-| `:Rejected` | `() -> number` | Count of refused navigations on this page, so a repeated refusal still ends the address field's hold. |
-| `:Navigate` | `(url: string) -> ()` | Loads a URL, or a local `:port`. |
-| `:Back` | `() -> ()` | Goes back. |
-| `:Forward` | `() -> ()` | Goes forward. |
-| `:Reload` | `() -> ()` | Reloads. |
-| `:Stop` | `() -> ()` | Stops loading. |
-| `:SetZoom` | `(direction: BrowserZoom) -> ()` | Zooms the page in or out a step, or back to 100%. The site keeps its zoom. |
-| `:Inspect` | `(enabled: boolean?) -> ()` | Starts or stops the element picker; without an argument, toggles it. A pick fires `Browser.Picked`. |
-| `:Viewport` | `() -> BrowserViewport?` | The fixed CSS viewport, or nil when the page follows the pane. |
-| `:SetViewport` | `(viewport: BrowserViewport?) -> ()` | Apply a device viewport in a local or dev build, or nil to restore the page. |
-| `:Highlight` | `(nodeId: number?) -> ()` | Outlines the DevTools backend node `nodeId` in the page, or clears the outline. |
-| `:Show` | `(options: BrowserShowOptions?) -> ()` | Selects its tab in a session's side region, opening the region and adding the tab when it isn't there. |
-| `:Close` | `() -> ()` | Closes the page and its tab. |
-| `:DevtoolsAsync` | `(method: string, params: { [string]: any }?, targetSessionId: string?) -> any` | Sends one allow-listed DevTools protocol command and returns its result. Raises when the method or parameters are not permitted, when the engine fails, or after 10 seconds. Yields. |
-| `:SiteCookiesAsync` | `() -> number` | Counts the cookies in use for the page's HTTP(S) address; 0 for blank or workspace file pages. Yields. |
-| `:ClearSiteAsync` | `() -> ()` | Deletes cookies and origin storage for the page's HTTP(S) address and reloads the page. Yields. |
-| `:ReadFileAsync` | `(fileId: string) -> BrowserFileContents` | Reads a completed download of the page: its text when it is UTF-8, else its bytes in base64. Raises when the file is unknown, still downloading, failed, or over 5 MiB. Yields. |
-
-### BrowserFile
-
-A file a page downloaded (`BrowserTab:Files`).
-
-| Field | Type | Description |
-|---|---|---|
-| `id` | `string` | `file_<n>`, for `BrowserTab:ReadFileAsync`. |
-| `name` | `string` | The name the page gave it. |
-| `mime` | `string` | Its MIME type. |
-| `bytes` | `number` | Bytes received so far. |
-| `state` | `string` | `pending`, `completed` or `failed`. |
-| `error` | `string?` | Why it failed: `too_large`, `canceled`, or Chromium's interrupt reason (`network_failed`, `file_no_space`, ...). |
-
-### BrowserFileContents
-
-A downloaded file's contents (`BrowserTab:ReadFileAsync`).
-
-| Field | Type | Description |
-|---|---|---|
-| `name` | `string` | The name the page gave it. |
-| `mime` | `string` | Its MIME type. |
-| `bytes` | `number` | Its size. |
-| `text` | `string?` | Its text, when it is UTF-8. |
-| `base64` | `string?` | Its bytes in base64, when it isn't. |
-
 ### OfficeDocument
 
 An Office file the host opened, laid out on a thread of its own. `ui.officePages` and `ui.officeSheet` draw it; `Office:Close` releases it.
@@ -3268,7 +3083,7 @@ An item of a host menu. OpenCode plugin API name: `MenuItem`.
 | `opened` | `((sessionId: string) -> boolean)?` | `session.panel`: what it opens is already in the session's strip, so the New tab view leaves it out. |
 | `detail` | `((sessionId: string) -> string?)?` | `session.panel`: muted detail for the session, instead of `description`. |
 | `enabled` | `((target: string) -> boolean)?` | `server.row`: shows it disabled while it returns false. |
-| `hover` | `((sessionId: string) -> ())?` | `session.panel`: runs once when the pointer comes onto its row in the + menu or the New tab view, before any press: the moment to get ready for it, such as `Browser:Prepare`. |
+| `hover` | `((sessionId: string) -> ())?` | `session.panel`: runs once when the pointer comes onto its row in the + menu or the New tab view, before any press: the moment to get ready for it. |
 | `run` | `(target: string?) -> ()` | Runs it. `server.row` passes the row's server key. |
 
 ### MenubarItemSpec
@@ -3609,7 +3424,7 @@ plugin.toml: a plugin folder's manifest. Editors validate it with `plugins/plugi
 | `id` | `string` | yes | The plugin's id: lowercase letters, digits and hyphens. It prefixes commands (`<id>.<command>`) and contracts. |
 | `name` | `string` | yes | The display name. |
 | `version` | `string` | yes | The plugin's own version, as semver. |
-| `contract` | `string` | yes | The contract version the plugin targets, such as `"1.0"`. |
+| `contract` | `string` | yes | The contract version the plugin targets, such as `"2.0"`. |
 | `description` | `string` | no | One sentence about what the plugin adds. |
 | `entry` | `string` | no | The window half's module, relative to the plugin folder. Defaults to `"init.luau"`. |
 | `app` | `string` | no | The app half's module, such as `"app.luau"`. Omit it for a plugin with no app half. |

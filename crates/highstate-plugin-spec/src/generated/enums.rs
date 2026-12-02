@@ -558,40 +558,6 @@ string_enum! {
 }
 
 string_enum! {
-    /// Where the browser engine stands.
-    pub enum BrowserEngineState {
-        /// This build has no engine for its platform.
-        Unsupported = "unsupported",
-        /// Not downloaded yet.
-        Missing = "missing",
-        /// Downloading.
-        Downloading = "downloading",
-        /// Checking the download.
-        Verifying = "verifying",
-        /// The background download waits, on a metered network or on battery.
-        Paused = "paused",
-        /// The download or the engine failed.
-        Failed = "failed",
-        /// Installed, and starting or connecting.
-        Starting = "starting",
-        /// Running.
-        Ready = "ready",
-    }
-}
-
-string_enum! {
-    /// A page zoom step.
-    pub enum BrowserZoom {
-        /// One step closer.
-        In = "in",
-        /// One step further.
-        Out = "out",
-        /// Back to 100%.
-        Reset = "reset",
-    }
-}
-
-string_enum! {
     /// How an image fills its box.
     pub enum ImageFit {
         /// Whole, aspect kept. The default.

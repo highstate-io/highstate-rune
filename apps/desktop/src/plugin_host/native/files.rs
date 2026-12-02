@@ -92,34 +92,6 @@ pub fn build(lua: &Lua, t: &Table) -> mlua::Result<()> {
                     "Workspace:OpenFile cannot target another session inside a tool call.",
                 ));
             }
-            // Any tool-scoped call (built-in `file` `open_file` included) is an agent request:
-            // hidden/secret HTML entries are refused synchronously and allowed HTML previews are
-            // marked `agent_driven`.
-            #[cfg(not(target_arch = "wasm32"))]
-            if is_builtin && in_tool && lines.is_none() && app.opens_as_page(&path) {
-                match app.resolve_workspace_file_target(&sid, &path, true) {
-                    crate::browser::preview::PreviewTarget::Preview { display_url, spec } => {
-                        app.later(Box::new(move |s: &mut App, tx: &mut Tx| {
-                            tx.instant();
-                            s.open_resolved_preview_tab(
-                                Some(&sid),
-                                &display_url,
-                                spec,
-                                None,
-                                true,
-                                Some(browser_pane::TabDriver::Agent),
-                            );
-                        }));
-                        return Ok(());
-                    }
-                    crate::browser::preview::PreviewTarget::Refused(_)
-                    | crate::browser::preview::PreviewTarget::NotPreview => {
-                        return Err(mlua::Error::runtime(
-                            "Hidden or secret files cannot be opened as a browser preview by an agent.",
-                        ));
-                    }
-                }
-            }
             app.later(Box::new(move |s: &mut App, tx: &mut Tx| {
                 tx.instant();
                 let builtin_now = caller.as_deref().is_some_and(|id| s.plugins.is_builtin_plugin(id));

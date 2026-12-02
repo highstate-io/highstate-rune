@@ -4,9 +4,9 @@
 use crate::{Half, string_enum};
 
 /// The contract version this crate describes.
-pub const CONTRACT: &str = "1.13";
-pub const CONTRACT_MAJOR: u16 = 1;
-pub const CONTRACT_MINOR: u16 = 13;
+pub const CONTRACT: &str = "2.0";
+pub const CONTRACT_MAJOR: u16 = 2;
+pub const CONTRACT_MINOR: u16 = 0;
 
 string_enum! {
     /// A contribution kind, by its contract name.
@@ -173,8 +173,6 @@ string_enum! {
         Diff = "Diff",
         /// Terminal sessions on the server, for `ui.terminalSurface`.
         Terminal = "Terminal",
-        /// Pages in this window's embedded browser, each a tab of a session's side region.
-        Browser = "Browser",
         /// The active session's or draft's composer.
         Composer = "Composer",
         /// Office documents laid out and drawn by the host, each on a thread of its own.
@@ -223,7 +221,6 @@ impl ServiceName {
             Self::Workspace => &[Half::Window, Half::App],
             Self::Diff => &[Half::Window],
             Self::Terminal => &[Half::Window, Half::App],
-            Self::Browser => &[Half::Window],
             Self::Composer => &[Half::Window],
             Self::Office => &[Half::Window],
             Self::Updater => &[Half::Window, Half::App],
@@ -262,7 +259,6 @@ impl ServiceName {
             Self::Workspace => &["ReadFileAsync", "SaveDownloadAsync", "OpenDocument", "OpenTree", "OpenInApps", "OpenIn", "Relative", "OpenFile", "FileChanged"],
             Self::Diff => &["Open", "Mode", "SetMode"],
             Self::Terminal => &["Create", "Attach", "List", "Available", "New", "Toggle", "Select", "OpenAsync"],
-            Self::Browser => &["OpenAsync", "Tabs", "Get", "List", "Active", "Selected", "Focused", "Available", "Engine", "NormalizeUrl", "Prepare", "Changed", "Picked"],
             Self::Composer => &["InsertPill", "Active", "Directory", "Model", "Picker", "PickerChanged"],
             Self::Office => &["OpenAsync", "Version", "SetSheet", "Sheet", "Close"],
             Self::Updater => &["State", "CheckAsync", "InstallAsync", "StateChanged"],

@@ -75,7 +75,7 @@ pub fn warm_gpu_if_asked() {
 /// Windows: the app does not keep its own install folder as its working folder.
 ///
 /// A process holds its working folder open, and so does every child that inherits it (the
-/// server, the browser engine, a shell). Started with the install folder as the working folder
+/// server, a shell). Started with the install folder as the working folder
 /// (a double-click on the exe of an unpacked build; a script), the app and the children that
 /// outlive it kept that folder from being renamed, which is how an update swaps it: the update's
 /// helper was refused (`ERROR_SHARING_VIOLATION`) for as long as one of them lived, 0.30, 0.55

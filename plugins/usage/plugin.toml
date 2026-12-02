@@ -2,5 +2,5 @@
 id = "usage"
 name = "Usage"
 version = "1.0.0"
-contract = "1.5"
+contract = "2.0"
 description = "View your OpenCode Go allowance and Console budgets"

@@ -212,7 +212,7 @@ pub struct PluginHost {
     pub(crate) panel_listed: RefCell<HashMap<(String, String, String), panels::Listed>>,
     /// Per-window cache of each session's last step with token usage (`services::session`).
     pub(crate) last_usage: RefCell<HashMap<String, services::CachedUsage>>,
-    /// Display scale of the panel currently rendering (`ui.terminalSurface`, `ui.browserSurface`).
+    /// Display scale of the panel currently rendering (`ui.terminalSurface`).
     pub(crate) panel_scale: PanelScale,
     /// In-flight MCP tool calls owned by this window's plugin VMs, with their deadlines.
     pub(crate) mcp_calls: RefCell<HashMap<u64, (highstate_kit::client_mcp::McpCall, rune::time::Instant)>>,
@@ -552,41 +552,8 @@ pub fn popover_key(app: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     if ev.key != rune::Key::Escape || !app.plugins.overlay.is_open() {
         return false;
     }
-    #[cfg(not(target_arch = "wasm32"))]
-    if matches!(&app.plugins.overlay, Overlay::Popover { plugin, id, .. } if &**plugin == "browser" && id == "site")
-        && app.workspace_panes.browser.site_detailed
-    {
-        app.workspace_panes.browser.site_detailed = false;
-        for i in 0..app.plugins.list.len() {
-            if app.plugins.list[i].half.is_builtin("browser") {
-                let _ = runtime::lifecycle::fire_named(app, i, "Browser.SiteBack", rune_luau::Data::Nil);
-            }
-        }
-        tx.instant();
-        return true;
-    }
     requests::close_popover(app, tx);
     true
-}
-
-/// The pane's passkey notice asks the bundled browser plugin to open its import dialog for the page's
-/// `site`. When `choose` is true, the site is already selected from the user's tab. Reload `tab` once the cookies arrive.
-pub fn browser_import_site(app: &mut App, site: Option<String>, choose: bool, tab: u64, tx: &mut Tx) {
-    let payload = rune_luau::Data::Map(std::collections::BTreeMap::from([
-        ("site".to_owned(), site.map_or(rune_luau::Data::Nil, rune_luau::Data::String)),
-        ("choose".to_owned(), rune_luau::Data::Bool(choose)),
-        ("tab".to_owned(), rune_luau::Data::String(tab.to_string())),
-    ]));
-    let mut fired = false;
-    for i in 0..app.plugins.list.len() {
-        if app.plugins.list[i].half.is_builtin("browser") {
-            fired |= runtime::lifecycle::fire_named(app, i, "Browser.ImportSite", payload.clone());
-        }
-    }
-    tx.instant();
-    if fired {
-        requests::carry_out(app, tx);
-    }
 }
 
 /// Esc closes the open plugin dialog, telling its plugin (yielding when another overlay sits above it).

@@ -406,11 +406,6 @@ impl App {
                 done.info = true;
             }
         }
-        // A desktop attached to the session's browser, or the last one let it go (`data.ts`).
-        if ty == "session.permissions"
-            && let Some(session) = self.sessions.iter_mut().find(|s| s.id == sid) {
-            session.browser = highstate_kit::model::BrowserGrant::of(&data["permissions"]);
-        }
         if crate::recent_page::reloads_on(ty, data) {
             self.schedule_recent_reload();
         }
@@ -586,22 +581,6 @@ impl App {
             let loc = data["eventLocation"]["directory"].as_str();
             crate::settings::pages::extensions::on_plugin_updated(self);
             crate::settings::pages::project_extensions::on_updated(self, loc);
-            #[cfg(not(target_arch = "wasm32"))]
-            {
-                let active_server = crate::servers::runtime::active(self).clone();
-                crate::surfaces::browser::rpc::on_plugin_updated(self, &active_server);
-            }
-        }
-        #[cfg(not(target_arch = "wasm32"))]
-        if ty == highstate_kit::browser_rpc::CONTROL_EVENT {
-            let active_server = crate::servers::runtime::active(self).clone();
-            crate::surfaces::browser::rpc::on_control_event(self, &active_server, data);
-            changed = true;
-        }
-        #[cfg(not(target_arch = "wasm32"))]
-        if matches!(ty, "session.created" | "session.moved" | "session.deleted") && !sid.is_empty() {
-            let active_server = crate::servers::runtime::active(self).clone();
-            crate::surfaces::browser::rpc::on_session_lifecycle(self, &active_server, ty, &sid);
         }
         if let Some(list) = match ty {
             "provider.updated" => Some(crate::connect::PickerList::Providers),
@@ -734,7 +713,6 @@ impl App {
             agent: data["agent"].as_str().unwrap_or("").to_owned(),
             created,
             metadata: data["metadata"].clone(),
-            browser: highstate_kit::model::BrowserGrant::of(&data["permissions"]),
             ..Default::default()
         });
         self.fetch_info(sid);

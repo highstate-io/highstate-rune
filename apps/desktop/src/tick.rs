@@ -172,8 +172,6 @@ pub(crate) fn setup(s: &mut App, waker: Waker) {
     s.turn_diffs.set_waker(waker.clone());
     s.kernel.slots.get(&crate::app::MATH).set_waker(waker.clone());
     s.appearance_state.icons.set_sync(headless());
-    s.setup_browser(waker.clone());
-    rune::marks::mark("browser.setup");
     // Only the plugins this launch's first screen shows start before its first frame (`first_screen`).
     telemetry::startup("launch.plugins", || plugin_host::setup(s, waker.clone()));
     rune::marks::mark("plugins.started");

@@ -230,49 +230,5 @@ fn contracts(lua: &Lua, vmx: &Rc<Vmx>, t: &Table) -> mlua::Result<()> {
             trace_on: crate::files::trace::on,
             trace_call: |plugin, name, args, us| crate::files::trace::luau(plugin, "contract", name, args, us),
         },
-    )?;
-    // Only the built-in browser may provide `"browser"`. Each consumer VM gets its own
-    // `ExperimentalBrowserTab` handles (`UP-095-3P-CONTRACT`;
-    // `packages/plugin/src/gui/browser.ts`).
-    let base_provide: mlua::Function = t.raw_get("Provide")?;
-    let is_builtin_browser = vmx.half.is_builtin("browser");
-    t.raw_set(
-        "Provide",
-        lua.create_function(move |_, (this, id, value): (Table, String, Value)| {
-            if id == "browser" && !is_builtin_browser {
-                return Err(mlua::Error::runtime(
-                    "The built-in 'browser' contract is provided by the host and cannot be overridden.",
-                ));
-            }
-            base_provide.call::<Value>((this, id, value))
-        })?,
-    )?;
-    let base_use: mlua::Function = t.raw_get("Use")?;
-    let v_use = vmx.clone();
-    t.raw_set(
-        "Use",
-        lua.create_function(move |lua, (this, id): (Table, String)| {
-            if id == "browser" {
-                let v_s = v_use.clone();
-                return Ok(Value::Table(super::browser_contract::use_handle(
-                    lua,
-                    &v_use,
-                    move |lua, name| signal(lua, &v_s, name),
-                )?));
-            }
-            base_use.call::<Value>((this, id))
-        })?,
-    )?;
-    let base_summary: mlua::Function = t.raw_get("Summary")?;
-    t.raw_set(
-        "Summary",
-        lua.create_function(move |_, this: Table| {
-            let out: Table = base_summary.call(this)?;
-            if super::browser_contract::available() {
-                out.raw_set("browser", "active")?;
-            }
-            Ok(out)
-        })?,
-    )?;
-    Ok(())
+    )
 }

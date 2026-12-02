@@ -1,6 +1,6 @@
 //! Window-wide shortcut dispatch, tab navigation, and zoom helpers.
 //!
-//! [`TABLE`] defines each static built-in shortcut's dispatch [`Phase`], browser-claim policy, and
+//! [`TABLE`] defines each static built-in shortcut's dispatch [`Phase`], and
 //! [`Target`]. Duplicate bindings fail at compile time. At startup, [`validate`] checks that each
 //! `Target::Command` binding names a registered kernel command.
 
@@ -45,131 +45,125 @@ enum Target {
 struct Entry {
     bind: Bind,
     phase: Phase,
-    /// Whether a focused embedded browser page yields this shortcut to the app shell.
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-    claims_from_browser: bool,
     target: Target,
 }
 
-const fn cmd(bind: Bind, phase: Phase, claims_from_browser: bool) -> Entry {
-    Entry { bind, phase, claims_from_browser, target: Target::Command }
+const fn cmd(bind: Bind, phase: Phase) -> Entry {
+    Entry { bind, phase, target: Target::Command }
 }
 
 const fn direct(
     bind: Bind,
     phase: Phase,
-    claims_from_browser: bool,
     f: fn(&mut App, &mut Tx) -> bool,
 ) -> Entry {
-    Entry { bind, phase, claims_from_browser, target: Target::Direct(f) }
+    Entry { bind, phase, target: Target::Direct(f) }
 }
 
 /// Every static built-in shortcut in one table, ordered by match priority within each [`Phase`].
 const TABLE: &[Entry] = &[
     // ── Window accelerators (non-macOS menu accelerators without a palette command) ──────────────
-    direct(Bind::WindowNew, Phase::WindowAccelerator, false, |s, _| {
+    direct(Bind::WindowNew, Phase::WindowAccelerator, |s, _| {
         crate::windows::new_window(s);
         true
     }),
-    direct(Bind::WindowClose, Phase::WindowAccelerator, false, |s, tx| {
+    direct(Bind::WindowClose, Phase::WindowAccelerator, |s, tx| {
         s.close_window(tx);
         true
     }),
-    direct(Bind::WindowFullScreen, Phase::WindowAccelerator, false, |_, tx| {
+    direct(Bind::WindowFullScreen, Phase::WindowAccelerator, |_, tx| {
         tx.toggle_full_screen();
         true
     }),
     // ── BeforePlugins (dispatched inside `App::shortcut` before plugin shortcuts) ────────────────
-    cmd(Bind::FocusInput, Phase::BeforePlugins, false),
-    cmd(Bind::AddSelection, Phase::BeforePlugins, false),
-    cmd(Bind::PromptModeToggle, Phase::BeforePlugins, false),
-    cmd(Bind::JumpToMessage, Phase::BeforePlugins, false),
-    cmd(Bind::MessagePrev, Phase::BeforePlugins, false),
-    cmd(Bind::MessageNext, Phase::BeforePlugins, false),
+    cmd(Bind::FocusInput, Phase::BeforePlugins),
+    cmd(Bind::AddSelection, Phase::BeforePlugins),
+    cmd(Bind::PromptModeToggle, Phase::BeforePlugins),
+    cmd(Bind::JumpToMessage, Phase::BeforePlugins),
+    cmd(Bind::MessagePrev, Phase::BeforePlugins),
+    cmd(Bind::MessageNext, Phase::BeforePlugins),
     // ── AfterPlugins (window-wide shortcuts at the tail of `App::shortcut`) ──────────────────────
-    cmd(Bind::SessionPrev, Phase::AfterPlugins, true),
-    cmd(Bind::SessionNext, Phase::AfterPlugins, true),
-    cmd(Bind::UnseenPrev, Phase::AfterPlugins, true),
-    cmd(Bind::UnseenNext, Phase::AfterPlugins, true),
-    direct(Bind::TabPrev, Phase::AfterPlugins, true, |s, tx| {
+    cmd(Bind::SessionPrev, Phase::AfterPlugins),
+    cmd(Bind::SessionNext, Phase::AfterPlugins),
+    cmd(Bind::UnseenPrev, Phase::AfterPlugins),
+    cmd(Bind::UnseenNext, Phase::AfterPlugins),
+    direct(Bind::TabPrev, Phase::AfterPlugins, |s, tx| {
         s.select_adjacent(-1, tx);
         true
     }),
-    direct(Bind::TabNext, Phase::AfterPlugins, true, |s, tx| {
+    direct(Bind::TabNext, Phase::AfterPlugins, |s, tx| {
         s.select_adjacent(1, tx);
         true
     }),
-    // Zoom stays in-page inside a focused browser pane (`claims_from_browser: false`) and lands at
-    // once; the scale and every re-laid-out row would otherwise spring.
-    cmd(Bind::ZoomIn, Phase::AfterPlugins, false),
-    cmd(Bind::ZoomOut, Phase::AfterPlugins, false),
-    cmd(Bind::ZoomReset, Phase::AfterPlugins, false),
-    direct(Bind::AutoAccept, Phase::AfterPlugins, true, |s, tx| {
+    cmd(Bind::ZoomIn, Phase::AfterPlugins),
+    cmd(Bind::ZoomOut, Phase::AfterPlugins),
+    cmd(Bind::ZoomReset, Phase::AfterPlugins),
+    direct(Bind::AutoAccept, Phase::AfterPlugins, |s, tx| {
         s.toggle_auto_accept(tx);
         true
     }),
-    cmd(Bind::Settings, Phase::AfterPlugins, true),
-    cmd(Bind::TabReopen, Phase::AfterPlugins, true),
-    direct(Bind::TabNew, Phase::AfterPlugins, true, |s, tx| {
+    cmd(Bind::Settings, Phase::AfterPlugins),
+    cmd(Bind::TabReopen, Phase::AfterPlugins),
+    direct(Bind::TabNew, Phase::AfterPlugins, |s, tx| {
         s.new_session(tx);
         true
     }),
-    cmd(Bind::QuickOpen, Phase::AfterPlugins, true),
-    cmd(Bind::SelectProject, Phase::AfterPlugins, true),
-    direct(Bind::TabClose, Phase::AfterPlugins, true, |s, tx| {
+    cmd(Bind::QuickOpen, Phase::AfterPlugins),
+    cmd(Bind::SelectProject, Phase::AfterPlugins),
+    direct(Bind::TabClose, Phase::AfterPlugins, |s, tx| {
         s.close_tab_key(tx);
         true
     }),
-    direct(Bind::TabCloseSession, Phase::AfterPlugins, true, |s, tx| {
+    direct(Bind::TabCloseSession, Phase::AfterPlugins, |s, tx| {
         s.close_tab_key(tx);
         true
     }),
     // Archive Session toggles the session's archived state.
-    cmd(Bind::ArchiveSession, Phase::AfterPlugins, true),
+    cmd(Bind::ArchiveSession, Phase::AfterPlugins),
     // Numbered shortcuts select the first nine visible tabs.
-    direct(Bind::Tab1, Phase::AfterPlugins, true, |s, tx| {
+    direct(Bind::Tab1, Phase::AfterPlugins, |s, tx| {
         s.select_nth(0, tx);
         true
     }),
-    direct(Bind::Tab2, Phase::AfterPlugins, true, |s, tx| {
+    direct(Bind::Tab2, Phase::AfterPlugins, |s, tx| {
         s.select_nth(1, tx);
         true
     }),
-    direct(Bind::Tab3, Phase::AfterPlugins, true, |s, tx| {
+    direct(Bind::Tab3, Phase::AfterPlugins, |s, tx| {
         s.select_nth(2, tx);
         true
     }),
-    direct(Bind::Tab4, Phase::AfterPlugins, true, |s, tx| {
+    direct(Bind::Tab4, Phase::AfterPlugins, |s, tx| {
         s.select_nth(3, tx);
         true
     }),
-    direct(Bind::Tab5, Phase::AfterPlugins, true, |s, tx| {
+    direct(Bind::Tab5, Phase::AfterPlugins, |s, tx| {
         s.select_nth(4, tx);
         true
     }),
-    direct(Bind::Tab6, Phase::AfterPlugins, true, |s, tx| {
+    direct(Bind::Tab6, Phase::AfterPlugins, |s, tx| {
         s.select_nth(5, tx);
         true
     }),
-    direct(Bind::Tab7, Phase::AfterPlugins, true, |s, tx| {
+    direct(Bind::Tab7, Phase::AfterPlugins, |s, tx| {
         s.select_nth(6, tx);
         true
     }),
-    direct(Bind::Tab8, Phase::AfterPlugins, true, |s, tx| {
+    direct(Bind::Tab8, Phase::AfterPlugins, |s, tx| {
         s.select_nth(7, tx);
         true
     }),
-    direct(Bind::Tab9, Phase::AfterPlugins, true, |s, tx| {
+    direct(Bind::Tab9, Phase::AfterPlugins, |s, tx| {
         s.select_nth(8, tx);
         true
     }),
     // Global shortcuts run after `picker_key` and before the composer or Home search edits text.
     // The sidebar shortcut passes through on top tabs, which have no sidebar.
-    direct(Bind::Sidebar, Phase::Global, false, |s, tx| s.shows_sidebar() && s.toggle_sidebar(tx)),
+    direct(Bind::Sidebar, Phase::Global, |s, tx| s.shows_sidebar() && s.toggle_sidebar(tx)),
     // `home.toggle` opens the project browser during project navigation, returns to the previous tab
     // from Home, and focuses search when entering Home. The hidden `home` command calls `go_home` and
     // lacks this toggle behavior.
-    direct(Bind::Home, Phase::Global, false, |s, tx| {
+    direct(Bind::Home, Phase::Global, |s, tx| {
         if s.toggle_home(tx) {
             s.focus_home_search(tx);
         }
@@ -245,16 +239,6 @@ pub(crate) fn run_global(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
         }
     }
     false
-}
-
-/// Whether `ev` is a window-wide shortcut that a focused browser page yields to the shell
-/// (every `Phase::AfterPlugins` entry in [`TABLE`] except in-page zoom).
-#[cfg(not(target_arch = "wasm32"))]
-pub fn claims_from_browser(ev: &KeyEvent) -> bool {
-    TABLE
-        .iter()
-        .find(|e| e.phase == Phase::AfterPlugins && e.bind.matches(ev))
-        .is_some_and(|e| e.claims_from_browser)
 }
 
 /// The nearest other tab in `offset`'s direction, wrapping, that `include` accepts

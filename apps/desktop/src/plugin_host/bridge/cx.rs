@@ -172,9 +172,8 @@ pub enum Dep {
     Office(u64),
     /// Where the app's updates stand (`Updater:State`).
     Updater,
-    /// The window's browser: its pages, the sessions they belong to, where the keyboard is
-    /// among them, and the engine's state (`Browser`).
-    Browser,
+    /// The side region visibility read by Layout:RegionOpen.
+    Region,
     /// Where a plugin's image stands (`Images:State`, `ui.image`).
     Image(Rc<str>, u32),
     /// Whether a plugin's video (`ui.video`) can play, by its URL.
