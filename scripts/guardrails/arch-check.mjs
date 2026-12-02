@@ -82,7 +82,6 @@ const CORE_ISOLATION = {
   ]),
 };
 
-const EXCLUDED_MANIFESTS = new Set(["apps/browser-engine/Cargo.toml"]);
 const EXCEPTIONS_FILE = "scripts/arch-check-exceptions.txt";
 
 const errors = [];
@@ -542,7 +541,6 @@ for (const info of wsMeta.values()) {
 // 11b: Every tracked Cargo.toml under apps/, crates/, features/ (except excluded sidecars) is in workspace.members
 const wsManifestSet = new Set([...wsMeta.values()].map((m) => m.manifestRel));
 for (const m of allTracked.filter((f) => /^(apps|crates|features)\/[^/]+\/Cargo\.toml$/.test(f))) {
-  if (EXCLUDED_MANIFESTS.has(m)) continue;
   if (!wsManifestSet.has(m)) {
     errors.push(`${m}: crate manifest is missing from root Cargo.toml [workspace.members]`);
   }

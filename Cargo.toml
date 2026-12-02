@@ -64,7 +64,6 @@ members = [
     "crates/ureq-web",
     "crates/win-install",
 ]
-exclude = ["apps/browser-engine"]
 
 [workspace.package]
 edition = "2024"

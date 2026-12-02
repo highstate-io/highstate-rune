@@ -14,8 +14,6 @@
 //!    start (`install::first_start`).
 //! 6. "Launch Highstate" on the last page starts it.
 //!
-//! The browser engine isn't in the setup: the app downloads it in the background once it's idle
-//! (`browser_pane::prefetch`), into the engine folder every Highstate build shares.
 //!
 //! ```text
 //! highstate-rune-setup.exe [--silent | /S] [--desktop-shortcut] [--launch] [--dir <install folder>] [--log <file>]

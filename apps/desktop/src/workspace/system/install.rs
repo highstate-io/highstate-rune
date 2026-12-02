@@ -13,7 +13,7 @@
 //! from the install, removes the shortcuts, the uninstall entry, the URL schemes and the
 //! notification identity, then copies itself to the temp folder and starts the copy, which
 //! waits for this process to exit and deletes the install folder, the updater's folders beside
-//! it, and with `--delete-data` the app's caches, logs, settings and browser profile,
+//! it, and with `--delete-data` the app's caches, logs and settings,
 //! then itself. Only the folder the uninstall entry names is ever deleted, never the browser
 //! engine every app with a browser pane shares, and while another build that keeps its settings
 //! in the same folders is installed (another release channel; a pull request's build keeps its
@@ -125,7 +125,7 @@ fn uninstall(a: &Args) -> i32 {
     // `--plan`: what the cleanup would delete, one path a line, and nothing done.
     if a.plan {
         let plan = plan(&root, delete_data, delete_data);
-        for path in plan.delete.iter().chain(&plan.files) {
+        for path in &plan.delete {
             println!("delete {}", path.display());
         }
         for why in &plan.kept {
@@ -133,8 +133,7 @@ fn uninstall(a: &Args) -> i32 {
         }
         return 0;
     }
-    let exe = root.join(win_install::EXE);
-    if delete_data && let Err(why) = data_free(&exe) {
+    if delete_data && let Err(why) = data_free() {
         a.log(&format!("{why}; nothing removed"));
         if !a.quiet {
             dialog::error(&p, &format!("{why}. Close it and try again, or uninstall without deleting your settings."));
@@ -214,36 +213,25 @@ fn cleanup(a: &Args) -> i32 {
         a.log(&format!("{} {}", if gone { "removed" } else { "couldn't remove" }, dir.display()));
         ok &= gone;
     }
-    for file in &plan.files {
-        std::fs::remove_file(file).ok();
-    }
     a.log(if ok { "uninstalled" } else { "uninstalled; some files stay until they're free" });
     delete_self();
     i32::from(!ok)
 }
 
-/// What an uninstall deletes: folders, each removed whole, and single files.
+/// What an uninstall deletes: folders, each removed whole.
 #[derive(Default)]
 struct Plan {
     delete: Vec<PathBuf>,
-    files: Vec<PathBuf>,
     /// Why data the flags asked for stays.
     kept: Vec<String>,
 }
 
-/// The install folder, the updater's folders beside it and this install's browser socket; with
-/// `caches` the app's caches and logs, with `delete_data` its settings and this install's browser
-/// profile, unless a running copy holds them or a folder isn't where Windows says it is.
+/// Always remove the install and updater folders. Include caches or settings only when
+/// requested, the profile is free, and the paths are under the expected Windows folders.
 fn plan(root: &Path, caches: bool, delete_data: bool) -> Plan {
-    let exe = root.join(win_install::EXE);
     let mut plan = Plan { delete: std::iter::once(root.to_owned()).chain(updater_folders(root)).collect(), ..Plan::default() };
-    // The browser engine's folder is shared by every app with a browser pane: only this
-    // install's socket, and with its data its browser profile, are its own.
-    if let Some(engine) = crate::dirs::engine() {
-        plan.files.push(engine.cache().join(browser_pane::installer::socket_name_for(&exe, 0)));
-    }
     if caches || delete_data {
-        match data_free(&exe).and_then(|()| data_targets(caches, delete_data, &exe)) {
+        match data_free().and_then(|()| data_targets(caches, delete_data)) {
             Ok(targets) => plan.delete.extend(targets),
             Err(why) => plan.kept.push(why),
         }
@@ -255,7 +243,7 @@ fn plan(root: &Path, caches: bool, delete_data: bool) -> Plan {
 /// (`SHGetKnownFolderPath`, so no environment variable steers a delete; a `RUNE_DIRS_ROOT` run's
 /// own root instead), with no junction or link on the way down to it. A folder inside another
 /// that goes too goes with it (`%LOCALAPPDATA%\highstate-rune` holds `Cache` and `Logs`).
-fn data_targets(caches: bool, delete_data: bool, exe: &Path) -> Result<Vec<PathBuf>, String> {
+fn data_targets(caches: bool, delete_data: bool) -> Result<Vec<PathBuf>, String> {
     let app = crate::dirs::app().ok_or("the app's folders aren't known")?;
     let rooted = app.is_rooted();
     // A scratch run's root is the one the environment sets; the user's folders are the shell's.
@@ -271,9 +259,6 @@ fn data_targets(caches: bool, delete_data: bool, exe: &Path) -> Result<Vec<PathB
     }
     if delete_data {
         targets.extend([app.data(), app.config()].map(|t| (t.to_owned(), roaming.as_path())));
-        if let Some(engine) = crate::dirs::engine() {
-            targets.push((browser_pane::profile::profile_dir_for(engine.state(), exe), local.as_path()));
-        }
     }
     for (target, base) in &targets {
         check_tree(target, base)?;
@@ -305,18 +290,12 @@ fn inside(path: &Path, base: &Path) -> Option<PathBuf> {
     (p.len() >= b.len() && p[..b.len()] == b[..]).then(|| path.components().skip(b.len()).collect())
 }
 
-/// Refuses while a copy of the app holds this build's profile (its lease, `opencode.sqlite-boot`,
-/// `highstate_storage`'s) or this install's browser profile (the engine's `engine.lock`): the
-/// files nobody holds would go and the held ones stay, leaving half a profile under a copy that
-/// still writes it. `close_running` closes only the copies inside the install folder.
-fn data_free(exe: &Path) -> Result<(), String> {
+/// Keep the entire profile when another copy holds its storage lease.
+fn data_free() -> Result<(), String> {
     let held = |file: PathBuf| std::fs::File::open(&file).is_ok_and(|f| f.try_lock().is_err());
     let name = crate::launch::product().name().to_owned();
     if crate::dirs::data().is_some_and(|d| held(d.join("opencode.sqlite-boot"))) {
         return Err(format!("a running copy of {name} uses its settings"));
-    }
-    if crate::dirs::engine().is_some_and(|e| held(browser_pane::profile::profile_dir_for(e.state(), exe).join("engine.lock"))) {
-        return Err(format!("{name}'s browser is still running"));
     }
     Ok(())
 }
