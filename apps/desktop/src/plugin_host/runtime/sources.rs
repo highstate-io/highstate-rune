@@ -253,24 +253,14 @@ pub fn signals(id: &str) -> &'static [&'static str] {
 /// it, or (a debug build, which runs them from the repository) of the files as read. None for a
 /// plugin that isn't built in: those start as they always have.
 pub fn files_hash(id: &str, origin: &Origin, tier: Tier) -> Option<String> {
-    let base = match origin {
+    match origin {
         #[cfg(not(disk_builtins))]
         Origin::Embedded(..) => embedded::HASHES.iter().find(|(p, _)| *p == id).map(|(_, h)| (*h).to_owned()),
         #[cfg(disk_builtins)]
         Origin::Embedded(..) => None,
         Origin::Dir { files, .. } if tier == Tier::Bundled => Some(content_hash(files)),
         Origin::Dir { .. } => None,
-    }?;
-    // The browser plugin registers its MCP tools only on builds with an engine, so an update that
-    // adds or removes the engine source invalidates its dormant contribution record.
-    #[cfg(not(target_arch = "wasm32"))]
-    let engine_configured = browser_pane::BrowserHost::engine_configured();
-    #[cfg(target_arch = "wasm32")]
-    let engine_configured = false;
-    if id == "browser" && !engine_configured {
-        return Some(format!("{base}:no-engine"));
     }
-    Some(base)
 }
 
 /// The ids of the built-ins this binary carries.

@@ -198,23 +198,6 @@ impl Phase {
     }
 }
 
-/// The browser's work that waits for the launch to be over (`engine_fetch`: the sweep of left
-/// working copies and the engine's background fetch): owed from `on_ready`, then asked for once.
-#[cfg(not(target_arch = "wasm32"))]
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-enum EngineFetch {
-    #[default]
-    NotYet,
-    /// `on_ready` ran at `since` (the app's clock, seconds).
-    Owed { since: f64 },
-    Asked,
-}
-
-/// The engine's fetch starts when the window shows its content, or this long after `on_ready`
-/// when no server has answered by then.
-#[cfg(not(target_arch = "wasm32"))]
-const ENGINE_FETCH_LATEST: Duration = Duration::from_secs(2);
-
 /// Defer writing the saved first screen until after the server response has rendered.
 /// Flush immediately if the window hides, closes or quits first.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -232,8 +215,6 @@ const SAVED_WRITE_AFTER: Duration = Duration::from_secs(2);
 pub struct Launch {
     network_change: Option<std::sync::Arc<network::Change>>,
     saved_write: SavedWrite,
-    #[cfg(not(target_arch = "wasm32"))]
-    engine_fetch: EngineFetch,
     /// A quiet poll for network deliveries; unlike an image completion, the inbox
     /// often contains nothing that changes this window.
     pub inbox_wake: Option<rune::Waker>,
@@ -338,8 +319,6 @@ pub(crate) fn network_available(s: &mut App, tx: &mut Tx) {
     }
     Server::wake_reconnects();
     crate::servers::health::retry_quiet(s, tx);
-    #[cfg(not(target_arch = "wasm32"))]
-    s.workspace_panes.browser.host.network_changed();
     for key in s.checkout.keys() {
         crate::reconnect::step_link(s, key.as_str(), highstate_kit::servers::link::Event::NetworkChanged, tx);
         let _ = crate::servers::runtime::with_server(s, &key, |s| {
@@ -500,14 +479,6 @@ pub fn ready(s: &mut App, tx: &mut Tx) -> bool {
     // The menu bar was built before the saved shortcuts loaded.
     crate::menubar::refresh();
     crate::updater::start_if_packaged(s);
-    // The browser engine, when this build's isn't installed, downloads in the background, and
-    // the working copies an import's read left behind are swept: not from here, but once the
-    // launch is over (`engine_fetch`).
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        s.launch.engine_fetch = EngineFetch::Owed { since: *s.clock };
-        tx.wake_after(ENGINE_FETCH_LATEST);
-    }
     // Which install this is, for the toasts' clicks; it reads the registry, so after the first frame and off the UI thread.
     crate::notifications::settle_identity();
     last_exit::presented();
@@ -634,41 +605,8 @@ fn first_reads_slow(s: &mut App, tx: &mut Tx) -> bool {
     crate::reconnect::step_link(s, &server, Event::FirstReadsSlow { now }, tx)
 }
 
-/// Starts the browser's work that waits for the launch to be over, once: the loop has waited for
-/// input (`input.ready`) and the window shows its content, or `ENGINE_FETCH_LATEST` has passed
-/// since `on_ready` with no server answering. Before that nothing of the engine or of an import
-/// is touched: no file, no request, no thread.
-///
-/// - The sweep of the working copies an import's read left behind when the app ended during it
-///   (`cookie_import::sweep_left_copies`), on its own thread, whether or not the browser is on:
-///   a copy may be older than the choice to turn it off.
-/// - The engine's background fetch, the browser's (`browser-pane`): it looks for the installed
-///   engine on its own background-priority thread and downloads only when this build's isn't
-///   there. A browser turned off (its plugin disabled) fetches nothing, and a run on the mock
-///   browser has no engine to fetch.
-#[cfg(not(target_arch = "wasm32"))]
-fn engine_fetch(s: &mut App) {
-    let EngineFetch::Owed { since } = s.launch.engine_fetch else { return };
-    // The timer's wake may come a moment early.
-    let late = *s.clock - since + 0.05 >= ENGINE_FETCH_LATEST.as_secs_f64();
-    // A headless run (a harness's realtime probe of the engine) has no loop that waits for input.
-    let input_ready = crate::headless() || rune::marks::marks().iter().any(|(name, _)| *name == "input.ready");
-    if (waiting(s) && !late) || !input_ready {
-        return;
-    }
-    s.launch.engine_fetch = EngineFetch::Asked;
-    crate::surfaces::browser::cookie_import::sweep_left_copies();
-    if !s.use_mock_browser() && s.plugins.plugin_available(crate::surfaces::browser::PLUGIN) {
-        s.workspace_panes.browser.host.fetch_in_background();
-    }
-}
-
-/// `poll`: the launch's first reads (`first_reads`), then the browser engine's background fetch
-/// once the launch is over.
 pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     let changed = first_reads(s, tx);
-    #[cfg(not(target_arch = "wasm32"))]
-    engine_fetch(s);
     // The launch's other saved windows, one per turn once this one takes input.
     #[cfg(not(target_arch = "wasm32"))]
     if let Some(after) = crate::windows::open_rest(s) {
