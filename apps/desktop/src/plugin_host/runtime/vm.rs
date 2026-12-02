@@ -11,8 +11,8 @@ use mlua::{Function, Lua, Table};
 use rune::{TextStyle, Tx};
 use rune_luau::{Host, LogLevel, ScriptOptions};
 
-pub use opencode_plugin_runtime::theme::palette;
-use opencode_plugin_runtime::theme::shadows;
+pub use highstate_plugin_runtime::theme::palette;
+use highstate_plugin_runtime::theme::shadows;
 
 use super::plugin::{Contribs, Half, Kind};
 use crate::App;
@@ -74,7 +74,7 @@ pub fn options(half: Rc<Half>) -> ScriptOptions {
 
 fn setup(host: &Host<'_>, half: &Rc<Half>) -> mlua::Result<()> {
     let lua = host.lua();
-    let hot = opencode_plugin_runtime::contribs::register_modules(host)?;
+    let hot = highstate_plugin_runtime::contribs::register_modules(host)?;
     let asyncs = lua.create_table()?;
     services::asyncs(host, &asyncs, half)?;
     let vmx = Rc::new(Vmx { half: half.clone(), vm: Cell::new(0), script_signal: host.script_signal()?, asyncs, warned: RefCell::default() });
@@ -87,8 +87,8 @@ fn setup(host: &Host<'_>, half: &Rc<Half>) -> mlua::Result<()> {
 fn start(lua: &Lua, module: &Table, vm: u64, kind: Kind) -> mlua::Result<()> {
     let vmx = lua.app_data_ref::<Rc<Vmx>>().map(|v| v.clone()).ok_or_else(|| mlua::Error::runtime("the plugin host isn't set up"))?;
     vmx.vm.set(vm);
-    opencode_plugin_runtime::contribs::verify_module_half(module, kind)?;
-    let fire: Function = opencode_plugin_runtime::chunk::load(lua, "return function(signal, ...) signal:Fire(...) end").call(())?;
+    highstate_plugin_runtime::contribs::verify_module_half(module, kind)?;
+    let fire: Function = highstate_plugin_runtime::chunk::load(lua, "return function(signal, ...) signal:Fire(...) end").call(())?;
     vmx.half.fire.borrow_mut().insert(vm, fire);
     *vmx.half.made.borrow_mut() = Some((vm, Contribs::default()));
     vmx.half.editors_made.set(0);

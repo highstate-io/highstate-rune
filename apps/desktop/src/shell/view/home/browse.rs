@@ -1,7 +1,7 @@
 //! Project navigation on desktop (`home/projects/{landing,start,browse-view}.tsx`, e85035a36c).
 use super::*;
 use crate::{servers::runtime, widgets};
-use opencode_kit::servers::ServerKey;
+use highstate_kit::servers::ServerKey;
 use rune::{Key, KeyEvent, TextEdit};
 use rune_kit::{ButtonVariant, TextInput};
 
@@ -57,7 +57,7 @@ fn dismiss(s: &mut App, restore: bool, tx: &mut Tx) {
         Browser::Closed => (None, false),
     };
     step(&mut s.kernel.slots.get_mut(&crate::projects::HOME_STATE).browser, Event::Close);
-    opencode_kernel::AppOverlays::on_overlay_closed(s, OVERLAY_ID);
+    highstate_kernel::AppOverlays::on_overlay_closed(s, OVERLAY_ID);
     tx.instant();
     if !restore {
         return;
@@ -82,7 +82,7 @@ pub(crate) fn open(s: &mut App, tx: &mut Tx) {
         restore_focus: restore_focus.clone(),
         restore_composer,
     });
-    opencode_kernel::AppOverlays::on_overlay_opened(s, OVERLAY_ID, restore_focus);
+    highstate_kernel::AppOverlays::on_overlay_opened(s, OVERLAY_ID, restore_focus);
     tx.instant();
     tx.focus("browse-query", false);
 }
@@ -102,7 +102,7 @@ pub(crate) fn history(s: &mut App, key: &ServerKey, project: &model::Project, tx
         restore_focus: restore_focus.clone(),
         restore_composer,
     });
-    opencode_kernel::AppOverlays::on_overlay_opened(s, OVERLAY_ID, restore_focus);
+    highstate_kernel::AppOverlays::on_overlay_opened(s, OVERLAY_ID, restore_focus);
     tx.instant();
     tx.focus("browse-query", false);
 }

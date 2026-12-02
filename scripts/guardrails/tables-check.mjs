@@ -2,7 +2,7 @@
 //   1. apps/desktop/src/stories/order.rs <-> STORY_LIST story registrations
 //   2. apps/desktop/src/shell/commands/order.rs <-> built-in CommandEntry registrations
 //   3. crates/opencode-i18n/locales/rune/*.json coverage + unknown keys vs rune/en.json
-//   4. crates/opencode-plugin-spec generated files <-> contract.json (`--check`)
+//   4. crates/highstate-plugin-spec generated files <-> contract.json (`--check`)
 // Runs on Bun or Node >= 18. Usage: scripts/tables-check.sh
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -292,7 +292,7 @@ const desktopRs = gitLsFiles(root, "apps/desktop/src/*.rs");
   }
 }
 
-// ── 4. Plugin contract bindings: opencode-plugin-spec -- --check ──────────────
+// ── 4. Plugin contract bindings: highstate-plugin-spec -- --check ──────────────
 
 // The one step here that starts cargo, and so a compiler whenever the spec crate or its contract
 // changed since its last run. OPENCODE_GUARDRAILS_NO_CARGO=1 skips it on a machine that must not
@@ -302,16 +302,16 @@ const skipCargo = process.env.OPENCODE_GUARDRAILS_NO_CARGO === "1";
 if (skipCargo) {
   console.log("  SKIP   step 4 skipped locally (plugin-spec check runs in CI)");
 } else {
-  const res = spawnSync("cargo", ["run", "-q", "-p", "opencode-plugin-spec", "--", "--check"], {
+  const res = spawnSync("cargo", ["run", "-q", "-p", "highstate-plugin-spec", "--", "--check"], {
     cwd: root,
     encoding: "utf8",
     maxBuffer: 16 * 1024 * 1024,
   });
   if (res.error) {
-    errors.push(`opencode-plugin-spec --check: failed to run cargo (${res.error.message})`);
+    errors.push(`highstate-plugin-spec --check: failed to run cargo (${res.error.message})`);
   } else if (res.status !== 0) {
     const detail = (res.stderr || res.stdout || "").trim().replace(/\r?\n/g, " | ");
-    errors.push(`opencode-plugin-spec --check failed (exit ${res.status}): ${detail}`);
+    errors.push(`highstate-plugin-spec --check failed (exit ${res.status}): ${detail}`);
   } else {
     const out = (res.stdout || "").trim();
     summaries.push(`plugin spec: ${out || "ok"}`);

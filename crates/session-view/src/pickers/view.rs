@@ -2,7 +2,7 @@
 //! over its window ([`layer`]). The model picker is a dialog of its own ([`super::dialog`]).
 
 use crate::focus::FocusExt;
-use opencode_kit::model::capitalize;
+use highstate_kit::model::capitalize;
 use rune::{Align, Color, El, Side, Spring, Tx, col, el, icon, row, text};
 use rune_theme_opencode::icons as ic;
 
@@ -74,9 +74,9 @@ fn wrap<S: PickerHost>(s: &S, p: &Pal, kind: Kind, button: El) -> El {
     if !open_here && !(crate::style::narrow() && kind != Kind::Project) {
         button = button.help(kind.choose_label()).help_above();
         if let Some(bind) = match kind {
-            Kind::Agent => Some(opencode_ui::keymap::Bind::Agent),
-            Kind::Model => Some(opencode_ui::keymap::Bind::Model),
-            Kind::Effort => Some(opencode_ui::keymap::Bind::Variant),
+            Kind::Agent => Some(highstate_ui::keymap::Bind::Agent),
+            Kind::Model => Some(highstate_ui::keymap::Bind::Model),
+            Kind::Effort => Some(highstate_ui::keymap::Bind::Variant),
             Kind::Speed | Kind::Project => None,
         } {
             button = button.help_keys(bind.keycaps());
@@ -84,7 +84,7 @@ fn wrap<S: PickerHost>(s: &S, p: &Pal, kind: Kind, button: El) -> El {
         // The speed's command has no key until Settings > Shortcuts gives it one
         // (`composer/model.ts` `speed.keybind`).
         if kind == Kind::Speed {
-            use opencode_ui::keymap::{overrides, sequence};
+            use highstate_ui::keymap::{overrides, sequence};
             let strokes = sequence::first(super::speed::CYCLE_COMMAND)
                 .unwrap_or_else(|| overrides::command(super::speed::CYCLE_COMMAND).and_then(|k| k.chords().first().copied()).into_iter().collect());
             if !strokes.is_empty() {
@@ -104,7 +104,7 @@ pub fn agent_icon<S: PickerHost>(s: &S, p: &Pal, name: &str) -> El {
     let b = el()
         .key(Kind::Agent.key())
         .role("button")
-        .label_static(opencode_i18n::t!("ui.promptInput.chooseAgent"))
+        .label_static(highstate_i18n::t!("ui.promptInput.chooseAgent"))
         .expanded(open_here)
         .size(28.0, 28.0)
         .radius(6.0)
@@ -117,7 +117,7 @@ pub fn agent_icon<S: PickerHost>(s: &S, p: &Pal, name: &str) -> El {
     if open_here {
         b.fill(p.pressed)
     } else {
-        b.help(format!("{} ({name})", opencode_i18n::t!("ui.promptInput.chooseAgent")))
+        b.help(format!("{} ({name})", highstate_i18n::t!("ui.promptInput.chooseAgent")))
             .help_above()
             .hover(p.hover)
             .press(p.pressed)
@@ -177,7 +177,7 @@ pub fn speed_trigger<S: PickerHost>(s: &S, p: &Pal, chevron: bool) -> El {
 /// (`editor.css:87`); it keeps its room meanwhile without leaking on prompt keyboard focus.
 pub fn effort_trigger<S: PickerHost>(s: &S, p: &Pal, variant: &str, chevron: bool) -> El {
     let default = variant.is_empty() || variant == "default";
-    let label = if default { opencode_i18n::t!("common.default").to_owned() } else { capitalize(variant) };
+    let label = if default { highstate_i18n::t!("common.default").to_owned() } else { capitalize(variant) };
     let button = trigger(s, p, Kind::Effort, &label, p.muted, chevron);
     let shown = crate::style::hover_none() || !default || s.pickers().open() == Some(Kind::Effort) || s.pickers().composer_hovered;
     let button = if shown { button } else { button.group_opacity(0.0, 1.0) };

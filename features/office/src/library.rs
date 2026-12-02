@@ -1,6 +1,6 @@
 //! The engines as a library beside the app (`crates/office-library`), loaded when the first file
-//! opens: `libopencode_office.dylib` in the bundle's `Frameworks`, `opencode_office.dll` beside
-//! the exe, `libopencode_office.so` beside it or in `../lib/opencode-rune`. Loaded once and
+//! opens: `libhighstate_office.dylib` in the bundle's `Frameworks`, `highstate_office.dll` beside
+//! the exe, `libhighstate_office.so` beside it or in `../lib/highstate-rune`. Loaded once and
 //! kept: scenes hold font and image bytes whose drop code is the library's.
 //!
 //! A library that is missing, cannot load or is another build's is a file that fails to open,
@@ -60,24 +60,24 @@ pub fn start(start: Start) -> Result<Library, String> {
 }
 
 fn load() -> Result<&'static Api, String> {
-    let path = path().ok_or_else(|| "The viewer for Word, Excel and PowerPoint files is missing from this install of OpenCode. Install OpenCode again to open them.".to_owned())?;
-    let entry = open(&path).map_err(|e| format!("The viewer for Word, Excel and PowerPoint files could not be loaded ({}: {e}). Install OpenCode again to open them.", path.display()))?;
+    let path = path().ok_or_else(|| "The viewer for Word, Excel and PowerPoint files is missing from this install of Highstate. Install Highstate again to open them.".to_owned())?;
+    let entry = open(&path).map_err(|e| format!("The viewer for Word, Excel and PowerPoint files could not be loaded ({}: {e}). Install Highstate again to open them.", path.display()))?;
     // SAFETY: `HOST` is a static; the entry reads `abi` during the call only and touches nothing
     // when it is not its own.
     let api = unsafe { entry(&HOST, &engine::abi()) };
     // SAFETY: a non-null answer is the library's static `Api`, and the library is never unloaded.
-    unsafe { api.as_ref() }.ok_or_else(|| format!("The viewer for Word, Excel and PowerPoint files is from another version of OpenCode ({}). Install OpenCode again to open them.", path.display()))
+    unsafe { api.as_ref() }.ok_or_else(|| format!("The viewer for Word, Excel and PowerPoint files is from another version of Highstate ({}). Install Highstate again to open them.", path.display()))
 }
 
 fn path() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let dir = exe.parent()?;
     let places: &[&str] = if cfg!(target_os = "macos") {
-        &["../Frameworks/libopencode_office.dylib", "libopencode_office.dylib"]
+        &["../Frameworks/libhighstate_office.dylib", "libhighstate_office.dylib"]
     } else if cfg!(windows) {
-        &["opencode_office.dll"]
+        &["highstate_office.dll"]
     } else {
-        &["libopencode_office.so", "../lib/opencode-rune/libopencode_office.so"]
+        &["libhighstate_office.so", "../lib/highstate-rune/libhighstate_office.so"]
     };
     places.iter().map(|place| dir.join(place)).find(|path| path.is_file())
 }

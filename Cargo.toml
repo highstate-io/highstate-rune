@@ -44,18 +44,18 @@ members = [
     "crates/net-trust",
     "crates/office-library",
     "crates/office-preview",
-    "crates/opencode-code-view",
+    "crates/highstate-code-view",
     "crates/opencode-i18n",
-    "crates/opencode-kernel",
-    "crates/opencode-kit",
-    "crates/opencode-platform",
-    "crates/opencode-plugin-runtime",
-    "crates/opencode-plugin-spec",
-    "crates/opencode-runtime",
-    "crates/opencode-search",
-    "crates/opencode-servers",
-    "crates/opencode-storage",
-    "crates/opencode-ui",
+    "crates/highstate-kernel",
+    "crates/highstate-kit",
+    "crates/highstate-platform",
+    "crates/highstate-plugin-runtime",
+    "crates/highstate-plugin-spec",
+    "crates/highstate-runtime",
+    "crates/highstate-search",
+    "crates/highstate-servers",
+    "crates/highstate-storage",
+    "crates/highstate-ui",
     "crates/otlp-lite",
     "crates/project-icon",
     "crates/rune-parts",
@@ -156,7 +156,7 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.crc32fast]
 opt-level = 3
-[profile.dev.package.opencode-search]
+[profile.dev.package.highstate-search]
 opt-level = 3
 [profile.dev.package.memchr]
 opt-level = 3
@@ -229,7 +229,7 @@ opt-level = "s"
 opt-level = "s"
 [profile.release.package.office-preview]
 opt-level = "s"
-[profile.release.package.opencode-feature-office]
+[profile.release.package.highstate-feature-office]
 opt-level = "s"
 
 # A release build in minutes, for iterating on something you then time with `release`: 16 codegen units,

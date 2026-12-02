@@ -1,15 +1,15 @@
-//! Desktop host adapter for `opencode-feature-inbox::send_failed` (`features/inbox`).
+//! Desktop host adapter for `highstate-feature-inbox::send_failed` (`features/inbox`).
 
-pub use opencode_feature_inbox::send_failed::*;
+pub use highstate_feature_inbox::send_failed::*;
 
 pub(crate) mod stories;
 
 use std::collections::HashMap;
 use std::sync::mpsc::Sender;
 
-use opencode_kit::client::{PathAttachment, Prompt, Server, Write};
-use opencode_kit::model::{Attachment, Inbox, Message, ModelRef, PromptComment, Transcript};
-use opencode_kit::wire_error::WireError;
+use highstate_kit::client::{PathAttachment, Prompt, Server, Write};
+use highstate_kit::model::{Attachment, Inbox, Message, ModelRef, PromptComment, Transcript};
+use highstate_kit::wire_error::WireError;
 use rune::{TextEdit, Tx};
 use session_view::composer::history::Entry;
 

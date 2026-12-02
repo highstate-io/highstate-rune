@@ -1,8 +1,8 @@
-// The launch of OpenCode (Rune), measured by strobe from the process's spawn: the four launches a
+// The launch of Highstate, measured by strobe from the process's spawn: the four launches a
 // person gets, against three sizes of profile. README.md beside this file says how to run it and
 // how to get a build with symbols.
 //
-//   strobe bench perf/launch.bench.ts --base exe:<old>/opencode-desktop.exe --head exe:<new>/opencode-desktop.exe --filter warm --target small
+//   strobe bench perf/launch.bench.ts --base exe:<old>/highstate-desktop.exe --head exe:<new>/highstate-desktop.exe --filter warm --target small
 //   strobe bench perf/launch.bench.ts --head exe:<exe> --check                         # every case once, no verdict
 //   strobe record --bench perf/launch.bench.ts#cold --head exe:<exe> --target small    # stacks: then `strobe query <rec> hotspots`
 //
@@ -43,7 +43,7 @@ const serverUrl = (shape: Shape) => process.env[shape === "big" ? "OPENCODE_LAUN
 // The session the saved window of `small` and `big` has open (the fixture's long session).
 const SESSION = process.env.OPENCODE_LAUNCH_SESSION ?? "ses_e37949d95ffeScaleMain00000"
 // Profiles made once per exe and size, and copied into each launch's home.
-const SCRATCH = process.env.OPENCODE_LAUNCH_SCRATCH ?? join(tmpdir(), "opencode-rune-launch-bench")
+const SCRATCH = process.env.OPENCODE_LAUNCH_SCRATCH ?? join(tmpdir(), "highstate-rune-launch-bench")
 
 async function up(shape: Shape) {
   return await fetch(`${serverUrl(shape)}/api/info`, { signal: AbortSignal.timeout(500) }).then((r) => r.ok).catch(() => false)
@@ -206,7 +206,7 @@ function staged(exe: string) {
 /** Before every launch, never timed: the server up, the home seeded, the exe made cold or warm. */
 async function before(ctx: Before) {
   const shape = ctx.target as Shape
-  if (!ctx.home || !ctx.env || !ctx.exe) throw new Error("this bench needs an exe variant: --head exe:<path to opencode-desktop>")
+  if (!ctx.home || !ctx.env || !ctx.exe) throw new Error("this bench needs an exe variant: --head exe:<path to highstate-desktop>")
   await server(shape)
   folders(ctx.home)
   if (ctx.case.startsWith("first-desktop")) desktop(ctx.home, ctx.case === "first-desktop-running")
@@ -236,14 +236,14 @@ const milestones = {
 // `main.entered` and `window.created` are printed by builds from 24 Nov on: OPENCODE_LAUNCH_EARLY=0 leaves them out for an older one.
 const early = process.env.OPENCODE_LAUNCH_EARLY === "0" ? [] : ["launch.main", "launch.window"]
 const metrics = [...early, "launch.input_ready", "launch.server", "launch.content_live", "launch.painted", "cpu.work"]
-const app = (shape: Shape, name: string) => native("opencode-rune", { name, output: true, viewport: { width: 1280, height: 800 }, args: ["--server", serverUrl(shape)] })
+const app = (shape: Shape, name: string) => native("highstate-rune", { name, output: true, viewport: { width: 1280, height: 800 }, args: ["--server", serverUrl(shape)] })
 const launch = (profile: "fresh" | "warm") => ({ until: { milestone: "content_live" }, milestones, profile, before })
 
 export default bench({
   targets: {
-    none: app("none", "OpenCode (Rune), no profile"),
-    small: app("small", "OpenCode (Rune), small profile"),
-    big: app("big", "OpenCode (Rune), big profile"),
+    none: app("none", "Highstate, no profile"),
+    small: app("small", "Highstate, small profile"),
+    big: app("big", "Highstate, big profile"),
   },
   cases: {
     first: { primary: "launch.first_frame", hero: true, targets: ["none"], gpuCache: "cold", metrics, launch: launch("fresh") },

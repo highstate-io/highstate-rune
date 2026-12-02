@@ -179,7 +179,7 @@ fn excel(document: &mut Document) -> Result<&mut Xlsx, String> {
 }
 
 /// The name of the one function the library exports: `Entry`.
-pub const ENTRY: &str = "opencode_office_v1";
+pub const ENTRY: &str = "highstate_office_v1";
 
 /// The library's entry. It answers null, and touches nothing, when `abi` is not its own.
 pub type Entry = unsafe extern "C" fn(host: *const Host, abi: *const Abi) -> *const Api;

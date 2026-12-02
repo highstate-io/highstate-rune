@@ -4,8 +4,8 @@
 
 use std::time::Duration;
 
-use opencode_i18n::t;
-use opencode_kit::servers::ServerKey;
+use highstate_i18n::t;
+use highstate_kit::servers::ServerKey;
 use rune::{Drag, Phase, PointerButton, Tx};
 
 use super::model::{self, Doc, Drop, Item, Section};
@@ -172,7 +172,7 @@ pub fn header_drag(s: &mut App, id: &str, d: &mut Drag, tx: &mut Tx) {
 
 /// Whether a header's press is on its end slot (Remove, under the pointer).
 fn in_end_slot(d: &Drag) -> bool {
-    let from_end = if opencode_i18n::direction() == opencode_i18n::Direction::Rtl { d.start_x } else { d.w - d.start_x };
+    let from_end = if highstate_i18n::direction() == highstate_i18n::Direction::Rtl { d.start_x } else { d.w - d.start_x };
     from_end <= 4.0 + 20.0
 }
 

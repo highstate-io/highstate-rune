@@ -1,11 +1,11 @@
-//! Desktop host adapter for `opencode-feature-workspace-tools::new_worktree`
+//! Desktop host adapter for `highstate-feature-workspace-tools::new_worktree`
 //! (`features/workspace-tools`) and kernel registration for `WorkspaceToolsFeature`.
 
-pub use opencode_feature_workspace_tools::new_worktree::*;
+pub use highstate_feature_workspace_tools::new_worktree::*;
 
-use opencode_kernel::{CommandEntry, Feature, KernelBuilder, Slot};
-use opencode_kit::client::{Prompt, Request, Write};
-use opencode_kit::model::Project;
+use highstate_kernel::{CommandEntry, Feature, KernelBuilder, Slot};
+use highstate_kit::client::{Prompt, Request, Write};
+use highstate_kit::model::Project;
 use rune::{El, KeyEvent, Tx};
 use session_view::palette::Pal;
 
@@ -119,102 +119,102 @@ impl NewWorktreeHost for App {
 
 impl App {
     pub fn draft_creates(&self) -> bool {
-        opencode_feature_workspace_tools::new_worktree::draft_creates(self)
+        highstate_feature_workspace_tools::new_worktree::draft_creates(self)
     }
 
     pub(crate) fn draft_base(&self) -> Option<&str> {
-        opencode_feature_workspace_tools::new_worktree::draft_base(self)
+        highstate_feature_workspace_tools::new_worktree::draft_base(self)
     }
 
     pub(crate) fn set_draft_base(&mut self, base: Option<String>) {
-        opencode_feature_workspace_tools::new_worktree::set_draft_base(self, base);
+        highstate_feature_workspace_tools::new_worktree::set_draft_base(self, base);
     }
 
     pub fn choose_new_worktree(&mut self, project: &str, directory: String) {
-        opencode_feature_workspace_tools::new_worktree::choose_new_worktree(self, project, directory);
+        highstate_feature_workspace_tools::new_worktree::choose_new_worktree(self, project, directory);
     }
 
     pub(crate) fn draft_location_key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
-        opencode_feature_workspace_tools::new_worktree::draft_location_key(self, ev, tx)
+        highstate_feature_workspace_tools::new_worktree::draft_location_key(self, ev, tx)
     }
 
     pub(crate) fn note_existing_worktree(&mut self, project: &str, dir: String) {
-        opencode_feature_workspace_tools::new_worktree::note_existing_worktree(self, project, dir);
+        highstate_feature_workspace_tools::new_worktree::note_existing_worktree(self, project, dir);
     }
 
     pub(crate) fn note_destination(&mut self, dir: &str, place: &str) {
-        opencode_feature_workspace_tools::new_worktree::note_destination(self, dir, place);
+        highstate_feature_workspace_tools::new_worktree::note_destination(self, dir, place);
     }
 
     pub(crate) fn apply_default_destination(&mut self) {
-        opencode_feature_workspace_tools::new_worktree::apply_default_destination(self);
+        highstate_feature_workspace_tools::new_worktree::apply_default_destination(self);
     }
 
     pub(crate) fn forget_new_worktree(&mut self) {
-        opencode_feature_workspace_tools::new_worktree::forget_new_worktree(self);
+        highstate_feature_workspace_tools::new_worktree::forget_new_worktree(self);
     }
 
     pub(crate) fn start_write(&self, session: String, prompt: Prompt) -> Write {
-        opencode_feature_workspace_tools::new_worktree::start_write(self, session, prompt)
+        highstate_feature_workspace_tools::new_worktree::start_write(self, session, prompt)
     }
 
     pub fn project_worktrees(&self, project: &str, root: &str) -> Vec<String> {
-        opencode_feature_workspace_tools::new_worktree::project_worktrees(self, project, root)
+        highstate_feature_workspace_tools::new_worktree::project_worktrees(self, project, root)
     }
 
     pub(crate) fn has_worktree_at(&self, project: &Project, dir: &str) -> bool {
-        opencode_feature_workspace_tools::new_worktree::has_worktree_at(self, project, dir)
+        highstate_feature_workspace_tools::new_worktree::has_worktree_at(self, project, dir)
     }
 
     pub fn list_worktrees(&self, project: &str) {
-        opencode_feature_workspace_tools::new_worktree::list_worktrees(self, project);
+        highstate_feature_workspace_tools::new_worktree::list_worktrees(self, project);
     }
 
     pub(crate) fn list_unlisted_worktrees(&self) {
-        opencode_feature_workspace_tools::new_worktree::list_unlisted_worktrees(self);
+        highstate_feature_workspace_tools::new_worktree::list_unlisted_worktrees(self);
     }
 
     pub(crate) fn worktrees_listed(&mut self, project: String, directories: Vec<String>, managed: Vec<String>) {
-        opencode_feature_workspace_tools::new_worktree::worktrees_listed(self, project, directories, managed);
+        highstate_feature_workspace_tools::new_worktree::worktrees_listed(self, project, directories, managed);
     }
 
     /// The worktrees OpenCode made for `project` (Settings > Worktrees).
     pub fn managed_worktrees(&self, project: &str) -> Vec<String> {
-        opencode_feature_workspace_tools::new_worktree::managed_worktrees(self, project)
+        highstate_feature_workspace_tools::new_worktree::managed_worktrees(self, project)
     }
 
     pub(crate) fn worktree_updated(&self, project: &str) {
-        opencode_feature_workspace_tools::new_worktree::worktree_updated(self, project);
+        highstate_feature_workspace_tools::new_worktree::worktree_updated(self, project);
     }
 
     pub(crate) fn branches_listed(&mut self, directory: &str, search: &str, branches: Option<Vec<String>>) -> bool {
-        opencode_feature_workspace_tools::new_worktree::branches_listed(self, directory, search, branches)
+        highstate_feature_workspace_tools::new_worktree::branches_listed(self, directory, search, branches)
     }
 
     pub fn open_branch_picker(&mut self, tx: &mut Tx) {
-        opencode_feature_workspace_tools::new_worktree::open_branch_picker(self, tx);
+        highstate_feature_workspace_tools::new_worktree::open_branch_picker(self, tx);
     }
 
     pub fn close_branch_picker(&mut self, tx: &mut Tx) {
-        opencode_feature_workspace_tools::new_worktree::close_branch_picker(self, tx);
+        highstate_feature_workspace_tools::new_worktree::close_branch_picker(self, tx);
     }
 
     pub(crate) fn poll_branch_picker(&mut self, now: f64, tx: &mut Tx) -> bool {
-        opencode_feature_workspace_tools::new_worktree::poll_branch_picker(self, now, tx)
+        highstate_feature_workspace_tools::new_worktree::poll_branch_picker(self, now, tx)
     }
 }
 
 pub fn trigger(s: &App, p: &Pal, current: &str) -> El {
-    opencode_feature_workspace_tools::new_worktree::trigger::<App>(s, p, current)
+    highstate_feature_workspace_tools::new_worktree::trigger::<App>(s, p, current)
 }
 
 pub fn picker(s: &App, p: &Pal) -> Option<[El; 2]> {
-    opencode_feature_workspace_tools::new_worktree::picker::<App>(s, p)
+    highstate_feature_workspace_tools::new_worktree::picker::<App>(s, p)
 }
 
 rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
     ("worktree-draft", |s| {
-        let Some(project) = opencode_kit::model::parse_project(&serde_json::json!({
+        let Some(project) = highstate_kit::model::parse_project(&serde_json::json!({
             "id":"rune", "name":"Rune", "canonical":"/workspace/rune", "vcs":"git"
         })) else { return };
         s.projects.push(project.clone());
@@ -225,7 +225,7 @@ rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
 ]);
 
 fn git_draft(s: &App) -> bool {
-    matches!(*s.route, Route::Draft(_)) && s.draft_project().is_some_and(|p| opencode_kit::model::project_git(&p.id))
+    matches!(*s.route, Route::Draft(_)) && s.draft_project().is_some_and(|p| highstate_kit::model::project_git(&p.id))
 }
 
 /// Kernel feature registration for new-worktree branch picker, client MCP, and Home session search.
@@ -246,7 +246,7 @@ impl Feature<App> for WorkspaceToolsFeature {
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "session.location.select",
-                opencode_i18n::key!("session.location.worktree"),
+                highstate_i18n::key!("session.location.worktree"),
                 crate::commands::order::SESSION_LOCATION_SELECT,
                 |s, tx| s.open_git_location(false, tx),
             )
@@ -256,7 +256,7 @@ impl Feature<App> for WorkspaceToolsFeature {
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "session.branch.choose",
-                opencode_i18n::key!("command.session.branch.choose"),
+                highstate_i18n::key!("command.session.branch.choose"),
                 crate::commands::order::SESSION_BRANCH_CHOOSE,
                 |s, tx| s.open_git_location(true, tx),
             )
@@ -264,7 +264,7 @@ impl Feature<App> for WorkspaceToolsFeature {
             .when(git_draft),
         );
         builder.register_overlay(
-            opencode_kernel::OverlayRegistration::<App>::new("overlay.worktree_picker")
+            highstate_kernel::OverlayRegistration::<App>::new("overlay.worktree_picker")
                 .with_render(crate::overlays::layer::SURFACE_POPOVER, |s, cx| {
                     let p = crate::palette::pal(s.dark(cx));
                     picker(s, p).into_iter().flatten().collect()

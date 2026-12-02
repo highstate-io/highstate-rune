@@ -1,9 +1,9 @@
-//! Desktop host adapter for `opencode-feature-composer-input::slash`
+//! Desktop host adapter for `highstate-feature-composer-input::slash`
 //! (`features/composer-input`).
 
-pub use opencode_feature_composer_input::slash::*;
+pub use highstate_feature_composer_input::slash::*;
 
-use opencode_kit::client::Server;
+use highstate_kit::client::Server;
 use rune::{Cx, El, TextEdit, Tx};
 use session_view::palette::Pal;
 
@@ -92,39 +92,39 @@ impl SlashHost for App {
 
 impl App {
     pub fn slash_query(&self) -> Option<String> {
-        opencode_feature_composer_input::slash::slash_query(self)
+        highstate_feature_composer_input::slash::slash_query(self)
     }
 
     pub fn slash_list(&self) -> Vec<Item> {
-        opencode_feature_composer_input::slash::slash_list(self)
+        highstate_feature_composer_input::slash::slash_list(self)
     }
 
     pub fn slash_items(&self) -> Vec<Item> {
-        opencode_feature_composer_input::slash::slash_items(self)
+        highstate_feature_composer_input::slash::slash_items(self)
     }
 
     pub fn slash_active(&self) -> Option<String> {
-        opencode_feature_composer_input::slash::slash_active(self)
+        highstate_feature_composer_input::slash::slash_active(self)
     }
 
     pub fn pick_command(&mut self, id: &str, menu: bool, tx: &mut Tx) {
-        opencode_feature_composer_input::slash::pick_command(self, id, menu, tx);
+        highstate_feature_composer_input::slash::pick_command(self, id, menu, tx);
     }
 
     pub fn run_slash(&mut self, text: &str, tx: &mut Tx) -> bool {
-        opencode_feature_composer_input::slash::run_slash(self, text, tx)
+        highstate_feature_composer_input::slash::run_slash(self, text, tx)
     }
 
     pub fn poll_commands(&mut self, tx: &mut Tx) -> bool {
-        opencode_feature_composer_input::slash::poll_commands(self, tx)
+        highstate_feature_composer_input::slash::poll_commands(self, tx)
     }
 
     pub fn slash_command(&self, text: &str) -> Option<(String, String)> {
-        opencode_feature_composer_input::slash::slash_command(self, text)
+        highstate_feature_composer_input::slash::slash_command(self, text)
     }
 }
 
 /// The `/` popover over the composer.
 pub fn commands_view(s: &App, p: &Pal, cx: &Cx<App>) -> Option<El> {
-    opencode_feature_composer_input::slash::commands_view::<App>(s, p, cx)
+    highstate_feature_composer_input::slash::commands_view::<App>(s, p, cx)
 }

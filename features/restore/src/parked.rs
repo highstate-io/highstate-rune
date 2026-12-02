@@ -9,14 +9,14 @@
 
 use std::ops::Range;
 
-use opencode_kit::client::PathAttachment;
-use opencode_kit::model::{Attachment, PromptComment};
-use opencode_runtime::SavedDraft;
+use highstate_kit::client::PathAttachment;
+use highstate_kit::model::{Attachment, PromptComment};
+use highstate_runtime::SavedDraft;
 use rune::{Mark, MarkRange, TextEdit};
 
 use crate::RestoreHost;
 
-pub use opencode_runtime::ContextFile;
+pub use highstate_runtime::ContextFile;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Parked {

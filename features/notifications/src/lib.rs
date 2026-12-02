@@ -18,13 +18,13 @@ pub mod host;
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
-use opencode_kit::servers::ServerKey;
+use highstate_kit::servers::ServerKey;
 use rune::{Tx, Waker};
 use serde_json::Value;
 
 pub use actions::{Ask, Choice, Outcome};
 pub use host::{NotificationReply, NotificationsHost};
-pub use opencode_runtime::{NotifyKind, NotifyKind as Kind, NotifyKinds, NotifyKinds as Kinds};
+pub use highstate_runtime::{NotifyKind, NotifyKind as Kind, NotifyKinds, NotifyKinds as Kinds};
 
 /// Desktop's `MAX_ACTIVE_NOTIFICATIONS`.
 pub const CAP: usize = 40;
@@ -380,7 +380,7 @@ fn decide(host: &dyn NotificationsHost, ty: &str, data: &Value, sid: &str, runni
             }
             let title = host.tab_title(sid)?;
             let body = if title.is_empty() {
-                opencode_i18n::t!("notification.session.error.fallbackDescription").to_owned()
+                highstate_i18n::t!("notification.session.error.fallbackDescription").to_owned()
             } else {
                 title
             };
@@ -415,7 +415,7 @@ fn request(ty: &str, data: &Value, sid: &str) -> Option<(Kind, &'static str, Str
     }
     match form["metadata"]["kind"].as_str()? {
         "question" => Some((Kind::Question, Kind::Question.title(), session)),
-        "mcp-elicitation" => Some((Kind::Question, opencode_i18n::t!("notification.elicitation.title"), session)),
+        "mcp-elicitation" => Some((Kind::Question, highstate_i18n::t!("notification.elicitation.title"), session)),
         "websearch.provider" => Some((Kind::Permission, Kind::Permission.title(), session)),
         _ => None,
     }

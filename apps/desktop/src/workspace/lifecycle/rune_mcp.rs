@@ -1,12 +1,12 @@
-//! Desktop host adapter for `opencode-feature-workspace-tools::rune_mcp`
+//! Desktop host adapter for `highstate-feature-workspace-tools::rune_mcp`
 //! (`features/workspace-tools`).
 
-pub use opencode_feature_workspace_tools::rune_mcp::*;
+pub use highstate_feature_workspace_tools::rune_mcp::*;
 
-use opencode_kit::client::Server;
-use opencode_kit::client_mcp::McpCall;
-use opencode_kit::model::{Project, SessionInfo};
-use opencode_kit::servers::ServerKey;
+use highstate_kit::client::Server;
+use highstate_kit::client_mcp::McpCall;
+use highstate_kit::model::{Project, SessionInfo};
+use highstate_kit::servers::ServerKey;
 use rune::{Tx, Waker};
 
 use crate::{App, Route, Source};
@@ -19,7 +19,7 @@ pub fn init() {
     });
 }
 
-pub(crate) static RUNE_MCP: opencode_kernel::Slot<WindowMcp> = opencode_kernel::Slot::new();
+pub(crate) static RUNE_MCP: highstate_kernel::Slot<WindowMcp> = highstate_kernel::Slot::new();
 
 impl RuneMcpHost for App {
     fn rune_mcp(&self) -> &WindowMcp {
@@ -134,16 +134,16 @@ impl RuneMcpHost for App {
 }
 
 pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
-    opencode_feature_workspace_tools::rune_mcp::poll(s, tx)
+    highstate_feature_workspace_tools::rune_mcp::poll(s, tx)
 }
 
 impl App {
     pub fn setup_rune_mcp(&mut self, waker: Waker) {
         init();
-        opencode_feature_workspace_tools::rune_mcp::setup_rune_mcp(self, waker);
+        highstate_feature_workspace_tools::rune_mcp::setup_rune_mcp(self, waker);
     }
 
     pub fn close_rune_mcp(&mut self) {
-        opencode_feature_workspace_tools::rune_mcp::close_rune_mcp(self);
+        highstate_feature_workspace_tools::rune_mcp::close_rune_mcp(self);
     }
 }

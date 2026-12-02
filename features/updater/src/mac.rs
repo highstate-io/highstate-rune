@@ -1,11 +1,11 @@
-//! macOS: team builds (`anomaly.opencode-rune`) update from Anomaly's release feed. A download is
+//! macOS backend for an enabled updater (`platform::make`). A download is
 //! verified (size, SHA-256, code signature, signing team, Gatekeeper) and unpacked into a private
-//! folder under `~/Library/Caches/anomaly.opencode-rune/Updates`; Restart to update or quitting
+//! folder under `~/Library/Caches/io.highstate.rune/Updates`; Restart to update or quitting
 //! with a ready update checks the staged bundle again and swaps it in atomically (the old bundle
 //! comes back when the move fails), and Restart to update hands off to a detached non-GUI helper
 //! that waits for this process to exit before reopening the swapped bundle via Launch Services
 //! without `-n`, so macOS reuses any pinned ("Keep in Dock") Dock tile instead of spawning a
-//! second icon. Local dev bundles (`anomaly.opencode-rune.dev`) and bare `cargo` binaries never
+//! second icon. Local dev bundles (`io.highstate.rune.dev`) and bare `cargo` binaries never
 //! update. A bundle this user can't replace (translocated, read-only) keeps checking and links to
 //! the DMG; `DisableUpdates` in the app's defaults domain turns updates off.
 
@@ -24,11 +24,11 @@ use super::engine::{self, Engine, Facts};
 use super::feed;
 use super::platform::Platform;
 
-/// Team release bundle ID installed from the release feed (the dev channel's, the only one).
-pub const TEAM_BUNDLE_ID: &str = "anomaly.opencode-rune";
+/// Bundle ID accepted by the macOS update backend.
+pub const TEAM_BUNDLE_ID: &str = "io.highstate.rune";
 
-/// Only the bundle the team release feed publishes updates (never local dev builds,
-/// `anomaly.opencode-rune.dev`, or a pull request's). A staged update must carry the running
+/// Only this bundle ID is eligible (never local dev builds,
+/// `io.highstate.rune.dev`, or a pull request's). A staged update must carry the running
 /// bundle's own id (`verify_bundle`).
 pub fn is_updatable_bundle_id(bundle_id: &str) -> bool {
     bundle_id == TEAM_BUNDLE_ID
@@ -223,7 +223,7 @@ impl Platform for Mac {
         false
     }
 
-    /// Opt-in install-on-quit (`packages/gui-plugins/src/updater/platform.ts`, `opencode#66501`).
+    /// Opt-in install-on-quit.
     /// Because Rune swaps the signed bundle directly at quit (no Squirrel.Mac), turning the
     /// setting off mid-session always disarms quit-install cleanly.
     fn installs_on_quit(&self) -> bool {
@@ -376,7 +376,7 @@ fn check_replaceable(app: &Path) -> Result<(), String> {
         return Err(format!("Move {} to Applications so it can update itself.", super::build_info().product_name));
     }
     let parent = app.parent().ok_or_else(|| "App bundle has no parent folder.".to_owned())?;
-    let probe = parent.join(format!(".opencode-rune-update-probe-{}", std::process::id()));
+    let probe = parent.join(format!(".highstate-rune-update-probe-{}", std::process::id()));
     std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -392,15 +392,9 @@ fn check_replaceable(app: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// macOS checks a new executable file the first time a process is made from it, before that
-/// process's `main`: 1,074,000 to 1,097,000 µs for the 179 MB bundles of dev-473 and dev-474 on
-/// an M4, and more for a larger bundle. It is once per file, not per signature (a second unpack
-/// of the same build pays it again), and `codesign --verify` and `spctl --assess` don't take it.
-/// The swap renames the staged files into place, so the staged executable runs once here
-/// (`--version` prints and exits before anything else starts), and the version the app
-/// restarts into is one macOS has checked: its `main` came 27,273 µs after its start instead of
-/// 1,095,137. A run that fails, or is ended after 20 s, changes nothing: the update is staged
-/// either way.
+/// Run the staged executable with `--version` before the swap, so macOS can perform
+/// first-launch checks on the file that will be renamed into place. Best effort:
+/// failure or timeout does not block staging.
 fn first_run(exe: &Path) {
     use std::time::{Duration, Instant};
     let Ok(mut child) = Command::new(exe).arg("--version").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn() else { return };
@@ -596,7 +590,7 @@ fn sync_installed_receipt(updates: &Path, running_exe: &Path, installed_exe: &Pa
     } else if file_id(installed_exe) != Some((r.dev, r.ino)) {
         std::fs::remove_file(updates.join(INSTALLED_RECEIPT)).ok();
         if engine::read_installed_sha(&r.version).as_deref() == Some(r.sha256.as_str()) {
-            opencode_platform::storage::write_json(engine::NAMESPACE, "rune.installedRelease", &serde_json::Value::Null);
+            highstate_platform::storage::write_json(engine::NAMESPACE, "rune.installedRelease", &serde_json::Value::Null);
         }
     }
 }

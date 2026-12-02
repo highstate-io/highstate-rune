@@ -3,18 +3,18 @@
 
 use std::rc::Rc;
 
-use opencode_kit::model::SessionInfo;
-use opencode_search::query::upsert_latest;
+use highstate_kit::model::SessionInfo;
+use highstate_search::query::upsert_latest;
 use rune::{Color, Cx, El, KeyEvent, TextEdit, TextStyle, Transition, Tx, col, row, text};
 use serde_json::Value;
-use opencode_ui::palette::{Elevate as _, Pal};
-use opencode_ui::popover::search_field;
-use opencode_ui::scroller::scroller;
-use opencode_ui::style::{UI, composer_fill};
+use highstate_ui::palette::{Elevate as _, Pal};
+use highstate_ui::popover::search_field;
+use highstate_ui::scroller::scroller;
+use highstate_ui::style::{UI, composer_fill};
 
 use crate::MentionsHost;
 
-pub use opencode_ui::popover::{Highlight, cycle};
+pub use highstate_ui::popover::{Highlight, cycle};
 
 /// `composer-suggestions` inherits the page's 13/24 regular face with normal letter spacing.
 /// The compact menu label (13/16 with negative tracking) pulls long descriptions to the left.

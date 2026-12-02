@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use opencode_kit::model::{self, Attachment};
+use highstate_kit::model::{self, Attachment};
 use rune::{El, FileDialogOptions, SurfaceFit, Tx, el, icon, row};
 
 use crate::TimelineHost;
@@ -20,12 +20,12 @@ const THUMB: (f32, f32) = (132.0, 88.0);
 
 /// Whether prompt `id` has anything [`view`] draws.
 pub fn any(id: &str) -> bool {
-    !model::user_files(id).is_empty() || !opencode_kit::mention::user_path_attachments(id).is_empty()
+    !model::user_files(id).is_empty() || !highstate_kit::mention::user_path_attachments(id).is_empty()
 }
 
 pub fn view<S: TimelineHost>(s: &S, p: &Pal, id: &str) -> Option<El> {
     let files = model::user_files(id);
-    let refs = opencode_kit::mention::user_path_attachments(id);
+    let refs = highstate_kit::mention::user_path_attachments(id);
     if files.is_empty() && refs.is_empty() {
         return None;
     }
@@ -61,7 +61,7 @@ fn thumb<S: TimelineHost>(s: &S, p: &Pal, message: &str, files: &std::sync::Arc<
         None => {
             let retry = f.clone();
             tile.role("button")
-                .label(opencode_i18n::t!("ui.fileMedia.state.error", kind = opencode_i18n::t!("ui.fileMedia.kind.image")))
+                .label(highstate_i18n::t!("ui.fileMedia.state.error", kind = highstate_i18n::t!("ui.fileMedia.kind.image")))
                 .center()
                 .on_press_tx(move |s: &mut S, tx: &mut Tx| {
                     tx.instant();
@@ -76,7 +76,7 @@ fn thumb<S: TimelineHost>(s: &S, p: &Pal, message: &str, files: &std::sync::Arc<
 /// Anything else: its card, titled by its file name with its type under it, that shows the
 /// file where it is, or saves it when it has no path here (`region.tsx` `openAttachment`).
 fn file_card<S: TimelineHost>(p: &Pal, i: usize, f: &Attachment) -> El {
-    let name = opencode_kit::path::basename(&f.name).to_owned();
+    let name = highstate_kit::path::basename(&f.name).to_owned();
     let label = if f.mime == "application/pdf" { "PDF".to_owned() } else { type_label(&f.name) };
     let file = f.clone();
     card(p, &name, label)
@@ -93,7 +93,7 @@ fn open<S: TimelineHost>(s: &mut S, f: &Attachment, tx: &mut Tx) {
         return;
     }
     let Some(bytes) = s.media_store().bytes(f) else { return };
-    let name = opencode_kit::path::basename(&f.name);
+    let name = highstate_kit::path::basename(&f.name);
     let options = FileDialogOptions { file_name: Some(if name.is_empty() { "attachment".into() } else { name.to_owned() }), ..Default::default() };
     tx.save_file(options, move |_: &mut S, answer, _| {
         if let Ok(Some(path)) = answer

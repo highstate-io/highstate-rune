@@ -9,10 +9,10 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use opencode_kit::client::rewrite::{Progress, Replace};
-use opencode_kit::client::{Server, Ticket, TicketKind, Write};
-use opencode_kit::model::{Delivery, InboxItem};
-use opencode_kit::wire_error::WireError;
+use highstate_kit::client::rewrite::{Progress, Replace};
+use highstate_kit::client::{Server, Ticket, TicketKind, Write};
+use highstate_kit::model::{Delivery, InboxItem};
+use highstate_kit::wire_error::WireError;
 use rune::machine::Attempt;
 
 use super::QueueHost;
@@ -257,5 +257,5 @@ fn fixture_rewrite(host: &mut dyn QueueHost, session: &str, operation: &Operatio
 
 /// The id a steered edit's replacement goes under.
 fn moved_id(e: &EditOp) -> String {
-    e.moved.iter().find(|(o, _)| *o == e.original).map_or_else(opencode_kit::client::message_id, |(_, n)| n.clone())
+    e.moved.iter().find(|(o, _)| *o == e.original).map_or_else(highstate_kit::client::message_id, |(_, n)| n.clone())
 }

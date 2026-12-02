@@ -5,8 +5,8 @@
 use std::collections::{HashMap, VecDeque};
 use std::time::Duration;
 use rune::time::Instant;
-use opencode_kit::client::Request;
-use opencode_kit::model::SessionInfo;
+use highstate_kit::client::Request;
+use highstate_kit::model::SessionInfo;
 use serde_json::Value;
 use crate::{App, Source};
 

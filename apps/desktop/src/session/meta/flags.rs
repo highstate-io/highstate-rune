@@ -6,13 +6,13 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use opencode_kit::client::Request;
-use opencode_kit::servers::ServerKey;
+use highstate_kit::client::Request;
+use highstate_kit::servers::ServerKey;
 
 use crate::{App, Route, Source};
 
-/// Per-window resolved server UI feature flags, stored in `opencode_kernel::StateSlots`.
-pub(crate) static FLAGS: opencode_kernel::Slot<LocationFlags> = opencode_kernel::Slot::new();
+/// Per-window resolved server UI feature flags, stored in `highstate_kernel::StateSlots`.
+pub(crate) static FLAGS: highstate_kernel::Slot<LocationFlags> = highstate_kernel::Slot::new();
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 enum FlagEntry {

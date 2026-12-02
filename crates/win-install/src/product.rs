@@ -1,23 +1,19 @@
 //! The identity a build installs under: what people see, and the ids Windows keys it by.
 
 /// The app's executable in the install root.
-pub const EXE: &str = "opencode-desktop.exe";
-/// Who Apps & features and the exe's version resource (CompanyName) say made the app: `OpenCode`,
-/// as OpenCode Desktop shows in both. A display name only; the signature the updater trusts is
-/// the certificate's (`updater::windows::EXPECTED_PUBLISHER` in the app).
-pub const PUBLISHER: &str = "OpenCode";
-pub const HOMEPAGE: &str = "https://opencode.ai";
-/// The scheme OpenCode Desktop registers. The install takes it too, so `opencode://open?project=…`
-/// opens the project here; OpenCode Desktop takes it back each time it starts.
+pub const EXE: &str = "highstate-desktop.exe";
+/// Publisher displayed in Apps & features and in the executable's `CompanyName` field. The
+/// updater checks the signing certificate against `updater::windows::EXPECTED_PUBLISHER`.
+pub const PUBLISHER: &str = "Highstate";
+pub const HOMEPAGE: &str = "https://highstate.io";
+/// OpenCode Desktop's reserved project-link scheme. Highstate must not claim it.
 pub const OPENCODE_SCHEME: &str = "opencode";
-/// The id every build's own id starts with (`anomaly.opencode-rune.dev`, `….pr.12`).
-pub(crate) const FAMILY: &str = "anomaly.opencode-rune";
+/// The id every build's own id starts with (`io.highstate.rune.dev`, `….pr.12`).
+pub(crate) const FAMILY: &str = "io.highstate.rune";
 
-/// The release channel `channel` names when it is an app of its own beside dev's: `stable` or
-/// `beta`, as OpenCode Desktop ships Dev, Beta and its production app side by side, each under
-/// its own name, AppUserModelID, scheme, install folder and data folder
-/// (`electron-builder.config.ts`). Dev keeps the family's own identity, so every dev install
-/// updates in place.
+/// Returns `stable` or `beta` when `channel` names a release installed alongside dev. Each has
+/// its own name, AppUserModelID, scheme, install folder and data folder. Dev keeps the
+/// family's own identity, so every dev install updates in place.
 pub fn side_by_side(channel: Option<&str>) -> Option<&'static str> {
     match channel {
         Some("stable") => Some("stable"),
@@ -26,14 +22,14 @@ pub fn side_by_side(channel: Option<&str>) -> Option<&'static str> {
     }
 }
 
-/// The name a build of `channel` shows when its title isn't set: `OpenCode (Rune)` for dev and
+/// The name a build of `channel` shows when its title isn't set: `Highstate` for dev and
 /// local builds, with the channel after it for stable and beta, so their Start menu entries,
 /// install folders and Apps & features entries differ from dev's.
 pub fn default_name(channel: Option<&str>) -> &'static str {
     match side_by_side(channel) {
-        Some("stable") => "OpenCode (Rune) Stable",
-        Some(_) => "OpenCode (Rune) Beta",
-        None => "OpenCode (Rune)",
+        Some("stable") => "Highstate Stable",
+        Some(_) => "Highstate Beta",
+        None => "Highstate",
     }
 }
 
@@ -66,7 +62,10 @@ impl Product {
         Product {
             name: set(title).unwrap_or(default_name(channel)).to_owned(),
             id: set(bundle_id).map_or_else(|| own(FAMILY, '.'), str::to_owned),
-            scheme: set(scheme).map_or_else(|| own("opencode-rune", '-'), str::to_owned).to_ascii_lowercase(),
+            scheme: set(scheme)
+                .filter(|s| !cfg!(windows) || !s.eq_ignore_ascii_case(OPENCODE_SCHEME))
+                .map_or_else(|| own("highstate-rune", '-'), str::to_owned)
+                .to_ascii_lowercase(),
             version: version.to_owned(),
         }
     }
@@ -86,7 +85,7 @@ impl Product {
         &self.scheme
     }
 
-    /// What every build of the app shares in its id (`anomaly.opencode-rune`), as they share
+    /// What every build of the app shares in its id (`io.highstate.rune`), as they share
     /// the app's data folders.
     pub fn family(&self) -> &str {
         FAMILY
@@ -112,7 +111,7 @@ impl Product {
         let h = (hash & !(0xf << 76) | (0x4 << 76)) & !(0x3 << 62) | (0x2 << 62);
         format!("{{{:08x}-{:04x}-{:04x}-{:04x}-{:012x}}}", h >> 96, (h >> 80) & 0xffff, (h >> 64) & 0xffff, (h >> 48) & 0xffff, h & 0xffff_ffff_ffff)
     }
-    /// The install folder's name: the name without parentheses (`OpenCode Rune`).
+    /// The install folder's name: the name without parentheses (`Highstate`).
     pub fn folder(&self) -> String {
         self.name.replace(['(', ')'], "").split_whitespace().collect::<Vec<_>>().join(" ")
     }

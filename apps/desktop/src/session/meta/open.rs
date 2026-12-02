@@ -1,4 +1,4 @@
-use opencode_kit::client::Request;
+use highstate_kit::client::Request;
 use rune::Tx;
 
 use crate::pickers::PickerHost as _;

@@ -2,10 +2,10 @@
 //! it runs, what it does and how its last run went, then where it lives
 //! (packages/app/src/automations/view.tsx:AutomationInspector).
 
-use opencode_i18n::t;
-use opencode_kit::model::{AutomationAction, AutomationOutcome, AutomationStatus, AutomationTarget, AutomationTrigger};
-use opencode_ui::palette::{Pal, kit};
-use opencode_ui::widgets::button;
+use highstate_i18n::t;
+use highstate_kit::model::{AutomationAction, AutomationOutcome, AutomationStatus, AutomationTarget, AutomationTrigger};
+use highstate_ui::palette::{Pal, kit};
+use highstate_ui::widgets::button;
 use rune::{Direction, El, Tx, col, el, row, text};
 use rune_kit::ButtonVariant;
 use rune_theme_opencode::icons as ic;
@@ -255,8 +255,8 @@ fn last_run_block(s: &App, p: &Pal, entry: &Entry) -> El {
 
 /// `12,480 runs`: the count grouped as the locale writes it.
 fn run_count(count: u64) -> String {
-    let template = opencode_i18n::plural_text(opencode_i18n::plural_key!("automations.runCount"), count);
-    opencode_i18n::render(template, &[("count", &opencode_i18n::integer(count as i64))])
+    let template = highstate_i18n::plural_text(highstate_i18n::plural_key!("automations.runCount"), count);
+    highstate_i18n::render(template, &[("count", &highstate_i18n::integer(count as i64))])
 }
 
 /// Whether a run's delivery line only repeats Do: a prompt to a session always wakes that session.

@@ -23,13 +23,13 @@ pub mod tabs;
 pub mod view;
 pub mod width;
 
-use opencode_ui::keymap::Bind;
+use highstate_ui::keymap::Bind;
 use rune::{El, Icon, Tx};
-use opencode_ui::palette::Pal;
+use highstate_ui::palette::Pal;
 
 pub use host::{PanelChrome, PanelsHost};
 pub use keys::{closing_side_entry, panels_ime, panels_key, poll_panels, select_adjacent_side_tab};
-pub use opencode_runtime::DockPlacement;
+pub use highstate_runtime::DockPlacement;
 pub use state::{
     BackgroundOpen, BackgroundOpenEvent, CloseTabGuard, CloseTabGuardEffect, CloseTabGuardEvent, EdgeFlight,
     EdgeFlightEffect, EdgeFlightEvent, EmptySpan, FocusMode, NewTabEntry, ResolvedEntry, ResolvedRegion,
@@ -269,7 +269,7 @@ impl PanelLauncherDesc {
         if let Some(&bind) = self.shortcut.iter().find(|b| !b.keycaps().is_empty()) {
             return bind.keycaps();
         }
-        self.command.map_or_else(Vec::new, |id| opencode_ui::keymap::sequence::caps(&host.command_strokes(id)))
+        self.command.map_or_else(Vec::new, |id| highstate_ui::keymap::sequence::caps(&host.command_strokes(id)))
     }
 }
 

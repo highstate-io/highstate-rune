@@ -3,7 +3,7 @@
 //! end held as Desktop's pinned timeline keeps it; S scrolls into the open group so its header sticks to the top;
 //! R replays open, scroll, then shut from the stuck header.
 
-use opencode_kit::model::{Assistant, Message, Part, ToolStatus};
+use highstate_kit::model::{Assistant, Message, Part, ToolStatus};
 use rune::{Play, Tx};
 
 use crate::App;

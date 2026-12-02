@@ -1,13 +1,13 @@
 [package]
-name = "opencode-web"
+name = "highstate-web"
 version = "0.0.1"
-description = "OpenCode (Rune) in a browser: thin wasm32/WebGPU entry over opencode-desktop"
+description = "Highstate in a browser: thin wasm32/WebGPU entry over highstate-desktop"
 edition.workspace = true
 license.workspace = true
 publish = false
 
 [lib]
-name = "opencode_web"
+name = "highstate_web"
 path = "src/lib.rs"
 crate-type = ["cdylib", "rlib"]
 test = false
@@ -15,11 +15,11 @@ doctest = false
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 js-sys = "0.3"
-opencode-desktop = { path = "../desktop", default-features = false }
-opencode-i18n = { path = "../../crates/opencode-i18n" }
-opencode-kit = { path = "../../crates/opencode-kit" }
-opencode-storage = { path = "../../crates/opencode-storage" }
-opencode-ui = { path = "../../crates/opencode-ui" }
+highstate-desktop = { path = "../desktop", default-features = false }
+highstate-i18n = { path = "../../crates/opencode-i18n" }
+highstate-kit = { path = "../../crates/highstate-kit" }
+highstate-storage = { path = "../../crates/highstate-storage" }
+highstate-ui = { path = "../../crates/highstate-ui" }
 rune = { workspace = true, features = ["avif"] }
 wasm-bindgen = "0.2"
 web-sys = { version = "0.3", features = ["Document", "History", "Location", "Navigator", "PopStateEvent", "UrlSearchParams", "Window"] }

@@ -98,12 +98,12 @@ impl<T> State<T> {
     }
 
     /// `selectJumpStatus`: the note's catalog key, if any.
-    pub fn status(&self) -> Option<opencode_i18n::Key> {
+    pub fn status(&self) -> Option<highstate_i18n::Key> {
         match self {
-            State::Opening { .. } => Some(opencode_i18n::key!("dialog.jump.opening")),
-            State::Failed { .. } => Some(opencode_i18n::key!("dialog.jump.failed")),
-            State::Ready { failed: true, .. } => Some(opencode_i18n::key!("dialog.jump.openFailed")),
-            State::Loading { .. } => Some(opencode_i18n::key!("dialog.jump.loading")),
+            State::Opening { .. } => Some(highstate_i18n::key!("dialog.jump.opening")),
+            State::Failed { .. } => Some(highstate_i18n::key!("dialog.jump.failed")),
+            State::Ready { failed: true, .. } => Some(highstate_i18n::key!("dialog.jump.openFailed")),
+            State::Loading { .. } => Some(highstate_i18n::key!("dialog.jump.loading")),
             _ => None,
         }
     }

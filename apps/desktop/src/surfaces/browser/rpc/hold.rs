@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, HashSet};
 use std::time::Duration;
 
-use opencode_kit::servers::ServerKey;
+use highstate_kit::servers::ServerKey;
 use rune::time::Instant;
 
 use super::session::SessionAttachment;

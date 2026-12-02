@@ -1,5 +1,4 @@
-//! Where updates come from and what this build is: the release feed, its channel, the target
-//! this build installs, and the overrides a local test uses.
+//! Feed protocol settings and debug overrides. Release builds do not activate the desktop updater.
 //!
 //! | Variable | Builds | What it does |
 //! | --- | --- | --- |
@@ -7,7 +6,7 @@
 //! | `OPENCODE_RUNE_RELEASE_URL` | debug (macOS, Linux) | Legacy alias for `OPENCODE_RUNE_UPDATE_FEED`; ignored in release builds. |
 //! | `OPENCODE_RUNE_UPDATE_INITIAL_DELAY_MS` | all | How long after launch the first check waits (10 s). |
 //! | `OPENCODE_RUNE_AUTO_INSTALL_ON_READY` | all (macOS) | `1`: install as soon as an update is ready. |
-//! | `OPENCODE_RUNE_ALLOW_HARNESS_UPDATES` | all | `1`: opt in to running the updater in an isolated `RUNE_DIRS_ROOT` / `--harness-writes` window (needed on signed release/dev builds, where `OPENCODE_RUNE_UPDATE_FEED` is ignored). Has no effect on normal or headless runs, and never weakens feed URL or signature checks. |
+//! | `OPENCODE_RUNE_ALLOW_HARNESS_UPDATES` | all | `1`: opt in to running the updater in an isolated `RUNE_DIRS_ROOT` / `--harness-writes` window with an enabled updater. Has no effect on normal or headless runs, and never weakens feed URL or signature checks. |
 //! | `OPENCODE_RUNE_SKIP_GATEKEEPER` | debug (macOS) | `1`, with a loopback feed and an unsigned running bundle: skip the signing team and Gatekeeper checks. Ignored in release builds. |
 
 use std::time::Duration;
@@ -15,16 +14,13 @@ use std::time::Duration;
 #[cfg_attr(not(any(target_os = "macos", target_os = "linux", windows)), allow(unused_imports))]
 pub use super::protocol::DEFAULT_SERVICE_URL;
 
-/// The feed Windows builds read: the release workflow publishes each signed build's install
-/// folder there as target `windows-x64` / `windows-arm64`. Only a build that the release's
-/// publisher signed reads it (`windows::EXPECTED_PUBLISHER`); a debug build reaches a local feed
-/// through `OPENCODE_RUNE_UPDATE_FEED` instead.
+/// Inherited Windows release service URL. Highstate does not activate a production feed.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub const WINDOWS_SERVICE_URL: &str = DEFAULT_SERVICE_URL;
 
 /// The first check waits this long after launch, so it never competes with the first frames.
 pub const INITIAL_DELAY: Duration = Duration::from_secs(10);
-/// Then every ten minutes (Desktop's `machine.ts`, `Effect.sleep("10 minutes")`).
+/// Time between automatic update checks after the initial check.
 pub const INTERVAL: Duration = Duration::from_secs(600);
 
 /// The release target this build installs.
@@ -44,11 +40,10 @@ pub fn target_name() -> &'static str {
     }
 }
 
-/// The one channel this app ships on: `https://anoma.ly/release/opencode/desktop-rune/dev.json`.
-/// There is no stable channel, so no build switches channels by itself.
+/// Channel requested from the configured debug feed.
 pub const CHANNEL: &str = "dev";
 
-/// The feed channel every build follows.
+/// The channel used in feed requests.
 pub fn feed_channel() -> String {
     CHANNEL.to_owned()
 }
@@ -58,20 +53,16 @@ pub fn initial_delay() -> Duration {
 }
 
 /// The local test feed (`OPENCODE_RUNE_UPDATE_FEED`), honoured only by debug builds.
-#[cfg_attr(not(windows), allow(dead_code))]
 pub fn debug_feed() -> Option<String> {
     if cfg!(debug_assertions) { env("OPENCODE_RUNE_UPDATE_FEED") } else { None }
 }
 
-/// The local test feed (`OPENCODE_RUNE_UPDATE_FEED` or legacy `OPENCODE_RUNE_RELEASE_URL`),
-/// honoured only by debug builds. Release builds always use [`DEFAULT_SERVICE_URL`].
-#[cfg_attr(not(any(target_os = "macos", target_os = "linux")), allow(dead_code))]
+/// Debug feed override, with the legacy release URL accepted only on macOS and Linux.
 pub fn debug_release_url() -> Option<String> {
-    if cfg!(debug_assertions) {
-        env("OPENCODE_RUNE_UPDATE_FEED").or_else(|| env("OPENCODE_RUNE_RELEASE_URL"))
-    } else {
-        None
-    }
+    let url = debug_feed();
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    let url = url.or_else(|| if cfg!(debug_assertions) { env("OPENCODE_RUNE_RELEASE_URL") } else { None });
+    url
 }
 
 /// Skips macOS signing-team and Gatekeeper checks for an unsigned loopback test build; debug only.

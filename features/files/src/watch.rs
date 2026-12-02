@@ -10,7 +10,7 @@
 
 use std::collections::BTreeSet;
 
-use opencode_search::query::percent_encode;
+use highstate_search::query::percent_encode;
 use serde_json::json;
 
 use crate::FilesHost;

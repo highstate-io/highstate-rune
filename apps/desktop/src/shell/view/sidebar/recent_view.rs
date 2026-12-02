@@ -5,8 +5,8 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use opencode_i18n::t;
-use opencode_kernel::Slot;
+use highstate_i18n::t;
+use highstate_kernel::Slot;
 use rune::Tx;
 use serde_json::{Value, json};
 

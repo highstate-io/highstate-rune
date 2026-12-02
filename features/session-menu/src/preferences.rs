@@ -6,7 +6,7 @@
 
 use std::cell::RefCell;
 
-use opencode_kit::servers::ServerKey;
+use highstate_kit::servers::ServerKey;
 use serde_json::{Value, json};
 
 use crate::host::SessionMenuHost;

@@ -1,15 +1,12 @@
-//! Settings › Preferences (`settings/general/general.tsx`): Interface layout, Language, Default
-//! environment, Auto-accept permissions, Show agent, Follow-up behavior, Submit question answers
-//! with, Pinch to zoom and Spellcheck, this app's own rows (Terminal placement, macOS Option-as-Meta, Windows shell
-//! prompt marks), and the sections plugins put on the page (`PluginSettingsSections page="general"`).
+//! General preferences and plugin-provided settings sections.
 
-use opencode_i18n::t;
-use opencode_ui::focus::FocusExt;
-use opencode_ui::keymap::Bind;
-use opencode_ui::popup::PopupHost;
+use highstate_i18n::t;
+use highstate_ui::focus::FocusExt;
+use highstate_ui::keymap::Bind;
+use highstate_ui::popup::PopupHost;
 use rune::{Color, El, Tx, col, row, text};
-use opencode_ui::palette::Pal;
-use opencode_ui::style::UI;
+use highstate_ui::palette::Pal;
+use highstate_ui::style::UI;
 
 use super::{choice, header_with, page_with, select};
 use crate::host::SettingsHost;
@@ -73,9 +70,9 @@ fn pick_question_submit(s: &mut dyn SettingsHost, id: &str, _tx: &mut Tx) {
     change_settings(s, |x| x.question_submit = QuestionSubmitKey::parse(Some(id)));
 }
 
-/// A chord as Desktop's `formatKeybind` writes it in a sentence ("Enter", "Ctrl+Enter").
+/// Display a chord in a sentence using the platform’s key names.
 fn key_words(chord: &str) -> String {
-    rune::Keybind::new(chord).chords().first().map_or_else(String::new, |c| opencode_ui::keymap::base::sentence(*c))
+    rune::Keybind::new(chord).chords().first().map_or_else(String::new, |c| highstate_ui::keymap::base::sentence(*c))
 }
 
 fn toggle_pinch_zoom(s: &mut dyn SettingsHost, tx: &mut Tx) {
@@ -141,7 +138,7 @@ fn interface_rows<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> Vec<
 
 pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
     let st = s.settings();
-    let alternate = Bind::SubmitAlternate.chord().map_or_else(String::new, opencode_ui::keymap::base::sentence);
+    let alternate = Bind::SubmitAlternate.chord().map_or_else(String::new, highstate_ui::keymap::base::sentence);
     let other_enter = key_words(st.question_submit.other());
     let mut rows = interface_rows(s, p);
     rows.extend([
@@ -167,8 +164,8 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
                     p,
                     "settings-language-select",
                     t!("settings.general.row.language.title"),
-                    opencode_i18n::locales().iter().map(|l| (l.id().to_owned(), l.label().to_owned())).collect(),
-                    opencode_i18n::locale().id(),
+                    highstate_i18n::locales().iter().map(|l| (l.id().to_owned(), l.label().to_owned())).collect(),
+                    highstate_i18n::locale().id(),
                     pick_language,
                 ),
             ),
@@ -206,8 +203,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
                 choice(s, p, "settings-follow-up-behavior-select", t!("settings.general.row.followUpBehavior.title"), st.follow_up, pick_follow_up),
             ),
         ),
-        // `QuestionSubmitKeySetting` (`settings/general/general.tsx:140-168`): each choice is
-        // named by its key, and the description names the Enter that does the other thing.
+        // Label each submit choice with its chord and explain the other Enter action.
         (
             "settings-question-submit-key",
             setting(
@@ -246,7 +242,6 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
                 switch(p, "spellcheck-switch", st.spellcheck).on_press(|s: &mut H| toggle_spellcheck(s)),
             ),
         ),
-        // Official Settings > General (`settings/general/general.tsx:354-361`, opencode#66499).
         #[cfg(not(target_arch = "wasm32"))]
         (
             "settings-keep-service-running",
@@ -319,11 +314,9 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
     )
 }
 
-/// Official Preferences header link (`general.tsx:335-343`, `external-link.tsx:13`):
-/// `ExternalLink` adds `underline` which wins over `no-underline` in Tailwind v4 cascade, so the
-/// link rests underlined in `text-muted` and shifts to `text-base` on hover/focus.
+/// Open the Highstate issue tracker. The underlined label brightens on hover or focus.
 fn help_feedback_link<H: SettingsHost + 'static>(p: &Pal) -> El {
-    const URL: &str = "https://opencode.ai/desktop-feedback";
+    const URL: &str = "https://github.com/highstate-io/highstate/issues";
     let words = t!("settings.helpFeedback");
     row()
         .key("settings-help-feedback")

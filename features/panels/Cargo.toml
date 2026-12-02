@@ -1,16 +1,16 @@
 [package]
-name = "opencode-feature-panels"
+name = "highstate-feature-panels"
 version = "0.0.1"
-description = "Session side, split, and bottom panel strip, drag/resize/closing state machines, launchers, menus, and persistence for OpenCode (Rune)"
+description = "Session side, split, and bottom panel strip, drag/resize/closing state machines, launchers, menus, and persistence for Highstate"
 edition = "2024"
 license.workspace = true
 publish = false
 
 [dependencies]
-opencode-i18n = { path = "../../crates/opencode-i18n" }
-opencode-kernel = { path = "../../crates/opencode-kernel" }
-opencode-runtime = { path = "../../crates/opencode-runtime" }
-opencode-ui = { path = "../../crates/opencode-ui" }
+highstate-i18n = { path = "../../crates/opencode-i18n" }
+highstate-kernel = { path = "../../crates/highstate-kernel" }
+highstate-runtime = { path = "../../crates/highstate-runtime" }
+highstate-ui = { path = "../../crates/highstate-ui" }
 rune.workspace = true
 rune-knobs.workspace = true
 rune-theme-opencode.workspace = true

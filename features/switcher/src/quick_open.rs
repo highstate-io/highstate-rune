@@ -3,10 +3,10 @@
 //! this client used last; with one, every project the servers know whose name or folder holds
 //! it. Choosing a project starts a new session there.
 
-use opencode_i18n::t;
-use opencode_kit::model::Project;
-use opencode_kit::servers::ServerKey;
-use opencode_ui::keymap::Bind;
+use highstate_i18n::t;
+use highstate_kit::model::Project;
+use highstate_kit::servers::ServerKey;
+use highstate_ui::keymap::Bind;
 use rune::{KeyEvent, Tx};
 
 use crate::entries::{Action, Entry, matches};

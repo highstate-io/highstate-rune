@@ -1,5 +1,5 @@
 //! A browser page's sign-in to its server: the page (apps/web's index.html) asks for the password,
-//! may keep it on the device when the user says so, and signs out (`window.opencodeSignOut`).
+//! may keep it on the device when the user says so, and signs out (`window.highstateSignOut`).
 //! A native window has none: its servers' credentials are the app's own.
 
 /// Whether this window is a page that can sign out of its server.
@@ -25,7 +25,7 @@ pub(crate) fn sign_out() {
 fn sign_out_fn() -> Option<js_sys::Function> {
     use wasm_bindgen::JsCast;
     let window = web_sys::window()?;
-    js_sys::Reflect::get(&window, &"opencodeSignOut".into()).ok()?.dyn_into().ok()
+    js_sys::Reflect::get(&window, &"highstateSignOut".into()).ok()?.dyn_into().ok()
 }
 
 #[cfg(not(target_arch = "wasm32"))]

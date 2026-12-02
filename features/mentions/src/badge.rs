@@ -6,13 +6,13 @@
 use std::borrow::Cow;
 use std::ops::Range;
 
-use opencode_kit::mention::{self, UserMention};
-use opencode_kit::model::SessionInfo;
+use highstate_kit::mention::{self, UserMention};
+use highstate_kit::model::SessionInfo;
 use rune::Tx;
 
 use crate::{MentionsHost, title_of};
 
-pub use opencode_kit::mention::{
+pub use highstate_kit::mention::{
     mention_bubble as bubble, mention_kind_of as kind_of,
 };
 

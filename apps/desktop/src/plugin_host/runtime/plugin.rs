@@ -8,8 +8,8 @@ use std::rc::Rc;
 
 use mlua::{Function, Value};
 
-pub use opencode_plugin_runtime::contribs::{Contrib, Contribs, Kind};
-pub use opencode_plugin_runtime::luau::Resource;
+pub use highstate_plugin_runtime::contribs::{Contrib, Contribs, Kind};
+pub use highstate_plugin_runtime::luau::Resource;
 
 use crate::plugin_host::cx::Dep;
 
@@ -39,7 +39,7 @@ pub struct Half {
     pub reads: RefCell<HashMap<String, Vec<Dep>>>,
     pub catalogs: Rc<RefCell<crate::plugin_host::Catalogs>>,
     /// Supervised processes (`Process:Spawn` and `Process:RunAsync`) owned by this half.
-    pub procs: Rc<opencode_plugin_runtime::process::service::Procs>,
+    pub procs: Rc<highstate_plugin_runtime::process::service::Procs>,
     /// What the half holds of the host's process-wide services (display locks, prompt
     /// listeners), by VM, let go with the half.
     pub held: RefCell<Vec<(u64, crate::plugin_host::services::Held)>>,

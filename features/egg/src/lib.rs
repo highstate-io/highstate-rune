@@ -6,7 +6,7 @@
 //! board away.
 //!
 //! Nothing of it runs, allocates or draws until the pointer comes near the "e": the page's
-//! wordmark is the plain one (`view::logo_at`), and `Egg::live` is `None`. While it moves, the
+//! wordmark is the plain one (`view::wordmark`), and `Egg::live` is `None`. While it moves, the
 //! frames step here (`poll`) and draw in the compositor (`gpu.rs`) without rebuilding the view; at
 //! rest it asks for no frame, and once the lodger is back in the "e" with its eyes closed,
 //! everything is let go.
@@ -33,7 +33,7 @@ use pins::draw::{Colors, Quads, Scratch};
 use wordmark::{Event, State};
 
 /// Host state and callbacks required by the new-session Easter egg.
-pub trait EggHost: opencode_kernel::AppEnv {
+pub trait EggHost: highstate_kernel::AppEnv {
     fn egg(&self) -> &Egg;
     fn egg_mut(&mut self) -> &mut Egg;
     fn is_draft_route(&self) -> bool;
@@ -150,15 +150,6 @@ pub struct Board {
     frames: FrameLoop,
 }
 
-/// The shimmer across the flat wordmark when it shows again (`wordmark-shimmer`, 800 ms).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Shimmer {
-    Off,
-    Running { since: f64 },
-}
-
-pub const SHIMMER: f64 = 0.8;
-
 pub struct Live {
     pub state: State,
     pub lodger: Lodger,
@@ -170,12 +161,9 @@ pub struct Live {
     asks: Vec<Ask>,
     game_asks: Vec<brick::Ask>,
     cues: Vec<sound::Sound>,
-    pub shimmer: Shimmer,
     /// The composer's drop hint, 0 to 1 on its curve (wordmark.css:31-37), as the view's
     /// transition runs it: where the composer is when the game takes its box.
     sink: ease::Tween,
-    /// The flat wordmark showed last frame (its shimmer runs each time it comes back).
-    flat_shown: bool,
     /// What the page around the egg shows, which the view reads.
     pub page: Page,
     /// The last frame's clock, which the compositor draws at.
@@ -211,13 +199,11 @@ pub struct Page {
     pub flat: Flat,
 }
 
-/// The flat wordmark: the page's own still one, the egg's while its letters move, fade or
-/// shimmer, or none while the pin board stands in for it.
+/// The page shows its text until the pin board takes its place.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Flat {
     #[default]
     Page,
-    Egg,
     None,
 }
 
@@ -238,9 +224,7 @@ impl Live {
             asks: Vec::with_capacity(8),
             game_asks: Vec::with_capacity(8),
             cues: Vec::with_capacity(16),
-            shimmer: Shimmer::Off,
             sink: ease::Tween::At(0.0),
-            flat_shown: true,
             page: Page::default(),
             clock: now,
             auto: Auto::Off,
@@ -291,7 +275,7 @@ impl Live {
 
     /// Nothing moves, nothing is out and the eyes are shut: the egg can go.
     fn spent(&self) -> bool {
-        self.state == State::Hidden && self.lodger.c.eyes == 0.0 && !self.lodger.frames.is_running() && self.board.is_none() && self.game.is_none() && self.shimmer == Shimmer::Off && self.lodger.blink == lodger::Blink::Open
+        self.state == State::Hidden && self.lodger.c.eyes == 0.0 && !self.lodger.frames.is_running() && self.board.is_none() && self.game.is_none() && self.lodger.blink == lodger::Blink::Open
     }
 }
 
@@ -304,7 +288,7 @@ impl Board {
 /// The pin board's theme colours (`readColors`): the panel's `bg-base` and the icon tokens.
 fn colors(dark: bool) -> Colors {
     let t = |name: &str, fallback: [f64; 3]| {
-        opencode_ui::palette::token(dark, name).map_or(fallback, |c| [c.r, c.g, c.b].map(|v| (f64::from(rune::color::srgb_encode(v)) * 255.0).round()))
+        highstate_ui::palette::token(dark, name).map_or(fallback, |c| [c.r, c.g, c.b].map(|v| (f64::from(rune::color::srgb_encode(v)) * 255.0).round()))
     };
     Colors::new(
         t("background-bg-base", [22.0; 3]),
@@ -375,23 +359,9 @@ pub fn poll(s: &mut dyn EggHost, now: f64, tx: &mut Tx) -> bool {
         let keep_running = !b.pins.settled(now);
         b.frames.step(FrameLoopEvent::EndFrame { now, keep_running });
     }
-    // The flat wordmark's shimmer runs each time it shows again (a CSS animation restarts when
-    // `display` comes back); never on the page's first show.
     live.sink.set(if wordmark::drop_over(live.state) { 1.0 } else { 0.0 }, now, 0.26, view::SINK);
-    let flat = wordmark::flat_visible(live.state);
-    if flat && !live.flat_shown && !live.lodger.still {
-        live.shimmer = Shimmer::Running { since: now };
-    }
-    live.flat_shown = flat;
-    if let Shimmer::Running { since } = live.shimmer && now - since >= SHIMMER {
-        live.shimmer = Shimmer::Off;
-    }
     live.lodger.end_blink(now);
-    live.page.flat = match (flat, live.state == State::Hidden && live.shimmer == Shimmer::Off) {
-        (false, _) => Flat::None,
-        (true, true) => Flat::Page,
-        (true, false) => Flat::Egg,
-    };
+    live.page.flat = if wordmark::flat_visible(live.state) { Flat::Page } else { Flat::None };
     let mut focus = false;
     for a in live.asks.drain(..) {
         match a {
@@ -403,7 +373,7 @@ pub fn poll(s: &mut dyn EggHost, now: f64, tx: &mut Tx) -> bool {
     for s in live.cues.drain(..) {
         sound::play(s, now);
     }
-    let moving = live.lodger.frames.is_running() || live.board.as_ref().is_some_and(|b| b.frames.is_running()) || live.game.is_some() || live.lodger.blink != lodger::Blink::Open || live.shimmer != Shimmer::Off || live.auto != Auto::Off;
+    let moving = live.lodger.frames.is_running() || live.board.as_ref().is_some_and(|b| b.frames.is_running()) || live.game.is_some() || live.lodger.blink != lodger::Blink::Open || live.auto != Auto::Off;
     if moving {
         tx.wake_after(Duration::ZERO);
     } else if let BlinkTimer::Due(due) = live.lodger.blink_timer {
@@ -511,7 +481,7 @@ fn game_asks(live: &mut Live, now: f64, tx: &mut Tx) {
     if done {
         // The HUD is drawn, not read: the reader hears the score as the game ends.
         if let Some(g) = live.game.as_deref() {
-            tx.announce(opencode_i18n::t!("rune.egg.over", score = g.score), rune::LiveRegion::Polite);
+            tx.announce(highstate_i18n::t!("rune.egg.over", score = g.score), rune::LiveRegion::Polite);
         }
         live.with_lodger(now, |_, s| s.send(Event::GameDone));
         live.page.composer_hidden = false;

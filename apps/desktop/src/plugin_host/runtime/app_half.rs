@@ -6,7 +6,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use opencode_plugin_spec::Manifest;
+use highstate_plugin_spec::Manifest;
 use rune::Tx;
 use rune_luau::Script;
 

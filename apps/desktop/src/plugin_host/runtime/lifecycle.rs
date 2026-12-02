@@ -199,7 +199,7 @@ fn stop(app: &mut App, i: usize, script: Script) {
     app.plugins.overlay.close_for(&half.id);
     if app.plugins.dialog.as_ref().is_some_and(|d| d.plugin == half.id) {
         app.plugins.dialog = None;
-        opencode_kernel::AppOverlays::on_overlay_closed(app, "plugin.dialog");
+        highstate_kernel::AppOverlays::on_overlay_closed(app, "plugin.dialog");
     }
 }
 
@@ -269,7 +269,7 @@ pub fn reload(app: &mut App, i: usize, prepared: Option<hot::Prepared>) {
                 *d.plugin == *id && !half.contribs.borrow().dialogs.iter().any(|c| c.spec.id == d.id)
             }) {
                 app.plugins.dialog = None;
-                opencode_kernel::AppOverlays::on_overlay_closed(app, "plugin.dialog");
+                highstate_kernel::AppOverlays::on_overlay_closed(app, "plugin.dialog");
             }
             console::reloaded(&id, report);
             Ok(())

@@ -32,8 +32,8 @@ use std::rc::Rc;
 use mlua::{Function, Lua, MultiValue, Table, Value};
 use rune_luau::Host;
 
-pub use opencode_plugin_runtime::luau::{json_to_data, json_to_lua, map};
-pub(super) use opencode_plugin_runtime::luau::{method, record, snapshot};
+pub use highstate_plugin_runtime::luau::{json_to_data, json_to_lua, map};
+pub(super) use highstate_plugin_runtime::luau::{method, record, snapshot};
 
 use super::cx::{self, Dep};
 use super::plugin::{Half, Kind};
@@ -57,7 +57,7 @@ const WINDOW_ONLY: &[&str] = &["Popover", "Dialog", "Menu", "Layout", "Links", "
 /// App-half-only services.
 const APP_ONLY: &[&str] = &["Askpass"];
 
-pub use opencode_plugin_runtime::contribs::Held;
+pub use highstate_plugin_runtime::contribs::Held;
 
 /// Lets go of what a half's VMs other than `keep_vm` started or hold: processes, display locks
 /// and prompt endpoints (the half turned off, failed or reloaded).
@@ -142,7 +142,7 @@ pub fn asyncs(host: &Host<'_>, t: &Table, half: &Rc<Half>) -> mlua::Result<()> {
 /// Adds the async function `name` (made in [`asyncs`]) as method `method` of `t`.
 pub(super) fn async_method(lua: &Lua, vmx: &Rc<Vmx>, t: &Table, method: &str, name: &str) -> mlua::Result<()> {
     let f: Function = vmx.asyncs.raw_get(name)?;
-    let wrap: Function = opencode_plugin_runtime::chunk::load(lua, "local f = ... ; return function(_, ...) return f(...) end").call(f)?;
+    let wrap: Function = highstate_plugin_runtime::chunk::load(lua, "local f = ... ; return function(_, ...) return f(...) end").call(f)?;
     t.raw_set(method, wrap)
 }
 
@@ -274,7 +274,7 @@ pub fn dep_version(app: &App, dep: &Dep) -> u64 {
         Dep::Dialog(plugin, id) => app.plugins.dialog.as_ref().is_some_and(|o| *o.plugin == **plugin && o.id == *id).hash(&mut h),
         Dep::Panel(plugin, panel) => ui::panel_state(app, plugin, panel, app.active_session_id().unwrap_or_default()).hash(&mut h),
         Dep::Narrow => ui::narrow(app).hash(&mut h),
-        Dep::Locale => opencode_i18n::locale().id().hash(&mut h),
+        Dep::Locale => highstate_i18n::locale().id().hash(&mut h),
         Dep::Now => (*app.now_ms).hash(&mut h),
         Dep::Server => (app.server_key(), app.can_write()).hash(&mut h),
         Dep::Servers => servers_version(app).hash(&mut h),

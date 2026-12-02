@@ -4,7 +4,7 @@
 use std::sync::{Arc, PoisonError, mpsc::Sender};
 use std::time::Duration;
 
-use opencode_kit::model;
+use highstate_kit::model;
 use rune::Waker;
 use rune::time::Instant;
 use serde_json::Value;
@@ -121,7 +121,7 @@ pub(super) fn read(q: &Shared, fetch: &Fetch, out: &Sender<PageResult>, wake: &W
         for attempt in 0.. {
             let Err(error) = &answer else { break };
             if !foreground || !error.transient() { break; }
-            eprintln!("opencode-rune: session read failed, retrying: {error}");
+            eprintln!("highstate-rune: session read failed, retrying: {error}");
             q.0.lock().unwrap_or_else(PoisonError::into_inner).step(QueueEvent::Health(LaneHealthEvent::TransientFailure(now())));
             wake();
             if !pause(q, backoff(attempt)) { return false; }

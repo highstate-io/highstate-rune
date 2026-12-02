@@ -1,4 +1,4 @@
-use opencode_kit::model::Message;
+use highstate_kit::model::Message;
 use rune::Tx;
 use serde_json::Value;
 
@@ -297,7 +297,7 @@ impl App {
                 let now = *self.now_ms;
                 self.gestures.closed.push_draft(ClosedTab { tab, index: i, prompted: false }, now);
                 *self.gestures.tab_closed_ms = Some(now);
-                crate::undo::offer(self, opencode_i18n::t!("rune.undo.draftClosed"), crate::undo::Undoable::DraftTab { draft: id.clone() });
+                crate::undo::offer(self, highstate_i18n::t!("rune.undo.draftClosed"), crate::undo::Undoable::DraftTab { draft: id.clone() });
             }
             // An empty one just goes.
             TabKind::Draft => {
@@ -385,7 +385,7 @@ impl App {
     }
 
     /// Open window tabs in strip order as canonical pure-data descriptors.
-    pub(crate) fn tab_summaries(&self) -> Vec<opencode_runtime::TabSummary> {
+    pub(crate) fn tab_summaries(&self) -> Vec<highstate_runtime::TabSummary> {
         self.tabs.iter().map(Tab::summary).collect()
     }
 
@@ -466,7 +466,7 @@ impl App {
                 return;
             }
             if let Some((server, sid)) = id.split_once(':') {
-                crate::servers::runtime::switch(self, &opencode_kit::servers::ServerKey::new(server));
+                crate::servers::runtime::switch(self, &highstate_kit::servers::ServerKey::new(server));
                 self.open(sid, tx);
                 return;
             }

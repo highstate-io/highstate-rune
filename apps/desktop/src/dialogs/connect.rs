@@ -1,9 +1,9 @@
-//! Desktop host adapter for `opencode-feature-connect` (`features/connect`).
+//! Desktop host adapter for `highstate-feature-connect` (`features/connect`).
 
-pub use opencode_feature_connect::*;
+pub use highstate_feature_connect::*;
 
-use opencode_kernel::{CommandEntry, Feature, KernelBuilder, OverlayRegistration, Slot};
-use opencode_kit::integration::Integration;
+use highstate_kernel::{CommandEntry, Feature, KernelBuilder, OverlayRegistration, Slot};
+use highstate_kit::integration::Integration;
 use rune::Tx;
 use serde_json::Value;
 use session_view::pickers::Model;
@@ -76,8 +76,8 @@ impl ConnectHost for App {
     }
 
     fn auth_host(&self) -> AuthHost {
-        use opencode_kit::servers::loopback_origin;
-        use opencode_servers::ServerConn;
+        use highstate_kit::servers::loopback_origin;
+        use highstate_servers::ServerConn;
         let key = crate::servers::runtime::active(self);
         if key.is_sidecar() {
             return AuthHost::Local;
@@ -132,7 +132,7 @@ impl ConnectHost for App {
         let key = format!("{provider}:{id}");
         let scope = crate::pickers::PickerHost::picker_scope(self);
         let mut selection = self.selection();
-        selection.model = opencode_kit::model::ModelRef {
+        selection.model = highstate_kit::model::ModelRef {
             id: id.to_owned(),
             provider: provider.to_owned(),
             variant: String::new(),
@@ -175,7 +175,7 @@ impl ConnectHost for App {
         }
         let scope = scope.map(str::to_owned).unwrap_or_else(|| crate::pickers::PickerHost::picker_scope(self));
         let mut selection = self.selection();
-        selection.model = opencode_kit::model::ModelRef { id: m.id, provider: m.provider, variant: String::new() };
+        selection.model = highstate_kit::model::ModelRef { id: m.id, provider: m.provider, variant: String::new() };
         self.composer_ext.pickers.prefs.picked(key);
         let draft = self.session(&scope).is_none();
         self.composer_ext.pickers.pick(scope.clone(), selection, draft);
@@ -288,11 +288,11 @@ impl Feature<App> for ConnectFeature {
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "provider.connect",
-                opencode_i18n::key!("command.provider.connect"),
+                highstate_i18n::key!("command.provider.connect"),
                 crate::commands::order::PROVIDER_CONNECT,
                 |s, tx| s.open_connect(None, false, tx),
             )
-            .describe(opencode_i18n::key!("command.provider.connect.description"))
+            .describe(highstate_i18n::key!("command.provider.connect.description"))
             .slash("connect")
             .when(App::has_composer),
         );
@@ -345,7 +345,7 @@ mod scenes {
 
     use std::rc::Rc;
 
-    use opencode_kit::integration::{Authorization, Method, MethodKind};
+    use highstate_kit::integration::{Authorization, Method, MethodKind};
 
     use super::dialog::{ReturnTo, Step};
     use super::machine::{Catalog, Paste, Retry, Sel, Signin, State};
@@ -396,8 +396,8 @@ mod scenes {
 
     /// Multi-provider Console workspace models (tests sticky provider headers + prefix strip).
     fn multi_models(s: &mut App) {
-        use opencode_feature_connect::{ProviderInfo, seed_catalogs};
-        use opencode_kit::integration::Integration;
+        use highstate_feature_connect::{ProviderInfo, seed_catalogs};
+        use highstate_kit::integration::Integration;
         seed_catalogs(
             s,
             vec![Integration { id: "opencode".into(), name: "OpenCode".into(), ..Default::default() }],

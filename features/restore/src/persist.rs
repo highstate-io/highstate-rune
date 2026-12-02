@@ -8,11 +8,11 @@
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
-use opencode_kit::servers::key::Route as Page;
-use opencode_servers::tabs::ClosedTab;
-use opencode_kit::servers::TabKey;
+use highstate_kit::servers::key::Route as Page;
+use highstate_servers::tabs::ClosedTab;
+use highstate_kit::servers::TabKey;
 use serde_json::{Value, json};
-use opencode_runtime::composer_mode::Mode;
+use highstate_runtime::composer_mode::Mode;
 
 use crate::state::organize_expanded_sorted;
 use crate::{GLOBAL, RestoreHost, RestoreRoute, doc, draft_doc, hydrate_restore, hydrated, parked, show_draft, undo};
@@ -130,7 +130,7 @@ pub(crate) fn note_written(host: &mut dyn RestoreHost) {
 /// no drafts): the outbox clears it in the same transaction as the prompt's first row.
 pub fn draft_document_of(host: &dyn RestoreHost, key: &str) -> Option<String> {
     let id = host.window_id();
-    (!id.is_empty()).then(|| opencode_storage::draft_document(id, &draft_tab_key(host, key).encode()))
+    (!id.is_empty()).then(|| highstate_storage::draft_document(id, &draft_tab_key(host, key).encode()))
 }
 
 /// The tab key draft `key` is kept under: a draft tab's, or its session's on its server.

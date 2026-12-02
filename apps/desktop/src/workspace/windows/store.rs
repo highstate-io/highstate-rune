@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use super::Window;
 
-pub use opencode_storage::WindowFrame as Frame;
+pub use highstate_storage::WindowFrame as Frame;
 
 /// The window ids saved at the last quit, in the order they opened; none when no list was
 /// ever saved (a fresh profile).
@@ -22,7 +22,7 @@ pub fn save_ids(ids: &[String]) {
 
 /// A new window's id (Desktop's `randomUUID`).
 pub fn new_id() -> String {
-    let id = opencode_kit::client::session_id();
+    let id = highstate_kit::client::session_id();
     id.strip_prefix("ses_").unwrap_or(&id).to_owned()
 }
 
@@ -94,7 +94,7 @@ pub(super) fn made_before(id: &str, mark: &str) -> bool {
 
 /// Window `w`'s namespace (`opencode.window.<id>.dat`).
 fn namespace(w: &Window) -> String {
-    opencode_storage::window_namespace(&w.id)
+    highstate_storage::window_namespace(&w.id)
 }
 
 /// Sets `key` of window `w`'s namespace (`Null` removes it). An unchanged value writes nothing.
@@ -128,7 +128,7 @@ pub fn load_layout(id: &str) -> Option<rune::LayoutSeed> {
     if id.is_empty() || rune::env::var("OPENCODE_RUNE_LAYOUT_SEED").is_some_and(|v| v == "off") {
         return None;
     }
-    let v = crate::storage::json(&opencode_storage::window_namespace(id), LAYOUT)?;
+    let v = crate::storage::json(&highstate_storage::window_namespace(id), LAYOUT)?;
     let floats = |v: &Value| v.as_array()?.iter().map(|n| n.as_f64().map(|n| n as f32)).collect::<Option<Vec<f32>>>();
     let &[w, h, scale, zoom] = floats(v.get("view")?)?.as_slice() else { return None };
     let rects = v
@@ -153,7 +153,7 @@ pub fn save_layout(id: &str, seed: &rune::LayoutSeed) {
     }
     let rects: serde_json::Map<String, Value> = seed.rects.iter().map(|(key, rect)| (key.clone(), rect.map_or(Value::Null, |r| serde_json::json!(r)))).collect();
     let value = serde_json::json!({ "view": [seed.viewport[0], seed.viewport[1], seed.scale, seed.zoom], "rects": rects });
-    crate::storage::set_json(&opencode_storage::window_namespace(id), LAYOUT, &value);
+    crate::storage::set_json(&highstate_storage::window_namespace(id), LAYOUT, &value);
 }
 
 /// Written behind, as the window settles after a move and as it closes.

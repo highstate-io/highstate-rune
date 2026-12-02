@@ -135,8 +135,8 @@ fn save(list: &[Server]) {
 /// answer: a sign-in page a captive portal redirects to isn't a server. Blocks: off the app's
 /// thread only.
 pub fn check(url: &str, password: Option<&str>, timeout: Duration) -> Health {
-    use opencode_kit::servers::probe::{RequestError, info};
-    let http = opencode_kit::servers::HttpBase { url: url.to_owned(), password: password.map(str::to_owned) };
+    use highstate_kit::servers::probe::{RequestError, info};
+    let http = highstate_kit::servers::HttpBase { url: url.to_owned(), password: password.map(str::to_owned) };
     match info(&http, timeout) {
         Ok(_) => Health::Healthy,
         Err(RequestError::Status(401)) => Health::Unauthorized,
@@ -187,7 +187,7 @@ pub fn put_back(server: Server, index: usize) {
 /// Removes `url` and offers it back (`crate::undo`).
 pub fn remove_offering(s: &mut App, url: &str) {
     if let Some((server, index)) = remove(url) {
-        crate::undo::offer(s, opencode_i18n::t!("rune.undo.serverRemoved"), crate::undo::Undoable::Server { server, index });
+        crate::undo::offer(s, highstate_i18n::t!("rune.undo.serverRemoved"), crate::undo::Undoable::Server { server, index });
     }
 }
 

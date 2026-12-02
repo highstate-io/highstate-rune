@@ -1,6 +1,6 @@
-name: OpenCode (Rune) Release
+name: Highstate Release
 
-# Builds, signs, notarizes, and publishes OpenCode (Rune) (apps/desktop) to
+# Builds, signs, notarizes, and publishes Highstate (apps/desktop) to
 # https://anoma.ly/release (docs/releasing.md), split the way Hex's and OpenCode's releases are:
 #
 # - build and verify jobs run repository code with no environment, secrets, or id-token, and
@@ -55,7 +55,7 @@ permissions:
 
 # Finish the active release; only the newest pending run per channel waits.
 concurrency:
-  group: opencode-rune-${{ inputs.channel || 'dev' }}
+  group: highstate-rune-${{ inputs.channel || 'dev' }}
   cancel-in-progress: false
 
 defaults:
@@ -99,7 +99,7 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - id: plan
-        run: SHA=$(git rev-parse HEAD) bash .github/release/opencode-rune-plan.sh
+        run: SHA=$(git rev-parse HEAD) bash .github/release/highstate-rune-plan.sh
         env:
           EVENT: ${{ github.event_name }}
           REF_NAME: ${{ github.ref_name }}
@@ -193,19 +193,19 @@ jobs:
       - name: Install NASM for the x86 video decoder
         if: matrix.arch == 'x64'
         run: brew install nasm
-      - name: Build OpenCode (Rune).app
+      - name: Build Highstate.app
         run: |
           apps/desktop/scripts/set-crate-version.sh "$PWD" "$OPENCODE_RUNE_VERSION"
           mkdir -p "$RUNNER_TEMP/app" "$RUNNER_TEMP/macos"
           apps/desktop/scripts/build-app.sh "$RUNNER_TEMP/app"
           if [ "${{ matrix.arch }}" = arm64 ]; then
-            OPENCODE_RUNE_SMOKE_HEADLESS=1 apps/desktop/scripts/smoke-app.sh "$RUNNER_TEMP/app/OpenCode (Rune).app"
+            OPENCODE_RUNE_SMOKE_HEADLESS=1 apps/desktop/scripts/smoke-app.sh "$RUNNER_TEMP/app/Highstate.app"
           fi
-          /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$RUNNER_TEMP/app/OpenCode (Rune).app" "$RUNNER_TEMP/macos/OpenCode-Rune.app.zip"
+          /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$RUNNER_TEMP/app/Highstate.app" "$RUNNER_TEMP/macos/Highstate.app.zip"
       - id: upload
         uses: ./.github/release/upload
         with:
-          name: build-opencode-rune-macos-${{ matrix.arch }}
+          name: build-highstate-rune-macos-${{ matrix.arch }}
           path: ${{ runner.temp }}/macos
           retention-days: "7"
       - &report-digest
@@ -273,12 +273,12 @@ jobs:
         run: |
           export OPENCODE_BROWSER_ENGINE_TRUST="sha256:$LINUX_ENGINE_SHA256"
           apps/desktop/scripts/set-crate-version.sh "$PWD" "$OPENCODE_RUNE_VERSION"
-          cargo build --locked -p opencode-desktop --profile release-quick
-          bash apps/desktop/scripts/package-linux.sh target/release-quick/opencode-desktop "$RUNNER_TEMP/linux"
+          cargo build --locked -p highstate-desktop --profile release-quick
+          bash apps/desktop/scripts/package-linux.sh target/release-quick/highstate-desktop "$RUNNER_TEMP/linux"
       - id: upload
         uses: ./.github/release/upload
         with:
-          name: build-opencode-rune-linux-${{ matrix.arch }}
+          name: build-highstate-rune-linux-${{ matrix.arch }}
           path: ${{ runner.temp }}/linux
           retention-days: "7"
       - *report-digest
@@ -336,7 +336,7 @@ jobs:
       - id: upload
         uses: ./.github/release/upload
         with:
-          name: build-opencode-rune-windows-${{ matrix.arch }}
+          name: build-highstate-rune-windows-${{ matrix.arch }}
           path: ${{ runner.temp }}/windows
           retention-days: "7"
       - id: digest
@@ -373,18 +373,18 @@ jobs:
       # restore and save, and the app's caches keep the repository's 10 GB.
       - uses: ./.github/release/download
         with:
-          pattern: sign-opencode-rune-windows-app
-          digests: sign-opencode-rune-windows-app=${{ needs.sign-windows.outputs.digest }}
+          pattern: sign-highstate-rune-windows-app
+          digests: sign-highstate-rune-windows-app=${{ needs.sign-windows.outputs.digest }}
       - name: Build the setup around the signed zip
         shell: pwsh
         run: |
-          $zip = "$env:RUNNER_TEMP/in/sign-opencode-rune-windows-app/OpenCode-Rune-$env:OPENCODE_RUNE_VERSION-windows-${{ matrix.arch }}.zip"
+          $zip = "$env:RUNNER_TEMP/in/sign-highstate-rune-windows-app/Highstate-$env:OPENCODE_RUNE_VERSION-windows-${{ matrix.arch }}.zip"
           apps/installer/scripts/package.ps1 -Out "$env:RUNNER_TEMP/setup" -Arch ${{ matrix.arch }} -Payload $zip
-      # Not build-opencode-rune-windows-*: that pattern names the unsigned builds.
+      # Not build-highstate-rune-windows-*: that pattern names the unsigned builds.
       - id: upload
         uses: ./.github/release/upload
         with:
-          name: setup-opencode-rune-windows-${{ matrix.arch }}
+          name: setup-highstate-rune-windows-${{ matrix.arch }}
           path: ${{ runner.temp }}/setup
           retention-days: "7"
       - id: digest
@@ -392,7 +392,7 @@ jobs:
 
   # ---- Sign: release environment; only .github/release/ is checked out -------
 
-  # Authenticode-signs opencode-desktop.exe and every program and library of the install folders
+  # Authenticode-signs highstate-desktop.exe and every program and library of the install folders
   # through Azure Artifact Signing, as OpenCode's and Hex's
   # release workflows do (GitHub OIDC into the release environment's AZURE_* values), then zips the
   # signed folders: the updater's windows-<arch> targets, which it checks against
@@ -430,15 +430,15 @@ jobs:
       - name: Download the unsigned builds
         uses: ./.github/release/download
         with:
-          pattern: build-opencode-rune-windows-*
+          pattern: build-highstate-rune-windows-*
           digests: >-
-            build-opencode-rune-windows-x64=${{ needs.build-windows.outputs.digest-x64 }}
-            build-opencode-rune-windows-arm64=${{ needs.build-windows.outputs.digest-arm64 }}
+            build-highstate-rune-windows-x64=${{ needs.build-windows.outputs.digest-x64 }}
+            build-highstate-rune-windows-arm64=${{ needs.build-windows.outputs.digest-arm64 }}
       - name: Unpack the install folders
         shell: pwsh
         run: |
           foreach ($arch in $env:ARCHES -split ' ') {
-            Expand-Archive -LiteralPath "$env:RUNNER_TEMP/in/build-opencode-rune-windows-$arch/OpenCode-Rune-$env:VERSION-windows-$arch.zip" -DestinationPath "$env:RUNNER_TEMP/work/windows-$arch"
+            Expand-Archive -LiteralPath "$env:RUNNER_TEMP/in/build-highstate-rune-windows-$arch/Highstate-$env:VERSION-windows-$arch.zip" -DestinationPath "$env:RUNNER_TEMP/work/windows-$arch"
           }
       - &azure-login
         name: Sign in to Azure
@@ -460,8 +460,8 @@ jobs:
           file-digest: SHA256
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
-          description: OpenCode (Rune)
-          description-url: https://github.com/anomalyco/opencode-rune
+          description: Highstate
+          description-url: https://github.com/highstate-io/highstate-rune
           exclude-environment-credential: true
           exclude-workload-identity-credential: true
           exclude-managed-identity-credential: true
@@ -478,18 +478,18 @@ jobs:
       - &azure-verify
         name: Check the signatures
         shell: pwsh
-        run: .github/release/opencode-rune-verify-windows.ps1 -Folders "$env:RUNNER_TEMP/work"
+        run: .github/release/highstate-rune-verify-windows.ps1 -Folders "$env:RUNNER_TEMP/work"
       - name: Zip the signed install folders
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/out" | Out-Null
           foreach ($arch in $env:ARCHES -split ' ') {
-            Compress-Archive -Path "$env:RUNNER_TEMP/work/windows-$arch/*" -DestinationPath "$env:RUNNER_TEMP/out/OpenCode-Rune-$env:VERSION-windows-$arch.zip"
+            Compress-Archive -Path "$env:RUNNER_TEMP/work/windows-$arch/*" -DestinationPath "$env:RUNNER_TEMP/out/Highstate-$env:VERSION-windows-$arch.zip"
           }
       - id: upload
         uses: ./.github/release/upload
         with:
-          name: sign-opencode-rune-windows-app
+          name: sign-highstate-rune-windows-app
           path: ${{ runner.temp }}/out
 
   sign-windows-setup:
@@ -509,31 +509,31 @@ jobs:
       - name: Download the setups
         uses: ./.github/release/download
         with:
-          pattern: setup-opencode-rune-windows-*
+          pattern: setup-highstate-rune-windows-*
           digests: >-
-            setup-opencode-rune-windows-x64=${{ needs.package-windows.outputs.digest-x64 }}
-            setup-opencode-rune-windows-arm64=${{ needs.package-windows.outputs.digest-arm64 }}
+            setup-highstate-rune-windows-x64=${{ needs.package-windows.outputs.digest-x64 }}
+            setup-highstate-rune-windows-arm64=${{ needs.package-windows.outputs.digest-arm64 }}
       - name: Download the signed zips
         uses: ./.github/release/download
         with:
-          pattern: sign-opencode-rune-windows-app
-          digests: sign-opencode-rune-windows-app=${{ needs.sign-windows.outputs.digest }}
+          pattern: sign-highstate-rune-windows-app
+          digests: sign-highstate-rune-windows-app=${{ needs.sign-windows.outputs.digest }}
           folder: app
       - name: Gather the setups
         run: |
           temp=$(cygpath -u "$RUNNER_TEMP")
-          mkdir -p "$temp/work" && cp "$temp"/in/setup-opencode-rune-windows-*/*.exe "$temp/work/"
+          mkdir -p "$temp/work" && cp "$temp"/in/setup-highstate-rune-windows-*/*.exe "$temp/work/"
       - *azure-login
       - *azure-sign
       - *azure-verify
       - name: Gather the release files
         run: |
           temp=$(cygpath -u "$RUNNER_TEMP")
-          mkdir -p "$temp/out" && cp "$temp"/work/*.exe "$temp"/app/sign-opencode-rune-windows-app/*.zip "$temp/out/"
+          mkdir -p "$temp/out" && cp "$temp"/work/*.exe "$temp"/app/sign-highstate-rune-windows-app/*.zip "$temp/out/"
       - id: upload
         uses: ./.github/release/upload
         with:
-          name: sign-opencode-rune-windows
+          name: sign-highstate-rune-windows
           path: ${{ runner.temp }}/out
 
   # Developer ID signing and notarization, whenever this run built macOS; booked only when the
@@ -556,8 +556,8 @@ jobs:
       - name: Download unsigned app
         uses: ./.github/release/download
         with:
-          pattern: build-opencode-rune-macos-${{ matrix.arch }}
-          digests: build-opencode-rune-macos-${{ matrix.arch }}=${{ needs.build-macos.outputs[format('digest-{0}', matrix.arch)] }}
+          pattern: build-highstate-rune-macos-${{ matrix.arch }}
+          digests: build-highstate-rune-macos-${{ matrix.arch }}=${{ needs.build-macos.outputs[format('digest-{0}', matrix.arch)] }}
       # AWS credentials only as this action's step outputs (never in the job's environment), for
       # the one step below that reads the secrets.
       - id: aws
@@ -565,7 +565,7 @@ jobs:
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
           role-to-assume: arn:aws:iam::604439173067:role/github/opencode-rune-release
-          role-session-name: opencode-rune-${{ github.run_id }}
+          role-session-name: highstate-rune-${{ github.run_id }}
           role-duration-seconds: 900
           aws-region: us-east-1
           output-env-credentials: false
@@ -581,7 +581,7 @@ jobs:
             APPLE_NOTARY_KEY=shared/APPLE_NOTARY_KEY \
             -- bash .github/release/macos-credentials.sh "$RUNNER_TEMP/credentials"
       - name: Sign, notarize, and staple
-        run: bash .github/release/opencode-rune-sign-macos.sh "$RUNNER_TEMP/in/build-opencode-rune-macos-${{ matrix.arch }}/OpenCode-Rune.app.zip" "$RUNNER_TEMP/out" "${{ matrix.arch }}"
+        run: bash .github/release/highstate-rune-sign-macos.sh "$RUNNER_TEMP/in/build-highstate-rune-macos-${{ matrix.arch }}/Highstate.app.zip" "$RUNNER_TEMP/out" "${{ matrix.arch }}"
         env:
           SEER_NOTARY_KEY_ID: ${{ vars.APPLE_NOTARY_KEY_ID }}
           SEER_NOTARY_ISSUER: ${{ vars.APPLE_NOTARY_ISSUER_ID }}
@@ -593,7 +593,7 @@ jobs:
       - id: upload
         uses: ./.github/release/upload
         with:
-          name: sign-opencode-rune-macos-${{ matrix.arch }}
+          name: sign-highstate-rune-macos-${{ matrix.arch }}
           path: ${{ runner.temp }}/out
       - *report-digest
 
@@ -615,11 +615,11 @@ jobs:
           persist-credentials: false
       - uses: ./.github/release/download
         with:
-          pattern: sign-opencode-rune-macos-${{ matrix.arch }}
-          digests: sign-opencode-rune-macos-${{ matrix.arch }}=${{ needs.sign-macos.outputs[format('digest-{0}', matrix.arch)] }}
+          pattern: sign-highstate-rune-macos-${{ matrix.arch }}
+          digests: sign-highstate-rune-macos-${{ matrix.arch }}=${{ needs.sign-macos.outputs[format('digest-{0}', matrix.arch)] }}
       - name: Verify signed app, updater zip, and DMG
         run: |
-          stem="$RUNNER_TEMP/in/sign-opencode-rune-macos-${{ matrix.arch }}/OpenCode-Rune-$OPENCODE_RUNE_VERSION-macos-${{ matrix.arch }}"
+          stem="$RUNNER_TEMP/in/sign-highstate-rune-macos-${{ matrix.arch }}/Highstate-$OPENCODE_RUNE_VERSION-macos-${{ matrix.arch }}"
           dmg="$stem.dmg"
           zip="$stem.zip"
           xcrun stapler validate "$dmg"
@@ -627,15 +627,15 @@ jobs:
           check=$(mktemp -d)
           hdiutil attach -quiet -nobrowse -readonly -mountpoint "$check/dmg" "$dmg"
           /usr/bin/ditto -x -k "$zip" "$check/update"
-          apps/desktop/scripts/validate-app.sh "$check/dmg/OpenCode (Rune).app" "$OPENCODE_RUNE_VERSION" "$OPENCODE_RUNE_BUILD_CHANNEL"
-          apps/desktop/scripts/validate-app.sh "$check/update/OpenCode (Rune).app" "$OPENCODE_RUNE_VERSION" "$OPENCODE_RUNE_BUILD_CHANNEL"
-          xcrun stapler validate "$check/update/OpenCode (Rune).app"
-          codesign --verify --deep --strict -R="$(cat apps/desktop/update-requirement.txt)" "$check/update/OpenCode (Rune).app"
-          spctl --assess --type execute --verbose=2 "$check/dmg/OpenCode (Rune).app"
-          diff -qr "$check/dmg/OpenCode (Rune).app" "$check/update/OpenCode (Rune).app"
-          OPENCODE_RUNE_SMOKE_HEADLESS=1 apps/desktop/scripts/smoke-app.sh "$check/dmg/OpenCode (Rune).app"
+          apps/desktop/scripts/validate-app.sh "$check/dmg/Highstate.app" "$OPENCODE_RUNE_VERSION" "$OPENCODE_RUNE_BUILD_CHANNEL"
+          apps/desktop/scripts/validate-app.sh "$check/update/Highstate.app" "$OPENCODE_RUNE_VERSION" "$OPENCODE_RUNE_BUILD_CHANNEL"
+          xcrun stapler validate "$check/update/Highstate.app"
+          codesign --verify --deep --strict -R="$(cat apps/desktop/update-requirement.txt)" "$check/update/Highstate.app"
+          spctl --assess --type execute --verbose=2 "$check/dmg/Highstate.app"
+          diff -qr "$check/dmg/Highstate.app" "$check/update/Highstate.app"
+          OPENCODE_RUNE_SMOKE_HEADLESS=1 apps/desktop/scripts/smoke-app.sh "$check/dmg/Highstate.app"
           hdiutil detach -quiet "$check/dmg" || hdiutil detach -force -quiet "$check/dmg"
-          codesign -dv "$check/update/OpenCode (Rune).app" 2>&1 | grep -E '^(Identifier|TeamIdentifier|Authority=Developer)' >> "$GITHUB_STEP_SUMMARY"
+          codesign -dv "$check/update/Highstate.app" 2>&1 | grep -E '^(Identifier|TeamIdentifier|Authority=Developer)' >> "$GITHUB_STEP_SUMMARY"
 
   # The publisher every signed file carries must be the one the updater checks, read from the app.
   verify-windows:
@@ -658,24 +658,24 @@ jobs:
           persist-credentials: false
       - uses: ./.github/release/download
         with:
-          pattern: sign-opencode-rune-windows
-          digests: sign-opencode-rune-windows=${{ needs.sign-windows-setup.outputs.digest }}
+          pattern: sign-highstate-rune-windows
+          digests: sign-highstate-rune-windows=${{ needs.sign-windows-setup.outputs.digest }}
       - name: Verify the signed install folders and setups
         shell: pwsh
         run: |
-          $in = "$env:RUNNER_TEMP/in/sign-opencode-rune-windows"
+          $in = "$env:RUNNER_TEMP/in/sign-highstate-rune-windows"
           $publisher = [regex]::Match((Get-Content -Raw features/updater/src/windows.rs), 'pub const EXPECTED_PUBLISHER: &str = "([^"]+)";').Groups[1].Value
           if (-not $publisher) { throw 'Could not read EXPECTED_PUBLISHER from features/updater/src/windows.rs.' }
           foreach ($arch in $env:ARCHES -split ' ') {
-            foreach ($name in "OpenCode-Rune-$env:OPENCODE_RUNE_VERSION-windows-$arch.zip", "OpenCode-Rune-$env:OPENCODE_RUNE_VERSION-windows-$arch-setup.exe") {
+            foreach ($name in "Highstate-$env:OPENCODE_RUNE_VERSION-windows-$arch.zip", "Highstate-$env:OPENCODE_RUNE_VERSION-windows-$arch-setup.exe") {
               if (-not (Test-Path -LiteralPath "$in/$name")) { throw "The signed artifact has no $name." }
             }
           }
-          .github/release/opencode-rune-verify-windows.ps1 -Folders $in -Publisher $publisher
+          .github/release/highstate-rune-verify-windows.ps1 -Folders $in -Publisher $publisher
           $app = Join-Path $env:RUNNER_TEMP 'x64'
-          Expand-Archive -LiteralPath "$in/OpenCode-Rune-$env:OPENCODE_RUNE_VERSION-windows-x64.zip" -DestinationPath $app
-          $reported = (& "$app/opencode-desktop.exe" --version | Out-String).Trim()
-          if ($reported -ne "opencode-rune $env:OPENCODE_RUNE_VERSION ($env:OPENCODE_RUNE_BUILD_CHANNEL)") { throw "opencode-desktop --version reported '$reported'." }
+          Expand-Archive -LiteralPath "$in/Highstate-$env:OPENCODE_RUNE_VERSION-windows-x64.zip" -DestinationPath $app
+          $reported = (& "$app/highstate-desktop.exe" --version | Out-String).Trim()
+          if ($reported -ne "highstate-rune $env:OPENCODE_RUNE_VERSION ($env:OPENCODE_RUNE_BUILD_CHANNEL)") { throw "highstate-desktop --version reported '$reported'." }
           "Windows: every program, library and setup is signed by $publisher ($reported)." >> $env:GITHUB_STEP_SUMMARY
 
   # ---- Browser engine: build (no environment, secrets, or id-token) ----------
@@ -753,7 +753,7 @@ jobs:
     steps:
       - *build-checkout
       - name: Check release engine entitlements match repository copy
-        run: cmp -s .github/release/opencode-rune-engine.entitlements apps/browser-engine/entitlements.plist
+        run: cmp -s .github/release/highstate-rune-engine.entitlements apps/browser-engine/entitlements.plist
       - name: Ensure CMake and Ninja
         run: |
           if ! command -v cmake > /dev/null || ! command -v ninja > /dev/null; then
@@ -811,7 +811,7 @@ jobs:
           probe=$(mktemp -d)
           trap 'rm -rf "$probe"' EXIT
           tar --zstd -xf "$RUNNER_TEMP/engine/OpenCode-Browser-Engine-$ENGINE_VERSION-linux-${{ matrix.arch }}.tar.zst" -C "$probe"
-          python3 .github/release/opencode-rune-verify-engine-sandbox.py linux "$probe/OpenCode Browser Engine/opencode-browser-engine"
+          python3 .github/release/highstate-rune-verify-engine-sandbox.py linux "$probe/OpenCode Browser Engine/opencode-browser-engine"
           echo "Linux ${{ matrix.arch }} browser engine: starts and loads a page (renderer sandbox state reported, not required)." >> "$GITHUB_STEP_SUMMARY"
       # Upload even when the probe fails, so a failing engine can be fetched and run elsewhere.
       - id: upload
@@ -866,7 +866,7 @@ jobs:
         shell: pwsh
         run: |
           foreach ($arch in $env:ARCHES -split ' ') {
-            .github/release/opencode-rune-package-engine-windows.ps1 `
+            .github/release/highstate-rune-package-engine-windows.ps1 `
               -Mode Unpack `
               -Arch $arch `
               -WorkDir "$env:RUNNER_TEMP/work" `
@@ -886,7 +886,7 @@ jobs:
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
           description: OpenCode Browser Engine
-          description-url: https://github.com/anomalyco/opencode-rune
+          description-url: https://github.com/highstate-io/highstate-rune
           exclude-environment-credential: true
           exclude-workload-identity-credential: true
           exclude-managed-identity-credential: true
@@ -900,12 +900,12 @@ jobs:
           cache-dependencies: false
       - name: Check Windows engine signatures
         shell: pwsh
-        run: .github/release/opencode-rune-verify-windows.ps1 -Folders "$env:RUNNER_TEMP/work" -Publisher "Anomaly Innovations, Inc https://anoma.ly/"
+        run: .github/release/highstate-rune-verify-windows.ps1 -Folders "$env:RUNNER_TEMP/work" -Publisher "Anomaly Innovations, Inc https://anoma.ly/"
       - name: Archive signed Windows browser engines
         shell: pwsh
         run: |
           foreach ($arch in $env:ARCHES -split ' ') {
-            .github/release/opencode-rune-package-engine-windows.ps1 `
+            .github/release/highstate-rune-package-engine-windows.ps1 `
               -Mode Archive `
               -Arch $arch `
               -WorkDir "$env:RUNNER_TEMP/work" `
@@ -947,7 +947,7 @@ jobs:
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
           role-to-assume: arn:aws:iam::604439173067:role/github/opencode-rune-release
-          role-session-name: opencode-rune-engine-${{ matrix.arch }}-${{ github.run_id }}
+          role-session-name: highstate-rune-engine-${{ matrix.arch }}-${{ github.run_id }}
           role-duration-seconds: 900
           aws-region: us-east-1
           output-env-credentials: false
@@ -963,7 +963,7 @@ jobs:
             APPLE_NOTARY_KEY=shared/APPLE_NOTARY_KEY \
             -- bash .github/release/macos-credentials.sh "$RUNNER_TEMP/credentials"
       - name: Sign, notarize, and staple macOS ${{ matrix.arch }} browser engine
-        run: bash .github/release/opencode-rune-sign-engine-macos.sh "$RUNNER_TEMP/in/build-engine-macos-${{ matrix.arch }}/OpenCode-Browser-Engine.app.zip" "$RUNNER_TEMP/out" "${{ matrix.arch }}"
+        run: bash .github/release/highstate-rune-sign-engine-macos.sh "$RUNNER_TEMP/in/build-engine-macos-${{ matrix.arch }}/OpenCode-Browser-Engine.app.zip" "$RUNNER_TEMP/out" "${{ matrix.arch }}"
         env:
           SEER_NOTARY_KEY_ID: ${{ vars.APPLE_NOTARY_KEY_ID }}
           SEER_NOTARY_ISSUER: ${{ vars.APPLE_NOTARY_ISSUER_ID }}
@@ -1031,12 +1031,12 @@ jobs:
               throw "$name opencode-browser-engine.exe has SizeOfStackReserve=$stackReserve (< 8 MiB)."
             }
           }
-          .github/release/opencode-rune-verify-windows.ps1 -Folders $unpacked -Publisher $publisher
+          .github/release/highstate-rune-verify-windows.ps1 -Folders $unpacked -Publisher $publisher
           "Windows browser engines ($env:ENGINE_VERSION, x64 + arm64): signed by $publisher." >> $env:GITHUB_STEP_SUMMARY
       - name: Verify signed Windows x64 browser engine sandbox
         shell: pwsh
         run: |
-          .github/release/opencode-rune-verify-engine-windows-sandbox.ps1 -EngineDir "$env:RUNNER_TEMP/verify-engine/x64/OpenCode Browser Engine"
+          .github/release/highstate-rune-verify-engine-windows-sandbox.ps1 -EngineDir "$env:RUNNER_TEMP/verify-engine/x64/OpenCode Browser Engine"
           "Windows x64 signed browser engine: sandbox verified (CheckDllCodeSigning + Untrusted 0x0000 renderer token)." >> $env:GITHUB_STEP_SUMMARY
 
   verify-engine-macos:
@@ -1087,7 +1087,7 @@ jobs:
           # isn't usable") right after the page loads. The live probe runs where a GPU exists (arm64);
           # x64 keeps every static check above, including libcef_sandbox.dylib.
           if [ "${{ matrix.arch }}" = arm64 ]; then
-            python3 .github/release/opencode-rune-verify-engine-sandbox.py macos "$app/Contents/MacOS/opencode-browser-engine" --require-sandbox
+            python3 .github/release/highstate-rune-verify-engine-sandbox.py macos "$app/Contents/MacOS/opencode-browser-engine" --require-sandbox
             echo "macOS ${{ matrix.arch }} signed browser engine: sandbox verified (libcef_sandbox.dylib + sandbox_check=1)." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "macOS ${{ matrix.arch }} signed browser engine: static checks only (libcef_sandbox.dylib present); live sandbox probe runs on arm64, this runner has no usable GPU." >> "$GITHUB_STEP_SUMMARY"
@@ -1109,7 +1109,7 @@ jobs:
       && needs.sign-engine-windows.result == 'success'
       && needs.verify-engine-windows.result == 'success' }}
     concurrency:
-      group: opencode-rune-browser-engine-publish
+      group: highstate-rune-browser-engine-publish
       cancel-in-progress: false
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 30
@@ -1173,7 +1173,7 @@ jobs:
           }
           check_linux_sha x64 "$linux_x64_name" "$LINUX_X64_SHA256" "$RUNNER_TEMP/linux/build-engine-linux-x64/SHA256SUMS"
           check_linux_sha arm64 "$linux_arm64_name" "$LINUX_ARM64_SHA256" "$RUNNER_TEMP/linux/build-engine-linux-arm64/SHA256SUMS"
-          bash .github/release/opencode-rune-check-engine.sh --assert-not-complete --version "$ENGINE_RELEASE_VERSION"
+          bash .github/release/highstate-rune-check-engine.sh --assert-not-complete --version "$ENGINE_RELEASE_VERSION"
           jq -n \
             --arg version "$ENGINE_RELEASE_VERSION" \
             --arg notes_url "$NOTES_URL" \
@@ -1243,7 +1243,7 @@ jobs:
           }
           check_pin x64 "$EXPECTED_LINUX_X64_SHA256" "$PINNED_LINUX_X64_SHA256"
           check_pin arm64 "$EXPECTED_LINUX_ARM64_SHA256" "$PINNED_LINUX_ARM64_SHA256"
-          bash .github/release/opencode-rune-check-engine.sh \
+          bash .github/release/highstate-rune-check-engine.sh \
             --assert-published \
             --version "$ENGINE_RELEASE_VERSION" \
             --linux-x64-sha256 "$PINNED_LINUX_X64_SHA256" \
@@ -1282,30 +1282,30 @@ jobs:
       - *checkout-release
       - uses: ./.github/release/download
         with: &download-macos
-          pattern: sign-opencode-rune-macos-*
+          pattern: sign-highstate-rune-macos-*
           digests: >-
-            sign-opencode-rune-macos-x64=${{ needs.sign-macos.outputs.digest-x64 }}
-            sign-opencode-rune-macos-arm64=${{ needs.sign-macos.outputs.digest-arm64 }}
+            sign-highstate-rune-macos-x64=${{ needs.sign-macos.outputs.digest-x64 }}
+            sign-highstate-rune-macos-arm64=${{ needs.sign-macos.outputs.digest-arm64 }}
           folder: macos
       - uses: ./.github/release/download
         with: &download-linux
-          pattern: build-opencode-rune-linux-*
+          pattern: build-highstate-rune-linux-*
           digests: >-
-            build-opencode-rune-linux-x64=${{ needs.build-linux.outputs.digest-x64 }}
-            build-opencode-rune-linux-arm64=${{ needs.build-linux.outputs.digest-arm64 }}
+            build-highstate-rune-linux-x64=${{ needs.build-linux.outputs.digest-x64 }}
+            build-highstate-rune-linux-arm64=${{ needs.build-linux.outputs.digest-arm64 }}
           folder: linux
       - uses: ./.github/release/download
         with: &download-windows
-          pattern: sign-opencode-rune-windows
-          digests: sign-opencode-rune-windows=${{ needs.sign-windows-setup.outputs.digest }}
+          pattern: sign-highstate-rune-windows
+          digests: sign-highstate-rune-windows=${{ needs.sign-windows-setup.outputs.digest }}
           folder: windows
-      - name: Publish OpenCode (Rune) desktop release
+      - name: Publish Highstate desktop release
         run: |
           targets=()
           for arch in x64 arm64; do
-            mac="$RUNNER_TEMP/macos/sign-opencode-rune-macos-$arch/OpenCode-Rune-$VERSION-macos-$arch"
-            win="$RUNNER_TEMP/windows/sign-opencode-rune-windows/OpenCode-Rune-$VERSION-windows-$arch"
-            linux="$RUNNER_TEMP/linux/build-opencode-rune-linux-$arch/OpenCode-Rune-$VERSION-linux-$arch"
+            mac="$RUNNER_TEMP/macos/sign-highstate-rune-macos-$arch/Highstate-$VERSION-macos-$arch"
+            win="$RUNNER_TEMP/windows/sign-highstate-rune-windows/Highstate-$VERSION-windows-$arch"
+            linux="$RUNNER_TEMP/linux/build-highstate-rune-linux-$arch/Highstate-$VERSION-linux-$arch"
             targets+=(--target "macos-$arch=$mac.zip" --target "macos-$arch-dmg=$mac.dmg")
             targets+=(--target "windows-$arch=$win.zip" --target "windows-$arch-setup=$win-setup.exe")
             for ext in AppImage deb rpm; do
@@ -1377,4 +1377,4 @@ jobs:
         with: *download-windows
       - name: GitHub release
         if: needs.plan.outputs.channel == 'dev'
-        run: bash .github/release/publish-github-release.sh "$RUNNER_TEMP"/macos/sign-opencode-rune-macos-{x64,arm64} "$RUNNER_TEMP/windows/sign-opencode-rune-windows" "$RUNNER_TEMP"/linux/build-opencode-rune-linux-{x64,arm64}
+        run: bash .github/release/publish-github-release.sh "$RUNNER_TEMP"/macos/sign-highstate-rune-macos-{x64,arm64} "$RUNNER_TEMP/windows/sign-highstate-rune-windows" "$RUNNER_TEMP"/linux/build-highstate-rune-linux-{x64,arm64}

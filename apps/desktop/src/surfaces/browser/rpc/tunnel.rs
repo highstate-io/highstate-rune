@@ -19,9 +19,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use browser_pane::RemoteProxyConfig;
-use opencode_kit::browser_rpc::{AttachState, LocationRef, PROXY_REALM, TunnelProxy, TunnelTarget};
-use opencode_kit::client::Server;
-use opencode_kit::servers::ServerKey;
+use highstate_kit::browser_rpc::{AttachState, LocationRef, PROXY_REALM, TunnelProxy, TunnelTarget};
+use highstate_kit::client::Server;
+use highstate_kit::servers::ServerKey;
 
 use super::{BROWSER_RPC, WorkerMsg};
 use crate::App;

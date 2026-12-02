@@ -2,9 +2,9 @@
 
 use std::collections::BTreeMap;
 
-use opencode_kit::browser_rpc::{AttachState, BlockReason, LocationRef};
-use opencode_kit::client::Server;
-use opencode_kit::servers::ServerKey;
+use highstate_kit::browser_rpc::{AttachState, BlockReason, LocationRef};
+use highstate_kit::client::Server;
+use highstate_kit::servers::ServerKey;
 
 use super::{BROWSER_RPC, BrowserRpcState, ServerRpcVerdict, WorkerMsg, live_server_clone};
 use crate::App;

@@ -55,7 +55,7 @@ fn read(file: &Path) -> Option<Sidecar> {
 }
 
 fn now_ms() -> i64 {
-    opencode_platform::wall_ms()
+    highstate_platform::wall_ms()
 }
 
 fn post_pty(info: &Info, path: &str, timeout: Duration) -> Result<Value, String> {

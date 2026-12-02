@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use opencode_search::{SlabFind, SlabMatch};
+use highstate_search::{SlabFind, SlabMatch};
 use rune::{Color, El, Family, ScrollSpec, Span, TextHighlight, TextStyle, Tx, col, text};
 use scraper::{ElementRef, Html, Selector};
 

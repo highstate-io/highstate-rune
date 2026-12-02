@@ -3,10 +3,10 @@
 //! in the terminal (or uses a non-web scheme), the user confirms the real target before anything
 //! opens — preventing ANSI hyperlink spoofing.
 
-use opencode_i18n::t;
-use opencode_ui::palette::{Elevate as _, Pal, kit};
-use opencode_ui::style::{CODE, UI};
-use opencode_ui::widgets::{DialogSize, Fit, button, dialog_window, sized};
+use highstate_i18n::t;
+use highstate_ui::palette::{Elevate as _, Pal, kit};
+use highstate_ui::style::{CODE, UI};
+use highstate_ui::widgets::{DialogSize, Fit, button, dialog_window, sized};
 use rune::{Cx, Direction, El, TextStyle, Tx, col, el, row, text};
 use rune_kit::ButtonVariant;
 

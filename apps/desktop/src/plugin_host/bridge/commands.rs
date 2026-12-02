@@ -3,7 +3,7 @@
 //! running their functions in a task with the app in reach.
 
 use mlua::{Function, IntoLuaMulti};
-use opencode_kit::client_mcp::{McpCall, McpResult};
+use highstate_kit::client_mcp::{McpCall, McpResult};
 use rune::{KeyEvent, Keybind, Tx};
 use rune_luau::Data;
 
@@ -80,8 +80,8 @@ fn flag(app: &App, i: usize, key: &str, name: &str, f: Option<&Function>, value:
     }
 }
 
-pub fn section(s: opencode_plugin_spec::CommandSection) -> Section {
-    use opencode_plugin_spec::CommandSection as C;
+pub fn section(s: highstate_plugin_spec::CommandSection) -> Section {
+    use highstate_plugin_spec::CommandSection as C;
     match s {
         C::General => Section::General,
         C::Session => Section::Session,
@@ -292,7 +292,7 @@ pub fn panel_menu_items(app: &App, i: usize, session: &str) -> Vec<crate::panels
     let p = &app.plugins.list[i];
     // A dormant plugin's item that answers `when` waits for it to start; the rest show from its record.
     let asleep = |key: &str| dormant::recorded_fn(app, &p.manifest.id, "menu_items", key, "when");
-    let items: Vec<_> = p.half.contribs.borrow().menu_items.iter().filter(|c| c.spec.menu == opencode_plugin_spec::MenuName::SessionPanel && !asleep(c.key)).map(|c| (c.key, c.spec.clone(), c.f("when").cloned(), c.f("opened").cloned(), c.f("detail").cloned())).collect();
+    let items: Vec<_> = p.half.contribs.borrow().menu_items.iter().filter(|c| c.spec.menu == highstate_plugin_spec::MenuName::SessionPanel && !asleep(c.key)).map(|c| (c.key, c.spec.clone(), c.f("when").cloned(), c.f("opened").cloned(), c.f("detail").cloned())).collect();
     items
         .into_iter()
         .filter(|(key, _, when, _, _)| when.as_ref().is_none_or(|f| panels::answer(app, i, &format!("when:{key}:{session}"), f, session.to_owned()) == Some(Data::Bool(true))))
@@ -420,7 +420,7 @@ pub fn menubar_items() -> Vec<(&'static str, String, String, i64, bool)> {
 }
 
 pub fn run_menubar(app: &mut App, key: &str, tx: &mut Tx) -> bool {
-    if key == "updater.check" && services::app::channel() != opencode_plugin_spec::Channel::Beta {
+    if key == "updater.check" && services::app::channel() != highstate_plugin_spec::Channel::Beta {
         crate::updater::check_with_dialog(app);
         return true;
     }

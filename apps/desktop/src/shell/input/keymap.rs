@@ -1,6 +1,6 @@
-//! Desktop host adapter for `opencode_ui::keymap` (`crates/opencode-ui`).
+//! Desktop host adapter for `highstate_ui::keymap` (`crates/highstate-ui`).
 
-pub use opencode_ui::keymap::*;
+pub use highstate_ui::keymap::*;
 
 impl KeymapHost for crate::App {
     fn default_command_chord(&self, id: &str) -> Option<Chord> {

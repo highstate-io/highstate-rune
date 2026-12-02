@@ -5,7 +5,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use mlua::{FromLua, Lua, MultiValue, Table, Value};
-use opencode_plugin_spec as spec;
+use highstate_plugin_spec as spec;
 use rune_luau::{Completer, Data, Host};
 
 use super::{async_method, json_to_data, map, method};
@@ -42,7 +42,7 @@ pub fn build(lua: &Lua, vmx: &Rc<Vmx>, name: &str, t: &Table) -> mlua::Result<()
                 let verified = super::with_app("Workspace:Relative", |app| {
                     #[cfg(not(target_arch = "wasm32"))]
                     if app.can_reveal_outside() && app.live() {
-                        let abs = opencode_kit::path::absolute(&directory, &rel);
+                        let abs = highstate_kit::path::absolute(&directory, &rel);
                         return Ok(browser_policy::verify_within_root(&abs, &directory, false).is_some());
                     }
                     let _ = app;
@@ -87,7 +87,7 @@ fn request(lua: &Lua, a: MultiValue, done: Completer, app_half: bool) -> mlua::R
             done.complete(map([("ok", Data::Bool(false)), ("status", Data::Integer(0)), ("text", Data::String(String::new())), ("error", Data::String(error.into()))]));
             return;
         }
-        let send = move |srv: &opencode_kit::client::Server, path: &str| {
+        let send = move |srv: &highstate_kit::client::Server, path: &str| {
             let answer = if method.eq_ignore_ascii_case("GET") {
                 srv.get_text_ready(path).map(|text| (serde_json::from_str(&text).ok(), text)).map_err(|e| e.to_string())
             } else {
@@ -195,7 +195,7 @@ fn read_file(lua: &Lua, a: MultiValue, done: Completer) -> mlua::Result<()> {
 fn save_download(lua: &Lua, a: MultiValue, done: Completer) -> mlua::Result<()> {
     let (name, content): (String, String) = args(lua, a)?;
     let persists = cx::with_app(App::persists).unwrap_or(false);
-    let saved = if persists { opencode_kit::client::save_download(&name, &content) } else { Err("This window doesn't save files".to_owned()) };
+    let saved = if persists { highstate_kit::client::save_download(&name, &content) } else { Err("This window doesn't save files".to_owned()) };
     done.complete(match saved {
         Ok(path) => map([("path", Data::String(path))]),
         Err(e) => map([("error", Data::String(e))]),

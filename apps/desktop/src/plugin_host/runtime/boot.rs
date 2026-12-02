@@ -1,8 +1,8 @@
 //! Plugin discovery, staged startup (first screen before first frame, dormant records, and
 //! one-per-turn deferred loading), plugin folder scanning, and tier adoption.
 
-pub(crate) use opencode_plugin_runtime::boot::{Boot, BootEffect, BootEvent, Doze};
-use opencode_plugin_spec::Manifest;
+pub(crate) use highstate_plugin_runtime::boot::{Boot, BootEffect, BootEvent, Doze};
+use highstate_plugin_spec::Manifest;
 use rune::{Tx, Waker};
 
 use super::{app_half, dormant, first_screen, hot, plugin, sources};
@@ -127,7 +127,7 @@ pub(super) fn save_record(
     id: &str,
     then: Option<SaveRecordCallback>,
 ) {
-    let record = opencode_storage::PluginRecord {
+    let record = highstate_storage::PluginRecord {
         enabled: app.plugins.disabled.contains(id).then_some(false),
         trusted: app.plugins.trusted.get(id).cloned(),
     };
@@ -336,8 +336,8 @@ pub(in crate::plugin_host) fn adopt_later_id(app: &mut App, id: &str) -> bool {
     true
 }
 
-/// Whether built-in `id` has work of its own to do from launch, without a use: the updater's check,
-/// pill and What's new, and Pairing while Keep screen active holds the display. Those start in idle
+/// Whether built-in `id` has work of its own to do from launch, without a use: the updater's check
+/// and update pill, and Pairing while Keep screen active holds the display. Those start in idle
 /// time rather than waiting for a use.
 pub(super) fn background(id: &str) -> bool {
     match id {
@@ -347,8 +347,7 @@ pub(super) fn background(id: &str) -> bool {
     }
 }
 
-/// In a page, how long after the first frame its other built-ins start: a key typed in that time
-/// isn't held behind their Luau start-up on the page's one thread (about 200 ms in all).
+/// Defer remaining built-ins after the first web frame so keyboard input can run first.
 #[cfg(target_arch = "wasm32")]
 const PAGE_LATER_AFTER: std::time::Duration = std::time::Duration::from_millis(400);
 
@@ -411,9 +410,7 @@ fn start_one_later(app: &mut App, tx: &mut Tx) {
     if app.plugins.boot.later().is_empty() {
         return;
     }
-    // In a page, a start waits for a second without input: Safari's engine takes 200-650 ms to
-    // start a built-in (Chromium about 17), so one started between keys holds the next key that
-    // long. Typing pushes them back; the first pause starts them, one per timer task.
+    // Wait for input to settle before starting a deferred plugin on the browser thread.
     #[cfg(target_arch = "wasm32")]
     if let Some(wait) = rune::last_input()
         .map(|at| PAGE_IDLE.saturating_sub(at.elapsed()))
@@ -549,5 +546,5 @@ fn folders_read(app: &mut App) {
 }
 
 fn runs_here(m: &Manifest) -> bool {
-    opencode_plugin_runtime::boot::runs_here(m, services::app::channel())
+    highstate_plugin_runtime::boot::runs_here(m, services::app::channel())
 }

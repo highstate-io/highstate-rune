@@ -1,16 +1,16 @@
-//! Desktop host adapter for `opencode-feature-history::rewind` (`features/history`).
+//! Desktop host adapter for `highstate-feature-history::rewind` (`features/history`).
 
-pub use opencode_feature_history::rewind::*;
+pub use highstate_feature_history::rewind::*;
 
-use opencode_kit::client::Write;
-use opencode_kit::model::{Inbox, SessionInfo, Transcript};
-use opencode_kit::wire_error::WireError;
-use opencode_ui::popup::Menu;
+use highstate_kit::client::Write;
+use highstate_kit::model::{Inbox, SessionInfo, Transcript};
+use highstate_kit::wire_error::WireError;
+use highstate_ui::popup::Menu;
 use rune::Tx;
 
 use crate::{App, Source};
 
-pub(crate) static REWIND: opencode_kernel::Slot<RewindState> = opencode_kernel::Slot::new();
+pub(crate) static REWIND: highstate_kernel::Slot<RewindState> = highstate_kernel::Slot::new();
 
 impl RewindHost for App {
     fn rewind(&self) -> &RewindState {

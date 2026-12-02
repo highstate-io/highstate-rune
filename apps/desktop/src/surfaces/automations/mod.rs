@@ -19,8 +19,8 @@ pub mod view;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
-use opencode_kernel::{CommandEntry, Feature, KernelBuilder, OverlayRegistration, Slot};
-use opencode_kit::servers::ServerKey;
+use highstate_kernel::{CommandEntry, Feature, KernelBuilder, OverlayRegistration, Slot};
+use highstate_kit::servers::ServerKey;
 use rune::{Icon, TextEdit, Tx};
 
 use crate::{App, Route};
@@ -87,7 +87,7 @@ pub fn active_count(s: &App) -> usize {
         .servers
         .values()
         .flat_map(|srv| srv.rows.iter())
-        .filter(|r| r.status == opencode_kit::model::AutomationStatus::Active)
+        .filter(|r| r.status == highstate_kit::model::AutomationStatus::Active)
         .count()
 }
 
@@ -186,7 +186,7 @@ impl Feature<App> for AutomationsFeature {
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "automations.open",
-                opencode_i18n::key!("automations.title"),
+                highstate_i18n::key!("automations.title"),
                 crate::commands::order::AUTOMATIONS,
                 toggle,
             )

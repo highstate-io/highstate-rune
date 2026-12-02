@@ -6,7 +6,7 @@
 //! instructions, a restart, a job and a plain notice beside the dividers they share a timeline
 //! with. Rows that open something take a rounded fill under the pointer; the rest take none.
 
-use opencode_kit::model::{Assistant, Finished, Message, ModelRef, Notice, NoticeKind, Outcome, Part, SessionInfo, ToolStatus, tool_error_metadata};
+use highstate_kit::model::{Assistant, Finished, Message, ModelRef, Notice, NoticeKind, Outcome, Part, SessionInfo, ToolStatus, tool_error_metadata};
 use rune::Play;
 use serde_json::{Value, json};
 

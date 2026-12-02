@@ -1,7 +1,7 @@
-//! Desktop host adapter for `opencode-feature-timeline-extras::question`
+//! Desktop host adapter for `highstate-feature-timeline-extras::question`
 //! (`features/timeline-extras`).
 
-pub use opencode_feature_timeline_extras::question::*;
+pub use highstate_feature_timeline_extras::question::*;
 
 use rune::{KeyEvent, Play, Transition, Tx};
 use rune_knobs::Knobs;
@@ -10,7 +10,7 @@ use serde_json::Value;
 use crate::stories::{Trigger, emit, replay};
 use crate::{App, knobs};
 
-pub(crate) static QUESTION: opencode_kernel::Slot<Dock> = opencode_kernel::Slot::new();
+pub(crate) static QUESTION: highstate_kernel::Slot<Dock> = highstate_kernel::Slot::new();
 
 impl QuestionHost for App {
     fn question_dock(&self) -> &Dock {
@@ -64,40 +64,40 @@ impl QuestionHost for App {
 
 impl App {
     pub fn question_shown(&self) -> bool {
-        opencode_feature_timeline_extras::question::shown(self)
+        highstate_feature_timeline_extras::question::shown(self)
     }
 
     pub fn question_id(&self) -> Option<String> {
-        opencode_feature_timeline_extras::question::id(self)
+        highstate_feature_timeline_extras::question::id(self)
     }
 
     pub fn question_takes_text(&self) -> bool {
-        opencode_feature_timeline_extras::question::takes_text(self)
+        highstate_feature_timeline_extras::question::takes_text(self)
     }
 
     pub fn question_type(&mut self, text: &str) {
-        opencode_feature_timeline_extras::question::type_text(self, text);
+        highstate_feature_timeline_extras::question::type_text(self, text);
     }
 
     pub fn question_last(&mut self) {
-        opencode_feature_timeline_extras::question::go_last(self);
+        highstate_feature_timeline_extras::question::go_last(self);
     }
 
     pub fn question_leave_field(&mut self) {
-        opencode_feature_timeline_extras::question::leave_field(self);
+        highstate_feature_timeline_extras::question::leave_field(self);
     }
 
     pub fn morph(&mut self, tx: &mut Tx) {
-        opencode_feature_timeline_extras::question::morph(self, tx);
+        highstate_feature_timeline_extras::question::morph(self, tx);
     }
 
     pub fn question_key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
-        opencode_feature_timeline_extras::question::key(self, ev, tx)
+        highstate_feature_timeline_extras::question::key(self, ev, tx)
     }
 }
 
 pub fn face_transition(s: &App) -> Transition {
-    opencode_feature_timeline_extras::question::face_transition(s)
+    highstate_feature_timeline_extras::question::face_transition(s)
 }
 
 rune_register::register!(knobs::GROUP_LIST: rune_knobs::Group = [knobs::QUESTION_DOCK]);

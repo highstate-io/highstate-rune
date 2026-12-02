@@ -1,6 +1,6 @@
 //! Stage layout and Chromium-style playback controls for a video open in the Files panel.
 
-use opencode_ui::palette::{Pal, kit};
+use highstate_ui::palette::{Pal, kit};
 use rune::{
     Anim, Color, Curve, Easing, El, Family, Icon, Key, Shadow, SurfaceFit, TextStyle, Tx, el, icon,
     row, text,
@@ -295,8 +295,8 @@ fn expand_button(p: &Pal, shown: bool) -> El {
         .center()
         .opacity(if shown { 1.0 } else { 0.0 })
         .role("button")
-        .label_static(opencode_i18n::t!("plugin.file.view.fullscreen"))
-        .help(opencode_i18n::t!("plugin.file.view.fullscreen").to_owned())
+        .label_static(highstate_i18n::t!("plugin.file.view.fullscreen"))
+        .help(highstate_i18n::t!("plugin.file.view.fullscreen").to_owned())
         .child(
             el().size(HOVER_DISC, HOVER_DISC)
                 .radius(HOVER_DISC / 2.0)

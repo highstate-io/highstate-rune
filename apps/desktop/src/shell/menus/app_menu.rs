@@ -1,10 +1,9 @@
-//! Desktop's app menu off macOS (`windows-menu.tsx`): ≡ at the titlebar row's start opens
-//! "OpenCode" and its File, Edit, View, Go, Window and Help submenus (`desktop-menu.ts`, the
-//! entries Windows shows), drawn in the window in menu-v2's standard look. An item shows its
-//! command's keys or the menu's own accelerator, and runs what Desktop's does.
+//! On platforms other than macOS, the titlebar menu button opens the in-window OpenCode menu
+//! with File, Edit, View, Go, Window, and Help submenus. Items show their command's current
+//! shortcut or a menu-specific accelerator.
 
 use crate::popup::MenuButton as _;
-use opencode_ui::focus::FocusExt;
+use highstate_ui::focus::FocusExt;
 use rune::{El, Key, KeyEvent, Mods, Tx, icon};
 
 use rune_theme_opencode::icons as ic;
@@ -16,7 +15,7 @@ use crate::popup::{self, Item, Menu};
 
 /// The button's key, which the menu opens under.
 const KEY: &str = "app-menu";
-/// The menu's width (`.desktop-app-menu`).
+/// Width of the app menu in points.
 const W: f32 = 160.0;
 
 /// What an item does.
@@ -71,70 +70,69 @@ enum Keys {
 }
 
 /// One item, or a separator (`None`).
-type Row = Option<(opencode_i18n::Key, Act, Keys)>;
+type Row = Option<(highstate_i18n::Key, Act, Keys)>;
 
-const fn it(title: opencode_i18n::Key, act: Act, keys: Keys) -> Row {
+const fn it(title: highstate_i18n::Key, act: Act, keys: Keys) -> Row {
     Some((title, act, keys))
 }
 
 /// `DESKTOP_MENU`, as Windows shows it: the app menu is macOS's alone. A submenu's English
 /// name is what plugins' menubar items name it by.
-const MENUS: [(&str, opencode_i18n::Key, &[Row]); 6] = [
-    ("File", opencode_i18n::key!("desktop.menu.file"), &[
-        it(opencode_i18n::key!("desktop.menu.newSession"), Act::NewSession, Keys::Command(Bind::TabNew)),
-        it(opencode_i18n::key!("desktop.menu.settings"), Act::Settings, Keys::Command(Bind::Settings)),
-        it(opencode_i18n::key!("desktop.menu.newWindow"), Act::NewWindow, Keys::Fixed("Ctrl+Shift+N")),
+const MENUS: [(&str, highstate_i18n::Key, &[Row]); 6] = [
+    ("File", highstate_i18n::key!("desktop.menu.file"), &[
+        it(highstate_i18n::key!("desktop.menu.newSession"), Act::NewSession, Keys::Command(Bind::TabNew)),
+        it(highstate_i18n::key!("desktop.menu.settings"), Act::Settings, Keys::Command(Bind::Settings)),
+        it(highstate_i18n::key!("desktop.menu.newWindow"), Act::NewWindow, Keys::Fixed("Ctrl+Shift+N")),
         None,
-        it(opencode_i18n::key!("desktop.menu.closeWindow"), Act::CloseWindow, Keys::Fixed("Ctrl+Shift+W")),
+        it(highstate_i18n::key!("desktop.menu.closeWindow"), Act::CloseWindow, Keys::Fixed("Ctrl+Shift+W")),
     ]),
-    ("Edit", opencode_i18n::key!("desktop.menu.edit"), &[
-        it(opencode_i18n::key!("desktop.menu.undo"), Act::Edit(EditKey::Undo), Keys::Fixed("Ctrl+Z")),
-        it(opencode_i18n::key!("desktop.menu.redo"), Act::Edit(EditKey::Redo), Keys::Fixed("Ctrl+Y")),
+    ("Edit", highstate_i18n::key!("desktop.menu.edit"), &[
+        it(highstate_i18n::key!("desktop.menu.undo"), Act::Edit(EditKey::Undo), Keys::Fixed("Ctrl+Z")),
+        it(highstate_i18n::key!("desktop.menu.redo"), Act::Edit(EditKey::Redo), Keys::Fixed("Ctrl+Y")),
         None,
-        it(opencode_i18n::key!("desktop.menu.cut"), Act::Edit(EditKey::Cut), Keys::Fixed("Ctrl+X")),
-        it(opencode_i18n::key!("desktop.menu.copy"), Act::Edit(EditKey::Copy), Keys::Fixed("Ctrl+C")),
-        it(opencode_i18n::key!("desktop.menu.paste"), Act::Edit(EditKey::Paste), Keys::Fixed("Ctrl+V")),
-        it(opencode_i18n::key!("desktop.menu.delete"), Act::Edit(EditKey::Delete), Keys::None),
-        it(opencode_i18n::key!("desktop.menu.selectAll"), Act::Edit(EditKey::SelectAll), Keys::Fixed("Ctrl+A")),
+        it(highstate_i18n::key!("desktop.menu.cut"), Act::Edit(EditKey::Cut), Keys::Fixed("Ctrl+X")),
+        it(highstate_i18n::key!("desktop.menu.copy"), Act::Edit(EditKey::Copy), Keys::Fixed("Ctrl+C")),
+        it(highstate_i18n::key!("desktop.menu.paste"), Act::Edit(EditKey::Paste), Keys::Fixed("Ctrl+V")),
+        it(highstate_i18n::key!("desktop.menu.delete"), Act::Edit(EditKey::Delete), Keys::None),
+        it(highstate_i18n::key!("desktop.menu.selectAll"), Act::Edit(EditKey::SelectAll), Keys::Fixed("Ctrl+A")),
     ]),
-    ("View", opencode_i18n::key!("desktop.menu.view"), &[
-        it(opencode_i18n::key!("desktop.menu.toggleSidebar"), Act::ToggleSidebar, Keys::Command(Bind::Sidebar)),
-        it(opencode_i18n::key!("desktop.menu.toggleTerminal"), Act::ToggleTerminal, Keys::Plugin(crate::keymap::TERMINAL_TOGGLE)),
+    ("View", highstate_i18n::key!("desktop.menu.view"), &[
+        it(highstate_i18n::key!("desktop.menu.toggleSidebar"), Act::ToggleSidebar, Keys::Command(Bind::Sidebar)),
+        it(highstate_i18n::key!("desktop.menu.toggleTerminal"), Act::ToggleTerminal, Keys::Plugin(crate::keymap::TERMINAL_TOGGLE)),
         None,
-        it(opencode_i18n::key!("desktop.menu.reload"), Act::Reload, Keys::None),
-        it(opencode_i18n::key!("desktop.menu.toggleDeveloperTools"), Act::DevTools, Keys::None),
+        it(highstate_i18n::key!("desktop.menu.reload"), Act::Reload, Keys::None),
+        it(highstate_i18n::key!("desktop.menu.toggleDeveloperTools"), Act::DevTools, Keys::None),
         None,
-        it(opencode_i18n::key!("desktop.menu.actualSize"), Act::ActualSize, Keys::Fixed("Ctrl+0")),
-        it(opencode_i18n::key!("desktop.menu.zoomIn"), Act::ZoomIn, Keys::Fixed("Ctrl++")),
-        it(opencode_i18n::key!("desktop.menu.zoomOut"), Act::ZoomOut, Keys::Fixed("Ctrl+-")),
+        it(highstate_i18n::key!("desktop.menu.actualSize"), Act::ActualSize, Keys::Fixed("Ctrl+0")),
+        it(highstate_i18n::key!("desktop.menu.zoomIn"), Act::ZoomIn, Keys::Fixed("Ctrl++")),
+        it(highstate_i18n::key!("desktop.menu.zoomOut"), Act::ZoomOut, Keys::Fixed("Ctrl+-")),
         None,
-        it(opencode_i18n::key!("desktop.menu.toggleFullScreen"), Act::FullScreen, Keys::None),
+        it(highstate_i18n::key!("desktop.menu.toggleFullScreen"), Act::FullScreen, Keys::None),
     ]),
-    ("Go", opencode_i18n::key!("desktop.menu.go"), &[
-        it(opencode_i18n::key!("desktop.menu.back"), Act::Back, Keys::Command(Bind::GoBack)),
-        it(opencode_i18n::key!("desktop.menu.forward"), Act::Forward, Keys::Command(Bind::GoForward)),
+    ("Go", highstate_i18n::key!("desktop.menu.go"), &[
+        it(highstate_i18n::key!("desktop.menu.back"), Act::Back, Keys::Command(Bind::GoBack)),
+        it(highstate_i18n::key!("desktop.menu.forward"), Act::Forward, Keys::Command(Bind::GoForward)),
         None,
-        it(opencode_i18n::key!("desktop.menu.previousSession"), Act::PreviousSession, Keys::Command(Bind::SessionPrev)),
-        it(opencode_i18n::key!("desktop.menu.nextSession"), Act::NextSession, Keys::Command(Bind::SessionNext)),
+        it(highstate_i18n::key!("desktop.menu.previousSession"), Act::PreviousSession, Keys::Command(Bind::SessionPrev)),
+        it(highstate_i18n::key!("desktop.menu.nextSession"), Act::NextSession, Keys::Command(Bind::SessionNext)),
     ]),
-    ("Window", opencode_i18n::key!("desktop.menu.window"), &[
-        it(opencode_i18n::key!("desktop.menu.minimize"), Act::Minimize, Keys::None),
-        it(opencode_i18n::key!("desktop.menu.maximize"), Act::Maximize, Keys::None),
+    ("Window", highstate_i18n::key!("desktop.menu.window"), &[
+        it(highstate_i18n::key!("desktop.menu.minimize"), Act::Minimize, Keys::None),
+        it(highstate_i18n::key!("desktop.menu.maximize"), Act::Maximize, Keys::None),
         None,
-        it(opencode_i18n::key!("desktop.menu.closeWindow"), Act::CloseWindow, Keys::None),
+        it(highstate_i18n::key!("desktop.menu.closeWindow"), Act::CloseWindow, Keys::None),
     ]),
-    ("Help", opencode_i18n::key!("desktop.menu.help"), &[
-        it(opencode_i18n::key!("desktop.menu.documentation"), Act::Open("https://opencode.ai/docs"), Keys::None),
-        it(opencode_i18n::key!("desktop.menu.supportForum"), Act::Open("https://discord.com/invite/opencode"), Keys::None),
-        it(opencode_i18n::key!("desktop.menu.exportLogs"), Act::ExportLogs, Keys::None),
+    ("Help", highstate_i18n::key!("desktop.menu.help"), &[
+        it(highstate_i18n::key!("desktop.menu.documentation"), Act::Open("https://highstate.io"), Keys::None),
+        it(highstate_i18n::key!("desktop.menu.supportForum"), Act::Open("https://github.com/highstate-io/highstate/issues"), Keys::None),
+        it(highstate_i18n::key!("desktop.menu.exportLogs"), Act::ExportLogs, Keys::None),
         None,
-        it(opencode_i18n::key!("desktop.menu.shareFeedback"), Act::Open("https://github.com/anomalyco/opencode/issues/new?template=feature_request.yml"), Keys::None),
-        it(opencode_i18n::key!("desktop.menu.reportBug"), Act::Open("https://github.com/anomalyco/opencode/issues/new?template=bug_report.yml"), Keys::None),
+        it(highstate_i18n::key!("desktop.menu.shareFeedback"), Act::Open("https://github.com/highstate-io/highstate/issues/new"), Keys::None),
+        it(highstate_i18n::key!("desktop.menu.reportBug"), Act::Open("https://github.com/highstate-io/highstate/issues/new"), Keys::None),
     ]),
 ];
 
-/// The button at the titlebar row's start (`IconButton` ghost-muted, large) in its 36pt slot
-/// (`h-7 w-9 px-1`): lit as pressed while its menu is open.
+/// The button in the 36 pt slot at the start of the titlebar row appears pressed while its menu is open.
 pub fn button(s: &App, p: &Pal) -> El {
     rune::row().key("app-menu-slot").size(36.0, 28.0).center().child(glyph_button(s, p))
 }
@@ -144,7 +142,7 @@ fn glyph_button(s: &App, p: &Pal) -> El {
     rune::el()
         .key(KEY)
         .role("button")
-        .label_static(opencode_i18n::t!("desktop.menu.ariaLabel"))
+        .label_static(highstate_i18n::t!("desktop.menu.ariaLabel"))
         .expanded(open)
         .size(28.0, 28.0)
         .radius(6.0)
@@ -154,7 +152,7 @@ fn glyph_button(s: &App, p: &Pal) -> El {
         .hover(if open { rune::Color::TRANSPARENT } else { p.hover })
         .press(p.pressed)
         .hover_motion(crate::view::INSTANT, crate::view::INSTANT)
-        // Desktop remembers the focused field and puts it back for the Edit items.
+        // Preserve the focused field's text selection so Edit menu actions can use it.
         .keeps_text_selection()
         .menu_button(KEY, |s: &mut App, tx: &mut Tx| {
             tx.instant();
@@ -184,17 +182,17 @@ const PLUGIN: &str = "app-menu-plugin-";
 fn menu(s: &App) -> Menu {
     let plugin_items = crate::plugin_host::menubar_items();
     let menus = MENUS.iter().enumerate().map(|(m, (name, title, rows))| {
-        let title = opencode_i18n::I18N.text(*title);
+        let title = highstate_i18n::I18N.text(*title);
         let sub = rows.iter().enumerate().fold(Menu::new(title), |menu, (r, row)| match row {
             None => menu.separator(),
-            Some((title, act, keys)) => menu.item(Item::new(id(m, r), opencode_i18n::I18N.text(*title)).shortcut(label(*keys)).enabled(enabled(s, *act))),
+            Some((title, act, keys)) => menu.item(Item::new(id(m, r), highstate_i18n::I18N.text(*title)).shortcut(label(*keys)).enabled(enabled(s, *act))),
         });
         let theirs: Vec<_> = plugin_items.iter().filter(|(menu, _, _, _)| menu.eq_ignore_ascii_case(name)).collect();
         let sub = if theirs.is_empty() { sub } else { sub.separator() };
         let sub = theirs.into_iter().fold(sub, |menu, (_, key, title, is_enabled)| menu.item(Item::new(format!("{PLUGIN}{key}"), title.clone()).enabled(*is_enabled)));
         (m, title, sub)
     });
-    menus.fold(Menu::new(opencode_i18n::t!("desktop.menu.app")).standard(W).remembers_focus().group(opencode_i18n::t!("desktop.menu.app")), |menu, (m, title, sub)| {
+    menus.fold(Menu::new(highstate_i18n::t!("desktop.menu.app")).standard(W).remembers_focus().group(highstate_i18n::t!("desktop.menu.app")), |menu, (m, title, sub)| {
         menu.submenu(format!("app-menu-{m}"), title, sub)
     })
 }
@@ -219,8 +217,7 @@ fn label(keys: Keys) -> String {
     }
 }
 
-/// Toggle Terminal needs a session, as Desktop's `terminal.toggle` command does, and Toggle
-/// Sidebar a sidebar, which top tabs don't have.
+/// Toggle Terminal requires an active session. Toggle Sidebar requires a view with a sidebar.
 fn enabled(s: &App, act: Act) -> bool {
     match act {
         Act::ToggleTerminal => s.active_session_id().is_some(),
@@ -248,7 +245,7 @@ pub(crate) fn run(s: &mut App, act: Act, tx: &mut Tx) {
         Act::CloseWindow => s.close_window(tx),
         Act::CloseAll => s.close_all_windows(tx),
         Act::Edit(key) => {
-            // Back to the field focused as the menu opened, then the key (`windows-menu.tsx:69`).
+            // Back to the field focused as the menu opened, then the key.
             if let Some(field) = s.popup.remembered().map(str::to_owned) {
                 tx.focus(field, false);
             }
@@ -287,8 +284,7 @@ pub(crate) fn run(s: &mut App, act: Act, tx: &mut Tx) {
     }
 }
 
-/// The key an Edit item sends, as Electron's `webContents` edit commands act on the focused
-/// field: Rune's text fields take the primary modifier's letters, and Delete.
+/// The key an Edit item sends to the focused text field: a letter with the primary modifier, or Delete.
 fn edit_key(key: EditKey) -> KeyEvent {
     let primary = Mods { cmd: true, ctrl: !cfg!(target_os = "macos"), ..Mods::default() };
     let (key, mods) = match key {

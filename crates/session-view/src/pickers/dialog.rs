@@ -9,7 +9,7 @@
 //!   headers that stick for the whole list; 28 pt rows with the check before the name, and on
 //!   the lit row its effort, "Default ›", whose flyout ([`super::flyout`]) opens beside it.
 
-use opencode_kit::model::capitalize;
+use highstate_kit::model::capitalize;
 use rune::{El, Icon, Span, Spring, Transition, Tx, col, el, icon, rich, row, text};
 use rune_theme_opencode::icons as ic;
 
@@ -74,8 +74,8 @@ fn dialog<S: PickerHost>(s: &S, p: &Pal) -> El {
     let pk = s.pickers();
     let active_desc = flyout::active_option_key(s)
         .or_else(|| s.picker_active().map(|k| format!("option-{k}")));
-    let field = pop::search_field(p, "picker-search", &pk.search, opencode_i18n::t!("dialog.model.search.placeholder"))
-        .label_static(opencode_i18n::t!("dialog.model.search.placeholder"))
+    let field = pop::search_field(p, "picker-search", &pk.search, highstate_i18n::t!("dialog.model.search.placeholder"))
+        .label_static(highstate_i18n::t!("dialog.model.search.placeholder"))
         .active_descendant(active_desc.unwrap_or_default())
         .on_edit(|s: &mut S| &mut s.pickers_mut().search)
         .on_input_change(|s: &mut S, _: &mut Tx| s.pickers_mut().query_changed())
@@ -84,7 +84,7 @@ fn dialog<S: PickerHost>(s: &S, p: &Pal) -> El {
     col()
         .key("picker-model")
         .role("dialog")
-        .label_static(opencode_i18n::t!("dialog.model.select.title"))
+        .label_static(highstate_i18n::t!("dialog.model.select.title"))
         .w_full()
         .shrink()
         .min_h(0.0)
@@ -120,7 +120,7 @@ fn list<S: PickerHost>(s: &S, p: &Pal) -> El {
     }
     if items.is_empty() {
         list.other(el().key("picker-empty").w_full().h(EMPTY_H).center().transition(Transition::none())
-            .child(text(opencode_i18n::t!("dialog.model.empty")).font(UI).color(p.muted)), EMPTY_H);
+            .child(text(highstate_i18n::t!("dialog.model.empty")).font(UI).color(p.muted)), EMPTY_H);
     }
     list.slide(s.knobs(), p, &pk.search.text);
     hover::scroll::<S>(list.build("picker-scroll", f32::MAX).shrink().min_h(0.0))
@@ -141,12 +141,12 @@ fn model_row<S: PickerHost>(s: &S, p: &Pal, item: &Item, lit: bool, selected: bo
         .child(name.key("label").font(UI).color(p.text).shrink().truncate())
         .children(starred.then(|| favorite_star(p)))
         .children((!item.note.is_empty()).then(|| text(item.note.clone()).key("note").font(UI).color(p.faint).shrink().truncate()))
-        .children(item.free.then(|| pop::badge(p, opencode_i18n::t!("model.tag.free"))))
-        .children(item.latest.then(|| pop::badge(p, opencode_i18n::t!("model.tag.latest"))));
+        .children(item.free.then(|| pop::badge(p, highstate_i18n::t!("model.tag.free"))))
+        .children(item.latest.then(|| pop::badge(p, highstate_i18n::t!("model.tag.latest"))));
     let budget = s.model_budget(&key);
     let effort_label = lit.then(|| {
         let effort = s.model_effort(&key).unwrap_or_default();
-        if effort.is_empty() { opencode_i18n::t!("common.default").to_owned() } else { capitalize(&effort) }
+        if effort.is_empty() { highstate_i18n::t!("common.default").to_owned() } else { capitalize(&effort) }
     });
     let variant = effort_label.as_ref().map(|label| {
         row().key("variant").shrink().min_w(0.0).max_w(VARIANT_W).center_y()
@@ -157,16 +157,16 @@ fn model_row<S: PickerHost>(s: &S, p: &Pal, item: &Item, lit: bool, selected: bo
     // note, tags, and current effort in the row's accessible description.
     let mut desc_parts: Vec<&str> = Vec::new();
     if starred {
-        desc_parts.push(opencode_i18n::t!("rune.model.favorited"));
+        desc_parts.push(highstate_i18n::t!("rune.model.favorited"));
     }
     if !item.note.is_empty() {
         desc_parts.push(&item.note);
     }
     if item.free {
-        desc_parts.push(opencode_i18n::t!("model.tag.free"));
+        desc_parts.push(highstate_i18n::t!("model.tag.free"));
     }
     if item.latest {
-        desc_parts.push(opencode_i18n::t!("model.tag.latest"));
+        desc_parts.push(highstate_i18n::t!("model.tag.latest"));
     }
     if let Some(label) = effort_label.as_deref() {
         desc_parts.push(label);

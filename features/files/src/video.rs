@@ -16,17 +16,17 @@ use std::hash::{Hash, Hasher};
 mod controls;
 
 use rune::{Drag, Phase, Player, PlayerState, Tx};
-pub use opencode_ui::video_overlay::{Effect, Event, Overlay, step};
+pub use highstate_ui::video_overlay::{Effect, Event, Overlay, step};
 pub use controls::stage;
 
 use crate::FilesHost;
 
-pub use opencode_kit::path::is_video;
+pub use highstate_kit::path::is_video;
 
 /// Builds the `/api/fs/read/...` path and lowercase file extension for downloading remote media
 /// via `Authorization` HTTP headers (never `auth_token` query parameters).
 pub fn remote_read_request(directory: &str, path: &str) -> (String, String) {
-    use opencode_search::query::{encode_fs_path, percent_encode};
+    use highstate_search::query::{encode_fs_path, percent_encode};
     let req = format!(
         "/api/fs/read/{}?location%5Bdirectory%5D={}",
         encode_fs_path(path),
@@ -43,8 +43,8 @@ pub fn remote_read_request(directory: &str, path: &str) -> (String, String) {
 /// `None` with no fallback to `/api/fs/read/...` so symlinks and junctions cannot bypass
 /// confinement. On password-protected remote servers, returns `None` so callers download media
 /// via `Authorization` headers (`TempMediaFile`) instead.
-pub fn source(server: Option<&opencode_kit::client::Server>, directory: &str, path: &str) -> Option<String> {
-    let stream_url = |s: &opencode_kit::client::Server| {
+pub fn source(server: Option<&highstate_kit::client::Server>, directory: &str, path: &str) -> Option<String> {
+    let stream_url = |s: &highstate_kit::client::Server| {
         let (req, _) = remote_read_request(directory, path);
         s.stream_url(&req)
     };
@@ -63,7 +63,7 @@ pub fn source(server: Option<&opencode_kit::client::Server>, directory: &str, pa
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-type AuthVideoDone = (String, String, u64, Result<opencode_kit::client::TempMediaFile, String>);
+type AuthVideoDone = (String, String, u64, Result<highstate_kit::client::TempMediaFile, String>);
 
 /// Lifecycle of one authenticated remote video download.
 #[cfg(not(target_arch = "wasm32"))]
@@ -161,7 +161,7 @@ impl AuthVideoDownloads {
     /// if spawning failed or the video already failed and should fall back to `read_file`.
     pub(crate) fn start(
         &mut self,
-        server: &opencode_kit::client::Server,
+        server: &highstate_kit::client::Server,
         directory: &str,
         sid: &str,
         path: &str,
@@ -312,7 +312,7 @@ pub struct FileVideo {
     fallback: DecodeFallback,
     /// Keeps an authenticated remote download alive on disk until this player drops.
     #[cfg(not(target_arch = "wasm32"))]
-    _temp_file: Option<opencode_kit::client::TempMediaFile>,
+    _temp_file: Option<highstate_kit::client::TempMediaFile>,
 }
 
 impl FileVideo {
@@ -337,7 +337,7 @@ impl FileVideo {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    pub fn with_temp(temp: opencode_kit::client::TempMediaFile, waker: Option<rune::Waker>) -> Option<FileVideo> {
+    pub fn with_temp(temp: highstate_kit::client::TempMediaFile, waker: Option<rune::Waker>) -> Option<FileVideo> {
         let path = temp.path_str()?.to_owned();
         let mut clip = Self::new(&path, waker);
         clip._temp_file = Some(temp);

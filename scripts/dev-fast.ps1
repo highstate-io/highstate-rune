@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
-  Fast edit-compile-run loop for OpenCode (Rune) on Windows.
+  Fast edit-compile-run loop for Highstate on Windows.
 
 .DESCRIPTION
-  Runs `opencode-desktop` with the `dev-fast` profile (no PDB, 64 codegen units),
+  Runs `highstate-desktop` with the `dev-fast` profile (no PDB, 64 codegen units),
   skips Vello + BetterOffice + 6 MB font packs via `--no-default-features --features knobs`,
   and enables Luau hot reload (`--plugin-hot`).
 
@@ -21,7 +21,7 @@ $features = if ($Office -or $env:OPENCODE_DEV_OFFICE -eq '1') { 'knobs,office' }
 
 Push-Location $root
 try {
-  & cargo run --profile dev-fast -p opencode-desktop --no-default-features --features $features '--' --live --plugin-hot @Args
+  & cargo run --profile dev-fast -p highstate-desktop --no-default-features --features $features '--' --live --plugin-hot @Args
   exit $LASTEXITCODE
 } finally {
   Pop-Location

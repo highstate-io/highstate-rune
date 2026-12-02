@@ -1,6 +1,16 @@
-# Releasing OpenCode (Rune)
+# Highstate builds and upstream release infrastructure
 
-`.github/workflows/release.yml` builds, signs and publishes the desktop app to `https://anoma.ly/release` (app `opencode`, artifact `desktop-rune`: `opencode/desktop-rune/<channel>`).
+For a local build, see [Trying Highstate](trying-highstate-rune.md). Highstate does not publish to Anomaly’s release service or use it for desktop updates. The signing identities, OIDC roles, registry IDs and download URLs in the inherited release workflow belong to upstream.
+
+The Linux packaging workflow can be dispatched in this repository when its configured runners are available:
+
+```sh
+gh workflow run highstate-rune-linux-build.yml -R highstate-io/highstate-rune -f ref=main
+```
+
+## Upstream release reference
+
+The following describes the OpenCode Rune release infrastructure, not a Highstate release channel.
 
 ## Channels
 
@@ -15,15 +25,15 @@ gh workflow run release.yml -R anomalyco/opencode-rune --ref dev -f channel=dev
 
 Tags start nothing, and the workflow has no ref input: a run always releases `github.sha` on `dev`.
 
-PR builds (`opencode-rune-pr-build.yml`) are separate: each PR run keeps an ad-hoc signed macOS app and unsigned Windows and Linux x64 builds as workflow artifacts for 7 days, and publishes nothing.
+PR builds (`highstate-rune-pr-build.yml`) are separate: each PR run keeps an ad-hoc signed macOS app and unsigned Windows and Linux x64 builds as workflow artifacts for 7 days, and publishes nothing.
 
-To build Linux packages of any branch or commit without a PR or a publish (x64, and arm64 when asked), run `opencode-rune-linux-build.yml`; its artifact is kept for 7 days:
+To build Linux packages of any branch or commit without a PR or a publish (x64, and arm64 when asked), run `highstate-rune-linux-build.yml`; its artifact is kept for 7 days:
 
 ```sh
 gh workflow run opencode-rune-linux-build.yml -R anomalyco/opencode-rune -f ref=<branch> [-f arm64=true]
 ```
 
-## Latest downloads
+## Upstream downloads
 
 Each link redirects to the dev channel's current file. Append `/info` to a link for its version, byte size and SHA-256. The same files are on the newest [GitHub release](https://github.com/anomalyco/opencode-rune/releases/latest).
 

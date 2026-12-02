@@ -1,6 +1,6 @@
 //! The app's windows, all in this process as Desktop's are in its main process
 //! (`packages/desktop/src/main/windows`): each has its own tabs, page and layout, and they share
-//! the server connection's event stream (`opencode_kit::client::EventHub`) and one copy of the
+//! the server connection's event stream (`highstate_kit::client::EventHub`) and one copy of the
 //! session data it brings (`peer`), and the plugins' app halves (`plugin_host`).
 //!
 //! New Window (Ctrl+Shift+N, the ≡ menu) opens one with Rune's `open_window`; Close Window
@@ -11,7 +11,7 @@
 use std::cell::RefCell;
 use std::sync::mpsc::{Receiver, Sender};
 
-use opencode_kit::client::{Incoming, Request, Write};
+use highstate_kit::client::{Incoming, Request, Write};
 use rune::{AppHandle, WindowHandle};
 
 use crate::App;
@@ -104,7 +104,7 @@ struct Open {
     shown_stamp: u64,
     /// Every `(server, session_id)` this window holds in its tabs or active route, so another
     /// window resting (`App::rest`) never evicts a session still open here.
-    shown: Vec<(opencode_kit::servers::ServerKey, String)>,
+    shown: Vec<(highstate_kit::servers::ServerKey, String)>,
     /// Weak handles to every `Pages` prefetch cache in this window (active and parked servers)
     /// so another window's `App::rest` never prunes user-message metadata for pages cached here.
     pages: Vec<crate::session_pages::CacheRef>,
@@ -167,7 +167,7 @@ pub fn quit_saved(id: &str) {
         effect
     });
     if effect == QuitEffect::Flush {
-        crate::storage::flush(opencode_storage::FlushReason::Quit, true);
+        crate::storage::flush(highstate_storage::FlushReason::Quit, true);
     }
 }
 
@@ -223,7 +223,7 @@ pub fn any_other_window_unreported(exclude_id: &str) -> bool {
 }
 
 /// Every session id open in a tab or active route of any OTHER open window on `server`.
-pub fn other_windows_shown(exclude_id: &str, server: &opencode_kit::servers::ServerKey) -> Vec<String> {
+pub fn other_windows_shown(exclude_id: &str, server: &highstate_kit::servers::ServerKey) -> Vec<String> {
     OPEN.with(|o| {
         o.borrow()
             .iter()
@@ -341,8 +341,8 @@ pub fn view_scale(s: &App) -> f32 {
 
 /// A window's own reads and writes on `server`. The event stream is its server's, which every
 /// window on it shares (`peer`).
-pub fn connect(server: &opencode_kit::client::Server, wake: rune::Waker) -> (Sender<Request>, Sender<Write>, Receiver<Incoming>) {
-    opencode_kit::client::connect_workers(server.clone(), wake)
+pub fn connect(server: &highstate_kit::client::Server, wake: rune::Waker) -> (Sender<Request>, Sender<Write>, Receiver<Incoming>) {
+    highstate_kit::client::connect_workers(server.clone(), wake)
 }
 
 

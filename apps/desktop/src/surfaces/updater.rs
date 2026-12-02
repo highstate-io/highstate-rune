@@ -1,4 +1,4 @@
-//! Desktop host adapter for `opencode-feature-updater` (`features/updater`).
+//! Desktop host adapter for `highstate-feature-updater` (`features/updater`).
 //!
 //! Keeps `build_channel`, `build_version`, and `build_commit` (including the `.rdata`
 //! `OPENCODE_RUNE_BUILD_STAMP` provenance record) inside `apps/desktop` so release
@@ -6,7 +6,7 @@
 //! self-updater crate is omitted and the Luau `Updater` service reports no updater.
 
 #[cfg(not(target_arch = "wasm32"))]
-pub use opencode_feature_updater::{
+pub use highstate_feature_updater::{
     BuildInfo, StateView, Updater, UpdaterConfig, UpdaterHost, finish_quit, handoff_quit,
     installs_on_quit, poll, poll_owed, shared_enabled,
 };
@@ -17,7 +17,7 @@ pub fn shared_enabled() -> bool {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-use opencode_kernel::{Feature, KernelBuilder};
+use highstate_kernel::{Feature, KernelBuilder};
 use rune_luau::{Completer, Data};
 
 use crate::App;
@@ -40,7 +40,7 @@ fn state_to_data(view: StateView) -> Data {
 pub fn state_data(s: &App) -> Data {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        opencode_feature_updater::state_view(s).map_or(Data::Nil, state_to_data)
+        highstate_feature_updater::state_view(s).map_or(Data::Nil, state_to_data)
     }
     #[cfg(target_arch = "wasm32")]
     {
@@ -52,7 +52,7 @@ pub fn state_data(s: &App) -> Data {
 /// `Updater:CheckAsync()`: checks now and completes `done` with the `UpdaterState` record.
 pub fn check_async(s: &App, done: Completer) {
     #[cfg(not(target_arch = "wasm32"))]
-    opencode_feature_updater::check_with(s, move |view| {
+    highstate_feature_updater::check_with(s, move |view| {
         done.complete(view.map_or(Data::Nil, state_to_data));
     });
     #[cfg(target_arch = "wasm32")]
@@ -73,7 +73,7 @@ pub fn check_async(s: &App, done: Completer) {
 /// completes `done` with `Data::Nil` on hand-off or an error string.
 pub fn install_async(s: &App, done: Completer) {
     #[cfg(not(target_arch = "wasm32"))]
-    opencode_feature_updater::install_with(s, move |err| {
+    highstate_feature_updater::install_with(s, move |err| {
         done.complete(err.map_or(Data::Nil, Data::String));
     });
     #[cfg(target_arch = "wasm32")]
@@ -104,16 +104,16 @@ pub fn check_with_dialog(s: &mut App) {
     #[cfg(not(target_arch = "wasm32"))]
     {
         use std::sync::atomic::Ordering;
-        use opencode_feature_updater::dialog;
+        use highstate_feature_updater::dialog;
 
-        if opencode_feature_updater::is_suppressed() {
+        if highstate_feature_updater::is_suppressed() {
             return;
         }
         if CHECK_DIALOG_ACTIVE.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire).is_err() {
             return;
         }
         let guard = DialogGuard;
-        let lang = opencode_i18n::locale().id();
+        let lang = highstate_i18n::locale().id();
         let msg = |key: &str, fallback: &str| {
             crate::plugin_host::sources::builtin_message("updater", lang, key).unwrap_or(fallback).to_owned()
         };
@@ -124,12 +124,12 @@ pub fn check_with_dialog(s: &mut App) {
         let ready_title = msg("dialog.ready.title", "Update Ready");
         let ready_tpl = msg("dialog.ready.message", "Update {{version}} downloaded. Restart now?");
         let avail_title = msg("dialog.available.title", "Update Available");
-        let avail_tpl = msg("dialog.available.message", "OpenCode {{version}} is available to download.");
-        let download_label = msg("action.download", "Download OpenCode");
+        let avail_tpl = msg("dialog.available.message", "Highstate {{version}} is available to download.");
+        let download_label = msg("action.download", "Download Highstate");
         let restart_label = msg("dialog.restart", "Restart");
         let later_label = msg("dialog.later", "Later");
         let waker = (*s.waker).clone();
-        opencode_feature_updater::check_with(s, move |view| {
+        highstate_feature_updater::check_with(s, move |view| {
             let guard = guard;
             let Some(view) = view else { return };
             match view.phase {
@@ -191,7 +191,7 @@ thread_local! {
 }
 
 /// Syncs `plugin.updater` / `installOnQuit` (`{"enabled": bool}`, default `false`) into
-/// `opencode_feature_updater::set_install_on_quit` whenever the store version changes
+/// `highstate_feature_updater::set_install_on_quit` whenever the store version changes
 /// (`packages/gui-plugins/src/updater/main.ts:33-68`, `opencode#66501`).
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn sync_install_on_quit_pref() {
@@ -211,13 +211,13 @@ pub(crate) fn sync_install_on_quit_pref() {
         .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
         .and_then(|v| v.get("enabled")?.as_bool())
         .unwrap_or(false);
-    opencode_feature_updater::set_install_on_quit(enabled);
+    highstate_feature_updater::set_install_on_quit(enabled);
 }
 
 /// Starts the update service after the first frame when this build updates itself.
 pub fn start_if_packaged(s: &mut App) {
     #[cfg(not(target_arch = "wasm32"))]
-    opencode_feature_updater::start_if_packaged(s);
+    highstate_feature_updater::start_if_packaged(s);
     #[cfg(target_arch = "wasm32")]
     let _ = s;
 }
@@ -274,7 +274,7 @@ pub mod apply {
         if std::env::args().nth(1).as_deref() == Some("--apply-update") {
             crate::launch::image_pages::warm();
         }
-        opencode_feature_updater::apply::run_if_asked(crate::launch::product);
+        highstate_feature_updater::apply::run_if_asked(crate::launch::product);
     }
 }
 
@@ -303,7 +303,7 @@ pub fn build_commit() -> Option<&'static str> {
 /// Configures the extracted updater crate with desktop's provenance and updates path.
 pub fn init() {
     #[cfg(not(target_arch = "wasm32"))]
-    opencode_feature_updater::configure(UpdaterConfig {
+    highstate_feature_updater::configure(UpdaterConfig {
         build: BuildInfo {
             channel: build_channel(),
             version: build_version(),
@@ -318,7 +318,7 @@ pub fn init() {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) static UPDATER: opencode_kernel::Slot<Updater> = opencode_kernel::Slot::new();
+pub(crate) static UPDATER: highstate_kernel::Slot<Updater> = highstate_kernel::Slot::new();
 
 #[cfg(not(target_arch = "wasm32"))]
 impl UpdaterHost for App {
@@ -345,19 +345,19 @@ impl Feature<App> for UpdaterFeature {
         builder.register_slot(&UPDATER);
         builder.schedule(crate::tick::stage::INGEST_LOCAL, "updater.poll", |s, _, tx| {
             sync_install_on_quit_pref();
-            if PENDING_DIALOG_INSTALL.swap(false, std::sync::atomic::Ordering::AcqRel) && !opencode_feature_updater::is_suppressed() {
-                let lang = opencode_i18n::locale().id();
+            if PENDING_DIALOG_INSTALL.swap(false, std::sync::atomic::Ordering::AcqRel) && !highstate_feature_updater::is_suppressed() {
+                let lang = highstate_i18n::locale().id();
                 let err_title = crate::plugin_host::sources::builtin_message("updater", lang, "dialog.checkFailed.title")
                     .unwrap_or("Update Error")
                     .to_owned();
-                opencode_feature_updater::install_with(s, move |err| {
+                highstate_feature_updater::install_with(s, move |err| {
                     if let Some(err) = err {
                         eprintln!("updater: menu dialog install failed: {err}");
                         if CHECK_DIALOG_ACTIVE.compare_exchange(false, true, std::sync::atomic::Ordering::AcqRel, std::sync::atomic::Ordering::Acquire).is_ok() {
                             let guard = DialogGuard;
                             std::thread::Builder::new().name("opencode-update-dialog".into()).spawn(move || {
                                 let _guard = guard;
-                                opencode_feature_updater::dialog::alert(opencode_feature_updater::dialog::Kind::Error, &err_title, &err);
+                                highstate_feature_updater::dialog::alert(highstate_feature_updater::dialog::Kind::Error, &err_title, &err);
                             }).ok();
                         }
                     }

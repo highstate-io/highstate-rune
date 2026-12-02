@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fast edit-compile-run loop for OpenCode (Rune) on macOS/Linux.
+# Fast edit-compile-run loop for Highstate on macOS/Linux.
 # Uses the `dev-fast` profile (no DWARF, 64 codegen units), skips Vello + BetterOffice +
 # 6 MB font packs via `--no-default-features --features knobs`, and enables Luau hot reload.
 #
@@ -18,7 +18,7 @@ fi
 
 exec cargo run \
   --profile dev-fast \
-  -p opencode-desktop \
+  -p highstate-desktop \
   --no-default-features \
   --features "$FEATURES" \
   -- --live --plugin-hot "$@"

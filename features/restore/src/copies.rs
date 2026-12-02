@@ -12,8 +12,8 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
-use opencode_kit::model::{Message, Transcript, preview};
-use opencode_kit::servers::ServerKey;
+use highstate_kit::model::{Message, Transcript, preview};
+use highstate_kit::servers::ServerKey;
 use rune::Tx;
 
 use crate::{RestoreHost, RestoreRoute};

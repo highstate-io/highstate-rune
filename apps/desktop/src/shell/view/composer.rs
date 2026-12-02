@@ -1,11 +1,11 @@
-use opencode_kit::client::PathAttachment;
-use opencode_kit::model::Attachment;
+use highstate_kit::client::PathAttachment;
+use highstate_kit::model::Attachment;
 use rune::{KeyEvent, TextEdit, Transition};
 pub use session_view::composer::{ComposerHost, shows_whole_prompt};
 
 use super::narrow::{self, Agent};
 use super::*;
-use opencode_i18n::t;
+use highstate_i18n::t;
 
 pub(super) mod touch;
 
@@ -24,7 +24,7 @@ pub(super) fn composer_dock(s: &App, p: &Pal) -> El {
     let touch_server_ver = touch.then(|| (crate::servers::runtime::version(), crate::servers::health::version()));
     let inputs = (
         (p.theme, p.generation, p.dark),
-        opencode_i18n::locale().id(),
+        highstate_i18n::locale().id(),
         session_view::style::dock_w().to_bits(),
         (touch, session_view::style::hover_none(), touch_server_ver),
         (s.narrow(), s.layout.narrow.sm()),
@@ -101,7 +101,7 @@ impl session_view::dock::DockHost for App {
     fn dock_mut(&mut self) -> &mut session_view::dock::Dock {
         self.kernel.slots.get_mut(&crate::question::QUESTION)
     }
-    fn dock_pending(&self, id: &str) -> Vec<opencode_kit::model::Pending> {
+    fn dock_pending(&self, id: &str) -> Vec<highstate_kit::model::Pending> {
         self.pending_for(id).into_iter().cloned().collect()
     }
     fn dock_parent(&self, id: &str) -> Option<String> {

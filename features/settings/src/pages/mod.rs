@@ -20,14 +20,14 @@ pub mod shortcuts;
 pub mod timeline;
 pub mod worktrees;
 
-use opencode_i18n::t;
-use opencode_ui::popup::{self, Menu, MenuButton as _, PopupHost};
+use highstate_i18n::t;
+use highstate_ui::popup::{self, Menu, MenuButton as _, PopupHost};
 use rune::{El, Icon, Key, KeyEvent, TextEdit, TextStyle, Tx, col, el, icon, row, rule, text};
 use rune_kit::{Select, TextInput};
 use rune_theme_opencode::icons as ic;
-use opencode_ui::focus::FocusExt;
-use opencode_ui::palette::{Pal, kit};
-use opencode_ui::style::{UI, UI_MED};
+use highstate_ui::focus::FocusExt;
+use highstate_ui::palette::{Pal, kit};
+use highstate_ui::style::{UI, UI_MED};
 
 use crate::host::SettingsHost;
 
@@ -180,8 +180,6 @@ pub struct State {
     pub find: crate::search::Find,
     /// Appearance's three font fields, as typed.
     pub fonts: appearance::Fields,
-    /// About's wordmark, which scrambles each time the page shows.
-    pub wordmark: about::Wordmark,
     /// About's third-party notices dialog state.
     pub about_notices: about::NoticesState,
     pub shortcuts: shortcuts::State,
@@ -266,22 +264,17 @@ pub fn show_page(host: &mut dyn SettingsHost, page: Page) {
         models::cancel_reveal(host);
     }
     if host.settings_pages().page == Page::About {
-        host.settings_pages_mut().wordmark.activate(false);
         about::close_notices(host);
     }
     host.settings_pages_mut().page = page;
 }
 
-/// Navigates to `page` inside Settings, scrolling to top and starting the About scramble when appropriate.
+/// Navigates to `page` inside Settings, scrolling to top.
 pub fn open_page(host: &mut dyn SettingsHost, page: Page, tx: &mut Tx) {
     tx.instant();
     tx.scroll_to_instant("settings", 0.0, 0.0);
     crate::search::leave(host);
-    let about = page == Page::About;
     show_page(host, page);
-    if about {
-        host.settings_pages_mut().wordmark.activate(true);
-    }
 }
 
 /// `.settings-tab-header`: the title and its description, an action at the end.
@@ -547,7 +540,7 @@ pub fn filter_field<H: SettingsHost + 'static>(
         .hover(p.layer2)
         .child(el().pl(16.0).child(icon(&ic::MAGNIFYING_GLASS, 16.0).color(p.icon_muted)))
         .child(
-            opencode_ui::style::field(edit, NAME_REGULAR)
+            highstate_ui::style::field(edit, NAME_REGULAR)
                 .key(format!("{key}-input"))
                 .single_line()
                 .grow(1.0)
@@ -673,10 +666,10 @@ pub fn tab_no_results(p: &Pal, key: &str, query: &str) -> El {
 /// `settings.search.empty`'s words, muted, around the query in quotes, which truncates.
 pub fn no_results_words(p: &Pal, query: &str) -> Vec<El> {
     let quoted = t!("settings.search.empty.query", query = query.trim());
-    opencode_i18n::parts(t!("settings.search.empty"))
+    highstate_i18n::parts(t!("settings.search.empty"))
         .filter_map(|part| match part {
-            opencode_i18n::Part::Text(words) => (!words.trim().is_empty()).then(|| text(words.trim().to_owned()).font(NAME_REGULAR).color(p.muted)),
-            opencode_i18n::Part::Arg(_) => Some(text(quoted.clone()).font(NAME_REGULAR).color(p.text).truncate()),
+            highstate_i18n::Part::Text(words) => (!words.trim().is_empty()).then(|| text(words.trim().to_owned()).font(NAME_REGULAR).color(p.muted)),
+            highstate_i18n::Part::Arg(_) => Some(text(quoted.clone()).font(NAME_REGULAR).color(p.text).truncate()),
         })
         .collect()
 }

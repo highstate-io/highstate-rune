@@ -1,9 +1,9 @@
 //! Desktop-specific contract `ui.*` host nodes (`shimmer`, `switch`, `field`, `pill`,
 //! `settingsRow`, `settingsList`, `flyoutRow`, `dialogHeader`, `markdown`, `genUi`, `image`,
-//! `video`). `App`-independent UI primitives live in `opencode_plugin_runtime::ui_nodes`.
+//! `video`). `App`-independent UI primitives live in `highstate_plugin_runtime::ui_nodes`.
 
-use opencode_plugin_runtime::ui_nodes::{self, dir, named_icon, text_style};
-use opencode_ui::popup::MenuButton as _;
+use highstate_plugin_runtime::ui_nodes::{self, dir, named_icon, text_style};
+use highstate_ui::popup::MenuButton as _;
 use rune::{El, TextStyle, Tx, el, row, text};
 use rune_luau::{Data, HostNode, NodeArgs};
 
@@ -92,7 +92,7 @@ fn select(a: &mut NodeArgs) -> Result<El, String> {
         .open(open)
         .trigger(kit(&pal));
     if disabled {
-        return Ok(opencode_ui::widgets::not_allowed(trigger.disabled(true).layer_opacity(0.5), true));
+        return Ok(highstate_ui::widgets::not_allowed(trigger.disabled(true).layer_opacity(0.5), true));
     }
     let on_change = a.press_later("onChange");
     trigger = trigger.menu_button(anchor.clone(), move |s: &mut App, tx: &mut Tx| {
@@ -318,7 +318,7 @@ fn clear_filter_highlight(app: &mut App, field_key: &str) {
 /// `review/panel.tsx:424-430`); Enter opens/selects the highlighted match.
 fn filter_field(a: &NodeArgs, edit: &rune::TextEdit, plugin: String, index: usize) -> El {
     let pal = p(a);
-    let placeholder = a.string("placeholder").unwrap_or(opencode_i18n::t!("ui.sessionReviewV2.filterFiles")).to_owned();
+    let placeholder = a.string("placeholder").unwrap_or(highstate_i18n::t!("ui.sessionReviewV2.filterFiles")).to_owned();
     let key = a.string("key").unwrap_or("filter").to_owned();
     let (key_sub, key_clear, key_k) = (key.clone(), key.clone(), key.clone());
     let (on_edit, on_submit, on_key, on_clear) = (plugin.clone(), plugin.clone(), plugin.clone(), plugin);

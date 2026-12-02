@@ -6,7 +6,7 @@
 //! translates it. Fields of `settings.v3` the app doesn't know (`general.releaseNotes`,
 //! `sessionSummary`, …) are kept as they are.
 
-use opencode_platform::storage;
+use highstate_platform::storage;
 use serde_json::{Map, Value, json};
 
 use crate::Settings;

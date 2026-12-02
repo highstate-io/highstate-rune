@@ -1,6 +1,6 @@
 //! A page's messages: its module carries English alone (`rune_i18n::codegen` leaves the other
 //! locales for run time). At startup `index.html` fetches the chosen locale beside the module and
-//! hands the raw JSON through `opencodeInitialLocale`, so the first frame comes up in that
+//! hands the raw JSON through `highstateInitialLocale`, so the first frame comes up in that
 //! language with no extra wait; a switch in Settings fetches `i18n/<id>.json` asynchronously via
 //! `window.fetch` and flips `I18N` + wakes the window once the catalog is in memory, never
 //! blocking the UI thread on a synchronous `XmlHttpRequest` or flashing English in between.
@@ -15,7 +15,7 @@ use crate::{CATALOG, I18N};
 static WANTED: AtomicUsize = AtomicUsize::new(0);
 static WAKER: Mutex<Option<Box<dyn Fn() + Send + Sync>>> = Mutex::new(None);
 
-#[wasm_bindgen(inline_js = "export function takeBootLocale(id) {\n  const boot = globalThis.opencodeInitialLocale;\n  if (Array.isArray(boot) && boot[0] === id && typeof boot[1] === 'string') {\n    globalThis.opencodeInitialLocale = null;\n    return boot[1];\n  }\n  return null;\n}\nexport async function fetchLocaleText(url) {\n  const r = await fetch(url);\n  if (!r.ok) throw new Error(`${url}: status ${r.status}`);\n  return await r.text();\n}\n")]
+#[wasm_bindgen(inline_js = "export function takeBootLocale(id) {\n  const boot = globalThis.highstateInitialLocale;\n  if (Array.isArray(boot) && boot[0] === id && typeof boot[1] === 'string') {\n    globalThis.highstateInitialLocale = null;\n    return boot[1];\n  }\n  return null;\n}\nexport async function fetchLocaleText(url) {\n  const r = await fetch(url);\n  if (!r.ok) throw new Error(`${url}: status ${r.status}`);\n  return await r.text();\n}\n")]
 extern "C" {
     #[wasm_bindgen(js_name = takeBootLocale)]
     fn take_boot_locale(id: &str) -> Option<String>;

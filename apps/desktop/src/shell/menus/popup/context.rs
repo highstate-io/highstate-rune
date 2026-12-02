@@ -15,12 +15,12 @@ const QUOTE_SELECTION: &str = "selection-quote";
 
 /// The menu for a right-click on `at`, `None` when nothing there has items.
 pub fn menu(s: &App, at: &MenuAt) -> Option<Menu> {
-    let mut menu = Menu::new(opencode_i18n::t!("ui.message.moreActions")).min_width(160.0);
+    let mut menu = Menu::new(highstate_i18n::t!("ui.message.moreActions")).min_width(160.0);
     let mut any = false;
     if let Some(selected) = at.message.as_deref().and_then(|m| crate::quote::selected_in(s, m)) {
         menu = menu
-            .item(Item::new(COPY_SELECTION, opencode_i18n::t!("ui.message.copy")).icon(&ic::OUTLINE_COPY))
-            .item(Item::new(QUOTE_SELECTION, opencode_i18n::t!("rune.message.quote")).icon(&crate::quote::OUTLINE_QUOTE).enabled(crate::quote::can_quote(s, &selected)));
+            .item(Item::new(COPY_SELECTION, highstate_i18n::t!("ui.message.copy")).icon(&ic::OUTLINE_COPY))
+            .item(Item::new(QUOTE_SELECTION, highstate_i18n::t!("rune.message.quote")).icon(&crate::quote::OUTLINE_QUOTE).enabled(crate::quote::can_quote(s, &selected)));
         any = true;
     }
     if at.image.is_some() {

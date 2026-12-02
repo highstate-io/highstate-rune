@@ -484,7 +484,7 @@ pub(super) fn ensure(opts: &EnsureOptions<'_>, disposed: &AtomicBool) -> Result<
 
     loop {
         if disposed.load(Ordering::Relaxed) {
-            return Err(opencode_servers::sidecar::DISPOSED_ERROR.into());
+            return Err(highstate_servers::sidecar::DISPOSED_ERROR.into());
         }
         if Instant::now() >= deadline {
             return Err(pool
@@ -505,7 +505,7 @@ pub(super) fn ensure(opts: &EnsureOptions<'_>, disposed: &AtomicBool) -> Result<
             if count >= 3 {
                 if !announced {
                     announced = true;
-                    eprintln!("opencode-rune: background service is unresponsive; replacing it");
+                    eprintln!("highstate-rune: background service is unresponsive; replacing it");
                 }
                 pty_handoff::clear(opts.file);
                 terminate(opts.file, info, opts.timing)?;
@@ -529,7 +529,7 @@ pub(super) fn ensure(opts: &EnsureOptions<'_>, disposed: &AtomicBool) -> Result<
                     if !announced {
                         announced = true;
                         eprintln!(
-                            "opencode-rune: replacing background service (version {:?} -> {:?})",
+                            "highstate-rune: replacing background service (version {:?} -> {:?})",
                             svc.version, opts.version
                         );
                     }
@@ -548,7 +548,7 @@ pub(super) fn ensure(opts: &EnsureOptions<'_>, disposed: &AtomicBool) -> Result<
             if pool.should_recruit(live_reg) {
                 if !announced {
                     announced = true;
-                    eprintln!("opencode-rune: starting local OpenCode background service");
+                    eprintln!("highstate-rune: starting local OpenCode background service");
                 }
                 let child_env = pty_handoff::environment(opts.file, opts.env);
                 pool.add(Contender::spawn(opts.command, &child_env)?);

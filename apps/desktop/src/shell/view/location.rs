@@ -3,7 +3,7 @@
 //! on Home), its workspace, the branch, the folder, and Edit project.
 
 use crate::popup::MenuButton as _;
-use opencode_ui::focus::FocusExt;
+use highstate_ui::focus::FocusExt;
 use rune::{El, TextStyle, Tx, row, text};
 use rune_theme_opencode::icons as ic;
 
@@ -22,7 +22,7 @@ pub use super::location_card::Location;
 /// The trigger: the 16 pt project avatar, the project's name, and for a session in one of the
 /// project's worktrees a slash, the worktree glyph and its name, muted until hovered or open.
 /// `collapse` is the header's fit: 1 hides the worktree's name, 2 the project's too.
-pub fn trigger(s: &App, p: &Pal, project: Option<&opencode_kit::model::Project>, name: &str, worktree: Option<&str>, collapse: u8) -> El {
+pub fn trigger(s: &App, p: &Pal, project: Option<&highstate_kit::model::Project>, name: &str, worktree: Option<&str>, collapse: u8) -> El {
     let open = s.popup.open_at(TRIGGER);
     let ink = if open { p.text } else { p.muted };
     let label = match worktree {
@@ -70,7 +70,7 @@ pub fn trigger(s: &App, p: &Pal, project: Option<&opencode_kit::model::Project>,
 
 /// The worktree a session in `dir` runs in, by its folder's name: one of the project's sandboxes
 /// (its root left out) holding `dir` (`worktree()` in `SessionLocation`).
-pub fn worktree_name(project: Option<&opencode_kit::model::Project>, dir: &str) -> Option<String> {
+pub fn worktree_name(project: Option<&highstate_kit::model::Project>, dir: &str) -> Option<String> {
     let project = project?;
     // Windows' paths compare without case, as Desktop's `pathKey` does there.
     let norm = |d: &str| {
@@ -79,12 +79,12 @@ pub fn worktree_name(project: Option<&opencode_kit::model::Project>, dir: &str) 
     };
     let root = norm(&project.directory);
     let dir = norm(dir);
-    opencode_kit::model::project_sandboxes(&project.id)
+    highstate_kit::model::project_sandboxes(&project.id)
         .into_iter()
         .filter(|w| norm(w) != root)
         .find(|w| {
             let w = norm(w);
             dir == w || dir.starts_with(&format!("{w}/"))
         })
-        .map(|w| opencode_kit::path::basename(w.trim_end_matches(['/', '\\'])).to_owned())
+        .map(|w| highstate_kit::path::basename(w.trim_end_matches(['/', '\\'])).to_owned())
 }

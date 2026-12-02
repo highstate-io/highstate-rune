@@ -76,7 +76,7 @@ pub fn layer<S: PickerHost>(s: &S, p: &Pal) -> Vec<El> {
         .shrink()
         .min_w(0.0)
         .color(p.text)
-        .placeholder(opencode_i18n::t!("common.search.placeholder"), p.faint)
+        .placeholder(highstate_i18n::t!("common.search.placeholder"), p.faint)
         .caret(p.text, p.selection).selection_style(p.field_selection)
         .on_edit(|s: &mut S| s.pickers_mut().manage_search_mut())
         .on_input_key(|s: &mut S, ev, tx: &mut Tx| {
@@ -101,7 +101,7 @@ pub fn layer<S: PickerHost>(s: &S, p: &Pal) -> Vec<El> {
     let mut body = col().key("manage-models-list").w_full().px(8.0).pb(8.0).gap(8.0);
     if groups.is_empty() {
         let mut status = row().key("manage-models-empty").w_full().min_h(120.0).gap(4.0).center()
-            .child(text(opencode_i18n::t!("dialog.model.empty")).font(UI).color(p.muted));
+            .child(text(highstate_i18n::t!("dialog.model.empty")).font(UI).color(p.muted));
         if searching {
             status = status.child(text(format!("\"{}\"", m.search.text.trim())).font(UI).color(p.faint));
         }
@@ -129,7 +129,7 @@ pub fn layer<S: PickerHost>(s: &S, p: &Pal) -> Vec<El> {
         .elevate(p.overlay)
         .key("manage-models")
         .role("dialog")
-        .label_static(opencode_i18n::t!("dialog.model.manage"))
+        .label_static(highstate_i18n::t!("dialog.model.manage"))
         // `<Dialog size="large">` (`providers/models/manage.tsx`), clamped to the window by the
         // modal layer's padding (32 across, 96 down).
         .w_full()
@@ -147,8 +147,8 @@ pub fn layer<S: PickerHost>(s: &S, p: &Pal) -> Vec<El> {
         // title and its description, and Connect an integration at its end.
         .child(row().key("manage-models-header").w_full().pt(14.0).px(16.0).pb(8.0)
             .child(col().grow(1.0).shrink().gap(2.0)
-                .child(text(opencode_i18n::t!("dialog.model.manage")).font(TITLE).color(p.text))
-                .child(text(opencode_i18n::t!("dialog.model.manage.description")).font(DESCRIPTION).color(p.muted)))
+                .child(text(highstate_i18n::t!("dialog.model.manage")).font(TITLE).color(p.text))
+                .child(text(highstate_i18n::t!("dialog.model.manage.description")).font(DESCRIPTION).color(p.muted)))
             .children(s.picker_model_actions().contains(&ModelAction::Connect).then(|| connect::<S>(p))))
         .child(search_row)
         // `settings-panel`: no bar, as Desktop hides it (`manage.tsx:134-135`, `settings.css:593-607`).
@@ -209,7 +209,7 @@ fn header<S: PickerHost>(p: &Pal, provider: &str, models: &[&Model], open: bool,
     let more = el()
         .key(format!("manage-more-{provider}"))
         .role("button")
-        .label_static(opencode_i18n::t!("common.moreOptions"))
+        .label_static(highstate_i18n::t!("common.moreOptions"))
         .expanded(menu_open)
         // `<IconButton size="small">` (`provider-group.tsx:269`, `icon-button.css:29-33`): 20 × 20, radius 4.
         .size(20.0, 20.0)
@@ -233,14 +233,14 @@ fn header<S: PickerHost>(p: &Pal, provider: &str, models: &[&Model], open: bool,
 fn provider_menu<S: PickerHost>(s: &S, p: &Pal, provider: &str, keys: Vec<String>) -> El {
     let enable_keys = keys.clone();
     let disable_keys = keys;
-    let menu = pop::surface::<S>(p, MENU, format!("manage-menu-{provider}"), opencode_i18n::t!("common.moreOptions"))
+    let menu = pop::surface::<S>(p, MENU, format!("manage-menu-{provider}"), highstate_i18n::t!("common.moreOptions"))
         .w(180.0)
         .child(
             col().w_full().padding(MENU.inset).gap(2.0)
                 .child(pop::option_tx(
                     p,
                     MENU,
-                    Opt::new("enable-all", opencode_i18n::t!("settings.models.enableAll")),
+                    Opt::new("enable-all", highstate_i18n::t!("settings.models.enableAll")),
                     |_: &mut S, _: &mut Tx| {},
                     move |s: &mut S, tx: &mut Tx| {
                         tx.instant();
@@ -253,7 +253,7 @@ fn provider_menu<S: PickerHost>(s: &S, p: &Pal, provider: &str, keys: Vec<String
                 .child(pop::option_tx(
                     p,
                     MENU,
-                    Opt::new("disable-all", opencode_i18n::t!("settings.models.disableAll")),
+                    Opt::new("disable-all", highstate_i18n::t!("settings.models.disableAll")),
                     |_: &mut S, _: &mut Tx| {},
                     move |s: &mut S, tx: &mut Tx| {
                         tx.instant();
@@ -294,7 +294,7 @@ fn rows<S: PickerHost>(s: &S, p: &Pal, models: &[&Model]) -> El {
 /// Desktop's switch (`switch.css:20-152`): 24 × 16 with 4 pt corners, a 12 pt thumb with 2 pt
 /// corners, track sheen, elevation, and depth-shaded thumb.
 fn switch<S: PickerHost>(p: &Pal, key: &str, on: bool, flip: impl Fn(&mut S) + 'static) -> El {
-    let label = if on { opencode_i18n::t!("project.settings.autoAccept.on") } else { opencode_i18n::t!("project.settings.autoAccept.off") };
+    let label = if on { highstate_i18n::t!("project.settings.autoAccept.on") } else { highstate_i18n::t!("project.settings.autoAccept.off") };
     rune_kit::Switch::new(on)
         .web()
         .label(label)

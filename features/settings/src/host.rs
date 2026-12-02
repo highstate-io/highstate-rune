@@ -1,5 +1,5 @@
 //! Object-safe host boundary, process-wide configuration, and lightweight DTOs for
-//! `opencode-feature-settings`.
+//! `highstate-feature-settings`.
 //!
 //! Every state machine, search index, key handler, job dispatcher, and poll entrypoint in this
 //! crate operates on `&dyn SettingsHost` / `&mut dyn SettingsHost`. Thin generic bounds
@@ -8,18 +8,18 @@
 
 use std::sync::OnceLock;
 
-use opencode_kit::integration::{Integration, McpServer};
-use opencode_kit::model::{Project, SessionInfo};
-use opencode_kit::servers::ServerKey;
-use opencode_servers::ServerConn;
-use opencode_servers::health::Health;
-use opencode_servers::settings::Availability;
-use opencode_kit::wire_error::WireError;
-use opencode_ui::keymap::Section as KeymapSection;
+use highstate_kit::integration::{Integration, McpServer};
+use highstate_kit::model::{Project, SessionInfo};
+use highstate_kit::servers::ServerKey;
+use highstate_servers::ServerConn;
+use highstate_servers::health::Health;
+use highstate_servers::settings::Availability;
+use highstate_kit::wire_error::WireError;
+use highstate_ui::keymap::Section as KeymapSection;
 use rune::{Chord, El, Icon, Tx, el, icon};
 use rune_theme_opencode::icons as ic;
-use opencode_ui::palette::Pal;
-use opencode_kit::model::Model;
+use highstate_ui::palette::Pal;
+use highstate_kit::model::Model;
 
 use crate::Settings;
 use crate::jobs::SettingsJob;
@@ -163,24 +163,8 @@ impl ServerEntry {
     }
 }
 
-/// Version and contributor count shown on Settings › About.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct AboutInfo {
-    pub version: String,
-    pub other_contributors: u32,
-}
-
-impl Default for AboutInfo {
-    fn default() -> Self {
-        Self {
-            version: build_version().to_owned(),
-            other_contributors: pages::about::FALLBACK_OTHERS,
-        }
-    }
-}
-
 /// Object-safe host boundary for the Settings screen, preferences, search, and all built-in pages.
-pub trait SettingsHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback + opencode_kernel::AppOverlays {
+pub trait SettingsHost: highstate_kernel::AppEnv + highstate_kernel::AppFeedback + highstate_kernel::AppOverlays {
     fn settings(&self) -> &Settings;
     fn settings_mut(&mut self) -> &mut Settings;
     fn settings_open(&self) -> bool;
@@ -256,9 +240,9 @@ pub trait SettingsHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback +
     }
     fn set_theme(&mut self, id: &str, tx: &mut Tx) {
         tx.instant();
-        let all = opencode_ui::themes::all();
-        let resolved = all.get(opencode_ui::themes::index(id)).map_or_else(|| opencode_ui::themes::DEFAULT.to_owned(), |t| t.id.clone());
-        opencode_ui::themes::set_active(&resolved);
+        let all = highstate_ui::themes::all();
+        let resolved = all.get(highstate_ui::themes::index(id)).map_or_else(|| highstate_ui::themes::DEFAULT.to_owned(), |t| t.id.clone());
+        highstate_ui::themes::set_active(&resolved);
         let before = self.settings().to_json();
         self.settings_mut().theme = resolved;
         crate::persist_settings_diff(self.persists(), &before, self.settings());
@@ -310,18 +294,10 @@ pub trait SettingsHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback +
 
     // ── About & copy feedback ─────────────────────────────────────────────────────────────────
 
-    fn about_info(&self) -> AboutInfo {
-        AboutInfo::default()
+    fn about_version(&self) -> String {
+        build_version().to_owned()
     }
-    /// Optional host-provided random value in `[0, 1)` so About's wordmark can share a seeded
-    /// proof-run RNG stream; `None` uses the crate's local xorshift64* stream.
-    fn about_random_unit(&self, seed: u64) -> Option<f64> {
-        let _ = seed;
-        None
-    }
-    fn on_wordmark_tick(&mut self, now: f64, letters: &str) {
-        let _ = (now, letters);
-    }
+
     fn is_copied(&self, key: &str) -> bool {
         let _ = key;
         false
@@ -448,11 +424,11 @@ pub trait SettingsHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback +
     }
     fn reveal_label(&self) -> &'static str {
         if cfg!(target_os = "macos") {
-            opencode_i18n::t!("session.header.reveal.finder")
+            highstate_i18n::t!("session.header.reveal.finder")
         } else if cfg!(windows) {
-            opencode_i18n::t!("session.header.reveal.fileExplorer")
+            highstate_i18n::t!("session.header.reveal.fileExplorer")
         } else {
-            opencode_i18n::t!("session.header.reveal.containingFolder")
+            highstate_i18n::t!("session.header.reveal.containingFolder")
         }
     }
     fn reveal_path(&self, dir: &str) -> Result<(), String> {

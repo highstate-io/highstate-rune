@@ -1,33 +1,11 @@
-//! Keeps OpenCode (Rune) current from Anomaly's release feed.
+//! Highstate has no desktop update feed. Release builds do not check for or install updates.
+//! A debug build can exercise the updater against an explicitly configured feed; see
+//! [`platform::make`] for the activation gate and `feed.rs` for the environment variables.
 //!
-//! The update engine is a host service ([`service::UpdaterService`]: a state machine, download
-//! progress, and check and install actions) over a platform updater:
-//!
-//! - **macOS** (`mac.rs`): team builds (`anomaly.opencode-rune`) download and verify a signed
-//!   bundle (code signature, signing team, Gatekeeper) into a private folder under
-//!   `~/Library/Caches/anomaly.opencode-rune/Updates`, and swap it in atomically on Restart to
-//!   update, or on quit when the opt-in "Install updates on quit" setting is on (`opencode#66501`).
-//!   Local dev bundles and bare `cargo` binaries never update.
-//! - **Windows** (`windows.rs`): a per-user install verifies the download (size, SHA-256,
-//!   Authenticode), stages it beside the install folder, and swaps the folders once the app exits
-//!   (`apply.rs`, the app's own executable as the helper) on Restart to update, or without
-//!   relaunching on quit when the opt-in "Install updates on quit" setting is on (`opencode#66501`).
-//! - **Linux** (`linux.rs`): AppImage, `.deb` and `.rpm` builds update in-app from the release
-//!   feed (downloading and verifying size and SHA-256 into a private `0700` staging directory,
-//!   then atomically replacing the AppImage or elevating `dpkg`/`apt`/`zypper`/`dnf`/`yum`/`rpm`
-//!   via `pkexec` and relaunching). Snap, Flatpak and distro packages disable the updater.
-//!
-//! All follow the one channel this app ships on, `dev` (`https://anoma.ly/release/opencode/desktop-rune/dev.json`),
-//! and check ten seconds after launch and every ten minutes, also while an update is staged so a
-//! newer release replaces it. Only an install that is ours to replace updates itself (macOS: a
-//! writable, non-translocated team bundle; Windows: the setup's `install.json` receipt); any
-//! other copy keeps checking and links to the download. An administrator's `DisableUpdates`
-//! (macOS defaults key; Windows `SOFTWARE\Policies\Anomaly\OpenCode`) and source builds never
-//! check. The Updater plugin
-//! (`plugins/updater`) draws it, as Desktop's updater plugin does: the titlebar's Update pill while
-//! an update is ready, Settings > Updates, the toasts of a check the user asked for, and What's
-//! new. It reaches the service through the `Updater` Luau service, whose state, checks and
-//! installs this crate answers ([`state_data`], [`check_async`], [`install_async`]).
+//! When active, [`service::UpdaterService`] schedules checks and exposes progress to the
+//! Updater plugin. macOS and Windows can verify and stage updates for supported installs;
+//! Linux offers an external download for recognized package formats.
+//! The embedded browser engine has a separate installer in `browser-pane`.
 
 #[cfg(target_arch = "wasm32")]
 extern crate ureq_web as ureq;
@@ -82,7 +60,7 @@ pub struct UpdaterConfig {
 }
 
 /// Host window hooks the updater drives on the UI thread.
-pub trait UpdaterHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback {
+pub trait UpdaterHost: highstate_kernel::AppEnv + highstate_kernel::AppFeedback {
     fn updater(&self) -> &Updater;
     fn updater_mut(&mut self) -> &mut Updater;
 }
@@ -93,7 +71,7 @@ const DEFAULT_BUILD: BuildInfo = BuildInfo {
     channel: "local",
     version: "0.0.0",
     commit: None,
-    product_name: "OpenCode (Rune)",
+    product_name: "Highstate",
 };
 
 /// Registers the host build identity, updates directory and error formatter.
@@ -257,7 +235,7 @@ impl Updater {
     }
 
     /// This window closes. When it's the last, the app quits, and a ready update installs on the
-    /// way out on macOS (`platform.ts:30`).
+    /// way out on macOS.
     pub fn closing(&mut self) {
         let LifecycleEffect::Detach(service) = step(&mut self.state, LifecycleEvent::Closing) else { return };
         let left = WINDOWS.get().saturating_sub(1);
@@ -269,9 +247,7 @@ impl Updater {
     }
 }
 
-/// Opt-in preference: install a downloaded update automatically when the app quits
-/// (`packages/gui-plugins/src/updater/{contract,main,platform,section}.ts`, `opencode#66501`).
-/// Defaults to `false`.
+/// Whether to install a downloaded update when the app quits. Defaults to `false`.
 static INSTALL_ON_QUIT_PREF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Updates whether a downloaded update installs automatically when the app quits.
@@ -295,7 +271,7 @@ fn install_on_quit(platform: std::sync::Arc<dyn platform::Platform>) {
 }
 
 /// Set when an explicit update handoff initiates a quit or relaunch (so the background service
-/// stays alive for the replacement app, matching `endsApp` in `lifecycle/machine.ts:107`).
+/// stays alive for the replacement app).
 static HANDOFF_QUIT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Whether this quit installs an update (its helper replaces the app once this process exits).
@@ -376,7 +352,7 @@ pub fn poll_owed(s: &mut dyn UpdaterHost) {
     if !matches!(s.updater().state, Lifecycle::WaitingProfile) {
         return;
     }
-    let Some(holds_profile) = opencode_storage::holds_profile() else { return };
+    let Some(holds_profile) = highstate_storage::holds_profile() else { return };
     let allowed = start_decision().allowed();
     if matches!(
         step(&mut s.updater_mut().state, LifecycleEvent::ProfileDecided { allowed, holds_profile }),
@@ -402,7 +378,7 @@ pub fn start_if_packaged(s: &mut dyn UpdaterHost) {
     // Only the copy that holds the profile checks, downloads and stages: a second copy of the app
     // (macOS: `open -n`, a shell) would stage into the same folders. Undecided yet (a relaunch
     // waiting for its old copy): once it is (`poll_owed`).
-    let holds_profile = opencode_storage::holds_profile();
+    let holds_profile = highstate_storage::holds_profile();
     if holds_profile == Some(false) && matches!(s.updater().state, Lifecycle::Idle) {
         return;
     }
@@ -473,7 +449,7 @@ pub fn poll(s: &mut dyn UpdaterHost, tx: &mut Tx) -> bool {
     }
     answer_waiting(&service);
     if let Some(err) = service.borrow_mut().take_apply_error() {
-        s.toast_fail(opencode_i18n::t!("common.requestFailed").into(), err);
+        s.toast_fail(highstate_i18n::t!("common.requestFailed").into(), err);
     }
     match (quit, relaunch) {
         (true, true) => {

@@ -1,11 +1,11 @@
-//! Desktop Luau server sources adapter over `opencode_plugin_runtime::server_sources`: persists
+//! Desktop Luau server sources adapter over `highstate_plugin_runtime::server_sources`: persists
 //! inventories via `crate::storage` and dispatches `connect`/`reconnect`/`remove` callbacks.
 
 use std::cell::RefCell;
 
 use mlua::Function;
-use opencode_plugin_runtime::server_sources::{Registry, ServerRec};
-use opencode_plugin_spec::ServerEntry;
+use highstate_plugin_runtime::server_sources::{Registry, ServerRec};
+use highstate_plugin_spec::ServerEntry;
 use rune::Tx;
 
 use crate::App;
@@ -104,7 +104,7 @@ fn run(script: &rune_luau::Script, f: &Function, id: &str, settle: Option<Settle
     };
     let settle = RefCell::new(Some(settle));
     let wrapped = script.with_lua(|lua| -> mlua::Result<(Function, Function)> {
-        let wrapper: Function = opencode_plugin_runtime::chunk::load(lua, "local f, id, done = ...\nlocal ok, result = pcall(f, id)\ndone(ok and result == true)").into_function()?;
+        let wrapper: Function = highstate_plugin_runtime::chunk::load(lua, "local f, id, done = ...\nlocal ok, result = pcall(f, id)\ndone(ok and result == true)").into_function()?;
         let done = lua.create_function(move |_, ready: bool| {
             if let Some(s) = settle.borrow_mut().take() {
                 s(ready);

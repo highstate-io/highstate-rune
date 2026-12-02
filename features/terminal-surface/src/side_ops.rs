@@ -3,11 +3,11 @@
 //! between them; key and IME dispatch to the terminal that has the keyboard, and the server's
 //! `pty.*` events.
 
-use opencode_kit::persistent_pty::parse_persistent_pty_info;
-use opencode_ui::keymap::Bind;
+use highstate_kit::persistent_pty::parse_persistent_pty_info;
+use highstate_ui::keymap::Bind;
 use rune::{Drag, El, Ime, KeyEvent, PointerPress, Tx, icon, row, text};
 use serde_json::Value;
-use opencode_ui::palette::Pal;
+use highstate_ui::palette::Pal;
 
 use crate::{
     PaneTarget, TAB_UI, TerminalSurfaceHost, calls, find, grid, input, ops, panel_key, persist, poll,

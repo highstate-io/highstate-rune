@@ -13,8 +13,8 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use opencode_kit::client::Request;
-use opencode_kit::model::{Pending, SessionInfo};
+use highstate_kit::client::Request;
+use highstate_kit::model::{Pending, SessionInfo};
 use rune::Tx;
 
 use crate::layout_state::TabLayout;

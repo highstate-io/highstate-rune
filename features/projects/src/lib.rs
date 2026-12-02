@@ -18,10 +18,10 @@ pub mod sidebar;
 use std::collections::{BTreeMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 
-use opencode_kit::client::{DEFAULT_SERVER, Write};
-use opencode_kit::model::{LocationInfo, Project, ProjectIcon, SessionInfo};
-use opencode_kit::path;
-use opencode_kit::servers::ServerKey;
+use highstate_kit::client::{DEFAULT_SERVER, Write};
+use highstate_kit::model::{LocationInfo, Project, ProjectIcon, SessionInfo};
+use highstate_kit::path;
+use highstate_kit::servers::ServerKey;
 use rune::{FileDialogOptions, Tx};
 use serde_json::{Map, Value, json};
 
@@ -32,7 +32,7 @@ pub use jobs::{ProjectsJob, ProjectsReply, RemoteRequest, apply_reply, execute_i
 
 use host::storage_update_host;
 
-/// Overlay stack identifier for the remote directory picker dialog (`opencode_kernel::OverlayStack`).
+/// Overlay stack identifier for the remote directory picker dialog (`highstate_kernel::OverlayStack`).
 pub const REMOTE_PICKER_OVERLAY_ID: &str = "dialog.remote_picker";
 
 #[derive(Default)]
@@ -242,7 +242,7 @@ pub fn used_projects(host: &dyn ProjectsHost) -> Vec<&Project> {
         .used
         .iter()
         .filter_map(|id| projects.iter().find(|p| &p.id == id))
-        .map(|p| opencode_servers::home::same_directory_key(&p.directory))
+        .map(|p| highstate_servers::home::same_directory_key(&p.directory))
         .collect();
     let mut by_activity: Vec<&Project> = projects.iter().collect();
     by_activity.sort_by_key(|p| std::cmp::Reverse(p.active));
@@ -250,7 +250,7 @@ pub fn used_projects(host: &dyn ProjectsHost) -> Vec<&Project> {
     by_activity
         .into_iter()
         .filter(|p| {
-            let dir = opencode_servers::home::same_directory_key(&p.directory);
+            let dir = highstate_servers::home::same_directory_key(&p.directory);
             used_dirs.contains(&dir) && seen_dirs.insert(dir)
         })
         .collect()
@@ -276,12 +276,12 @@ pub fn organized_projects(host: &dyn ProjectsHost) -> Vec<&Project> {
 
 /// Server projects this client hasn't added or has hidden from its used list.
 pub fn other_projects(host: &dyn ProjectsHost) -> Vec<&Project> {
-    let used_dirs: HashSet<String> = used_projects(host).into_iter().map(|p| opencode_servers::home::same_directory_key(&p.directory)).collect();
+    let used_dirs: HashSet<String> = used_projects(host).into_iter().map(|p| highstate_servers::home::same_directory_key(&p.directory)).collect();
     let mut seen = HashSet::new();
     host.projects()
         .iter()
         .filter(|p| {
-            let d = opencode_servers::home::same_directory_key(&p.directory);
+            let d = highstate_servers::home::same_directory_key(&p.directory);
             !used_dirs.contains(&d) && seen.insert(d)
         })
         .collect()
@@ -290,11 +290,11 @@ pub fn other_projects(host: &dyn ProjectsHost) -> Vec<&Project> {
 /// Removes project `id` from this client's used list (`HomeProjects` Close); the server keeps it.
 pub fn hide_project(host: &mut dyn ProjectsHost, id: &str, tx: &mut Tx) {
     tx.instant();
-    let dir = host.project(id).map(|p| opencode_servers::home::same_directory_key(&p.directory));
+    let dir = host.project(id).map(|p| highstate_servers::home::same_directory_key(&p.directory));
     let drop_ids: HashSet<String> = host
         .projects()
         .iter()
-        .filter(|p| p.id == id || dir.as_deref().is_some_and(|d| opencode_servers::home::same_directory_key(&p.directory) == d))
+        .filter(|p| p.id == id || dir.as_deref().is_some_and(|d| highstate_servers::home::same_directory_key(&p.directory) == d))
         .map(|p| p.id.clone())
         .collect();
     {
@@ -363,7 +363,7 @@ pub fn open_project_dialog(host: &mut dyn ProjectsHost, tx: &mut Tx) {
     tx.instant();
     let restore_composer = host.before_open_project_dialog();
     host.project_state_mut().home_menu_open = false;
-    let options = FileDialogOptions { title: opencode_i18n::t!("command.project.open").into(), ..Default::default() };
+    let options = FileDialogOptions { title: highstate_i18n::t!("command.project.open").into(), ..Default::default() };
     host.open_folder_dialog(
         options,
         tx,
@@ -374,7 +374,7 @@ pub fn open_project_dialog(host: &mut dyn ProjectsHost, tx: &mut Tx) {
                     h.restore_composer_focus();
                 }
             }
-            Err(e) => h.toast_fail(opencode_i18n::t!("rune.status.folderPickerFailed"), &e),
+            Err(e) => h.toast_fail(highstate_i18n::t!("rune.status.folderPickerFailed"), &e),
         }),
     );
 }

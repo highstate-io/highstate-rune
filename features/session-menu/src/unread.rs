@@ -5,7 +5,7 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
-use opencode_kit::servers::ServerKey;
+use highstate_kit::servers::ServerKey;
 
 use crate::host::SessionMenuHost;
 

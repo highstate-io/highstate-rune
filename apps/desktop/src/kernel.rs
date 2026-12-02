@@ -1,9 +1,9 @@
-//! Shell kernel assembly: wires extracted feature crates into `opencode_kernel::Kernel<App>`.
+//! Shell kernel assembly: wires extracted feature crates into `highstate_kernel::Kernel<App>`.
 //!
 //! New Rust features register here via `Feature::register` instead of adding fields to `App` or
 //! editing central dispatch chains in `lib.rs`, `tick.rs`, `shell/input/keys.rs`, or `shell/view/mod.rs`.
 
-use opencode_kernel::{
+use highstate_kernel::{
     AppEnv, AppFeedback, AppOverlays, EscapeLayer, Kernel, KernelBuilder, OverlayEntry,
     OverlayEvent, OverlayKind, OverlayRegistration,
 };
@@ -418,7 +418,7 @@ fn register_core_systems(b: &mut KernelBuilder<App>) {
             .as_ref()
             .and_then(|(_, rx)| rx.try_recv().ok())
         {
-            crate::status_toast::fail(s, opencode_i18n::t!("common.requestFailed"), why);
+            crate::status_toast::fail(s, highstate_i18n::t!("common.requestFailed"), why);
             changed = true;
         }
         changed
@@ -588,7 +588,7 @@ fn register_core_systems(b: &mut KernelBuilder<App>) {
         // name can't tell windows apart.
         #[cfg(not(target_arch = "wasm32"))]
         if !*s.appearance_state.framed && s.window.id.is_empty() {
-            *s.appearance_state.framed = rune_mac::remember_frame("OpenCodeRuneMain");
+            *s.appearance_state.framed = rune_mac::remember_frame("HighstateRuneMain");
         }
         false
     })

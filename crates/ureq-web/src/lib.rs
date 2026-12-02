@@ -401,7 +401,7 @@ const STARTED_KEEP: Duration = Duration::from_secs(10);
 /// Several started at once are answered at once, where task work asks one after another. Not
 /// again while one for `url` is waiting to be taken up.
 ///
-/// The page may have asked before the module loaded (`window.opencodeStarted`, a `Map` of URL to
+/// The page may have asked before the module loaded (`window.highstateStarted`, a `Map` of URL to
 /// `{ auth, promise, done }`, as [`Started`]): the first call takes all of those over, from then
 /// on as if started here.
 pub fn start_get(url: &str, headers: &[(&str, &str)]) {
@@ -421,7 +421,7 @@ pub fn start_get(url: &str, headers: &[(&str, &str)]) {
 
 /// What the page started before the module loaded, taken out of the page.
 fn page_started(window: &web_sys::Window) -> Vec<Started> {
-    let name = JsValue::from_str("opencodeStarted");
+    let name = JsValue::from_str("highstateStarted");
     let Some(map) = js_sys::Reflect::get(window, &name).ok().and_then(|m| m.dyn_into::<js_sys::Map>().ok()) else { return Vec::new() };
     let _ = js_sys::Reflect::delete_property(window, &name);
     let mut out = Vec::new();

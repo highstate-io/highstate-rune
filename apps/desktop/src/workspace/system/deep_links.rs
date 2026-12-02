@@ -1,4 +1,4 @@
-//! Links opened with the app (`App::on_open_url`), on the app's own scheme (`opencode-rune://`,
+//! Links opened with the app (`App::on_open_url`), on the app's own scheme (`highstate-rune://`,
 //! see `launch::product`). OpenCode Desktop's `opencode://` stays OpenCode Desktop's: Rune never
 //! registers it, so such a link opens OpenCode Desktop, or nothing when only Rune is installed.
 //!
@@ -15,9 +15,9 @@
 //! - `new-window`, `new-session` and `session?id=<id>` are the jump list's (`jump_list`): a new
 //!   window, a new session in the window in front, a session on the app's own server.
 
-use opencode_i18n::t;
-use opencode_ui::palette::{Elevate as _, Pal, kit};
-use opencode_ui::widgets::{BODY, DialogSize, Fit, button, dialog_window, sized};
+use highstate_i18n::t;
+use highstate_ui::palette::{Elevate as _, Pal, kit};
+use highstate_ui::widgets::{BODY, DialogSize, Fit, button, dialog_window, sized};
 use rune::machine::Effects;
 use rune::{Cx, Direction, El, Key, KeyEvent, TextStyle, Tx, col, el, row, spacer, text};
 use rune_kit::ButtonVariant;
@@ -217,7 +217,7 @@ pub(crate) fn key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
 }
 
 /// `DialogOpenDeepLink` (`packages/app/src/shell/deep-links/deep-links.tsx:96-139`, `opencode#65803`):
-/// asks before opening a folder from an `opencode-rune://` link, with Cancel focused by default so
+/// asks before opening a folder from an `highstate-rune://` link, with Cancel focused by default so
 /// a stray Enter can never open an untrusted folder.
 pub(crate) fn dialog(s: &App, p: &Pal, cx: &Cx<App>) -> Vec<El> {
     let Some((attempt, link)) = s.services.deep_links.asking() else {
@@ -326,7 +326,7 @@ pub fn open(s: &mut App, url: &str, tx: &mut Tx) {
             let effects = s.services.deep_links.step(DeepLinkEvent::Received(Queued { server, dir, prompt }), |server| ready.iter().any(|r| r == server));
             run(s, effects, tx);
         }
-        _ => eprintln!("opencode-rune: ignored a link it doesn't open: {url}"),
+        _ => eprintln!("highstate-rune: ignored a link it doesn't open: {url}"),
     }
 }
 
@@ -358,7 +358,7 @@ fn run(s: &mut App, effects: Effects<DeepLinkEffect>, tx: &mut Tx) -> bool {
             DeepLinkEffect::Focus => {}
             DeepLinkEffect::Open { server, dir, prompt } => {
                 s.close_settings();
-                crate::servers::runtime::switch(s, &opencode_kit::servers::ServerKey::new(&server));
+                crate::servers::runtime::switch(s, &highstate_kit::servers::ServerKey::new(&server));
                 let before = match &*s.route {
                     crate::Route::Session { id, .. } => Some(id.clone()),
                     _ => None,
@@ -377,7 +377,7 @@ fn run(s: &mut App, effects: Effects<DeepLinkEffect>, tx: &mut Tx) -> bool {
 /// The server a link opens on: the app's own (a folder on this machine).
 #[cfg(not(target_arch = "wasm32"))]
 fn server_of(_: &App) -> Option<ServerId> {
-    Some(opencode_kit::servers::ServerKey::SIDECAR.to_owned())
+    Some(highstate_kit::servers::ServerKey::SIDECAR.to_owned())
 }
 
 /// The servers the window has a half of that can take writes: a link waits only for its own
@@ -544,7 +544,7 @@ mod scenes {
 
     fn open_deep_link_confirm(s: &mut App) {
         crate::scenes::open_scene(s);
-        let server = opencode_kit::servers::ServerKey::SIDECAR.to_owned();
+        let server = highstate_kit::servers::ServerKey::SIDECAR.to_owned();
         let _ = s.services.deep_links.step(
             DeepLinkEvent::Received(Queued {
                 server: server.clone(),

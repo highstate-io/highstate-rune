@@ -1,18 +1,18 @@
-//! Desktop host adapter for `opencode-feature-office` (`features/office`).
+//! Desktop host adapter for `highstate-feature-office` (`features/office`).
 
-pub use opencode_feature_office::{
+pub use highstate_feature_office::{
     OfficeCompositor, OfficeEnv, configure, pages, poll, sheet,
 };
 
-use opencode_kernel::{Feature, KernelBuilder};
+use highstate_kernel::{Feature, KernelBuilder};
 
 use crate::App;
 
-/// Desktop adapter around `opencode_feature_office::registry` that bridges `open` to
-/// `rune_luau::{Completer, Data}` so `opencode-feature-office` stays free of `rune-luau`.
+/// Desktop adapter around `highstate_feature_office::registry` that bridges `open` to
+/// `rune_luau::{Completer, Data}` so `highstate-feature-office` stays free of `rune-luau`.
 pub mod registry {
     use office_preview::Kind;
-    pub use opencode_feature_office::registry::*;
+    pub use highstate_feature_office::registry::*;
     use rune_luau::{Completer, Data};
 
     fn map(fields: impl IntoIterator<Item = (&'static str, Data)>) -> Data {
@@ -40,7 +40,7 @@ pub mod registry {
     }
 
     pub fn open(kind: Kind, bytes: Vec<u8>, size: usize, waker: Option<rune::Waker>, done: Completer) {
-        opencode_feature_office::registry::open(kind, bytes, size, waker, move |ans| {
+        highstate_feature_office::registry::open(kind, bytes, size, waker, move |ans| {
             done.complete(map([
                 ("size", Data::Integer(ans.size as i64)),
                 ("signature", Data::String("zip".into())),
@@ -51,7 +51,7 @@ pub mod registry {
     }
 }
 
-impl opencode_feature_office::OfficeHost for App {}
+impl highstate_feature_office::OfficeHost for App {}
 
 /// Wires desktop's cache directory and wall clock into the Office feature crate once at startup.
 pub fn init() {
@@ -61,7 +61,7 @@ pub fn init() {
     });
 }
 
-/// `opencode-desktop --office-check [file]`: loads the office engines as a window would at its
+/// `highstate-desktop --office-check [file]`: loads the office engines as a window would at its
 /// first Word, Excel or PowerPoint file (their library, when the build ships them as one) and,
 /// with a file, opens it; prints what came of it and how long it took, and exits (0: it worked).
 /// No window. `smoke-app.sh` runs it on a packaged build, and it times a first open after an install.
@@ -74,7 +74,7 @@ pub fn check_if_asked() {
     }
     let started = std::time::Instant::now();
     let ms = |since: std::time::Instant| since.elapsed().as_secs_f64() * 1000.0;
-    let library = match opencode_feature_office::engines_library() {
+    let library = match highstate_feature_office::engines_library() {
         Ok(library) => library,
         Err(why) => {
             println!("office: {why}");
@@ -91,9 +91,9 @@ pub fn check_if_asked() {
     let answer = std::rc::Rc::new(std::cell::RefCell::new(None));
     let slot = answer.clone();
     let size = bytes.len();
-    opencode_feature_office::registry::open(kind, bytes, size, None, move |a| *slot.borrow_mut() = Some(a));
+    highstate_feature_office::registry::open(kind, bytes, size, None, move |a| *slot.borrow_mut() = Some(a));
     let answer = loop {
-        opencode_feature_office::registry::poll();
+        highstate_feature_office::registry::poll();
         if let Some(answer) = answer.borrow_mut().take() {
             break answer;
         }

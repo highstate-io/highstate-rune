@@ -9,12 +9,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use browser_pane::tools::diagnostics::TabDiagnostics;
-use opencode_kit::browser_rpc::{
+use highstate_kit::browser_rpc::{
     AbortHandle, AttachMachine, BrowserState, LocationRef, Outcome, RpcCallError, Tab,
     failure_code, new_file_id, new_tab_id,
 };
-use opencode_kit::client::Server;
-use opencode_kit::servers::ServerKey;
+use highstate_kit::client::Server;
+use highstate_kit::servers::ServerKey;
 use rune::time::Instant;
 use serde_json::Value;
 

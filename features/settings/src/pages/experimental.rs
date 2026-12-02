@@ -1,10 +1,10 @@
 //! Settings › Experimental (`settings/experimental/experimental.tsx`): Organize vertical sidebar,
 //! New question UI and Smooth timeline; then the host's Developer section (Rewind).
 
-use opencode_i18n::t;
-use opencode_ui::popup::PopupHost;
+use highstate_i18n::t;
+use highstate_ui::popup::PopupHost;
 use rune::{El, Tx, col};
-use opencode_ui::palette::Pal;
+use highstate_ui::palette::Pal;
 
 use super::{header, page, select};
 use crate::host::SettingsHost;
