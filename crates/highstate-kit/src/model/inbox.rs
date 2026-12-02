@@ -135,8 +135,8 @@ pub struct Inbox {
     pub synced: bool,
     /// The id of a compaction the server admitted but hasn't started.
     pub compaction: Option<String>,
-    /// Background shells and subagents that came back, in admission order: the notices
-    /// Desktop shows for them under the running work while they wait ([`NoticeState`]).
+    /// Notices for completed background shells and subagents, in admission order.
+    /// They appear beneath the running work while they wait.
     notices: Vec<NoticeState>,
     /// The effects of the notices' steps, for the caller to take ([`Inbox::take_notice_effects`]).
     notice_effects: Vec<NoticeEffect>,

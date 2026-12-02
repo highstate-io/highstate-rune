@@ -112,8 +112,8 @@ impl App {
         close_dialog(self, tx);
     }
 
-    /// Connects (`enabled`) or disconnects a server, or starts its sign-in when it needs one
-    /// (`mcp.tsx` `toggle`). One toggle per server at a time; a connecting server takes none.
+    /// Connects (`enabled`) or disconnects a server, or starts its sign-in when it needs one.
+    /// One toggle per server at a time; a connecting server takes none.
     pub fn toggle_mcp(&mut self, dir: &str, name: &str, enabled: bool) {
         toggle_server(self, dir, name, enabled);
     }

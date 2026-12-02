@@ -1,18 +1,7 @@
 //! The exe of a packaged Windows build: it loads the app, a library beside it, and runs it.
 //!
-//! Why the app is not in the exe. Windows Defender checks an exe it has not seen inside
-//! `CreateProcess`, before the process exists, on its own CPU: about 0.5 s plus 30-36 ms per MiB
-//! of the file (6,451 ms for the signed 163 MiB exe of dev-479; 5,157-6,939 ms for a 160 MiB
-//! stand-in, 472-613 ms for one of 64 KiB). Every new build is a file it has not seen, so a
-//! person who unpacks a build and starts it waited that long for the process to exist. Windows
-//! does not check a library that way: a never-seen 160 MiB library loads in 137-220 ms with none
-//! of Defender's CPU. A small exe that loads a 160 MiB library ran to its exit in 544-1,613 ms
-//! where one 160 MiB exe took 5,563-6,987 ms (a folder Defender scans, new files every trial; the
-//! pull request that added this file has the table).
-//!
-//! This exe is the same bytes in every build of a channel (`build.rs`), so Defender has seen a
-//! new build's exe already on a machine that ran an earlier one: 25-48 ms where a never-seen
-//! small exe took 391-1,654 ms.
+//! Keeping the launcher small limits how much executable code Windows needs to scan
+//! during process creation. The application code is loaded from the adjacent DLL.
 //!
 //! The library is this file's own path with `.dll` for `.exe`: `highstate-desktop.dll` beside
 //! `highstate-desktop.exe` in an install, and the same for a copy under another name (the

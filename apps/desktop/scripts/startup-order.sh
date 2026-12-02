@@ -4,9 +4,9 @@
 #
 #   apps/desktop/scripts/startup-order.sh <launch-*.profraw ...>     or one merged .profdata
 #
-# The profiles come from launches of the training exe (build-app.sh with OPENCODE_RUNE_PGO_TRAIN=1,
-# or a pull request from a branch with "order-train" in its name; run each launch to its content
-# with LLVM_PROFILE_FILE=<dir>/launch-%p.profraw). apps/desktop/pgo/README.md has the whole way.
+# Build the Apple silicon release with OPENCODE_RUNE_PGO_TRAIN=1 and launch it with
+# LLVM_PROFILE_FILE=<dir>/launch-%p.profraw. For a local build and training example,
+# see apps/desktop/pgo/README.md.
 #
 # Needs the llvm-profdata of the toolchain that built the exe (`rustup component add llvm-tools`,
 # or LLVM_PROFDATA=<path>): the raw profile's version follows rustc's LLVM, and Xcode's cannot read it.

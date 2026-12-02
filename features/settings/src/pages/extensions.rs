@@ -1,8 +1,5 @@
-//! Settings › Extensions (`packages/app/src/settings/providers/extensions.tsx`): the server's
-//! MCPs (with OpenCode Console manage/connect links, override badges, status dots, and switches),
-//! package/local plugins (with explicit Check for updates / per-plugin Update controls that hide
-//! quietly on older servers), and skills (with Console links for virtual `skill://` skills),
-//! under pill tabs (`anomalyco/opencode#63125`, `#64511`, `#64525`, `#64527`).
+//! Server-wide MCP connections, plugins and skills. Show Console links for managed
+//! sources and explicit package update controls when the server supports them.
 
 use std::collections::HashSet;
 
@@ -121,8 +118,7 @@ pub fn on_plugin_updated(s: &mut dyn SettingsHost) {
     s.spawn_job(SettingsJob::ActiveServer(SettingsRequest::ReloadPlugins { server }));
 }
 
-/// Called on `skill.updated` SSE: refreshes the skill list when Settings › Extensions is open
-/// (`packages/client/src/solid/data.ts:1522-1540`, `opencode#66813`).
+/// Refresh the skill list on a skill.updated server event while the Extensions page is open.
 pub fn on_skill_updated(s: &mut dyn SettingsHost) {
     if !s.settings_open() || s.settings_pages().page != Page::Extensions {
         return;
@@ -195,7 +191,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
     page(p, "settings-extensions-page", header_with(p, t!("settings.tab.extensions"), t!("settings.extensions.description"), super::servers::switcher(s, p)), body)
 }
 
-/// Pill tabs (`tabs-v2` pill in `.settings-subtabs`).
+/// Tabs for the extension categories.
 fn tabs<H: SettingsHost + 'static>(p: &Pal, on: ExtensionsTab) -> El {
     let mut list = row().key("settings-extensions-tabs").role("tablist").focus_group().w_full().max_w(280.0).gap(6.0).pb(8.0);
     for (tab, id, label) in [
@@ -253,7 +249,7 @@ fn plugins_header_actions<H: SettingsHost + 'static>(s: &H, p: &Pal) -> El {
     row().gap(12.0).center_y().child(manage(p)).children(check_btn)
 }
 
-/// `.settings-extension-link`: underlined in `text-accent`, `text-accent-hover` under the pointer.
+/// Underlined skills documentation link with a brighter hover colour.
 fn skills_link<H: SettingsHost + 'static>(p: &Pal) -> El {
     let words = t!("settings.extensions.addSkills");
     const URL: &str = "https://opencode.ai/docs/skills";
@@ -266,7 +262,7 @@ fn skills_link<H: SettingsHost + 'static>(p: &Pal) -> El {
         .on_link(|s: &mut H, url: &str, tx: &mut Tx| crate::open_external(s, url, tx))
 }
 
-/// `.settings-extension-row`: 56 pt tall with its rule. The last row has no rule.
+/// Extension list row with a divider unless it is last.
 fn extension_row(p: &Pal, key: String, lead: El, name: El, badge: Option<El>, trailing: Option<El>, last: bool) -> El {
     let r = row()
         .key(key)

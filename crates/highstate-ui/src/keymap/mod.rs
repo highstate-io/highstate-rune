@@ -1,11 +1,8 @@
-//! Every shortcut the app binds, in one table: a command id, its title, and a `rune::Keybind`
-//! with the chords each platform uses, as Desktop's command registry keeps them
-//! (`shell/commands/command.tsx` with each feature's `keybind:`, and the GUI plugins' `bind:`).
-//! Key handlers ask the table (`Bind::matches`), labels come from it (`Bind::label`,
-//! `Bind::keycaps`), and Settings lists it. `mod` is ⌘ on macOS and Ctrl elsewhere.
+//! App shortcut registry. Each entry pairs a command ID and title with a `rune::Keybind`. Key
+//! handlers use `Bind::matches`; shortcut displays use `Bind::label` and `Bind::keycaps`.
+//! Settings lists the entries marked for display.
 //!
-//! Off macOS `ctrl+x` and `mod+x` are the same keys, so where Desktop gives a platform its own
-//! chord to keep two commands apart, so does this table (`Keybind::on`).
+//! `mod` means ⌘ on macOS and Ctrl elsewhere. Use `Keybind::on` where a platform needs a different chord to avoid a conflict.
 
 use std::sync::LazyLock;
 
@@ -128,7 +125,7 @@ pub enum Bind {
     PromptModeToggle,
 }
 
-/// Settings > Shortcuts' groups (Desktop's `CommandSection`).
+/// Command groups shown in Settings › Shortcuts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Section {
     General,
@@ -157,13 +154,13 @@ impl Section {
 /// A row of the table.
 pub struct Binding {
     pub bind: Bind,
-    /// Desktop's command id, for a settings file.
+    /// Desktop-compatible command ID used in settings files.
     pub id: &'static str,
-    /// Its title's key (Desktop's command title); see [`Binding::title`].
+    /// Translation key for the command title; see [`Binding::title`].
     pub title_key: highstate_i18n::Key,
     pub section: Section,
     pub keybind: Keybind,
-    /// Settings › Shortcuts lists it, as Desktop's catalog does every command with a title.
+    /// Whether the command appears in Settings › Shortcuts.
     pub listed: bool,
     /// Acts only in its own surface (a pane, a dock, Settings) or is a developer tool: a pane
     /// that types keys (the terminal) keeps its chord.
@@ -180,33 +177,32 @@ fn table() -> Vec<Binding> {
     // The shared view shortcuts (`keymap::base`), listed here so Settings shows them.
     let view = |b: base::Bind| b.keybind().clone();
     let rows = vec![
-        // `DEFAULT_PALETTE_KEYBIND` (`command.tsx:22`): ⇧⌘P opens the palette too, and Search
-        // commands has no chord of its own (`shell.tsx:196-203`).
+        // `DEFAULT_PALETTE_KEYBIND`: ⇧⌘P opens the palette too, and Search
+        // commands has no chord of its own.
         row(Palette, "command.palette", key!("command.palette"), General, on("mod+k, mod+shift+p")),
         row(CommandSearch, "commands.search", key!("command.commands.search"), General, on("none")),
         row(SessionSearch, "sessions.search", key!("command.session.search"), General, on("mod+shift+f")),
-        // `quickOpenCommand` (`titlebar.tsx`): recent projects and sessions.
+        // `quickOpenCommand`: recent projects and sessions.
         row(QuickOpen, "quick.open", key!("command.quickOpen"), General, on("mod+o")),
         row(Settings, "settings.open", key!("command.settings.open"), General, on("mod+comma")),
-        // `titlebar.tsx`: Windows keeps Ctrl+B for Move to background.
+        // Windows keeps Ctrl+B for Move to background.
         row(Home, "home.toggle", key!("home.title"), General, on("mod+b").on(Windows, "alt+home")),
         row(Sidebar, "sidebar.toggle", key!("command.sidebar.toggle"), General, on("mod+shift+b")),
         // ⌥⌘B is Ctrl+Alt+B off macOS, the Browser's launcher; there only `review.toggle`'s chord.
         row(SideToggle, "review.toggle", key!("command.review.toggle"), Session, on("mod+alt+b, mod+shift+r").on(Windows, "mod+shift+r").on(Linux, "mod+shift+r")),
-        // ⌘O opens Quick Open; Open project keeps it inside the project dialog and picker, where
-        // Desktop registers `project.open` while its location dialog is mounted.
+        // ⌘O opens Quick Open; inside the project dialog and picker it runs `project.open` instead.
         scoped(OpenProject, "project.open", key!("command.project.open"), General, view(base::Bind::OpenProject)),
         row(SelectProject, "project.select", key!("session.new.project.search"), General, on("mod+shift+o")),
-        // The app menu's View items: Desktop's Settings has no row for them.
+        // The View menu exposes these zoom commands; Settings › Shortcuts omits them.
         unlisted(ZoomIn, "view.zoomIn", key!("desktop.menu.zoomIn"), General, view(base::Bind::ZoomIn)),
         unlisted(ZoomOut, "view.zoomOut", key!("desktop.menu.zoomOut"), General, view(base::Bind::ZoomOut)),
         unlisted(ZoomReset, "view.resetZoom", key!("desktop.menu.actualSize"), General, view(base::Bind::ZoomReset)),
-        // Desktop's title over a project's session, which its catalog keeps (`use-session-commands.tsx:666-677`).
+        // Use the project-scoped auto-accept title in the shortcut catalog.
         row(AutoAccept, "permissions.autoaccept", key!("command.permissions.autoaccept.project"), Session, on("mod+shift+a")),
         row(FocusInput, "input.focus", key!("command.input.focus"), General, on("ctrl+l")),
         row(TabNew, "tab.new", key!("command.session.new"), General, on("mod+t, mod+n")),
         row(TabClose, "tab.close", key!("command.tab.close"), General, on("mod+w")),
-        // `titlebar.tsx:480-486`: the session tab, even while a pane's tab would take Ctrl+W.
+        // Closes the session tab even when the focused pane handles the standard close-tab shortcut.
         row(TabCloseSession, "tab.closeSession", key!("command.tab.closeSession"), General, on("mod+alt+w")),
         row(TabReopen, "tab.reopenClosed", key!("command.tab.reopenClosed"), General, on("mod+shift+t")),
         hidden(TabPrev, "tab.prev", key!("rune.command.tab.previous"), Navigation, on("mod+alt+left, ctrl+shift+tab")),
@@ -215,9 +211,9 @@ fn table() -> Vec<Binding> {
         row(SessionNext, "session.next", key!("command.session.next"), Session, on("alt+down")),
         row(UnseenPrev, "session.previous.unseen", key!("command.session.previous.unseen"), Session, on("shift+alt+up")),
         row(UnseenNext, "session.next.unseen", key!("command.session.next.unseen"), Session, on("shift+alt+down")),
-        // `use-session-commands.tsx:674-681`.
+        // Jump to message uses the dialog title as its command label.
         row(JumpToMessage, "session.jumpToMessage", key!("dialog.jump.title"), Session, on("mod+alt+g")),
-        // `use-session-commands.tsx:636-653`.
+        // Message navigation shortcuts.
         row(MessagePrev, "message.previous", key!("command.message.previous"), Session, on("mod+alt+[")),
         row(MessageNext, "message.next", key!("command.message.next"), Session, on("mod+alt+]")),
         hidden(Tab1, "tab.1", key!("rune.command.tab.goTo"), Navigation, on("mod+1")),
@@ -231,45 +227,43 @@ fn table() -> Vec<Binding> {
         hidden(Tab9, "tab.9", key!("rune.command.tab.goTo"), Navigation, on("mod+9")),
         row(GoBack, "common.goBack", key!("common.goBack"), General, on("mod+[")),
         row(GoForward, "common.goForward", key!("common.goForward"), General, on("mod+]")),
-        // The timeline's search (`timeline/search-controller.ts:189-196`); its next and previous
-        // match are the bar's buttons in Desktop, not commands.
+        // `session.search` opens timeline search. Its search bar has buttons for the previous
+        // and next matches, so those shortcuts are unlisted here.
         row(Find, "session.search", key!("session.search.placeholder"), Session, on("mod+f")),
         unlisted(FindNext, "session.find.next", key!("ui.fileSearch.nextMatch"), Session, on("mod+g")),
         unlisted(FindPrev, "session.find.previous", key!("ui.fileSearch.previousMatch"), Session, on("mod+shift+g")),
         scoped(Background, "session.background", key!("command.session.background"), Session, on("ctrl+b")),
         scoped(Rename, "session.rename", key!("command.session.rename"), Session, on("ctrl+r")),
-        // `use-session-commands.tsx` `session.archive` (opencode#65428).
         row(ArchiveSession, "session.archive", key!("command.session.archive"), Session, on("mod+shift+s")),
         row(Model, "model.choose", key!("command.model.choose"), Models, view(base::Bind::Model)),
         row(Agent, "agent.cycle", key!("command.agent.cycle"), Models, view(base::Bind::Agent)),
         row(AgentBack, "agent.cycle.reverse", key!("command.agent.cycle.reverse"), Models, view(base::Bind::AgentBack)),
         row(Variant, "model.variant.cycle", key!("command.model.variant.cycle"), Models, view(base::Bind::Variant)),
-        // The composer's `file.attach` (`composer/model.ts:570-578`).
+        // The composer's `file.attach`.
         row(Attach, "file.attach", key!("prompt.action.attachFile"), Navigation, view(base::Bind::Attach)),
-        // Dictation through Hex is this app's own; Desktop has no such command.
+        // Hex provides dictation in this app.
         row(Dictate, "prompt.dictate", key!("rune.command.prompt.dictate"), Prompt, on("mod+shift+m")),
-        // The composer's own keys, which Desktop's Settings doesn't list.
+        // The composer handles these submit shortcuts. Settings omits them.
         unlisted(SubmitAlternate, "prompt.submit.alternate", key!("rune.command.prompt.submitAlternate"), Prompt, on("mod+enter, mod+shift+enter")),
         unlisted(SubmitFirst, "prompt.submit.first", key!("session.queue.first"), Prompt, on("alt+enter")),
         unlisted(SubmitInPlace, "prompt.submit.inPlace", key!("rune.command.prompt.submitInPlace"), Prompt, on("ctrl+enter").on(Windows, "alt+shift+enter").on(Linux, "alt+shift+enter")),
-        // Chromium's paste as plain text, which Desktop's fields get from the browser; Rune leaves
-        // Ctrl+Shift+V to the app. ⇧⌘V pasted here on macOS before, and still does.
+        // Rune needs an app binding for Ctrl+Shift+V; using `mod` preserves ⇧⌘V on macOS.
         hidden(PastePlain, "edit.pastePlain", key!("rune.command.edit.pastePlain"), Prompt, on("mod+shift+v")),
         unlisted(SubmitAnswer, "question.submit", key!("rune.command.question.submit"), Prompt, view(base::Bind::QuestionAdvance)),
-        // The composer's `prompt.stop` (`composer/model.ts`, opencode#64394): Esc and ⌃G while the
+        // The composer's `prompt.stop`: Esc and ⌃G while the
         // session runs, one keybind Settings can change. Saved as `session.stop` before (`RENAMES`).
         row(Stop, "prompt.stop", key!("command.prompt.stop"), Session, view(base::Bind::Stop)),
         row(FileOpen, "file.open", key!("command.file.open"), Navigation, on("mod+p")),
-        // The browser's commands (`browser.open` and its pane's) are the browser plugin's.
-        // Desktop's `terminal.toggle` (Ctrl+`) and `terminal.new` are the terminal plugin's
-        // (`TERMINAL_TOGGLE`, `TERMINAL_NEW`).
+        // The browser plugin registers `browser.open` and the browser pane commands. The
+        // terminal plugin registers `terminal.toggle` (Ctrl+backtick) and `terminal.new`
+        // via `TERMINAL_TOGGLE` and `TERMINAL_NEW`.
         row(BottomToggle, "bottom.toggle", key!("command.bottom.toggle"), General, on("mod+j")),
         hidden(PaneTabNew, "file.tab.new", key!("rune.command.file.tab.new"), Navigation, on("mod+t")),
         hidden(PaneTabPrev, "file.tab.prev", key!("rune.command.file.tab.previous"), Navigation, on("mod+shift+[")),
         hidden(PaneTabNext, "file.tab.next", key!("rune.command.file.tab.next"), Navigation, on("mod+shift+]")),
         hidden(TreeToggle, "fileTree.toggle", key!("ui.sessionReviewV2.toggleSidebar"), Session, on("mod+\\")),
         hidden(CopySelection, "edit.copy", key!("ui.message.copy"), General, on("mod+c")),
-        // The terminal's own keys (`terminal-key-event.ts`, `terminal.tsx`): ⌘ chords on macOS;
+        // The terminal's own keys: ⌘ chords on macOS;
         // elsewhere Ctrl belongs to the shell, so copy and paste add Shift.
         hidden(TerminalCopy, "terminal.copy", key!("ui.message.copy"), Terminal, on("super+c, ctrl+shift+c")),
         hidden(TerminalPaste, "terminal.paste", key!("desktop.menu.paste"), Terminal, on("super+v").on(Windows, "ctrl+shift+v, super+v").on(Linux, "ctrl+shift+v, super+v")),
@@ -280,25 +274,23 @@ fn table() -> Vec<Binding> {
         // Ctrl+Alt+R and Ctrl+Alt+P are Review and Files off macOS.
         hidden(DemoReplay, "dev.demo.replay", key!("rune.command.dev.demoReplay"), General, on("mod+alt+r").on(Windows, "ctrl+alt+enter").on(Linux, "ctrl+alt+enter")),
         hidden(DemoPause, "dev.demo.pause", key!("rune.command.dev.demoPause"), General, on("mod+alt+p").on(Windows, "ctrl+alt+space").on(Linux, "ctrl+alt+space")),
-        // The app menu's accelerators off macOS (`desktop-menu.ts`), which no command binds.
+        // The app menu's accelerators off macOS, which no command binds.
         hidden(WindowNew, "window.new", key!("desktop.menu.newWindow"), General, on("ctrl+shift+n").on(Mac, "none")),
         hidden(WindowClose, "window.close", key!("desktop.menu.closeWindow"), General, on("ctrl+shift+w").on(Mac, "none")),
-        // Off macOS Desktop sets no menu, so Electron's default one stays in force with its roles'
-        // keys: Toggle Full Screen is F11 (electron 44 `menu-item-roles.ts` `togglefullscreen`;
-        // `native/menu.ts` builds only on macOS, where the View menu's item has Ctrl+Cmd+F).
+        // On macOS, the View menu handles Ctrl+Cmd+F. Elsewhere, F11 toggles full screen.
         hidden(WindowFullScreen, "window.toggleFullScreen", key!("desktop.menu.toggleFullScreen"), General, on("f11").on(Mac, "none")),
         row(McpToggle, "mcp.toggle", key!("command.mcp.toggle"), Models, on("mod+semicolon")),
-        // The new-session page's (`new-session/{workspace/selector,view,commands}.tsx`). Off macOS
-        // Ctrl+Alt+B is also the Browser's launcher, which only a session has.
+        // These shortcuts select a branch or location on the new-session page. Off macOS,
+        // Ctrl+Alt+B also opens the Browser, which is available only in a session.
         row(BranchChoose, "session.branch.choose", key!("command.session.branch.choose"), Session, on("mod+alt+b")),
         row(LocationSelect, "session.location.select", key!("session.location.worktree"), Session, on("mod+alt+o")),
         row(LocationCycle, "session.location.cycle", key!("command.session.location.cycle"), Session, on("mod+alt+l")),
-        // The open file's selected lines to the composer (`use-session-commands.tsx:597-606`).
+        // The open file's selected lines to the composer.
         row(AddSelection, "context.addSelection", key!("command.context.addSelection"), General, on("mod+shift+l")),
         // The question dock's previous question and Settings' search, each while it shows.
         scoped(QuestionBack, "session.question.back", key!("ui.common.back"), Session, view(base::Bind::QuestionBack)),
         scoped(SettingsSearch, "settings.search.focus", key!("settings.search.placeholder"), General, on("mod+f")),
-        // The composer's shell mode (`composer/model.ts:579-585`).
+        // The composer's shell mode.
         row(PromptModeToggle, "prompt.mode.toggle", key!("command.prompt.mode.toggle"), Prompt, on("mod+shift+x")),
     ];
     assert!(rows.iter().enumerate().all(|(i, r)| r.bind as usize == i), "keymap rows follow `Bind`'s order");
@@ -314,7 +306,7 @@ fn scoped(bind: Bind, id: &'static str, title_key: highstate_i18n::Key, section:
     Binding { scoped: true, ..row(bind, id, title_key, section, keybind) }
 }
 
-/// Window-wide, but not a command Desktop's Settings lists.
+/// Creates a window-wide binding omitted from shortcut settings.
 fn unlisted(bind: Bind, id: &'static str, title_key: highstate_i18n::Key, section: Section, keybind: Keybind) -> Binding {
     Binding { listed: false, ..row(bind, id, title_key, section, keybind) }
 }
@@ -344,10 +336,10 @@ pub fn first_label(binds: &[Bind]) -> String {
     binds.iter().map(|b| b.label()).find(|l| !l.is_empty()).unwrap_or_default()
 }
 
-/// Whether the app takes `ev` from a focused pane that would otherwise type it (the terminal): a
-/// window-wide command's chord. Scoped ones stay with the pane: Rename, which Desktop leaves to
-/// plugin panes, Move to background, which acts only while something blocks, and the dock's,
-/// Settings' and the browser pane's own.
+/// Whether `ev` matches a window-wide command that takes precedence over input to a focused
+/// pane, such as the terminal. Scoped commands stay with the pane: Rename in plugin panes, Move
+/// to background while something blocks, and shortcuts specific to the dock, Settings or the
+/// browser pane.
 pub fn takes_from_pane(ev: &KeyEvent, tx: &Tx) -> bool {
     hits(ev, tx).any(|b| !b.binding().scoped)
 }
@@ -425,8 +417,8 @@ impl Bind {
         }
     }
 
-    /// One string per keycap, modifiers first, as Desktop's keybind chips draw it; a chord of
-    /// several strokes gives one per stroke.
+    /// Returns labels for shortcut chips. A single stroke has one chip per key, with
+    /// modifiers first. A multi-stroke chord has one chip per stroke.
     pub fn keycaps(self) -> Vec<String> {
         match sequence::first(self.id()) {
             Some(strokes) => sequence::caps(&strokes),
@@ -439,8 +431,8 @@ impl Bind {
         self.keybind().chords().first().copied()
     }
 
-    /// The strokes its labels show: its chord's when Settings bound it one, else its first
-    /// chord alone. Empty when unbound.
+    /// Show all strokes if the first saved shortcut is a sequence. Otherwise show the first
+    /// chord of the effective binding, or no strokes when unbound.
     pub fn strokes(self) -> Vec<Chord> {
         sequence::first(self.id()).unwrap_or_else(|| self.chord().into_iter().collect())
     }
@@ -517,8 +509,8 @@ pub fn command_chord(host: &dyn KeymapHost, id: &str) -> Option<Chord> {
         .or_else(|| host.default_command_chord(id))
 }
 
-/// The strokes published command `id`'s labels show (`formatKeybind`'s first combo): the chord
-/// Settings › Shortcuts bound it, its table row's keys, else [`command_chord`]. Empty when unbound.
+/// If the first shortcut saved for `id` is a sequence, use all its strokes. Otherwise use the
+/// host's keymap entry if present, or the single chord from [`command_chord`], if any.
 pub fn command_strokes(host: &dyn KeymapHost, id: &str) -> Vec<Chord> {
     if let Some(strokes) = sequence::first(id) {
         return strokes;

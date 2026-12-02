@@ -1,20 +1,17 @@
-//! Authenticated, redirect-forbidding, abortable streaming reader for remote workspace
-//! (`/api/fs/read/*`) and artifact (`/api/experimental/artifacts/<id>/view/*`) browser previews
-//! (`#63002`: `remote-preview.ts`, `artifact-preview.ts`).
+//! Streams authenticated workspace files (`/api/fs/read/*`) and artifact views
+//! (`/api/experimental/artifacts/<id>/view/*`) for browser previews.
 //!
-//! Security & resource-control invariants (`notes/review-rd281.md` PR 2 Blocker #3 & 2nd read #3):
-//! - Uses a dedicated per-request `ureq::Agent` (`max_redirects(0)`, `max_idle_connections(0)`,
-//!   `http_status_as_error(false)`, loopback proxy bypass, resolve 5 s, connect 10 s, header 15 s,
-//!   per-read 20 s, global 120 s) registered in the tab's [`PreviewAbort`] handle so closing a tab
-//!   or signing out immediately shuts down every connected socket (`ureq::Agent::shutdown`) AND
-//!   wakes any worker waiting in DNS resolution (`AbortablePreviewResolver`).
-//! - When a tab closes during a slow OS `getaddrinfo` call, the worker wakes in `< 1 ms` and
-//!   returns to `PreviewFetchPool` immediately (releasing its worker, tab, and server slots); the
-//!   detached OS lookup finishes in the background under a separate bounded semaphore
-//!   (`MAX_DNS_THREADS = 16`).
-//! - Sends `Accept-Encoding: identity` and ONLY `self.auth` (owning session's server credentials).
-//! - Streams in 64 KiB chunks, caps bytes at `min(max_bytes, content_length)`, and requires exact
-//!   `Content-Length` completion when declared.
+//! Each request uses its own `ureq::Agent`, disables redirects and idle connection reuse, and
+//! bypasses proxies for loopback addresses. Timeouts are 5 s for DNS, 10 s for connection, 15 s
+//! for headers, 20 s per read, and 120 s overall.
+//!
+//! Closing a tab or signing out signals [`PreviewAbort`], which shuts down connected sockets and
+//! wakes workers waiting for DNS. This releases fetch-pool slots without waiting for the OS lookup
+//! to finish. At most 16 detached DNS threads can run concurrently.
+//!
+//! Requests use only the owning session's credentials and ask for `Accept-Encoding: identity`.
+//! Reads use 64 KiB chunks and respect both `max_bytes` and any declared `Content-Length`. A
+//! response with a declared length must complete at that length.
 
 use std::io::Read as _;
 use std::net::{IpAddr, SocketAddr, ToSocketAddrs as _};

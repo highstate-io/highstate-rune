@@ -1,7 +1,7 @@
-//! Canonical storybook list order (`stories::stories`), matching the pre-refactor sequence at
-//! `31a59a9` independently of module-path moves.
+//! Storybook display order. [`super::stories`] sorts registered stories by the position of
+//! their path in [`ORDER`]. Unlisted stories follow in collection order.
 //!
-//! A story not named here goes after these, in `rune_register::collect` module-path order.
+//! Add each new story path here; `scripts/tables-check.sh` checks the table against `STORY_LIST`.
 
 pub(crate) const ORDER: &[&str] = &[
     "Composer/Composer",

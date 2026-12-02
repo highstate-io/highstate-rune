@@ -1,17 +1,9 @@
-//! Permissions review summarizer, registrable-site grouping, strict downgrade detection, and the
-//! explicit install/review state machine (`enum InstallState` + `step`).
+//! Summarizes grants and sites for install review, detects downgrades, and tracks install state.
+//! Update reviews disclose newly requested access, including network rules and external connections.
 //!
-//! Mirrors `packages/gui-plugins/src/browser/profile/review.ts` and `profile/index.ts:308-414`,
-//! with stricter guarantees:
-//! - Surfaces `proxy`, `declarativeNetRequest*`, `management`, `externally_connectable`, and
-//!   `web_accessible_resources` in grants and update deltas.
-//! - Preserves `*.` wildcards on two-label and three-label public/private suffixes (`*.co.uk`,
-//!   `*.github.io`, `*.s3.amazonaws.com`), and restricts `sites` to sanitized ASCII hostnames `<= 64`
-//!   chars.
-//! - `InstallState` prevents preempting `Swapping`, tags `Staging` with a monotonic generation so
-//!   late results from cancelled installs cannot hijack a newer review, enforces constant-time
-//!   single-use tokens with a 10-minute TTL (`REVIEW_TTL_MS`), and only lets `SwapSucceeded` /
-//!   `SwapFailed` transition out of `Swapping`.
+//! Each staging attempt has a generation so a late result cannot replace a newer review.
+//! Approval tokens are single-use, checked in constant time, and expire after ten minutes.
+//! Once a swap begins, only its success or failure can advance the state.
 
 use std::cmp::Ordering;
 use std::collections::HashSet;
@@ -28,7 +20,7 @@ pub const REVIEW_TTL_MS: u64 = 10 * 60 * 1000;
 
 const MAX_SITE_CHARS: usize = 64;
 
-/// Result of summarizing an extension's grants for the install review dialog (`review.ts:10-38`).
+/// Result of summarizing an extension's grants for the install review dialog.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AccessReview {
     pub grants: ReviewedGrants,
@@ -36,8 +28,8 @@ pub struct AccessReview {
     pub added: Option<ReviewedGrants>,
 }
 
-/// Summarizes an extension's manifest permissions and host patterns for user review, plus any
-/// newly requested grants when updating an existing installation (`review.ts:10-38`).
+/// Summarizes an extension's manifest permissions and host patterns for user review, plus any newly
+/// requested grants when updating an existing installation.
 pub fn review_access(manifest: &Manifest, previous: Option<&ReviewedGrants>) -> AccessReview {
     let hosts = review_hosts(manifest);
     let host_set: HashSet<&str> = hosts.iter().map(String::as_str).collect();
@@ -123,8 +115,8 @@ pub fn is_downgrade(previous_version: &str, new_version: &str) -> bool {
     matches!(compare_versions(new_version, previous_version), Some(Ordering::Less) | None)
 }
 
-/// Extracts a concise, sanitized (`<= 64` chars) site label from a Chrome host match pattern
-/// (`review.ts:17-29`). Preserves `*.` wildcards on public and private suffixes, preserves IPv6
+/// Extracts a concise, sanitized (`<= 64` chars) site label from a Chrome host match pattern.
+/// Preserves `*.` wildcards on public and private suffixes, preserves IPv6
 /// literals (`[::1]`) and loopback/IPv4 addresses, and sanitizes non-ASCII hosts instead of
 /// silently hiding them from the install review dialog.
 fn summarize_pattern_site(pattern: &str) -> Option<String> {
@@ -212,7 +204,7 @@ fn cap_site_label(site: &str) -> String {
     if chars.len() <= MAX_SITE_CHARS {
         return site.to_owned();
     }
-    // Preserve the right-most registrable end on char boundaries, matching `host-display.ts`.
+    // When shortening a host name, keep the registrable end and split only at character boundaries.
     let tail_len = MAX_SITE_CHARS.saturating_sub(1);
     let tail: String = chars[chars.len() - tail_len..].iter().collect();
     format!("…{tail}")
@@ -220,7 +212,7 @@ fn cap_site_label(site: &str) -> String {
 
 /// Common two- and three-label public and private hosting suffixes so `*.co.uk`, `*.github.io`,
 /// `*.s3.amazonaws.com`, `a.github.io`, and `foo.co.uk` summarize accurately without a 200 KB PSL
-/// bundle (`review.ts:23-28`).
+/// bundle.
 const MULTI_LABEL_SUFFIXES: &[&str] = &[
     // Public suffixes (2-label)
     "co.uk", "org.uk", "ac.uk", "gov.uk", "me.uk", "net.uk",

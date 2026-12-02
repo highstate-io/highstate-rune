@@ -1,8 +1,8 @@
-//! Prompts sent while a session is busy, as OpenCode Desktop shows them. Enter steers: the
-//! prompt shows at the end of the timeline, muted and marked Pending, until the server delivers
-//! it at the turn's next step boundary. ⌘⏎ queues: the prompt waits in a panel above the
-//! composer until the turn ends, where it can be steered (Send once the turn has stopped),
-//! taken back into the composer, or removed.
+//! Prompts sent while a session is busy. Enter steers: the prompt shows at the end of the
+//! timeline, muted and marked Pending, until the server delivers it at the turn's next step
+//! boundary. ⌘⏎ queues: the prompt waits in a panel above the composer until the turn ends,
+//! where it can be steered (Send once the turn has stopped), taken back into the composer, or
+//! removed.
 
 use std::collections::HashMap;
 
@@ -206,9 +206,9 @@ pub fn inbox_for<'a>(host: &'a dyn QueueHost, session: &str) -> Option<&'a Inbox
     host.inboxes().get(session).filter(|i| !i.items.is_empty() || i.waiting_notices().next().is_some())
 }
 
-/// Admits a prompt sent while the session is busy: shown at once, as Desktop does, and
-/// replaced by the server's copy when `session.inbox.enqueued` echoes it. A steer shows at
-/// once where it rests, flying nowhere, and the queue panel rises from behind the composer.
+/// Shows a busy-session prompt immediately and replaces the local copy when
+/// `session.inbox.enqueued` arrives. A steer appears in place on the timeline; a queued
+/// prompt opens the panel from behind the composer.
 pub fn admit(host: &mut dyn QueueHost, session: &str, prompt: Prompt, delivery: Delivery) {
     admit_with(host, session, prompt, delivery, false);
 }
@@ -278,8 +278,8 @@ pub fn first_queued(host: &mut dyn QueueHost, session: &str, id: &str, after: Ve
     step_queue(host, session, Event::FirstRequested { id: id.to_owned(), after, reverted, force, now });
 }
 
-/// Steers the first queued prompt when the normal-mode composer is empty (`Mod+Enter`, `#63111`).
-/// Only acts while the queue is idle so a second press never skips a busy first row.
+/// Handles Mod+Enter from an empty normal-mode composer by steering the first queued prompt.
+/// Repeated presses while the queue is busy cannot skip that prompt.
 pub fn steer_first(host: &mut dyn QueueHost, session: &str) {
     let Some(first) = first_steerable(host, session) else {
         return;

@@ -1,12 +1,7 @@
 name: Highstate Web Build
 
-# Builds the browser build (apps/web: the desktop app as wasm with WebGPU) and uploads the
-# static folder as an artifact, to keep dev's web build honest and to give a bundle to try. It
-# deploys nothing: serve the folder locally (`pwsh scripts/web.ps1 -NoBuild`, or any static
-# server) and open it in Chrome or Edge.
-#
-# Three times a day, and only when dev moved since the last green run; or by hand. Not on every
-# push: dev moves dozens of times a day, and every push's own wasm32 check runs before it.
+# Builds apps/web for WebGPU and uploads the static folder without deploying it.
+# The inherited schedule and manual dispatch below are gated on dev, not main.
 
 on:
   schedule:

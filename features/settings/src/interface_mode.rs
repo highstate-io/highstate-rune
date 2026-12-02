@@ -1,7 +1,4 @@
-//! Settings › General › Interface layout (`interface-mode.tsx`'s `TabLayoutSetting`,
-//! `interface-mode.css`): three 120pt radio cards in the navigation cards' style
-//! (opencode#65800), each a window that shows only its navigation over its name. Picking one
-//! switches the shell live, around the Settings page, while you watch.
+//! Layout cards in General settings. Selecting a card applies its layout to the shell.
 
 use highstate_i18n::t;
 use highstate_ui::palette::Pal;

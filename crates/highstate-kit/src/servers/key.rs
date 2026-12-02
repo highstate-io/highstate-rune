@@ -1,7 +1,5 @@
-//! The names a server and the things on it go by: [`ServerKey`] (Desktop's `ServerConnection.Key`,
-//! `runtime/server/registry.tsx:190-202`), [`ServerScope`] (`runtime/server/scope.ts:23-31`), a
-//! tab's [`TabKey`] (`shell/tabs/tabs.tsx:69-71`) and the routes and storage keys built from them
-//! (`shell/routes/session.ts:5-15`, `scope.ts:33-69`).
+//! The names a server and the things on it go by: [`ServerKey`], [`ServerScope`], a
+//! tab's [`TabKey`] and the routes and storage keys built from them.
 
 use std::fmt;
 use std::sync::Arc;
@@ -40,7 +38,7 @@ impl ServerKey {
         &self.0
     }
 
-    /// Where this server's client-side state lives (`ServerScope.fromServerKey`, `scope.ts:25-30`).
+    /// Use the `local` storage scope for the sidecar and the server key itself otherwise.
     pub fn scope(&self) -> ServerScope {
         ServerScope::from_key(self, None)
     }
@@ -58,9 +56,7 @@ impl From<&str> for ServerKey {
     }
 }
 
-/// The namespace a server's client-side state is stored under: `"local"` for the app's own
-/// server (and the web app's canonical one), the key itself for every other server
-/// (`scope.ts:23-31`). Project use, drafts and side-panel state key by it.
+/// The server namespace used in persisted keys such as [`session_state_key`].
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct ServerScope(pub Arc<str>);
@@ -72,7 +68,8 @@ impl ServerScope {
         ServerScope(Arc::from(Self::LOCAL))
     }
 
-    /// `ServerScope.fromServerKey(key, canonicalLocalServer)` (`scope.ts:25-30`).
+    /// Use `local` for the sidecar or a key equal to the supplied canonical local server.
+    /// Keep every other key unchanged.
     pub fn from_key(key: &ServerKey, canonical_local: Option<&ServerKey>) -> ServerScope {
         if key.is_sidecar() || canonical_local == Some(key) {
             return ServerScope::local();
@@ -91,10 +88,11 @@ impl fmt::Display for ServerScope {
     }
 }
 
-/// The separator of scoped storage keys (`scope.ts:11`).
+/// A single NUL character (U+0000) separates components in persisted scoped keys.
 pub const SCOPE_SEPARATOR: char = '\u{0}';
 
-/// `SessionRouteKey.fromRoute(dir, sessionID)` (`scope.ts:33-37`): `dir`, then `/<session>`.
+/// Start with the directory (empty if absent), removing any NULs from it. Append `/`
+/// and the session ID verbatim only when the ID is nonempty.
 pub fn session_route_key(dir: Option<&str>, session_id: Option<&str>) -> String {
     let mut key = dir.unwrap_or_default().replace(SCOPE_SEPARATOR, "");
     if let Some(id) = session_id.filter(|id| !id.is_empty()) {
@@ -104,18 +102,17 @@ pub fn session_route_key(dir: Option<&str>, session_id: Option<&str>) -> String 
     key
 }
 
-/// `SessionStateKey.from(scope, route)` (`scope.ts:39-45`): `<scope>\0<route>`, the key a
-/// session's side tabs and scroll keep in the global layout.
+/// Join the server scope and session route with one [`SCOPE_SEPARATOR`], even for an empty route.
 pub fn session_state_key(scope: &ServerScope, route: &str) -> String {
     format!("{}{SCOPE_SEPARATOR}{route}", scope.as_str())
 }
 
-/// `ScopedKey.from(scope, ...parts)` (`scope.ts:62-65`).
+/// Join the scope and each supplied part with [`SCOPE_SEPARATOR`], preserving empty parts.
 pub fn scoped_key(scope: &ServerScope, parts: &[&str]) -> String {
     std::iter::once(scope.as_str()).chain(parts.iter().copied()).collect::<Vec<_>>().join(&SCOPE_SEPARATOR.to_string())
 }
 
-/// A tab's identity across every server a window shows (`tabKey`, `tabs.tsx:70-71`).
+/// Identifies a tab within a window. Session IDs are scoped to their server; drafts use their draft ID.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum TabKey {
     Session { server: ServerKey, session_id: String },
@@ -138,7 +135,7 @@ impl TabKey {
         }
     }
 
-    /// Desktop's key string: `draft:<id>`, or `<server>\n/server/<base64 server>/session/<id>`.
+    /// Encodes the tab key as `draft:<id>` or `<server>\n/server/<base64 server>/session/<id>`.
     pub fn encode(&self) -> String {
         match self {
             TabKey::Draft(id) => format!("draft:{id}"),
@@ -179,8 +176,7 @@ impl<'de> Deserialize<'de> for TabKey {
     }
 }
 
-/// A window's page as its last active URL keeps it (`LayoutRoute`, `shell/state/layout.tsx:72-78`,
-/// `desktop/src/renderer/window/route-storage.ts`).
+/// A window's page as recorded in its last active URL.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Route {
     #[default]
@@ -203,8 +199,8 @@ impl Route {
         }
     }
 
-    /// The inverse of [`Route::href`]; a server segment that doesn't decode to itself is no
-    /// route (`requireServerKey`, `routes/session.ts:9-15`).
+    /// Parse a saved route. For a session, the server segment must be the canonical unpadded
+    /// URL-safe Base64 encoding of a UTF-8 server key. The session ID is one nonempty path segment.
     pub fn parse(href: &str) -> Option<Route> {
         let (path, query) = href.split_once('?').unwrap_or((href, ""));
         let param = |name: &str| query.split('&').find_map(|kv| kv.strip_prefix(name)?.strip_prefix('=')).map(decode_component);
@@ -225,18 +221,19 @@ impl Route {
     }
 }
 
-/// `sessionHref(server, sessionID)` (`routes/session.ts:5-7`).
+/// Build `/server/<encoded server key>/session/<id>` using unpadded URL-safe Base64 for
+/// the server key's UTF-8 bytes. The session ID is inserted verbatim.
 pub fn session_href(server: &ServerKey, session_id: &str) -> String {
     format!("/server/{}/session/{session_id}", base64_url_encode(server.as_str().as_bytes()))
 }
 
-/// `draftHref(draftID)` (`tabs.tsx:65`).
+/// Build a new-session URL with the draft ID encoded as a query parameter.
 pub fn draft_href(draft_id: &str) -> String {
     format!("/new-session?draftId={}", crate::client::encode_component(draft_id))
 }
 
-/// `normalizeServerUrl` (`registry.tsx:12-19`): trimmed, `http://` when it names no scheme, and
-/// no trailing `/`. None for an empty address.
+/// Trim whitespace, prepend `http://` unless the address starts with `http://` or `https://`,
+/// and strip trailing slashes. Return None for blank input.
 pub fn normalize_server_url(input: &str) -> Option<String> {
     let trimmed = input.trim();
     if trimmed.is_empty() {
@@ -248,7 +245,7 @@ pub fn normalize_server_url(input: &str) -> Option<String> {
 
 const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
-/// `base64Encode` (`util/src/encode.ts:1-5`): URL-safe, unpadded.
+/// Encode bytes with the URL-safe Base64 alphabet (`-` and `_`) and no padding.
 pub fn base64_url_encode(input: &[u8]) -> String {
     let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
     for c in input.chunks(3) {
@@ -260,7 +257,8 @@ pub fn base64_url_encode(input: &[u8]) -> String {
     out
 }
 
-/// `base64Decode` (`util/src/encode.ts:7-10`), accepting either alphabet and optional padding.
+/// Decode either URL-safe or standard Base64, ignoring trailing `=` characters.
+/// [`Route::parse`] also re-encodes the result to check the stored spelling.
 pub fn base64_url_decode(input: &str) -> Option<Vec<u8>> {
     let digit = |c: u8| -> Option<u32> {
         Some(match c {
@@ -287,7 +285,8 @@ pub fn base64_url_decode(input: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// `decodeURIComponent`, keeping a malformed escape as written.
+/// Decode percent escapes in a query value. Keep malformed escapes as written; if the
+/// decoded bytes are not UTF-8, return the original value.
 fn decode_component(s: &str) -> String {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());

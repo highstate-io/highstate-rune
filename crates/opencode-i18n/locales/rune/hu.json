@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "Nem munkamenet-exportálás",
   "rune.home.noServer.checking": "Kiszolgáló keresése",
   "rune.home.noServer.copyCommand": "Parancs másolása",
-  "rune.home.noServer.description": "Indítsa el az OpenCode Desktopot, vagy futtassa:",
+  "rune.home.noServer.description": "A helyi kiszolgáló indításához futtassa a következő parancsot:",
   "rune.home.noServer.remoteDescription": "A(z) {{address}} címen semmi sem válaszolt.",
   "rune.home.noServer.remoteTitle": "Az OpenCode nem érhető el",
   "rune.home.noServer.retry": "Kapcsolódás újrapróbálása",

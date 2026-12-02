@@ -7,16 +7,14 @@ use super::*;
 use crate::session_menu::{Spot, Target};
 use highstate_i18n::t;
 
-/// A crumb's `/` (`Slash`): the neighbouring 13 pt text's size. Its `font-weight:
-/// var(--font-weight-normal)` names a variable Desktop never sets, so it inherits the page's 440.
+/// A crumb's `/` matches the neighbouring 13 pt text in size and uses weight 440.
 const SLASH: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0);
-/// A crumb title (`text-[13px] font-[530] leading-4 tracking-[-0.04px]`).
+/// A crumb title: 13 pt, weight 530, with 16 pt line height and −0.04 pt letter spacing.
 const CRUMB: TextStyle = TextStyle::new(13.0, 530.0).lh(16.0).tracking(-0.04);
-/// The title section's gap (`.session-header-title`).
+/// Spacing between items in the session header title.
 const TITLE_GAP: f32 = 2.0;
 
-/// The key of what plugins' header popovers hang from (Desktop's `Popover.Anchor`, 12 from the
-/// header's end, 10 down, 28 tall): `session-header-anchor`.
+/// Layout key for the anchor used by plugin header popovers.
 pub(crate) const ANCHOR: &str = "session-header-anchor";
 
 thread_local! {
@@ -83,8 +81,7 @@ pub(crate) fn header_in(s: &App, p: &Pal, info: Option<&SessionInfo>, _t: Option
         location = location.child(super::location::trigger(s, p, project, &proj, worktree.as_deref(), fit.collapse()));
         // The separator after the location: 8 of space each side, less the trigger's 6 and the
         // following item's padding (6 for a subagent's ancestor pill, 4 for a title) and the
-        // text's 0.5 side bearing (`SessionHeaderSeparator`, `session-identity-header.tsx:439`),
-        // its glyph pulled in 0.25 and 0.34 at its sides (`slash.css`).
+        // text's 0.5 side bearing. The glyph is pulled in 0.25 and 0.34 at its sides.
         location = location.child(slash(p, 1.25, if trail.is_empty() { 3.16 } else { 1.16 }));
         if !trail.is_empty() {
             // Beside a subagent's ancestors the location takes at most 60% and gives way first.
@@ -120,9 +117,8 @@ pub(crate) fn header_in(s: &App, p: &Pal, info: Option<&SessionInfo>, _t: Option
                 location = location.child(slash(p, 1.25, if idx < last { 1.16 } else { 3.16 }));
             }
         }
-        // A running subagent's header spins beside its title (`SessionWorkingIndicator`): the
-        // 16 px session progress indicator in a 16 px box, 4 after the crumbs and 2 before the
-        // title on top of the gap (`ms-1 me-0.5 h-4 w-4`).
+        // A running subagent's header shows a spinning 16 px session progress indicator in a
+        // 16 px box, 4 after the crumbs and 2 before the title on top of the gap.
         if info.parent.is_some() && s.subtree_running(&info.id) {
             title_box = title_box.child(row().key("working").size(16.0, 16.0).ml(4.0).mr(2.0).center().child(activity_ring_sized(p, 16.0)));
         }
@@ -130,8 +126,8 @@ pub(crate) fn header_in(s: &App, p: &Pal, info: Option<&SessionInfo>, _t: Option
     }
     let crumbs = row().key("crumbs").gap(0.0).center_y().grow(1.0).min_w(0.0).child(location).child(title_box);
     let sid = info.map(|i| i.id.as_str()).unwrap_or("");
-    // The actions: the Find bar and the plugins' `session.header` slots, 8 apart, 6 after the
-    // title (`.session-header-actions`).
+    // The Find bar shares the header actions row with plugin `session.header` slots. The
+    // row starts 6 pt after the title, with 8 pt between actions.
     let slots = if info.is_some() { crate::plugin_host::slot_with(s, p, "session.header", sid, true, compact) } else { Vec::new() };
     let actions = row()
         .key("header-actions")
@@ -141,8 +137,7 @@ pub(crate) fn header_in(s: &App, p: &Pal, info: Option<&SessionInfo>, _t: Option
         .children(crate::session_state::status(s, p))
         .children(crate::find::bar(s, p).map(|bar| bar.shrink().min_w(0.0)))
         .children(slots)
-        // Pulled back over its gap, so with the side region open it takes no room at all: the
-        // actions end 12 from the header's end, as Desktop's do.
+        // Cancel the row gap so the side slot takes no space when the side region is open.
         .children(s.fixture_run.stage.is_none().then(|| {
             el().key("header-side-slot")
                 .ml(-8.0)
@@ -150,8 +145,7 @@ pub(crate) fn header_in(s: &App, p: &Pal, info: Option<&SessionInfo>, _t: Option
                 .h(28.0)
                 .motion(crate::panels::view::SIDE_SPRING)
         }));
-    // Official `--session-header-inset-end`: `10px` when vertical tabs / Inbox, `12px` in Top tabs
-    // (`packages/app/src/shell/shell.tsx:217`, `session-identity-header.tsx:57`, `.css:97`).
+    // Match the header’s end inset: 10 px with vertical tabs or Inbox, 12 px with top tabs.
     let inset_end = if s.tab_layout().has_sidebar() { 10.0 } else { 12.0 };
     row()
         .key(header_key(scope))
@@ -172,7 +166,7 @@ fn slash(p: &Pal, before: f32, after: f32) -> El {
     text("/").font(SLASH).color(p.icon_faint).ml(before).mr(after)
 }
 
-/// The header's fit for the width its pieces had at the last layout (`fit.ts`): the routed
+/// The header's fit for the width its pieces had at the last layout: the routed
 /// header keeps its machine's state from one layout to the next; a copy on a stage starts full.
 fn fit(s: &App, info: Option<&SessionInfo>, proj: &str, worktree: Option<&str>, scope: &str) -> HeaderFit {
     let Some(info) = info else { return HeaderFit::Full };
@@ -227,31 +221,30 @@ fn header_key(scope: &str) -> String {
     if scope.is_empty() { "session-header".to_owned() } else { scoped(scope, "header") }
 }
 
-/// The header's session title (`h1`: 13/530, 4 by 6 padding), truncating last. A root
-/// session's has Desktop's menu (a right-click, or the ⋯ button beside it) and renames when
-/// clicked; a subagent's is plain and takes at most 45% of the header.
+/// The title truncates after the other header items collapse. Click a root session’s title
+/// to rename it; right-click it or use the adjacent menu button for more actions. A
+/// subagent title is read-only and uses at most 45% of the header.
 fn header_title(s: &App, p: &Pal, info: &SessionInfo) -> Vec<El> {
     if info.parent.is_some() {
-        // The page's one level-1 heading, as official's `<h1>`.
+        // Expose the read-only subagent title as the page’s main heading.
         return vec![text(title_of(info)).key("title").role("heading").level(1).font(CRUMB).color(p.text).truncate_fade().px(4.0).py(6.0).shrink().min_w(0.0).dir(rune::Direction::Auto)];
     }
     let target = Target::on(crate::servers::runtime::active(s), &info.id, Spot::Header);
     let marked = s.kernel.slots.get(&crate::session_menu::MENUS).on.as_ref() == Some(&target);
     let dots_target = target.clone();
     let title = match crate::session_menu_view::field(s, p, &target, CRUMB) {
-        // Done or cancelled, the rename hands focus back to the title's button (`message-timeline.tsx`).
+        // Done or cancelled, the rename hands focus back to the title's button.
         Some(field) => row().key("title").h(28.0).px(4.0).center_y().min_w(0.0).shrink().child(field.focus_return("title-button")),
         None => {
             let begin = target.clone();
-            // The title in its own direction (`session-identity-header.tsx:263`): the `h1` holds a
-            // button that renames, a Tab stop with the shared ring (`message-timeline.tsx`,
-            // `.session-title-rename > button`).
+            // Keep the rename button inside the heading so the title supports both heading
+            // navigation and keyboard activation. Use the title’s own text direction.
             let b = row().key("title-button").role("button").dir(rune::Direction::Auto).label(title_of(info)).h(28.0).px(4.0).center_y().min_w(0.0).shrink().radius(6.0).focus_default(p).hover(p.hover).press(p.pressed).hover_motion(INSTANT, INSTANT)
                 .on_press_tx(move |s: &mut App, tx: &mut Tx| {
                     tx.instant();
                     s.begin_rename(&begin);
                 })
-                // While the server generates a new title the present one shimmers (`message-timeline.tsx:702-704`).
+                // While the server generates a new title the present one shimmers.
                 .child(if s.kernel.slots.get(&crate::session_menu::MENUS).generating(crate::servers::runtime::active(s), &info.id) {
                     session_view::working::shimmer(s, p, &title_of(info), CRUMB, 0.0).key("title-generating")
                 } else {
@@ -261,8 +254,8 @@ fn header_title(s: &App, p: &Pal, info: &SessionInfo) -> Vec<El> {
             crate::session_menu::on(t, target)
         }
     };
-    // While its menu is open the `…` keeps its pressed wash and base ink (`[data-expanded]`,
-    // `icon-button.css`), dropping hover; the title takes none.
+    // While its menu is open, the `…` keeps its pressed background and base icon colour
+    // without hover styling. The title has no hover styling.
     let dots = el().key("header-more").role("button").label_static(t!("common.moreOptions")).expanded(marked).size(28.0, 28.0).radius(6.0).center().focus_default(p).hover_motion(INSTANT, INSTANT)
         .menu_button("header-more", move |s: &mut App, tx: &mut Tx| crate::session_menu::open(s, dots_target.clone(), "header-more", tx))
         .child(icon(&ic::OUTLINE_DOTS, 16.0).color(if marked { p.icon } else { p.icon_muted }));

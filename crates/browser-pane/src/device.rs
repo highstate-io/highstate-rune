@@ -1,5 +1,4 @@
-//! Browser device viewport (`viewport-layout.ts` and `mobile-emulation.ts`, 1cb0633c8b).
-//! Shared with the CEF executable so its wire types don't drift.
+//! Device viewport types shared by the browser pane and the CEF executable.
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

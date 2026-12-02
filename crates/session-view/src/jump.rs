@@ -1,5 +1,5 @@
 //! "Jump to latest": the arrow over the timeline's bottom edge while you read more than a screen
-//! up (`session/timeline/virtualizer.tsx`, `interaction.ts`). Pressing it glides to the end, and
+//! up. Pressing it glides to the end, and
 //! the timeline follows new content again once it lands.
 use std::collections::HashMap;
 
@@ -23,16 +23,14 @@ pub enum Align {
     End,
 }
 
-/// Desktop's `jumpThreshold` (`interaction.ts:125`): more than the viewport's height, and at
-/// least 400 above the end. Desktop's viewport runs under the header and the composer, so its
-/// height is the pane's (`TimelineHost::timeline_frame`), not the rows' window above the composer.
+/// Minimum distance from the end for showing the jump button. The distance must also exceed the
+/// full pane height, including the header and composer.
 const THRESHOLD: f32 = 400.0;
 /// Centred, its bottom edge sits this far above the timeline's (`bottom: inset + 32px`).
 const LIFT: f32 = 32.0;
-/// At the right, the gap the jump button and the subagent capsule leave above the composer
-/// (the pill lane's `pb-2.5`, `composer-lane.tsx:36`).
+/// Gap between the composer and the right-aligned row containing the jump button and subagent capsule.
 pub const GAP: f32 = 10.0;
-/// A composer pill's height (`[data-composer-pill]`, `composer-lane.css:7`).
+/// Composer pill height on devices that support hover.
 pub const CHIP_H: f32 = 32.0;
 /// The capsule's lane: its chip and that gap, kept clear under the timeline's last row.
 pub fn chip_height() -> f32 { if crate::style::hover_none() { 44.0 } else { CHIP_H } }
@@ -376,7 +374,6 @@ pub fn face(p: &Pal, radius: f32) -> El {
         .key("jump-latest")
         .role("button")
         .label_static(highstate_i18n::t!("session.messages.jumpToLatest"))
-        // `w-8 h-7 rounded-lg` (`virtualizer.tsx:1141`).
         .size(32.0, 28.0)
         .radius(radius)
         .center();
@@ -417,14 +414,11 @@ pub fn timeline_scroll<S: TimelineHost>(s: &S, p: &Pal, id: &str, scroll: El, ha
         )
 }
 
-/// The timeline `scroll` with the button and the `pills` (the subagent capsule, the todo pill)
-/// floating over its bottom edge. The timeline runs down to the composer and fades out into its
-/// top edge, under the pills (p248); at its end its last row stands clear over them (t1129), and
-/// they ride up as the docks under it grow. At the right (the ⌘⇧K Composer default) the button
-/// ends where the composer ends, on the capsule's row; centred, it's Desktop's.
+/// Overlays the jump button and composer pills on `scroll`. The timeline fades into the
+/// composer's top edge, with room for its last row to clear the pills. The controls rise with
+/// the docks below them. The jump button sits beside the pills or centred above the composer.
 ///
-/// `top`: the height of the session header stuck over the timeline's top, which the
-/// older-history ring sits under.
+/// `top` is the pinned session header's height; the older-history indicator sits below it.
 pub fn over<S: TimelineHost>(s: &S, p: &Pal, id: &str, scroll: El, pills: Vec<El>, top: f32) -> El {
     let scroll_fade = timeline_scroll(s, p, id, scroll, !pills.is_empty());
     over_scroll(s, p, id, scroll_fade, pills, top).scroll_bar_hover(&format!("scroll-{id}"))
@@ -443,12 +437,12 @@ pub fn over_scroll<S: TimelineHost>(s: &S, p: &Pal, id: &str, scroll_fade: El, p
         .live_opacity(look.fade.smooth_with(enter).rest_with(leave))
         .live_offset(look.rise_out.smooth_with(leave))
         .on_press_tx(move |s: &mut S, tx: &mut Tx| {
-            // Hidden, or fading out, it does nothing (`inert`, `virtualizer.tsx:1171`).
+            // Ignore activation as soon as the button starts fading out.
             if !s.ends().far(&session) {
                 return;
             }
-            // Instant snap under reduced motion (`virtualizer.tsx:1168`); keyboard activation
-            // moves focus to the composer before this button becomes inert (`virtualizer.tsx:1171`).
+            // Instant snap under reduced motion; keyboard activation
+            // moves focus to the composer before this button becomes inert.
             if s.reduced_motion() {
                 s.ends_mut().set_at_end(&session, true);
                 tx.scroll_to_bottom_instant(target.clone());
@@ -474,8 +468,8 @@ pub fn over_scroll<S: TimelineHost>(s: &S, p: &Pal, id: &str, scroll_fade: El, p
         // Centred on the lane whatever sits at its end: over it, out of its flow.
         Align::Center => lane.child(spacer()).children((!pills.is_empty()).then(|| row().key("activity-centre").pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).center().children(pills))),
     };
-    // Pills at the right end the lane where Desktop's do, at the composer's end, so the button
-    // stands centred above the composer there, as Desktop's always does.
+    // When the pills are right-aligned, they end at the composer's right edge, so the jump button
+    // sits centred above the composer instead of joining the pills.
     let (lane, centred) = if s.knobs().get(&crate::knobs::JUMP_PLACE) as usize == 1 || s.lane_align() == Align::End {
         (lane, Some(row().key("jump-centre").pin(Some(0.0), None, Some(0.0), Some(LIFT)).center().child(button)))
     } else {

@@ -190,7 +190,7 @@ pub struct Session {
     pub usage_model_id: Option<String>,
     /// The id of the message `usage` came from: the last step with tokens after the last finished compaction and before a staged revert.
     pub usage_message_id: Option<String>,
-    /// The oldest message Desktop's timeline would hold: its first read on opening the session, a page of 20 per approach of the top since, and every message after. `usage` and the Context tab's counts come from these messages, as Desktop's do. Empty while that is not known yet; nil before this window opened the session (every message counts).
+    /// ID of the oldest message counted toward `usage` and the Context tab. Scrolling back through history extends this window. An empty string means the boundary is not known yet; nil means the session has not been opened in this window and all messages count.
     pub window_start: Option<String>,
     /// When the message `usage` came from was created, in milliseconds since the Unix epoch.
     pub usage_created: Option<f64>,

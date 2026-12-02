@@ -1,6 +1,6 @@
-//! The file panel's decoded table, `ArtifactTable` in `gui-plugins/src/file/artifact-view.tsx`.
-//! Cell content is plain text. The copy button copies that same value, including embedded
-//! quotes and newlines; neither drawing nor copying interprets formulas or markup.
+//! Displays decoded table cells as plain text. Copy preserves the cell value, including
+//! embedded quotes and newlines. Formulas and markup are literal in both the view and the
+//! clipboard.
 
 use std::borrow::Cow;
 use std::sync::Arc;

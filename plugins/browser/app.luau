@@ -1,9 +1,7 @@
 --!strict
--- The browser's app half: once per process, whatever the number of windows. It keeps the pages
--- the browser showed (Desktop's `Store.global(History)`: one list for every session and server,
--- kept on this device) and is its only writer, so windows that record at once don't overwrite
--- each other. Windows read the list from the store and change it through the `browser.history`
--- contract.
+-- One app instance owns device-local browser history across windows, sessions and servers.
+-- Windows read from the store and submit changes through `browser.history` so concurrent visits
+-- cannot overwrite each other.
 
 local plugin = require("@opencode/plugin")
 local history = require("./history")

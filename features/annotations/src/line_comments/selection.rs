@@ -1,5 +1,5 @@
-//! `pierre/comment-selection-machine.ts` at a9a35b4b4c. Rune reports a native selection
-//! again when the pointer releases. Layout reads track scrolling, resizing and unmounting.
+//! Show the line-comment action after a selection settles. Rune reports the selection
+//! again on pointer release; layout reads track scrolling, resizing and unmounting.
 
 use rune::{Cx, El, Tx, row, text};
 use session_view::palette::{Elevate as _, Pal};

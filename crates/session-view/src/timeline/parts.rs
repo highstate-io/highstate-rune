@@ -19,8 +19,7 @@ pub struct Place {
     pub fold: Fold,
 }
 
-/// Whether prompt `b` joins the run of prompt `a` just above it: both have words and `b` brings
-/// no files (Desktop's `user-runs.ts`).
+/// Adjacent prompts share a run when both have nonblank text and the second has no attachments.
 pub fn joins(a: &Message, b: &Message) -> bool {
     match (a, b) {
         (Message::User { text: x, .. }, Message::User { id, text: y }) => {
@@ -54,25 +53,22 @@ pub fn default_user_menu<S: TimelineHost>(s: &S, p: &Pal, id: &str, body: &str) 
     )
 }
 
-/// The bubble's corner button (`Menu.Trigger` as a small ghost-muted `IconButton`,
-/// `icon-button.css`): 20 pt with 4 pt corners, the overlay's hover and press fills, and the
-/// pressed fill while its menu is `open`, which no hover or press adds to, as
-/// `:not([data-expanded])` keeps Desktop's hover off it. The host adds the glyph and the press.
+/// Styles the menu button in the prompt bubble's corner. While the menu is open, keep the
+/// pressed fill regardless of hover or press. The host supplies the icon and click handler.
 pub fn user_menu_button(p: &Pal, key: String, label: &str, open: bool) -> El {
     let b = row().key(key).role("button").label(label.to_owned()).size(20.0, 20.0).center().radius(4.0).focus_inset(p);
     if open { b.fill(p.pressed) } else { b.hover(p.hover).press(p.pressed).hover_motion(INSTANT, INSTANT) }
 }
 
-/// The meta line under a prompt (`user-message-meta-wrap`): 12/18 at 440, tracking 0.05, faint
-/// (`message-part.css:329-338`).
+/// The meta line under a prompt (`user-message-meta-wrap`): 12/18 at 440, tracking 0.05, faint.
 const PROMPT_META: TextStyle = TextStyle::new(12.0, 440.0).lh(18.0).tracking(0.05);
 
 /// The chevron's inset from the bubble's top and trailing edges: 8 plus half of what a 21 pt
-/// line has over the 20 pt button (`message-part.css:507-511`).
+/// line has over the 20 pt button.
 const MENU_INSET: f32 = 8.0 + (21.0 - 20.0) / 2.0;
 
 /// The model a prompt ran with, for its meta line: the last its turn's replies named, else the
-/// last one named before it (`projection.ts`'s `indexUserContext`), and a variant other than
+/// last one named before it, and a variant other than
 /// default after it.
 pub fn prompt_meta<S: TimelineHost>(s: &S, t: &Transcript, message: Option<usize>) -> Vec<(String, bool)> {
     let model_of = |m: &Message| match m {
@@ -84,7 +80,7 @@ pub fn prompt_meta<S: TimelineHost>(s: &S, t: &Transcript, message: Option<usize
         t.messages[i + 1..end].iter().rev().find_map(model_of)
     });
     let before = t.messages[..message.unwrap_or(t.messages.len())].iter().rev().find_map(model_of);
-    // A narrow window shows the agent and model in the composer instead (`message-content.tsx:339`).
+    // A narrow window shows the agent and model in the composer instead.
     let Some(m) = turn.or(before).filter(|_| !crate::style::narrow()) else { return Vec::new() };
     let mut items = vec![(s.model_name(&m), false)];
     if !m.variant.is_empty() && m.variant != "default" {
@@ -94,21 +90,19 @@ pub fn prompt_meta<S: TimelineHost>(s: &S, t: &Transcript, message: Option<usize
     items
 }
 
-/// A prompt's bubble, as Desktop's `user-message` (`message-part.css:10-567`): 14/21 text on
-/// `layer-02`, 8 by 12 inside, 10 pt corners, at most `min(82%, 64ch)` wide. A run of prompts
-/// sits 4 apart with the trailing corners tightened where they meet (`above`, `below`).
+/// Render a prompt bubble: 14/21 text on `layer-02`, 8 pt vertical and 12 pt horizontal padding, 10 pt corners, and
+/// a maximum width of `min(82%, 64ch)`. Consecutive prompts sit 4 pt apart; `above` and `below` tighten the
+/// adjoining trailing corners.
 ///
-/// Its actions open from a chevron in its top trailing corner, shown while the bubble is
-/// hovered (or its menu is open) over a 16 pt fade of the bubble's colour; under it a 20 pt
-/// line 8 below names the model (`meta`) while the bubble is hovered. A run's earlier prompts
-/// fold that line away.
+/// Hover reveals the action chevron over a 16 pt fade at the first line’s trailing edge. The chevron stays visible
+/// while its menu is open. Hover also reveals `meta` on a 20 pt line 8 pt below the bubble, except on earlier
+/// prompts in a run.
 ///
-/// `steer` (the key its Pending matches by, `RowContent::Pending`) draws an undelivered steer: on `layer-01`, with Pending in view at
-/// all times under it. Pending sits in the meta room, outside the bubble, so it never rides the
-/// bubble's flight in from the composer.
+/// `steer` supplies the matching `RowContent::Pending` key. An undelivered steer uses `layer-01`; its Pending label
+/// stays visible outside the bubble so it does not move with the bubble’s animation from the composer.
 ///
-/// `quotes` are the prompt's comment cards: inside the bubble under its words (`message-content.tsx:697-699`,
-/// `message-part.css:1931-1967`), or in its place when it has none.
+/// `quotes` supplies comment cards. Inline cards appear below the prompt text or form the bubble themselves when
+/// the prompt has no text.
 #[allow(clippy::too_many_arguments)]
 pub fn user_bubble<S: TimelineHost>(s: &S, p: &Pal, session: &str, id: &str, body: &str, place: Place, glow: f32, steer: Option<&str>, quotes: Option<El>, meta: &[(String, bool)]) -> El {
     let Place { above, below, top: over, fold } = place;
@@ -145,7 +139,7 @@ pub fn user_bubble<S: TimelineHost>(s: &S, p: &Pal, session: &str, id: &str, bod
     let highlights = if !pending { s.find_text_highlights(p, &format!("u-{id}")) } else { Vec::new() };
     // File and folder badges, and (when the prompt contains RTL text) the paths, calls, flags
     // and file names typed around them, each keep their own left-to-right order in the line.
-    // Pure-LTR text needs no LRI/PDI isolates around ASCII tokens (`message-part.css:176,192-198`),
+    // Pure-LTR text needs no LRI/PDI isolates around ASCII tokens,
     // avoiding unnecessary run splits that perturb kerning and subpixel glyph placement.
     let units: Vec<_> = if has_rtl(&shown) {
         rune::text::ltr_units(&shown)
@@ -179,14 +173,12 @@ pub fn user_bubble<S: TimelineHost>(s: &S, p: &Pal, session: &str, id: &str, bod
                 }
             });
     }
-    // Each line reads in the direction of its own words, inside the bubble's
-    // (`message-part.css:176`, `:224`: `unicode-bidi: plaintext`).
+    // Resolve text direction per paragraph.
     let words = readable(p, words).dir_by_paragraph();
     let inline = quotes.is_some() && s.inline_quotes();
     let has_body = !body.trim().is_empty();
-    // Inline quotes follow the words inside the fold, 8 pt under them, so Collapse long messages
-    // folds the whole bubble; without words they give the message a bubble of its own
-    // (`message-content.tsx` `renderBody`, `bubble`).
+    // Place inline cards 8 pt below the text inside the fold so both collapse together. Without
+    // text, the cards form the bubble themselves.
     let (words, quotes) = if inline && has_body {
         (col().key("body").min_w(0.0).child(words).children(quotes.map(|q| q.mt(8.0))), None)
     } else {
@@ -201,7 +193,7 @@ pub fn user_bubble<S: TimelineHost>(s: &S, p: &Pal, session: &str, id: &str, bod
     };
     if let Some(button) = menu {
         // The bubble's colour fades in over 16 pt behind the chevron, so words under the corner
-        // never compete with it (`message-part.css:499-525`).
+        // never compete with it.
         // It stands at the end of the first line, on its right when that line reads left to right
         // and on its left when it reads right to left, so it never covers the prompt's first word.
         let rtl = shown.lines().next().and_then(rune::Direction::of) == Some(rune::Direction::Rtl);
@@ -216,7 +208,7 @@ pub fn user_bubble<S: TimelineHost>(s: &S, p: &Pal, session: &str, id: &str, bod
     let mut face = crate::images::menu::on_message::<S>(face, session, id);
     let status = s.user_status(p, id);
     // The meta line, right under the bubble: the model, then Pending on a steer, which stays
-    // in view while the model shows only under the pointer (`message-part.css:271-458`).
+    // in view while the model shows only under the pointer.
     // The absolute anchor keeps its place even when the first model arrives a commit
     // after delivery. An empty anchor carries only the offset, no label or layout space.
     // A pending label is drawn either way; Smooth timeline also keeps an empty anchor in place
@@ -298,8 +290,7 @@ fn has_rtl(s: &str) -> bool {
         })
 }
 
-/// The hover group a reply's footer shares with the reply text above it (separate virtual
-/// rows), as Desktop shows the footer while its text part is hovered.
+/// Shared hover group for reply text and its footer, so hovering the text reveals the footer across virtual rows.
 pub const REPLY_HOVER: &str = "reply-hover";
 
 /// The footer's "Model · 1s" (`text-part-meta`): 12/18 at weight 440 in `text-faint`.
@@ -314,9 +305,8 @@ pub fn footer_text(t: &Transcript, message: usize, part: usize) -> bool {
         && matches!(&t.messages[message], Message::Assistant(a) if a.parts.iter().rposition(text) == Some(part))
 }
 
-/// Whether part `part` of message `message` ends a turn a later prompt follows: the last text of
-/// the turn's last reply with any (`session-timeline-row.tsx:310-323`'s `copyContentID`), whose
-/// footer is its turn's tail, a row of its own under it ([`super::tail::settled_tail`]).
+/// Whether `part` is the last nonblank reply text before the next prompt or shell note. Its
+/// footer occupies a separate [`super::tail::settled_tail`] row.
 pub fn turn_footer_text(t: &Transcript, message: usize, part: usize) -> bool {
     let text = |p: &Part| matches!(p, Part::Text { text } if !text.trim().is_empty());
     let Some(Message::Assistant(a)) = t.messages.get(message) else { return false };
@@ -327,9 +317,8 @@ pub fn turn_footer_text(t: &Transcript, message: usize, part: usize) -> bool {
     !t.messages[message + 1..message + 1 + next].iter().any(|m| matches!(m, Message::Assistant(a) if a.parts.iter().any(text)))
 }
 
-/// The hover group part `part` of message `mi` shares with its turn's tail, a row of its own,
-/// as Desktop shows a footer while its text part is hovered: a finished turn's own
-/// ([`settled_hover`]), or the running turn's ([`REPLY_HOVER`], `footer`: [`footer_text`]).
+/// Return the hover group linking this text part to its footer row: [`settled_hover`] for a
+/// settled turn, or [`REPLY_HOVER`] for the current footer selected by [`footer_text`].
 pub fn reply_hover(t: &Transcript, mi: usize, part: usize, live: bool, footer: bool) -> Option<String> {
     if !live && turn_footer_text(t, mi, part) {
         return Some(settled_hover(t.messages[mi].id()));
@@ -342,10 +331,8 @@ pub fn settled_hover(id: &str) -> String {
     format!("{REPLY_HOVER}-{id}")
 }
 
-/// The message index of the latest turn that has a finished reply to copy
-/// (`session-timeline-row.tsx`'s `latestCopyTurn`, anomalyco/opencode#64640): computed once per
-/// timeline build by walking backwards from the last non-live message, so each row check is `O(1)`
-/// even in a 10,000-message session.
+/// Find the latest visible, finished reply with text to copy. Scan backwards once per timeline
+/// build, excluding the live turn, so each row can check its index in constant time.
 pub fn latest_copy_message<S: TimelineHost>(s: &S, t: &Transcript) -> Option<usize> {
     let visible = &t.messages[..t.visible_len(s.session_revert(&t.session))];
     let busy = s.run_state(&t.session).is_running();
@@ -368,7 +355,7 @@ pub(super) fn reply_meta<S: TimelineHost>(s: &S, t: &Transcript, message: usize)
         Message::Assistant(a) => a.model.clone(),
         _ => None,
     });
-    // A narrow window leaves out the model (`message-content.tsx:1172`).
+    // A narrow window leaves out the model.
     if let Some(m) = model.filter(|m| (!m.id.is_empty() || !m.provider.is_empty()) && !crate::style::narrow()) {
         items.push((s.model_name(&m), false));
         if !m.variant.is_empty() && m.variant != "default" {
@@ -403,9 +390,7 @@ pub(super) fn reply_meta<S: TimelineHost>(s: &S, t: &Transcript, message: usize)
             false,
         ));
     }
-    // The turn's tokens per second through its last step (`session-timeline-row.tsx:550-564`), to
-    // one decimal ("42.0 tok/s", `message-content.tsx:1204-1213`; the TUI's `toFixed(1)`,
-    // `routes/session/index.tsx:2065-2067`).
+    // The turn's tokens per second through its last step, to one decimal ("42.0 tok/s").
     let last = t.messages[message..end].iter().rposition(|m| matches!(m, Message::Assistant(_))).map_or(message, |n| message + n);
     if let Some(tps) = model::turn::tokens_per_second(&t.messages, last) {
         items.push((highstate_i18n::t!("ui.message.tokensPerSecond", value = highstate_i18n::fraction_digits(tps, 1, 1)), false));
@@ -439,9 +424,8 @@ pub(crate) fn footer_top(last_text: Option<&str>, sources: bool) -> f32 {
     gap.max(if code { COPY_AT.1 + 16.0 } else { 0.0 }) + trim
 }
 
-/// Whether a Markdown reply ends with a fenced code block (`pre` inside `[data-component="markdown-code"]`
-/// keeps its `margin-bottom: 24px`, collapsing with `[data-slot="text-part-copy-wrapper"]`'s `margin-top: 8px`
-/// to `24px`, i.e. 16 pt below `COPY_AT.1`, `markdown.css:486-488`).
+/// Whether the reply ends in a fenced code block. After a closing block, Copy sits 24 pt below the block
+/// instead of the usual 8 pt, an extra 16 pt.
 fn ends_with_code(src: &str) -> bool {
     let mut fence: Option<(u8, usize)> = None;
     let mut last_code = false;

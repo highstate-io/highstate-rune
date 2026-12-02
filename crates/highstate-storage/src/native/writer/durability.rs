@@ -369,9 +369,7 @@ impl Writer {
         batches.extend(step_buffer(&mut self.seq, &mut self.state, WriteBehindEvent::FlushRequested, STATE_MS, "state", &mut self.timers).into_iter().map(|(a, m)| Batch::State(a, m)));
         batches.extend(step_buffer(&mut self.seq, &mut self.docs, WriteBehindEvent::FlushRequested, DOCS_MS, "docs", &mut self.timers).into_iter().map(|(a, m)| Batch::Docs(a, m)));
         batches.extend(step_buffer(&mut self.seq, &mut self.windows, WriteBehindEvent::FlushRequested, WINDOWS_MS, "windows", &mut self.timers).into_iter().map(|(a, m)| Batch::Windows(a, m)));
-        // No sync at all, not even the WAL header's after a checkpoint (1,400 µs at NORMAL
-        // against 145-165 µs, `proof\storage-2\first-commit.txt`): the frames are the operating
-        // system's once written; the next checkpoint (at NORMAL) syncs them (`commit`).
+        // Buffered commits write WAL frames without a sync; the next NORMAL checkpoint syncs them.
         self.commit(batches);
     }
 

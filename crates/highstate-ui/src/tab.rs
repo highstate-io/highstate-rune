@@ -1,12 +1,8 @@
-//! Shared tab-strip pointer gestures matching official OpenCode Desktop (`tab-nav.tsx:457-465`,
-//! `tabs.tsx:107-115`):
+//! Middle-button gestures for tabs.
 //!
-//! - **Closable tabs (`closable_tab`):** a middle click closes the tab on release over the tab
-//!   or its close button (whose press walks up to the tab), without switching tabs, starting a
-//!   drag, changing focus, or starting middle-click autoscroll on button-down.
-//! - **Non-closable session tabs (`non_closable_tab`):** consumes middle-button down as a no-op
-//!   so middle-clicking a pinned or Recent session row inside a scrollable sidebar never starts
-//!   middle-click autoscroll (`tab-nav.tsx:457-461`).
+//! - Closable tabs close on release over the tab or its close button. Pressing the middle
+//!   button preserves selection and focus and starts neither a drag nor autoscroll.
+//! - Non-closable session tabs consume the middle-button press so pinned and Recent rows do not start sidebar autoscroll.
 
 use rune::{El, Tx};
 

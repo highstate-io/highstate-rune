@@ -50,8 +50,7 @@ pub fn resolve_side_region(host: &dyn PanelsHost) -> Option<Rc<ResolvedRegion>> 
 }
 
 fn resolve_side_region_now(host: &dyn PanelsHost) -> Option<ResolvedRegion> {
-    // The strip is the root's; its panels list and draw for the routed session, as Desktop's
-    // `layout.tabs(panelKey)` beside `panelInput(view)` (`session-layout.ts`, `panels.tsx`).
+    // The root session owns the tab strip. Panels list and render content for the routed session, which can be a subagent.
     let session_id = host.panel_session_id()?.to_owned();
     let view_session = host.active_session_id()?.to_owned();
     // A subagent whose own record a launch hasn't read yet works where its root does.

@@ -1,8 +1,7 @@
-//! What each window keeps across launches, in the rows Desktop keeps it in
-//! (`packages/desktop/src/main/windows`, `storage/state.ts`): the open windows' ids (`windowIds`
-//! in `opencode.settings`), each window's tabs, page, closed tabs and panes (one row per key of
-//! `opencode.window.<id>.dat`), each draft its own document, and the window's frame
-//! (`window_state`). All of it lives in the app's database (`crate::storage`).
+//! Persists window state in the app database ([`crate::storage`]) using Desktop's layout:
+//! `windowIds` in `opencode.settings` lists open windows; `opencode.window.<id>.dat` has one
+//! row per key for tabs, page, closed tabs and panes. Each draft has its own document, and
+//! `window_state` stores window frames.
 
 use serde_json::Value;
 
@@ -20,7 +19,7 @@ pub fn save_ids(ids: &[String]) {
     crate::storage::save_window_ids(ids);
 }
 
-/// A new window's id (Desktop's `randomUUID`).
+/// A new window's id.
 pub fn new_id() -> String {
     let id = highstate_kit::client::session_id();
     id.strip_prefix("ses_").unwrap_or(&id).to_owned()
@@ -59,10 +58,9 @@ pub fn launch_ids() -> (Vec<String>, bool) {
     (ids, saved.is_none())
 }
 
-/// Every window the boot packet has rows for, with how many tabs each holds, the one made last
-/// first: an id of ours starts with its time, newest first ([`new_id`]), and one imported from
-/// Desktop (a UUID) is older than any of ours. Only asked when the saved list is empty, so each
-/// is a window no launch opened again: the one made last is the last run's.
+/// Lists windows with rows in the boot packet and their tab counts, newest first. When the
+/// saved list is empty, the first entry identifies the most recently created window left by a
+/// previous run. IDs from [`new_id`] sort by creation time; imported Desktop UUIDs rank older.
 fn orphaned() -> Vec<(String, usize)> {
     let Some(boot) = crate::storage::boot_packet() else { return Vec::new() };
     let mut names = boot.window_namespaces();
@@ -80,8 +78,8 @@ fn orphaned() -> Vec<(String, usize)> {
     windows
 }
 
-/// Whether this app made window id `id` ([`new_id`]: 12 hex digits of its time, newest first,
-/// then 14 more characters). One imported from Desktop is a UUID.
+/// Recognizes the format of IDs from [`new_id`]: 12 hexadecimal timestamp digits followed by
+/// 14 characters. Imported Desktop windows use UUIDs.
 pub(super) fn ours(id: &str) -> bool {
     id.len() == 26 && id.as_bytes()[..12].iter().all(u8::is_ascii_hexdigit)
 }
@@ -108,7 +106,7 @@ pub fn save(w: &Window, key: &str, value: &Value) {
     }
 }
 
-/// Window `id` closed while others stay open: its rows go (Desktop's `registry.closed`).
+/// Removes a closed window's rows when other windows remain open.
 pub fn forget(id: &str) {
     crate::storage::forget_window(id);
 }
@@ -164,10 +162,9 @@ pub fn save_frame(id: &str, frame: Frame) {
 #[cfg(target_os = "linux")]
 const APPEARANCE: &str = "rune.appearance";
 
-/// The desktop's light or dark and reduced motion as the last run saw them
-/// (`rune::last_appearance`). Linux asks the desktop portal for them over D-Bus, and a window's
-/// first frame draws with these instead of waiting for its answer (a portal that never
-/// answered held the first frame for 100 ms).
+/// Loads the last known Linux color scheme and reduced-motion preference (`rune::last_appearance`).
+/// The first frame uses these values while the desktop portal answers over D-Bus, avoiding a
+/// 100 ms wait if the portal does not respond.
 #[cfg(target_os = "linux")]
 pub fn load_appearance() -> Option<rune::Appearance> {
     let v = crate::storage::json("opencode.global.dat", APPEARANCE)?;

@@ -1,6 +1,5 @@
-//! A subagent call's run, as the host tracks it for the background panel above the composer.
-//! The timeline draws subagents as events (`activity::event_row`), as Desktop's New timeline
-//! does: their titles and progress stay in that panel.
+//! Subagent run state for the background panel above the composer. The panel shows titles
+//! and progress; the timeline shows each call as an event (`activity::event_row`).
 
 use rune::{Color, El, TextStyle, text};
 
@@ -61,8 +60,7 @@ pub fn elapsed(ms: i64) -> String {
     }
 }
 
-/// A run time, "12s", in tabular digits. It changes at once, as Desktop's run times do: a digit
-/// that rolls each second smears the number while it's read.
+/// Formats elapsed time (for example, `12s`) with tabular digits. Digits update without animation so the time stays legible.
 pub fn run_time(key: String, ms: i64, font: TextStyle, color: Color) -> El {
     text(elapsed(ms)).key(key).font(font.features("\"tnum\"")).color(color)
 }

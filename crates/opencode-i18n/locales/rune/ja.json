@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "セッションのエクスポートではありません",
   "rune.home.noServer.checking": "サーバーを確認しています",
   "rune.home.noServer.copyCommand": "コマンドをコピー",
-  "rune.home.noServer.description": "OpenCode Desktop を起動するか、次を実行してください:",
+  "rune.home.noServer.description": "ローカルサーバーを起動するには、次のコマンドを実行してください：",
   "rune.home.noServer.remoteDescription": "{{address}} から応答がありません。",
   "rune.home.noServer.remoteTitle": "OpenCode に接続できません",
   "rune.home.noServer.retry": "接続を再試行",

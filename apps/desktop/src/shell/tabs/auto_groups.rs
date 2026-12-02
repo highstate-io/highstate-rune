@@ -1,11 +1,8 @@
-//! Consolidated's open tabs grouped by their project or their server, as Settings › Group tabs
-//! picks (official `packages/app/src/shell/titlebar/auto-tab-groups.ts` and
-//! `auto-tab-sections.tsx`, anomalyco/opencode#66350). Not the experimental tab groups of
-//! `groups.rs`, which a person makes and names.
+//! Settings › Group tabs groups open tabs by project or server. User-defined groups are handled in `groups.rs`.
 //!
-//! A group stands where its first tab does; the tabs with no project come last, under no header.
-//! Pinned tabs are in no group. Which groups are collapsed is the window's (`tabs.autoGroups`),
-//! and only side tabs collapse.
+//! Groups appear in first-tab order. In project mode, tabs without a project appear last,
+//! without a header. Pinned tabs are excluded. Collapse state is saved per window and applies
+//! only to side tabs.
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
@@ -24,13 +21,13 @@ use crate::{App, TabStatus};
 
 pub static AUTO_GROUPS: Slot<AutoGroups> = Slot::new();
 
-/// The window's row (`Persist.window("tabs.autoGroups")`, `auto-tab-sections.tsx:34`).
+/// Window storage key for automatic group collapse state.
 const ROW: &str = "tabs.autoGroups";
 const OTHER: &str = "other";
 
 #[derive(Default)]
 pub struct AutoGroups {
-    /// The collapsed groups, by key (`CollapsedState`, `auto-tab-sections.tsx:17`).
+    /// Whether each group is collapsed, indexed by group key.
     pub collapsed: BTreeMap<String, bool>,
     /// What the saved tab order was last checked against (`inputs`), so a frame where none of it
     /// changed groups nothing.
@@ -45,7 +42,7 @@ pub enum Kind {
     Other,
 }
 
-/// One group (`AutoTabGroup`, `auto-tab-groups.ts:13-26`), its tabs as places in `App::tabs`.
+/// An automatic group whose tabs are identified by indices into `App::tabs`.
 pub struct Group {
     pub key: String,
     pub kind: Kind,
@@ -74,7 +71,7 @@ struct Item<'a> {
     project: Option<&'a str>,
 }
 
-/// `autoTabGroups` (`auto-tab-groups.ts:34-76`): the groups in the order each one's first tab
+/// `autoTabGroups`: the groups in the order each one's first tab
 /// appears, or `None` when nothing groups the tabs: grouping is off, or it is by server and
 /// there is only one.
 fn build(grouping: TabGrouping, servers: usize, items: &[Item], collapsed: &BTreeMap<String, bool>, current: Option<usize>) -> Option<Vec<Group>> {
@@ -119,7 +116,7 @@ fn build(grouping: TabGrouping, servers: usize, items: &[Item], collapsed: &BTre
     Some(groups)
 }
 
-/// `groupedTabOrder` (`auto-tab-groups.ts:82-88`): for each place in the tab order, the tab that
+/// `groupedTabOrder`: for each place in the tab order, the tab that
 /// goes there so that each group's tabs stand together, the groups in the order they first
 /// appear. Tabs outside every group (pinned, or with no project yet) keep their places, so a
 /// project that loads late joins its group where it was.
@@ -133,9 +130,8 @@ fn grouped_order(count: usize, groups: &[Group]) -> Vec<usize> {
     (0..count).map(|i| if member[i] { next.next().unwrap_or(i) } else { i }).collect()
 }
 
-/// The project a tab groups under (`projectOf`, `auto-tab-sections.tsx:39-49`): a draft's by its
-/// folder, a session's own, or its saved folder's while its server has not listed it. A tab of a
-/// server the window is not working against has what that server last showed of it.
+/// Resolve a draft's project from its folder. For a session, use its project or fall back to its
+/// saved folder until the server lists it. For an inactive server, use its cached project.
 pub fn project_of<'a>(s: &'a App, t: &'a Tab) -> Option<&'a Project> {
     if t.server != *crate::servers::runtime::active(s) {
         return s.checkout.project(&t.server, &t.id);
@@ -172,10 +168,8 @@ fn grouped(s: &App, collapse: bool) -> Option<Vec<Group>> {
     build(grouping, servers, &items, &s.kernel.slots.get(&AUTO_GROUPS).collapsed, current)
 }
 
-/// The groups as this window's layout shows them, or `None` while nothing groups the tabs. Side
-/// tabs collapse; top tabs never do (`topGroups`, `auto-tab-sections.tsx:66-68`). A narrow
-/// window shows no groups: its drawer lists every tab in the saved order
-/// (`titlebar.tsx:840-855`, a strip given no sections).
+/// Return groups as displayed in the current layout. Side tabs honor collapse state; top tabs
+/// always expand. Narrow windows use an ungrouped drawer in saved tab order.
 pub fn groups(s: &App) -> Option<Vec<Group>> {
     if s.narrow() {
         return None;
@@ -184,9 +178,8 @@ pub fn groups(s: &App) -> Option<Vec<Group>> {
 }
 
 
-/// What a collapsed group's header shows of its tabs (`status`, `auto-tab-sections.tsx:121-129`):
-/// one working, else one waiting on a person, else one unread. A permission or a question that
-/// waits in the open tab counts too, as official reads every tab's own state there.
+/// Choose a collapsed header's indicator in priority order: working, waiting for input, then
+/// unread. Pending questions and permissions count even on the current tab.
 pub fn mark(s: &App, g: &Group) -> Option<Mark> {
     if !g.collapsed {
         return None;
@@ -248,8 +241,8 @@ fn inputs(s: &App) -> u64 {
 }
 
 /// Per-frame poll (`stage::REACT_SHELL`): keeps each group's tabs together in the saved tab
-/// order, so opening, closing and dragging tabs never reorders groups
-/// (`auto-tab-sections.tsx:70-79`). Nothing to do while tabs are not grouped, or while nothing
+/// order, so opening, closing and dragging tabs never reorders groups. Nothing to do while
+/// tabs are not grouped, or while nothing
 /// the order is read from changed.
 pub fn poll(s: &mut App) -> bool {
     if s.settings.tab_grouping() == TabGrouping::None {

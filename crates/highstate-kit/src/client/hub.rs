@@ -1,6 +1,5 @@
-//! One event stream for several windows of one app: each window has its own fetch and write
-//! threads, answering only it (`connect_workers`), while `/api/event` is read once per server
-//! and every event, reconnect and stream error reaches whoever subscribed to its hub.
+//! Windows share one `/api/event` stream per server through [`EventHub`].
+//! Each window receives its own request and write replies through [`connect_workers`].
 
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -12,8 +11,7 @@ use rune::time::Instant;
 use super::worker::{read_events, spawn_workers};
 use super::{Incoming, Request, Server, Write};
 
-/// The shared event stream of one server. Its threads run until it drops and the stream next
-/// speaks (the server's heartbeat comes every 15 s).
+/// Distributes one server's event stream to subscribed windows.
 pub struct EventHub {
     base: String,
     fan: Arc<Mutex<Fan>>,
@@ -23,7 +21,7 @@ pub struct EventHub {
 enum Fan {
     /// To these subscribers, each woken once per batch.
     Open(Vec<Sub>),
-    /// Nowhere: the hub dropped, and its threads end.
+    /// Stop forwarding messages to subscribers.
     Closed,
 }
 
@@ -63,8 +61,7 @@ impl EventHub {
         let to = fan.clone();
         let base = server.base.clone();
         let wake: Waker = Arc::new(|| {});
-        // The page has no threads: the stream is a task on its event loop, and Rune drains what
-        // it heard to the subscribers.
+        // The browser reads the stream asynchronously; Rune forwards messages to subscribers.
         #[cfg(target_arch = "wasm32")]
         {
             if let Err(e) = rune::task::serve("opencode-events-fan", inbox, move |m| fan_one(m, &to)) {
@@ -167,8 +164,8 @@ fn fan_one(mut m: Incoming, fan: &Mutex<Fan>) -> std::ops::ControlFlow<()> {
     std::ops::ControlFlow::Continue(())
 }
 
-/// [`super::connect_with_idle`] for one window of several: its own fetch and write threads,
-/// answering into the receiver; the event stream comes from its server's [`EventHub`].
+/// Start request and write handling for one window. The window subscribes separately
+/// to its server's [`EventHub`] for stream events.
 pub fn connect_workers(server: Server, wake: Waker) -> (Sender<Request>, Sender<Write>, Receiver<Incoming>) {
     let (inbox_tx, inbox) = channel();
     let (req_tx, write_tx) = spawn_workers(&server, &inbox_tx, &wake);

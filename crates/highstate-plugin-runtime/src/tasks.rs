@@ -3,8 +3,7 @@
 //!
 //! The workers start with the first job and live as long as the app. On Windows a thread's start
 //! and exit run every loaded library's thread-attach and -detach code under the loader lock,
-//! which the app's thread then waits on while it draws: a thread started for a press stalled
-//! the window for over 100 ms in a debug build. Long-lived workers pay that once. A browser has no
+//! which can block the UI thread. Reusing the workers avoids repeated startup and teardown. A browser has no
 //! threads: there the work runs on `rune::task`'s fibers.
 
 #[cfg(not(target_arch = "wasm32"))]

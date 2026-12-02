@@ -1,6 +1,4 @@
-//! The palette drawn as Desktop's `CommandPaletteView` (`shell/commands/dialog.tsx`): the compact
-//! dialog (`dialog.css:141-234`) over `SearchList` (`ui/forms/search-list/search-list.css`), its
-//! rows `PaletteRow` with `palette-menu.css`'s title and `keybind.css`'s chips.
+//! Compact command palette dialog with grouped search results and keyboard shortcuts.
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 
@@ -20,14 +18,13 @@ use crate::entries::{Action, Entry, active, empty, entries};
 use crate::shown::Empty;
 use crate::{FullTextRow, SwitcherHost, SwitcherMode, ui_direction};
 
-/// The search block (`search-list-search` in the compact palette, `dialog.css:156-166`): 6 above
-/// the 28-tall field, 17 below it, with the hairline 8 from the block's foot.
+/// Search header height: 6 pt above the 28 pt field and 9 pt below.
 const HEAD_H: f32 = 6.0 + 28.0 + 9.0;
-/// A compact row (`search-list-row[data-size=compact]`, `dialog.css:202`).
+/// Height of a single-line compact result row.
 const ROW_H: f32 = 32.0;
-/// Compact section header (`dialog.css:190-198`: `padding-block: 10px 2px`, `line-height: 18px`).
+/// Compact section header: 10 pt above an 18 pt line and 2 pt below.
 const SECTION_HEADER_H: f32 = 30.0;
-/// Non-last section bottom padding (`dialog.css:185-187`: `padding-bottom: 4px`).
+/// Bottom padding for every section except the last.
 const SECTION_PB: f32 = 4.0;
 /// A row whose description goes under its title in a window 640 pt or narrower (`min-height: 40px`).
 const STACKED_H: f32 = 40.0;
@@ -72,13 +69,11 @@ fn stacked(s: &dyn SwitcherHost, e: &Entry) -> bool {
     w > 0.0 && w <= 640.0 && !e.description.is_empty() && !matches!(e.action, Action::File(_))
 }
 
-/// Rows and the header sit 4 apart in a section, and a section ends 4 above the next
-/// (`dialog.css:196-202`).
+/// Rows and the header sit 4 apart in a section, and a section ends 4 above the next.
 const GAP: f32 = 2.0;
 /// `search-list-empty`'s height.
 const EMPTY_H: f32 = 120.0;
-/// `command-palette-meta` (`packages/app/src/shell/commands/dialog.css:62-76`): 11/16 at 440,
-/// +0.05 tracking, tabular figures.
+/// Palette metadata: 11/16 at 440, +0.05 tracking, tabular figures.
 const META: TextStyle = TextStyle::new(11.0, 440.0).lh(16.0).tracking(0.05).features("\"tnum\"");
 
 /// The first match of the query in `s`, in the accent colour (`SearchHighlight`).
@@ -106,8 +101,7 @@ fn width_in(s: &str, spans: &[Span], style: TextStyle, dir: Direction) -> f32 {
     rune::text::measure_with(s, spans, style, None, rune::text::RichLayoutOptions::new().direction(dir)).0
 }
 
-/// The scrim, and the dialog where Desktop puts it: `<Dialog size="large" fit>`
-/// (`shell/commands/dialog.tsx`), as tall as its rows and growing down from the top edge.
+/// Returns the scrim and a horizontally centered dialog that grows downward as rows are added.
 pub fn view<H: SwitcherHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> [El; 2] {
     let [win_w, win_h] = cx.layout_size("window").or_else(|| cx.layout_size("zoomed")).unwrap_or([1280.0, 820.0]);
     let size = DialogSize::Large;
@@ -177,7 +171,7 @@ pub fn dialog<H: SwitcherHost + 'static>(s: &H, p: &Pal, w: f32, max_h: f32) -> 
     let (results, content_h) = finish_results(host, p, results, rows.is_empty(), content_h);
     let header = HEAD_H + entry_height(false) - ROW_H;
     let scroll_h = content_h.min(max_h - header).max(0.0);
-    // `MenuScroll`: the thumb shows while the list scrolls (`search-list.tsx:311`).
+    // `MenuScroll`: the thumb shows while the list scrolls.
     let scroll = highstate_ui::scroller::scroller("switcher-scroll")
         .bar(highstate_ui::scroller::Bar::MenuScroll)
         .build::<H>(p, scroll_box(host, scroll_h), results);
@@ -196,10 +190,12 @@ fn dialog_placeholder(s: &dyn SwitcherHost) -> &'static str {
 }
 
 fn search_input_shell(s: &dyn SwitcherHost, p: &Pal, placeholder: &'static str, active: Option<&str>) -> El {
-    // `text-input-v2` in the compact palette: 28 tall and transparent, the glyph 6 in and 6 from
-    // the text, the text in `text-base` and the placeholder in it at half strength.
-    // The highlighted row is the field's active descendant: arrows keep focus in the field, and
-    // a reader says each row they land on (`SearchList`'s `aria-activedescendant`).
+    // The compact palette's search field is 28 pt tall with a transparent background. The icon
+    // has a 6 pt leading inset and a 6 pt gap before the text. The field uses the normal text
+    // colour, with the placeholder at half opacity.
+    //
+    // Arrow keys change the highlighted row while focus stays in the field. The active
+    // descendant lets screen readers announce the highlighted row.
     let input = field(&s.switcher().search, UI)
         .key("switcher-input")
         .single_line()
@@ -292,9 +288,8 @@ fn finish_results(s: &dyn SwitcherHost, p: &Pal, mut results: El, is_empty: bool
 }
 
 fn scroll_box(s: &dyn SwitcherHost, scroll_h: f32) -> El {
-    // `search-list.css:63-92`, `search-list.tsx:141-163`: rows fade out over 24 past the
-    // bottom edge and under the stuck section header, each linear, at full strength
-    // once 15 are hidden.
+    // Fade rows over 24 pt at the bottom of the viewport and beneath the sticky header.
+    // The linear fade reaches full strength after 15 pt are hidden.
     col()
         .role("listbox")
         .w_full()
@@ -317,8 +312,7 @@ fn build_dialog_card(p: &Pal, placeholder: &'static str, w: f32, total_h: f32, s
         .transition(Transition::none())
         .motion(Spring::NONE)
         .child(col().key("switcher-search").w_full().pt(6.0).px(6.0).child(search))
-        // `::after`: a 1 pt rule drawn at half its height (`scaleY(0.5)`) across the dialog
-        // (`commands/dialog.css:152-158`).
+        // `::after`: a 1 pt rule drawn at half its height (`scaleY(0.5)`) across the dialog.
         .child(rune::hairline(p.border).key("switcher-divider").w_full().mt(6.0).mb(2.0))
         .child(scroll)
 }
@@ -383,9 +377,7 @@ fn memo_hash(s: &dyn SwitcherHost, p: &Pal, e: &Entry, lit: bool, q: &str, w: f3
     v.finish()
 }
 
-/// A row (`PaletteRow`): 28 tall, 6 in, 6 pt corners, the hover overlay while highlighted in
-/// both schemes (`dialog.css:208-215, 232-234`), its lead and text 8 apart, and its time or keys
-/// at the end.
+/// Builds a palette row and wires up its keyboard and pointer actions.
 fn entry_row<H: SwitcherHost + 'static>(s: &H, p: &Pal, e: &Entry, active: bool, q: &str, w: f32, fulltext: &[FullTextRow]) -> El {
     let action = e.action.clone();
     let keyed = e.action.clone();
@@ -464,7 +456,7 @@ fn option_shell(p: &Pal, e: &Entry, active: bool, shell: El) -> El {
         .key(format!("sw-{}", e.key))
         .role("option")
         .label(e.title.clone())
-        // Selected while highlighted, as official's `aria-selected` option is.
+        // Expose the highlighted option as selected to assistive technology.
         .focus_selected(active)
         .w_full()
         .pl(8.0)
@@ -475,7 +467,7 @@ fn option_shell(p: &Pal, e: &Entry, active: bool, shell: El) -> El {
         .border(if active && p.forced { 2.0 } else { 0.0 }, p.text)
         // Each row is a `<button>`, so Tab goes from the search field down the rows and wraps in
         // the dialog; one Tab reached shows the highlight's overlay and no ring, and Return or
-        // Space runs it (`dialog.css:208-215`). The highlight stays where the keys left it.
+        // Space runs it. The highlight stays where the keys left it.
         .focusable(true)
         .focus_fill(if active { Color::TRANSPARENT } else { p.hover })
         .no_focus_ring()
@@ -579,7 +571,7 @@ fn context_text(snippet: &Snippet) -> (String, Vec<(usize, usize)>) {
 
 /// `command-palette-row-text`: the title (`palette-menu-title`, 13 at 530) and, 6 after it, the
 /// description in `text-faint` taking what is left; with a description the title keeps at most
-/// 60% (`dialog.css:217-229`). Both end in an ellipsis. An archived session's are at 70%.
+/// 60%. Both end in an ellipsis. An archived session's are at 70%.
 /// Where a row's description goes.
 #[derive(Clone, Copy, PartialEq)]
 enum Words {
@@ -590,11 +582,10 @@ enum Words {
 
 fn row_text(p: &Pal, e: &Entry, q: &str, w: f32, archived: bool, words: Words) -> El {
     let fade = |c: Color| if archived { c.alpha(c.a * 0.7) } else { c };
-    // Each in its own direction (`dialog.tsx:166-171`, `:236-243`); a project's folder reads left
-    // to right, as a file's path does.
+    // Resolve title and description direction independently. Project folders always read left to right.
     let title = highlighted(&e.title, q, UI, fade(p.text), p.accent).truncate().dir(Direction::Auto);
     let described = if matches!(e.action, Action::Project { .. }) { Direction::Ltr } else { Direction::Auto };
-    // At 640 pt or narrower the description goes under the title (`dialog.css:127-138`).
+    // At 640 pt or narrower the description goes under the title.
     if words == Words::Stacked {
         return col()
             .key("words")
@@ -639,7 +630,7 @@ fn session_parts(s: &dyn SwitcherHost, p: &Pal, e: &Entry, id: &str, project: Op
     (Some(avatar), meta)
 }
 
-/// `getRelativeTime` (`shell/time.ts`): "Just now", "5m ago", "3h ago", "2d ago", then the local
+/// `getRelativeTime`: "Just now", "5m ago", "3h ago", "2d ago", then the local
 /// date ("Nov 3", with its year when not this year's).
 pub fn relative_time(now: i64, then: i64) -> String {
     let (s, m, h, d) = {
@@ -659,9 +650,9 @@ pub fn relative_time(now: i64, then: i64) -> String {
     }
 }
 
-/// A command's chord as Desktop's neutral `Keybind` chips, and their width.
+/// Returns the command’s shortcut keycaps and their total width, if available.
 fn command_keys(p: &Pal, e: &Entry) -> Option<(El, f32)> {
-    // A chord Settings › Shortcuts bound the command shows one keycap per stroke (opencode#64395).
+    // A chord Settings › Shortcuts bound the command shows one keycap per stroke.
     let chord = match e.action {
         Action::Command(id) => highstate_ui::keymap::sequence::first(id),
         _ => None,
@@ -677,8 +668,8 @@ fn command_keys(p: &Pal, e: &Entry) -> Option<(El, f32)> {
     Some((keymap_chips(p, caps).key("hint"), w))
 }
 
-/// A file's row: its coloured `FileIcon` badge, then its folder (`text-muted`, 440, cut first)
-/// and name (`text-base`, 440) as one path (`dialog.css:91-114`).
+/// A file row shows a coloured file badge, then the muted folder and normal-colour name as one
+/// path. Both use weight 440; the folder truncates first.
 fn file_main(p: &Pal, path: &str, q: &str) -> El {
     let (dir, name) = (highstate_kit::path::parent(path), highstate_kit::path::basename(path));
     // `getDirectory`: the folder with its slash, a bare "/" for a file at the root.
@@ -697,7 +688,7 @@ fn file_main(p: &Pal, path: &str, q: &str) -> El {
                 .shrink()
                 .min_w(0.0)
                 .center_y()
-                // A path reads left to right (`dialog.tsx:152`).
+                // A path reads left to right.
                 .dir(Direction::Ltr)
                 .child(highlighted(&dir, q, UI, p.muted, p.accent).truncate().shrink().min_w(0.0))
                 // The name never gives way (`flex-shrink: 0`).

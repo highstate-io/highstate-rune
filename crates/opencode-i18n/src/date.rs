@@ -1,7 +1,6 @@
-//! Dates and times in the current locale, as Desktop's `Intl.DateTimeFormat` and
-//! `Intl.RelativeTimeFormat` calls write them: month and weekday names, day periods, the locale's
-//! digits, hour cycle and calendar (Thai's Buddhist years, Persian's solar months), from the CLDR
-//! patterns `sync.ts` writes to `locales/intl`.
+//! Formats dates, times and relative times for the current locale. Uses the CLDR patterns in
+//! `locales/intl` for month and weekday names, day periods, digits, hour cycles and
+//! calendars, including Thai Buddhist years and Persian solar months.
 
 use crate::{I18N, Key, PluralKey, key, plural_key, t};
 
@@ -32,7 +31,7 @@ impl Moment {
     }
 }
 
-/// The `Intl.DateTimeFormat` options Desktop formats with.
+/// Date and time formatting styles and their corresponding `Intl.DateTimeFormat` options.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Style {
     /// `{ timeStyle: "short" }`: `3:45 PM`, `15:45`.
@@ -75,8 +74,8 @@ pub fn format(style: Style, at: Moment) -> String {
     format_in(I18N.locale(), style, at)
 }
 
-/// `at` in `style` in the locale at index `locale` (`crate::locales`), whatever the chosen one:
-/// `format_in(crate::system_locale(), …)` is Desktop's `toLocaleTimeString(undefined, …)`.
+/// Formats `at` in `style` using the locale at index `locale` in [`crate::locales`]. Pass
+/// [`crate::system_locale()`] to format times independently of the selected UI language.
 pub fn format_in(locale: usize, style: Style, at: Moment) -> String {
     // The system's locale need not be the one the app shows: its messages may still be in the bundle.
     #[cfg(bundle_assets)]

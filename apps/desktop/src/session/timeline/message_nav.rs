@@ -93,9 +93,7 @@ impl MessageNavHost for App {
     }
 
     fn before_jump_open(&mut self) -> bool {
-        // Replacing an open or dispatching palette inherits its focus-return origin
-        // (`packages/ui/src/context/dialog-machine.ts:5-8,166-181`,
-        // `packages/app/src/session/commands/use-session-commands.tsx:286-292`).
+        // Replacing an open or dispatching palette inherits its focus-return origin.
         let restore = self.composer.focused || self.kernel.slots.get(&crate::switcher::SWITCHER).restore_composer();
         self.close_fork_dialog(false);
         self.close_picker(false);
@@ -184,7 +182,7 @@ impl Feature<App> for HistoryFeature {
             .section("session")
             .when(App::can_fork_session),
         );
-        // `use-session-commands.tsx:674-681`, before the message keys as Desktop registers it.
+        // List Jump to Message before the previous and next message commands.
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "session.jumpToMessage",
@@ -198,7 +196,7 @@ impl Feature<App> for HistoryFeature {
             .bind_id(Bind::JumpToMessage.id())
             .when(|s| s.active_session_id().is_some()),
         );
-        // `use-session-commands.tsx:636-653`: offered over any open session.
+        // Message navigation is available in any open session.
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "message.previous",

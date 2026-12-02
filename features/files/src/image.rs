@@ -1,7 +1,6 @@
-//! An image file open in the Files panel: Desktop's `ImageStage` (`@opencode/plugin` file
-//! `artifact-view.tsx:281-506`), fitted with room to spare, zoomed with a click, a pinch or its
-//! `PreviewControls`, and panned once zoomed (rune-kit's `Stage`). An SVG previews this way too
-//! and switches to its source, as Markdown does.
+//! Image preview for the Files panel. The image starts fitted to the pane; readers can zoom by
+//! clicking, pinching, or using the preview controls, then pan the enlarged image. SVG files
+//! also support a source view.
 
 use rune::{El, Image, ImageCache, SurfaceFit, el};
 use rune_kit::{Stage, StageZoom};
@@ -88,8 +87,7 @@ pub struct FileImage {
     bytes: u64,
 }
 
-/// What Desktop shows as a picture, by extension (`util/src/artifact.ts`): a format the image
-/// cache can't read shows as a binary file.
+/// Whether the extension selects a raster image preview. If decoding fails, the viewer falls back to the binary file view.
 pub fn is_image(path: &str) -> bool {
     extension(path).is_some_and(|e| {
         matches!(
@@ -144,8 +142,7 @@ impl FileImage {
         Some(if self.svg { [w as f32 / 2.0, h as f32 / 2.0] } else { [w as f32, h as f32] })
     }
 
-    /// What the toolbar says of it (`artifact-view.tsx` `meta`): its dimensions once decoded and
-    /// its size, `1200 x 520 · 23 kB`.
+    /// Toolbar metadata: decoded dimensions when available, followed by file size (for example, `1200 x 520 · 23 kB`).
     pub fn meta(&self) -> Vec<String> {
         let dimensions = self
             .natural()

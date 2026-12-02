@@ -1,39 +1,10 @@
-//! Windows: the exe's own pages, asked for before the launch faults on them one by one.
-//!
-//! A launch runs code and reads constants scattered over the exe's 160 MB. When those pages are
-//! in memory each costs a soft fault; when they aren't (the first start of a new build, or
-//! memory pressure has pushed them out of the standby list) each is a fault that waits on the
-//! disk, one small read at a time, and the first frame comes five times later
-//! (`tools\launch-bench.ts --fresh-exe`, 23 Nov: 207,000 us against 37,000 us, 88,000 us of it
-//! CPU). [`ask`], before the launch reads anything else, starts a thread that asks Windows for all of them
-//! at once (`PrefetchVirtualMemory`: a few large reads into the standby list, nothing added to
-//! the working set), while the launch goes on. Windows reads one call's runs one after the other,
-//! so the runs are shared out over up to [`ASK_THREADS`] threads that ask at the same time:
-//!
-//! - the pages the earlier launches of this very exe used, from `<cache>/launch-pages.bin`;
-//! - with no list for this exe yet (its first start), its code and constants in address order.
-//!
-//! It asks only when the pages are away: it reads one byte of [`SAMPLES`] of them first (of
-//! [`SAMPLES_NO_LIST`] with no list yet), and a page in memory answers in a few microseconds
-//! where one on the disk takes fifty or more. With the exe in memory (most launches) nothing is
-//! asked for: the call would take the locks the launch's own page faults need.
-//!
-//! Then, with a list, the thread reads one byte of each listed page. A page in memory is still
-//! not in the process: the first thread to touch it takes a soft fault that maps it in, and a
-//! warm launch's main thread spent 8.2 of its 35.7 ms to the first frame inside those faults
-//! (strobe stacks of six launches, `KiPageFault`; 3.5 ms of it image pages). Taken on this
-//! thread, the launch's own threads find the page mapped (when the process may run on four
-//! processors or more: with fewer, the reads would run in the launch's own time). `OPENCODE_RUNE_IMAGE_PAGES_TOUCH=off`
-//! leaves the pages untouched, `=2` reads them on two threads (a bench's arms).
-//!
-//! Once the launch has settled the same thread reads which of the exe's pages the process
-//! holds (`QueryWorkingSetEx`) and, when the list lacks enough of them, writes the two joined.
-//! The list names the exe by its link time stamp and image size, so a new build never uses an
-//! old one's.
-//!
-//! `OPENCODE_RUNE_IMAGE_PAGES=off` skips all of it; `=all` asks for the whole code and
-//! constants and `=listed` for a list's pages, both without looking first (a bench's arms).
-//! `OPENCODE_RUNE_IMAGE_PAGES_ASK=1` asks from one thread (a bench's arm).
+//! Windows startup prefetch for the executable image or app DLL. A worker samples pages
+//! to avoid prefetching a warm image. It uses cached ranges from previous launches of
+//! the same image or, if none exist, the code and constants in address order. Once the
+//! launch settles, it records resident pages using QueryWorkingSetEx. The image timestamp
+//! and size identify the cache entry.
+//! OPENCODE_RUNE_IMAGE_PAGES selects off, all or listed to override automatic selection;
+//! OPENCODE_RUNE_IMAGE_PAGES_ASK and OPENCODE_RUNE_IMAGE_PAGES_TOUCH control the worker paths.
 // Reading this process's own image headers and working set is Win32; each block says what it relies on.
 #![allow(unsafe_code)]
 
@@ -58,53 +29,24 @@ pub(crate) fn base() -> usize {
 }
 /// The list file's first four bytes.
 const MAGIC: u32 = u32::from_le_bytes(*b"RLP1");
-/// Runs of pages at most this far apart are listed as one. A later launch holds 6,500 pages
-/// (26 MB) in 1,800 runs; joined at 2 they are 1,000 runs and 30 MB, at 16, 285 runs and 49 MB.
+/// Maximum gap between page ranges merged in the cached list.
 const JOIN: u32 = 2;
-/// Runs at most this far apart are asked for as one read, by how many threads ask. One call
-/// reads its runs one after the other (`MiPrefetchVirtualMemory` takes a hard fault per run and
-/// waits for it: 9.7 ms of that thread's CPU in a cold launch), so one thread is bound by how many
-/// reads it makes, not by their bytes: the whole 160 MB in one read takes 38 ms, the list's 30 MB
-/// in 1,000 reads 23 ms, and a cold launch's first frame by gap, pages (medians of 8, twice), was
-/// 2: 76,850 and 74,690 us; 16: 66,852 and 68,148; 32: 70,889; 64: 75,425; 256: 82,550. Several
-/// threads read at the same time, and fewer bytes then win over fewer reads. The list's 27.5 MB,
-/// the exe a new file, the ask alone (medians of 4 or 5): one thread at 16 (248 reads, 46.6 MB)
-/// 16.0 ms; two 10.9; four 10.1; four at 6 (529 reads, 35.2 MB) 7.8; four at 2 (1,012 reads) 9.4;
-/// four at 32 10.8. The list itself stays joined at [`JOIN`], so what is looked at to learn
-/// whether the exe is in memory is what a launch reads.
+/// A single worker benefits from fewer reads, even if they span more unused pages.
+/// With concurrent workers, smaller gaps win by reading fewer bytes. Both use the same cached list.
 const ASK_JOIN_ONE: u32 = 16;
 const ASK_JOIN_MANY: u32 = 6;
-/// How many threads ask at most: half the processors the process may run on, so the launch's
-/// own threads keep theirs. Eight asked in 7.3 ms where four took 7.8.
+/// Cap prefetch concurrency to leave processors available for startup.
 const ASK_THREADS: usize = 4;
-/// How many of a list's pages are read to learn whether they are in memory, how long a read
-/// of one that isn't takes at least, and how many such reads say the exe is away. With a list
-/// a look that misses costs little: the thread reads every listed page next, off the launch's
-/// threads (at most about 4 ms later at the first frame), and 128 samples made the everyday
-/// launch about 1 ms later (36 rounds in turn: first frame +0.9 ms, content live +1.45 ms).
+/// Sample fewer pages with a cached list. With touch enabled and at least four available
+/// processors, a worker also touches the listed pages even if the probe finds them warm.
 const SAMPLES: u32 = 16;
-/// The same look with NO list (a new profile, or a build's first launch on a profile: after
-/// every update): then nothing reads the pages after a look that missed, so each page that is
-/// away is a fault of the thread that runs its code, the UI thread first.
-///
-/// Memory pressure pushes out some of an exe's pages, not all. With a share `f` of them away
-/// the look finds fewer than two with chance `(1-f)^n + n*f*(1-f)^(n-1)`: at 16 samples that is
-/// 96 % for 2 % away, 81 % for 5 % and 51 % for 10 %. 512 samples hold about ten pages that are
-/// away at 2 %, and fewer than [`AWAY_SAMPLES_NO_LIST`] of them in under 1 % of launches.
-/// Measured on a fresh profile (25 Nov, first frame / content live, ms): with 2 % of the image
-/// away 16 samples said "present" in 16 of 16 launches (60-71 / 85-94, against 35-39 / 49-51
-/// with all of it in memory); 128 missed 2 of 15 (one of them: 62 / 94); 512 missed 0 of 6
-/// (50 / 66); asking with no look at all cost the launch whose exe IS in memory 5-6 ms of first
-/// frame and 5-13 ms of content live. In memory a sample costs a few microseconds on this
-/// thread, beside the launch: with 512 the first frame was 39.3 against 38.9 ms and content
-/// live 54.4 against 51.1 ms (7 a side: not told apart), once per build and profile.
+/// Without a cached list, missing a partially evicted image leaves faults on the UI thread.
+/// Sample more pages, but require more slow reads so startup contention alone does not
+/// trigger a prefetch of the whole image.
 const SAMPLES_NO_LIST: u32 = 512;
 const AWAY: Duration = Duration::from_micros(25);
 const AWAY_SAMPLES: u32 = 2;
-/// How many slow reads of [`SAMPLES_NO_LIST`] say the exe is away. Two were enough to be wrong:
-/// with the library whole in memory, two of 512 reads were slowed by the launch's own first
-/// milliseconds in 4 of 32 launches, and each then asked for the whole 148 MB beside the launch
-/// (`main` to the first frame 23-32 ms against 20-21 ms; 16 samples: 0 of 16).
+/// Minimum slow reads before prefetching an image without a cached list.
 const AWAY_SAMPLES_NO_LIST: u32 = 4;
 /// How long after the first input the launch counts as settled.
 const SETTLED: Duration = Duration::from_millis(750);

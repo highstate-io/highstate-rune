@@ -71,10 +71,10 @@ impl SessionMenuHost for App {
         self.tab_summaries()
     }
 
-    /// Consolidated's strip leaves out the tabs its pinned area holds (`tab-strip.tsx:715-719`),
+    /// Consolidated's strip leaves out the tabs its pinned area holds,
     /// and under Settings › Group tabs shows each group's tabs in the groups' order, a collapsed
-    /// group's hidden tabs not among them (`auto-tab-groups.ts:72`). A narrow window's drawer
-    /// shows every tab (`titlebar.tsx:840-855`).
+    /// group's hidden tabs not among them. A narrow window's drawer
+    /// shows every tab.
     fn strip_tabs(&self) -> Vec<TabSummary> {
         if self.narrow() {
             return self.tab_summaries();
@@ -411,7 +411,7 @@ impl Feature<App> for SessionMenuFeature {
                 },
             )
             // As in the TUI, `/rename <title>` renames and a bare `/rename` asks the server to
-            // generate a new title (`message-timeline.tsx:300-310`).
+            // generate a new title.
             .describe(highstate_i18n::key!("command.session.rename.description"))
             .slash("rename")
             .slash_words(|s, words, _| {
@@ -433,7 +433,7 @@ impl Feature<App> for SessionMenuFeature {
             )
             .describe(highstate_i18n::key!("command.session.title.generate.description"))
             .section("session")
-            // Not while the title is edited or one is on its way (`message-timeline.tsx:317`).
+            // Not while the title is edited or one is on its way.
             .when(|s| {
                 let menus = s.kernel.slots.get(&MENUS);
                 s.open_root_session().is_some_and(|id| menus.renaming().is_none() && !menus.generating(crate::servers::runtime::active(s), &id))
@@ -467,9 +467,8 @@ impl Feature<App> for SessionMenuFeature {
             .section("session")
             .when(|s| s.active_session_id().is_some()),
         );
-        // Archive session (`use-session-commands.tsx` `session.archive`, opencode#65428): the open root
-        // session; its tab closes, as archiving it from the sidebar does. It toggles, so the one
-        // shortcut archives a session and brings an archived one back (opencode#66327).
+        // The archive shortcut toggles the open root session's archive state. Archiving closes its tab,
+        // as it does from the sidebar.
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "session.archive",
@@ -484,7 +483,7 @@ impl Feature<App> for SessionMenuFeature {
             .bind_id(Bind::ArchiveSession.id())
             .when(|s| s.open_root_archived().is_some()),
         );
-        // Unarchive session (`session.unarchive`, opencode#66327): the open root session, archived.
+        // Restore the open root session if it is archived.
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "session.unarchive",
@@ -498,7 +497,7 @@ impl Feature<App> for SessionMenuFeature {
             )
             .when(|s| matches!(s.open_root_archived(), Some((_, true)))),
         );
-        // Delete session (`message-timeline.tsx:268-277`): the open root session's confirmation.
+        // Delete session: the open root session's confirmation.
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "session.delete",

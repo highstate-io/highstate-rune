@@ -54,7 +54,7 @@ impl Summary {
 
     fn shown(self) -> rune::Taskbar {
         let n = self.count();
-        // Official's `notification.taskbar.badge` (`desktop-app.tsx:301`), in the app's language.
+        // Localizes the taskbar badge description for the badge count.
         let description = highstate_i18n::plural!("notification.taskbar.badge", n);
         rune::Taskbar::new().progress(self.progress()).badge(n, description)
     }
@@ -119,9 +119,8 @@ impl Taskbar {
 }
 
 impl App {
-    /// Every session tab in the window, on any server, as their avatars mark them: Desktop's
-    /// `useWindowTabActivity` (opencode#65317) reads each tab on its own server. A tab on a server
-    /// the window isn't checked out on counts as its mark was when the window last read it there.
+    /// Summarizes activity across this window's session tabs using the same marks as their avatars.
+    /// Tabs on the active server use current marks; tabs on other servers use their last known marks.
     fn taskbar_summary(&self) -> Summary {
         let server = crate::servers::runtime::active(self);
         self.tabs.iter().filter(|t| !t.is_draft()).fold(Summary::default(), |mut sum, t| {

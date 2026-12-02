@@ -1,5 +1,5 @@
-//! Per-tab frame tree, out-of-process iframe (OOPIF), extension exclusion, and main-world
-//! `contextId` tracking for `experimental.browser` v4 (`chromium.ts:524, 990-1060, 2031-2085`).
+//! Track each tab's frame tree, out-of-process iframe sessions, and main-world execution
+//! contexts, and exclude extension pages from browser RPC.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -415,8 +415,7 @@ impl TabFrameState {
         main_reloaded
     }
 
-    /// Nearest ancestor CDP `sessionId` owning `frame_id` (`None` = top-level target), matching
-    /// official `sessionFor` (`packages/gui-plugins/src/browser/chromium.ts`).
+    /// Return the CDP session for this frame or its nearest ancestor with a session. `None` denotes the top-level target.
     pub fn session_for(&self, frame_id: &str) -> Option<String> {
         let mut cur = Some(frame_id);
         for _ in 0..=self.frame_parents.len() {

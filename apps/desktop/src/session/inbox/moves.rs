@@ -1,15 +1,8 @@
-//! Archive and Unarchive, sent. Desktop asks the server first and moves the session when it has
-//! answered (`shell/titlebar/inbox-model.ts:476-492`, `session/commands/use-session-commands.tsx:
-//! 359-391`, `shell/titlebar/recent-sessions.tsx:914`), so a session the server refuses to move
-//! stays where it is, with a toast. Beyond Desktop the window shows the move at once, so a move
-//! the server refuses is put back: the session where it was, its tab in its place again, the
-//! page it showed back on it, the Undo offer gone, and Desktop's toast. A session that was not the
-//! page shown comes back without being shown: Desktop, which moved nothing, leaves the page
-//! where it is (`inbox-model.ts:476-487`: the move and the tabs' removal run only once the server
-//! has answered).
+//! Tracks optimistic archive and unarchive operations. If the server rejects a move, restore the
+//! session and its tab position, dismiss the Undo offer, and show an error toast. Restore the page
+//! only if the moved session was open.
 //!
-//! One machine for the moves in flight. A session's writes reach its server in the order they
-//! were made (`highstate-kit`'s write lanes), so its answers come back in the order its moves went.
+//! Per-session write lanes preserve move order, so replies for each session arrive in submission order.
 
 use highstate_kit::servers::ServerKey;
 use rune::Tx;

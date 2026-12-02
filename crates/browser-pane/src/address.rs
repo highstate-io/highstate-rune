@@ -1,9 +1,8 @@
-//! Address bar input resolution and canonical host display matching OpenCode Desktop
-//! (`packages/gui-plugins/src/browser/address.ts`, `host-display.ts`).
+//! Resolves address bar input and formats canonical hosts for display.
 
 use crate::BrowserTab;
 
-/// Maximum host characters named as text in prompts, bars, and lists (`host-display.ts` `HOST_MAX`).
+/// Maximum host characters named as text in prompts, bars, and lists.
 pub const HOST_MAX: usize = 64;
 
 /// Turns user-typed address bar input into a destination URL or Google search (`policy::resolve_address`).
@@ -21,9 +20,9 @@ pub fn host_of(url: &str) -> String {
     bare_url(url).split('/').next().unwrap_or(url).to_owned()
 }
 
-/// Canonical ASCII/punycode authority of an `http:` or `https:` URL (port kept, credentials
-/// rejected), left-elided behind `"…"` when longer than `max` characters so the registrable
-/// right edge is never hidden (`host-display.ts::displayHost`).
+/// Canonical ASCII/punycode authority of an `http:` or `https:` URL (port kept, credentials rejected),
+/// left-elided behind `"…"` when longer than `max` characters so the registrable right edge is never
+/// hidden.
 pub fn display_host(url: &str, max: usize) -> String {
     let Some(parts) = host_display(url) else {
         return String::new();
@@ -31,7 +30,7 @@ pub fn display_host(url: &str, max: usize) -> String {
     elide_host_left(&parts.host, max)
 }
 
-/// Parts of a credential-free `http:` / `https:` address for the address bar (`host-display.ts::hostDisplay`).
+/// Parts of a credential-free `http:` / `https:` address for the address bar.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HostDisplay {
     pub scheme: String,
@@ -39,8 +38,8 @@ pub struct HostDisplay {
     pub rest: String,
 }
 
-/// Splits a credential-free `http:` / `https:` URL into scheme, canonical ASCII/punycode authority,
-/// and path/query/fragment (`host-display.ts::hostDisplay`).
+/// Splits a credential-free `http:` / `https:` URL into scheme, canonical ASCII/punycode authority, and
+/// path/query/fragment.
 pub fn host_display(address: &str) -> Option<HostDisplay> {
     let trimmed = address.trim();
     let (scheme, after) = if trimmed.len() >= 8 && trimmed.as_bytes()[..8].eq_ignore_ascii_case(b"https://") {

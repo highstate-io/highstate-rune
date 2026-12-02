@@ -1,6 +1,7 @@
-//! What every window shared per server (`ui.json`'s sidebar, inbox and organized-sidebar state,
-//! `tabs.json`'s zoom and used projects, `servers.json`'s list) to the `opencode.global.dat` keys
-//! Desktop keeps them under (`server`, `layout`, `sidebar.inbox`, `sidebar.organize`), and back.
+//! Converts shared per-server settings between the legacy JSON files and Desktop's
+//! `opencode.global.dat`. Sidebar and inbox settings come from `ui.json`, zoom and used projects
+//! from `tabs.json`, and the server list from `servers.json`. The corresponding Desktop keys are
+//! `server`, `layout`, `sidebar.inbox`, and `sidebar.organize`.
 
 use highstate_kit::servers::key::ServerKey;
 use serde_json::{Map, Value, json};

@@ -11,12 +11,10 @@ use session_view::style::UI;
 
 use super::SuggestionsHost;
 
-/// `composer-suggestions` inherits the page's 13/24 regular face with normal letter spacing.
-/// The compact menu label (13/16 with negative tracking) pulls long descriptions to the left.
+/// Row labels, descriptions and shortcuts share this style. Descriptions and shortcuts use the muted colour.
 const WORDS: TextStyle = TextStyle::new(13.0, 440.0).lh(24.0);
 
-/// Desktop's composer suggestions (`composer/editor/editor.tsx:72-82`): 28 pt rows in 6 pt of
-/// padding, at most 320 pt tall less some of the timeline kept in view.
+/// Suggestion popover dimensions in points. The available timeline height can further limit the popover.
 const ROW_H: f32 = 28.0;
 const PAD: f32 = 6.0;
 const MAX_H: f32 = 320.0;
@@ -24,20 +22,18 @@ const MAX_H: f32 = 320.0;
 const PEEK: f32 = 18.0;
 /// How much of the timeline above stays in view, at most a quarter of it.
 const RESERVE: f32 = 80.0;
-/// The empty state's line (`editor.tsx:1376`: `px-2 py-1` on a 24 pt line).
+/// Height of the empty row, which centres its muted `UI` label vertically.
 const EMPTY_H: f32 = 32.0;
-/// `COMPOSER_SUGGESTION_SEARCH_HEIGHT`.
+/// Height reserved for the optional search row.
 const SEARCH_H: f32 = 28.0;
 
-/// The timeline's height over the composer, which the popover keeps some of in view
-/// (`editor.tsx:1271-1279`); none without one.
+/// The timeline's height over the composer, which the popover keeps some of in view; none without one.
 pub fn boundary<S: 'static>(cx: &Cx<S>) -> Option<f32> {
     cx.layout_size("timeline-area").map(|[_, h]| h).filter(|h| *h > 0.0)
 }
 
-/// `composerSuggestionMaxHeight` (`editor.tsx:1412-1423`): whole rows and a peek of the next,
-/// under the top padding and a `search` field, inside what the timeline (`boundary` tall) can
-/// spare. The history list pads both edges and shows only whole rows.
+/// Cap the list height while leaving part of the timeline visible. When space permits,
+/// fit whole rows plus a peek at the next suggestion; history uses bottom padding instead.
 pub fn max_height(boundary: f32, search: bool, history: bool) -> f32 {
     let limit = MAX_H.min(boundary - RESERVE.min(boundary / 4.0));
     let chrome = PAD * if history { 2.0 } else { 1.0 } + if search { SEARCH_H } else { 0.0 };
@@ -69,8 +65,7 @@ fn on_suggest_key(host: &mut dyn SuggestionsHost, ev: &KeyEvent, tx: &mut Tx) ->
     super::suggest_key(host, ev, tx)
 }
 
-/// The search field over the commands menu and the history list (`editor.tsx:1293, 1360`):
-/// `px-2 py-1` round a 13/20 line in `text-base`, its placeholder `text-faint`, no border.
+/// Centre the shared search field in a row with 8 pt horizontal padding.
 pub fn suggest_search<H: SuggestionsHost + 'static>(p: &Pal, edit: &TextEdit, label: &str, placeholder: &str) -> El {
     suggest_search_row(
         suggest_search_shell(p, edit, label, placeholder)
@@ -102,7 +97,7 @@ pub struct PopoverRow {
     pub label: String,
     pub lead: Option<El>,
     pub description: String,
-    /// Drawn at the row's end, muted: a command's keys as Desktop writes them ("Ctrl+P").
+    /// Optional shortcut shown in muted text at the end of the row, e.g. `Ctrl+P`.
     pub trail: Option<String>,
 }
 
@@ -154,15 +149,13 @@ fn build_popup_frame(p: &Pal, spec: PopoverSpec, row_els: Vec<El>) -> El {
     let body = if empty {
         list.child(row().key("empty").h(EMPTY_H).px(8.0).center_y().child(text(spec.empty).font(UI).color(p.muted))).key(scroll)
     } else {
-        // Rows scroll under the padding with no fade and no bar (`no-scrollbar`), cut where the
-        // height ends as Desktop's are.
+        // Rows scroll under the padding and are clipped at the viewport edge, with no fade or scrollbar.
         let search = if searching { SEARCH_H } else { 0.0 };
         let h = (search + count as f32 * ROW_H + 2.0 * PAD).min(max_height(spec.boundary.unwrap_or(2.0 * MAX_H), searching, false));
         scroller(scroll).hidden(col().w_full().h(h).scroll_margin(PAD), list)
     };
-    // `rounded-xl bg-v2-background-bg-base p-1.5 shadow-[var(--v2-elevation-raised)]`, raised to
-    // `--v2-background-bg-layer-01` in dark mode (`editor.css:84-92`): 10 pt corners and the
-    // raised ring and drops, no border of its own.
+    // The popover has a raised background in dark mode, 10 pt corners, a raised ring and drop
+    // shadows, with no border of its own.
     col()
         .elevate(p.raised)
         .key(spec.key)
@@ -175,14 +168,12 @@ fn build_popup_frame(p: &Pal, spec: PopoverSpec, row_els: Vec<El>) -> El {
         .clip_soft(0.0)
         .transition(Transition::none())
         // A press anywhere on it leaves the composer focused: a blur would close the popover
-        // under the pointer before its row's press landed (Kit's Scrawl, Nov 8).
+        // under the pointer before its row's press landed.
         .preserve_focus_on_press(true)
         .child(body)
 }
 
-/// The popover over the composer, 8 points up and as wide (`editor.tsx:1281-1289`): rows of an
-/// optional lead, a label and a muted description (`:1378-1404`). It appears and goes at once,
-/// and so does its highlight.
+/// Show the list 8 points above the composer at the width specified by the caller.
 pub fn popup<H: SuggestionsHost + 'static>(p: &Pal, spec: PopoverSpec, rows: Vec<PopoverRow>, active: Option<&str>) -> El {
     let row_els: Vec<El> = rows
         .into_iter()
@@ -190,12 +181,10 @@ pub fn popup<H: SuggestionsHost + 'static>(p: &Pal, spec: PopoverSpec, rows: Vec
             let is_active = active == Some(r.id.as_str());
             let (id_hover, id_press) = (r.id.clone(), r.id.clone());
             build_row_shell(p, r, is_active)
-                // The pointer moving over a row highlights it (`onPointerMove` with movement), so
-                // a list opening under a resting pointer keeps its first row lit. Not `on_hover`:
-                // its commit would animate the highlight's fill from row to row.
+                // Highlight on pointer movement so opening the list under a stationary pointer
+                // preserves the active row.
                 .on_pointer_move_local(move |s: &mut H, _, tx: &mut Tx| on_popup_pointed(s, &id_hover, tx))
-                // A row picks on the click, a release over the row it went down on, as Desktop's
-                // row button does (`editor.tsx:1388`, `onClick`); VoiceOver's press too.
+                // Select on release over the row where the press began, or on a VoiceOver press.
                 .on_press_tx(move |s: &mut H, tx: &mut Tx| on_popup_pick(s, &id_press, tx))
         })
         .collect();

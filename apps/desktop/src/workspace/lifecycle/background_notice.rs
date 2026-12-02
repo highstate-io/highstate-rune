@@ -1,7 +1,5 @@
 //! First-quit notice that the OpenCode background service keeps running, plus the quit-policy
-//! check that stops the local service when "Keep running in the background" is turned off
-//! (packages/desktop/src/main/lifecycle/background-notice-machine.ts, background-notice.ts,
-//! packages/desktop/src/main/service/keep-running.ts, lifecycle/machine.ts:107, opencode#66499).
+//! check that stops the local service when "Keep running in the background" is turned off.
 
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
@@ -20,9 +18,8 @@ pub const OVERLAY_ID: &str = "dialog.background_notice";
 /// dialog-title: 15 on 20 at 530, -0.13 tracking.
 const TITLE: TextStyle = TextStyle::new(15.0, 530.0).lh(20.0).tracking(-0.13);
 
-/// Explicit state machine matching packages/desktop/src/main/lifecycle/background-notice-machine.ts:
-/// Pending until shown, Showing while its dialog is open, Done once answered or skipped
-/// because the user already disabled keeping the service running.
+/// The notice stays pending until shown or skipped. It is done once the user answers or background
+/// operation is already disabled.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum State {
     #[default]
@@ -60,7 +57,7 @@ pub struct Transition {
     pub commands: Vec<Command>,
 }
 
-/// Pure transition function (background-notice-machine.ts:24-46).
+/// Pure transition function.
 pub fn step(state: &mut State, event: Event) -> Transition {
     match event {
         Event::QuitRequested { keep_running } => match *state {
@@ -90,8 +87,8 @@ pub fn step(state: &mut State, event: Event) -> Transition {
     }
 }
 
-/// Why the process is exiting (endsApp in packages/desktop/src/main/lifecycle/machine.ts:107):
-/// only a plain user quit may stop the background service, never a relaunch or an update handoff.
+/// Why the process is exiting: only a plain user quit may stop the background service, never a relaunch
+/// or an update handoff.
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(u8)]
@@ -116,7 +113,7 @@ pub fn sync_keep_running(enabled: bool) {
     KEEP_SERVICE_RUNNING.store(enabled, Ordering::Release);
 }
 
-/// True only for a user quit — not a relaunch or an update handoff (endsApp, machine.ts:107).
+/// True only for a user quit — not a relaunch or an update handoff.
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub fn ends_app() -> bool {
     if EXIT_KIND.load(Ordering::Acquire) != ExitKind::Quit as u8 {
@@ -129,7 +126,7 @@ pub fn ends_app() -> bool {
     true
 }
 
-/// Whether quit_last should stop the local background service (background-service.ts:51-53).
+/// Whether quit_last should stop the local background service.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn should_stop_service_on_quit() -> bool {
     ends_app() && !KEEP_SERVICE_RUNNING.load(Ordering::Acquire)
@@ -237,7 +234,6 @@ fn key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
             true
         }
         Key::Escape => {
-            // Matches Electron cancelId: 0 (Quit) in background-notice.ts:41-42.
             choose(s, Choice::Quit, tx);
             true
         }

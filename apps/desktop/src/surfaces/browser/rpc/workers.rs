@@ -1,6 +1,6 @@
 //! The attachment's calls that run off the UI thread and answer through `WorkerMsg`: the held
 //! `attach`, the plugin list a Location the server has only just started is asked for before the
-//! browser attaches (`packages/gui-plugins/src/browser/pane.ts` `loaded`, opencode#65720), and
+//! browser attaches, and
 //! command fetches (`experimental.browser/command`).
 
 use std::collections::BTreeSet;

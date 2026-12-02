@@ -56,8 +56,7 @@ impl<S: 'static> DiffViewer<S> {
         }
     }
 
-    /// Line comments on the diff's files (`enableLineSelection`, `enableGutterUtility`,
-    /// annotations).
+    /// Attach the host that handles line selection, gutter actions and annotations.
     pub fn notes(mut self, notes: Rc<dyn LineNotes<S>>) -> Self {
         self.notes = Some(notes);
         self
@@ -100,8 +99,7 @@ impl<S: 'static> DiffViewer<S> {
 
     pub fn build(self, s: &S, p: &Pal) -> El {
         let st = (self.get)(s);
-        // Desktop draws a diff's rows on `background-stronger` (session-ui's `--diffs-bg`), the
-        // panel's own background showing past the last of them.
+        // Use the code background for diff rows and the panel background below them.
         let look = CodeLook::new(p);
         let wrap = st.wraps();
         let root_key = self.key.clone();
@@ -203,7 +201,7 @@ pub(super) fn tints(look: &CodeLook, kind: LineKind) -> Option<&DiffTints> {
     }
 }
 
-/// A row's fill, its number cell's too: Pierre draws the cell in the line's colour.
+/// Apply the row fill to its number cell as well.
 fn fill(look: &CodeLook, kind: LineKind, selected: bool) -> Color {
     match (selected, tints(look, kind)) {
         (true, _) => look.selected,
@@ -212,8 +210,7 @@ fn fill(look: &CodeLook, kind: LineKind, selected: bool) -> Color {
     }
 }
 
-/// Only an unchanged, unselected row lights under the pointer: Pierre mixes a changed one's
-/// fill toward itself, and session-ui sets a selected one's outright (`index.ts:210-216`).
+/// Apply hover highlighting only to unchanged, unselected rows when hover is enabled.
 fn hover(look: &CodeLook, row: El, kind: LineKind, selected: bool, quiet: bool) -> El {
     if selected || quiet || kind != LineKind::Context {
         return row;
@@ -232,7 +229,7 @@ pub(super) fn view_w(st: &DiffDocState) -> Option<f32> {
     (w > 0.0 && !st.wraps()).then_some(w)
 }
 
-/// Pierre's gutter: one number column, in unified mode as in each half of a split row.
+/// Reserve one number column in unified mode and one per side in split mode.
 pub(super) fn gutter_w(look: &CodeLook, st: &DiffDocState, f: usize) -> f32 {
     look.number_w(st.digits(f))
 }
@@ -453,20 +450,16 @@ impl<S: 'static> Inner<S> {
         }
     }
 
-    /// Line row `i` as the keyboard and a screen reader meet it: one Tab stop for the whole diff
-    /// (the cursor's line; the rest are reached by Up and Down, `DiffDocState::line_key`), named
-    /// by what it is and says (added, removed, or a line of context, its number and its code), and
-    /// Return or C opens a comment on it, as the `+` beside it does under the pointer. No ring in
-    /// the viewer (`packages/session-ui/src/components/file.css`): the keyboard's line shows as
-    /// the pointer's does, by its fill.
+    /// Focusable diff lines stay outside the Tab order. Focus uses the hover fill without
+    /// a ring; the accessible label identifies the change and line content. Navigation
+    /// skips headers and folds. Enter or C invokes the comment action for the labelled side
+    /// when the host provides it.
     fn line_stop(&self, st: &DiffDocState, i: usize, cursor: bool, el: El) -> El {
         let f = st.rows[i].file();
         let (label, at) = line_stop_meta(st, i);
         let get_mut = self.d.get_mut.clone();
         let notes = self.d.notes.clone();
         let path = st.files()[f].path().to_owned();
-        // Diff viewer takes focus on click for keyboard scroll/commenting and draws no ring,
-        // without being a Tab stop (`packages/session-ui/src/components/file.tsx:904`, `opencode#65785`).
         let _ = cursor;
         el.focusable(true)
             .tab_index(-1)
@@ -493,8 +486,7 @@ impl<S: 'static> Inner<S> {
             })
     }
 
-    /// Row `i` with the annotations under its lines: one row across, or in a split diff a half
-    /// under each side, the side without any empty (Pierre's annotation row and its buffer).
+    /// Place annotations under their lines. In a split diff, pad the opposite half to match.
     fn with_annotations(&self, s: &S, st: &DiffDocState, i: usize, line: El) -> El {
         let Some(notes) = &self.d.notes else { return line };
         let r = st.rows[i];
@@ -513,8 +505,7 @@ impl<S: 'static> Inner<S> {
         let f = r.file();
         let (a, b) = cells(st, r);
         let Some(a) = a else { return col() };
-        // A commented line shows as selected, both halves of its row in a split diff
-        // (markCommentedDiffLines, session-ui pierre/commented-lines.ts).
+        // Use the selection fill for commented rows, across both sides of a split diff.
         let selected = st.row_selected(i) || commented.contains(&true);
         match st.mode() {
             DiffMode::Unified => self.unified_line(st, i, f, a, selected, quiet),
@@ -530,8 +521,7 @@ impl<S: 'static> Inner<S> {
         }
     }
 
-    /// A unified row: Pierre's one number column, a removed line's old number and any other's
-    /// new one, then the code.
+    /// In unified mode, show the old number for removals and the new number otherwise.
     fn unified_line(&self, st: &DiffDocState, i: usize, f: usize, c: CellData<'_>, selected: bool, quiet: bool) -> El {
         let digits = st.digits(f);
         let copy = match c.kind {
@@ -584,13 +574,12 @@ impl<S: 'static> Inner<S> {
                 .min_h(LINE_H)
                 .items_start()
                 .self_stretch();
-            // Session-ui's `--diffs-bg-context-gutter` where a side has no line
-            // (`[data-content-buffer]`, `index.ts:175-178`).
+            // Use the empty-cell background where this side has no line.
             let Some(mut cell) = c else {
                 return h.fill(l.empty_bg);
             };
             let kind = cell.kind;
-            // Pierre selects rows: both sides of a split row light (`[data-selected-line]`).
+            // Selection covers the entire split row.
             let n = if side == Side::Old { cell.old } else { cell.new };
             if kind == LineKind::Context {
                 cell.text = st.side_line(f, side, n.unwrap_or(1)).unwrap_or(cell.text);
@@ -603,9 +592,7 @@ impl<S: 'static> Inner<S> {
             let h = self.plus(st, f, n, side, quiet, h);
             hover(l, h, kind, selected, quiet)
         };
-        // Two halves side by side, nothing between: session-ui takes away the 1 px of diff
-        // background Pierre puts between them (`index.ts:167-173`). Desktop's review draws an
-        // added or deleted file's one side as a single column.
+        // Place both sides next to each other. A single-sided file uses the full width.
         let line = row().w_full().min_h(LINE_H).items_stretch();
         match single {
             Some(Side::Old) => line.child(half(Side::Old, old)),

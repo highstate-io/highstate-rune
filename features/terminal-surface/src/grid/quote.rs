@@ -1,7 +1,5 @@
-//! Where a terminal quote's comment editor stands: beside the rows the quote came from, as
-//! official's does (`packages/gui-plugins/src/terminal/quote.tsx:112-122` hands the composer an
-//! anchor; `quote-machine.ts` `anchorOf`, `selectQuoteSourcePlace` and `quotePosition` place it
-//! from the selection's first and last cells, inside the terminal's bounds).
+//! Positions a terminal quote's comment editor beside its source rows. The first and
+//! last selected cells determine placement within the terminal bounds.
 
 use rune::{El, el};
 use terminal::TerminalSnapshot;
@@ -23,9 +21,9 @@ pub struct QuotePlace {
     pub single: bool,
 }
 
-/// Where the quoted rows stood when they were read (`QuoteSource`, `quote-machine.ts:46-52`):
-/// the first row in the view, the rows scrolled above the view, the bytes written so far and
-/// the grid's size.
+/// State captured when quoting: the first quoted row's viewport index, scroll offset, byte
+/// count, and grid dimensions. Together they locate the row after scrolling and detect when
+/// its position is stale.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct QuoteSource {
     row: u16,
@@ -64,10 +62,9 @@ pub(super) fn place(snap: &TerminalSnapshot, cell_w: f32, cell_h: f32) -> Option
     Some((source, QuotePlace { bounds: super::VIEWPORT_KEY, origin: ORIGIN_KEY, boxes, single }))
 }
 
-/// The mark at the first quoted row's top left in the screen's layer, in or out of view. None
-/// once output was written or the grid resized since the read: either can move or evict the
-/// rows, and the editor then stands at the composer (`selectQuoteSourcePlace`,
-/// `quote-machine.ts:258-281`). Scrolling moves the rows by whole rows, and the mark with them.
+/// Anchors the editor at the top left of the first quoted row, even when scrolling moves it
+/// offscreen. Returns `None` after new output or a grid resize because the rows may have moved
+/// or been evicted; the editor then falls back to the composer.
 pub(super) fn origin(snap: &TerminalSnapshot, source: QuoteSource, cell_h: f32) -> Option<El> {
     if source.written != snap.written || source.grid != (snap.cols, snap.rows) {
         return None;

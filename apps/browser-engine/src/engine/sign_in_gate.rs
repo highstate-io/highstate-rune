@@ -1,12 +1,8 @@
-//! Per-partition readiness gate for the initial remote sign-in cookie copy
-//! (`UP-151`, official `packages/gui-plugins/src/browser/profile/link-machine.ts`
-//! and `packages/gui-plugins/src/browser/pane.ts:315-319,889-891`).
-//!
-//! While `share_sign_ins` is enabled on a `ContextKind::RemoteServer` partition, the
-//! first profile -> remote cookie copy runs asynchronously so opening or attaching a
-//! remote server never stalls. Only HTTP/HTTPS navigations targeting that partition
-//! wait until the initial copy finishes, fails, is cancelled, or hits the fail-open
-//! timeout; non-HTTP schemes (`about:`, `data:`, etc.) never wait.
+//! Gates HTTP and HTTPS navigation in each remote partition while its initial
+//! sign-in cookie copy is pending. With `share_sign_ins` enabled, the copy runs
+//! asynchronously so opening or attaching a remote server can proceed. Navigation
+//! resumes on completion, failure, cancellation, or timeout. Other schemes bypass
+//! the gate.
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -14,7 +10,7 @@ use std::time::{Duration, Instant};
 /// Fail-open ceiling so a stalled CEF cookie callback can never wedge remote tab loads.
 pub(crate) const INITIAL_COPY_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Returns `true` for `http://` and `https://` URLs (`pane.ts:891` `/^https?:\/\//i`).
+/// Match the HTTP or HTTPS prefix without regard to ASCII case.
 /// Non-HTTP schemes (`about:`, `data:`, `blob:`, `chrome-extension:`, `oc-preview:`)
 /// return `false` and bypass the sign-in readiness gate.
 pub(crate) fn is_http_or_https(url: &str) -> bool {
@@ -32,7 +28,7 @@ pub(crate) struct HeldNav {
     pub url: String,
 }
 
-/// Explicit per-partition readiness state (`MirrorState` parity).
+/// Whether a partition can release navigations waiting for the initial sign-in copy.
 #[derive(Debug, Default)]
 pub(crate) enum GateState {
     /// No initial copy is holding navigations (sharing off, or initial copy already settled).

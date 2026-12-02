@@ -1,8 +1,7 @@
-//! `Diff` and `ui.diffView`: a session's changes as the review engine (`crate::review`) reads
-//! them, drawn by the code view's diff (`code_view::DiffViewer`). One `DiffDocument` per session:
-//! its source (`git`, `branch`, `turn`), its read, its files in the server's order and the file
-//! the preview shows. `ui.diffView` previews that one file, under its header, as Desktop's
-//! `SessionReviewFilePreviewV2`, or with `list` lists every file as the narrow Changes view.
+//! `Diff` exposes one `DiffDocument` per session, tracking the review source (`git`, `branch`, or
+//! `turn`), load state, files in server order, and selected file. `ui.diffView` uses
+//! `code_view::DiffViewer` to preview the selected file under its header; `list` shows all files
+//! in the compact Changes view.
 
 use std::rc::Rc;
 
@@ -58,9 +57,8 @@ pub(crate) fn prepare_route(app: &mut App, sid: &str) {
     app.set_session_change_mode(sid, mode);
 }
 
-/// Hydrates or refreshes `sid`'s built-in Review synchronously when the Review panel opens or
-/// reopens (`Request::OpenPanel`/`TogglePanel`), eliminating the one-frame delay before firing
-/// `/api/vcs/diff` and refreshing cached diffs in the background as Desktop's `side.opened` does.
+/// Start loading Review when its panel opens so the diff request doesn't wait for the next frame.
+/// On reopen, refresh cached diffs in the background.
 pub(crate) fn open_review(app: &mut App, sid: &str) {
     if !app.plugins.running().any(|(_, p)| p.tier == super::super::Tier::Bundled && p.manifest.id == "review") {
         app.refresh_review_on_open(sid);
@@ -229,8 +227,7 @@ pub(super) fn lua_data(lua: &Lua, d: Data) -> mlua::Result<Value> {
 
 /// The sources session `id` offers (`DiffDocument:Sources`). None while the engine waits for the
 /// server to list the session: its saved source can't be read yet, and naming the default would
-/// name a source it may not be in (Desktop's `canReview`: "the mode picker waits for the stored
-/// mode", `packages/gui-plugins/src/review/model.ts`).
+/// name a source it may not be in.
 fn sources(app: &App, id: &str) -> Vec<ChangeMode> {
     let review = app.kernel.slots.get(&crate::review::REVIEW);
     // Not listed yet: also before the engine was first asked about it (the frame the panel opens in).
@@ -428,8 +425,7 @@ fn diff_find_input<'a>(s: &'a mut App, sid: &str) -> &'a mut rune::TextEdit {
     }
 }
 
-/// Depth-first changed-file order with subfolders before sibling files, matching
-/// `plugins/review/kinds.luau:40-80` and Desktop's `packages/gui-plugins/src/review/kinds.ts`.
+/// Order changed paths depth first, visiting subfolders before files in each directory.
 fn sorted_review_paths(paths: &[String]) -> Vec<String> {
     use std::collections::{BTreeMap, HashMap};
     let mut children: HashMap<String, BTreeMap<(bool, String), String>> = HashMap::new();
@@ -463,7 +459,7 @@ fn sorted_review_paths(paths: &[String]) -> Vec<String> {
 }
 
 /// Cycles to the next (`forward == true`) or previous changed file in Review's single-file preview,
-/// matching `SessionReviewV2` (`packages/session-ui/src/v2/components/session-review-v2.tsx:215-262`).
+/// matching `SessionReviewV2`.
 fn step_review_file(app: &mut App, sid: &str, forward: bool, tx: &mut Tx) -> bool {
     let target = {
         let Some(sr) = app.kernel.slots.get(&crate::review::REVIEW).sessions.get(sid) else {
@@ -495,7 +491,7 @@ fn step_review_file(app: &mut App, sid: &str, forward: bool, tx: &mut Tx) -> boo
 
 /// Keys for the routed session's review while its tab shows:
 /// - Bare Left/Right cycles previous/next changed file anywhere outside editable inputs and tree
-///   rows (`packages/session-ui/src/v2/components/session-review-v2.tsx:228-262`).
+///   rows.
 /// - With the side pane focused, the diff viewer's own keys (hunks, `[`/`]`, copy, find).
 pub fn key(app: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     if !app.is_review_active() {

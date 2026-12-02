@@ -1,6 +1,5 @@
-//! Shared partitioned `CefRequestContext` pool (`apps/browser-engine/src/context.rs`) — the
-//! **sole** caller of `cef::request_context_create_context` across WS-1, PREVIEWS (`#281`), WS-9
-//! (`#274`), and BROWSER-TOOLS.
+//! Shared pool of partitioned CEF request contexts. Only this module creates request contexts;
+//! browser tabs, previews, extensions and browser tools share the same partitioning rules.
 //!
 //! ## Scope Partitioning & Canonical Keys
 //! - `ContextKind::Default` -> Global persistent profile (`OPENCODE_BROWSER_PROFILE/Default`,
@@ -15,7 +14,7 @@
 //!   live authenticated loopback IP-literal tunnel proxy** (`browser.proxy.required` if absent,
 //!   `browser.proxy.invalid` if non-IP / non-loopback / missing credentials).
 //!
-//! ## Fail-Closed Readiness Gate (`#281`), Readback Verification & Transient vs Fatal Lifecycle (`#292`)
+//! ## Fail-Closed Readiness Gate, Readback Verification & Transient vs Fatal Lifecycle
 //! - **Single fail-closed readiness gate (`is_tab_ready(tab_id)`):**
 //!   - Returns `false` for unknown, closed, uninitialized, failed-preference, or proxy-suspended tabs.
 //!   - Returns `true` for live `Default` tabs and live isolated tabs ONLY when
@@ -135,7 +134,7 @@ fn format_proxy_server(cfg: &RemoteProxyConfig) -> String {
     format!("http://{bracketed}:{}", cfg.port)
 }
 
-/// Checks whether a CEF `auth_credentials(is_proxy == 1)` challenge matches `cfg` (`network.ts:57-66`).
+/// Checks whether a CEF `auth_credentials(is_proxy == 1)` challenge matches `cfg`.
 pub fn proxy_matches_challenge(
     cfg: &RemoteProxyConfig,
     scheme: &str,
@@ -265,7 +264,7 @@ fn set_and_verify_int_pref(ctx: &RequestContext, name: &str, value: i32) -> bool
 
 /// Sets `name` and reads it back. A pref that cannot be set (a company policy, or one Chromium
 /// keeps read-only on an off-the-record context) passes only if it already holds the value: an
-/// admin who turned the service off must not lose the pane (READER-7 #624-B1). Every refusal names
+/// admin who turned the service off must not lose the pane. Every refusal names
 /// the pref in the engine log.
 fn set_and_verify_pref(
     ctx: &RequestContext,
@@ -322,25 +321,24 @@ fn set_optional_bool_pref(ctx: &RequestContext, name: &str, value: bool) -> bool
 fn set_optional_int_pref(ctx: &RequestContext, name: &str, value: i32) -> bool {
     let key = CefString::from(name);
     // Absent from this build: nothing to set. Present, not settable and not already at the
-    // value: fails (READER-7 N9, #624-B1).
+    // value: fails.
     if ctx.has_preference(Some(&key)) == 0 {
         return true;
     }
     set_and_verify_int_pref(ctx, name, value)
 }
 
-/// Turns off, on `ctx`, the Chrome services official's Electron does not contain (READER-7's
-/// non-extension audit, `notes/review-rd274.md`), as prefs and content-setting locks; the
+/// Lock Chrome services through context preferences and content settings. The corresponding
 /// switches and feature flags are in `cef_runtime.rs`. Applied to `Default` and every isolated
 /// context. A pref this build registers but will not take, and does not already hold, fails the
-/// whole call, so the caller refuses the context instead of running with the service on (N9).
+/// whole call, so the caller refuses the context instead of running with the service on.
 pub fn lock_chrome_services(ctx: &RequestContext) -> bool {
     const OFF: [&str; 23] = [
-        // N1 Safe Browsing.
+        // Safe Browsing.
         "safebrowsing.enabled",
         "safebrowsing.enhanced",
         "safebrowsing.scout_reporting_enabled",
-        // N3 sign-in, password manager, local autofill.
+        // Sign-in, password manager, local autofill.
         "signin.allowed",
         "credentials_enable_service",
         "credentials_enable_autosignin",
@@ -351,17 +349,17 @@ pub fn lock_chrome_services(ctx: &RequestContext) -> bool {
         "autofill.credit_card_enabled",
         "autofill.enabled",
         "signin.allowed_on_next_startup",
-        // N7 payments.
+        // Payments.
         "payments.can_make_payment_enabled",
-        // N6a Privacy Sandbox.
+        // Privacy Sandbox.
         "privacy_sandbox.m1.topics_enabled",
         "privacy_sandbox.m1.fledge_enabled",
         "privacy_sandbox.m1.ad_measurement_enabled",
         "privacy_sandbox.apis_enabled",
-        // N11 Translate and the spelling service (spellcheck stays on, with local dictionaries).
+        // Translate and the spelling service (spellcheck stays on, with local dictionaries).
         "translate.enabled",
         "spellcheck.use_spelling_service",
-        // N14 the rest of Google's per-page lookups.
+        // The rest of Google's per-page lookups.
         "alternate_error_pages.enabled",
         "search.suggest_enabled",
         "url_keyed_anonymized_data_collection.enabled",
@@ -372,9 +370,7 @@ pub fn lock_chrome_services(ctx: &RequestContext) -> bool {
     for name in OFF {
         ok &= set_optional_bool_pref(ctx, name, false);
     }
-    // PDFs show inline, top-level and framed, as in official's Electron 44 (its built-in viewer,
-    // `navigator.pdfViewerEnabled` true). Set back explicitly: profiles from revisions 7-16 stored
-    // `true`, which sent every PDF to the Save dialog.
+    // Display PDFs inline, including for profiles that previously forced external download.
     ok &= set_optional_bool_pref(ctx, "plugins.always_open_pdf_externally", false);
     // 2 == NETWORK_PREDICTION_NEVER.
     ok &= set_optional_int_pref(ctx, "net.network_prediction_options", 2);
@@ -599,7 +595,7 @@ fn is_blocked_file_url(url: &str) -> bool {
 
 wrap_resource_request_handler! {
     // Blocks all `file://` (and `blob:file://`) requests and redirects initiated by extension
-    // service workers, offscreen documents, or extension pages (`review-rd274.md` §2).
+    // service workers, offscreen documents, or extension pages.
     struct ExtensionFileBlockHandler;
 
     impl ResourceRequestHandler {
@@ -713,7 +709,7 @@ pub fn generate_id_for_normalized_path(norm: &str) -> String {
 /// (`extensions.settings.<id>.newAllowFileAccess = false`) under BOTH the path-derived ID
 /// (`GenerateIdForPath` computed directly from the single `normalized_path` string passed to
 /// `Extensions.loadUnpacked`, eliminating double-canonicalization races) AND the key-derived
-/// `ext_id`. Returns `true` only when the preference write succeeds (`review-rd274.md` Round-3 §1).
+/// `ext_id`. Returns `true` only when the preference write succeeds.
 pub fn disallow_extension_file_access(ext_id: &str, normalized_path: &str) -> bool {
     if normalized_path.is_empty() {
         return false;
@@ -785,7 +781,7 @@ pub fn lockdown_global_native_messaging() {
     let _ = set_optional_bool_pref(&ctx, "native_messaging.user_level_hosts", false);
 }
 
-/// Post-load fail-closed verification (`review-rd274.md` Round-3 §1a + deny-by-default lockdown):
+/// Post-load fail-closed verification:
 /// reads back Chromium's persisted `extensions.settings.<loaded_id>` after `Extensions.loadUnpacked`
 /// succeeds and requires ALL THREE:
 /// 1. `creation_flags` is present AND bit `1 << 2` (`0x4`, `Extension::ALLOW_FILE_ACCESS`) is `0`,
@@ -831,7 +827,7 @@ pub fn verify_extension_file_access_disabled(loaded_id: &str) -> bool {
     }
     // Fail closed (deny-by-default) if Chromium's own C++ ExtensionPrefs granted ANY native API
     // permission outside our exact `ALLOWED_CHROMIUM_PERMS` allow-list OR any `manifest_permissions`
-    // (READER-7 C-S1: e.g. `chrome_settings_overrides`, `automation`, `sockets`).
+    // (for example, `chrome_settings_overrides`, `automation`, `sockets`).
     for perm_bucket in ["active_permissions", "granted_permissions"] {
         let Some(bucket) = ext_dict.dictionary(Some(&CefString::from(perm_bucket))) else {
             continue;
@@ -857,7 +853,7 @@ wrap_request_context_handler! {
     // Attached to CEF's default/global `CefRequestContext` via
     // `BrowserProcessHandler::default_request_context_handler`: cancels every `file://` fetch
     // and redirect from extension service workers, offscreen documents, and extension-origin
-    // initiators (`review-rd274.md` §2).
+    // initiators.
     pub struct DefaultRequestContextHandler;
 
     impl RequestContextHandler {

@@ -1,10 +1,10 @@
-//! Media control visibility from packages/gui-plugins/src/file/artifact-view-machine.ts.
+//! Video control visibility during loading, playback, and pointer inactivity.
 
 /// `VIDEO_IDLE_MS`: how long a playing clip keeps its controls after the pointer last moved.
 const IDLE: f64 = 2.5;
 
-/// Desktop's `VideoOverlayState` without the preview's `expanded`: loading until the first frame,
-/// then paused, or playing with the controls up until `due`, or playing with them down.
+/// Loading until the first frame, then either paused or playing. During playback, controls are
+/// visible until `due`, then hidden.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Overlay {
     #[default]

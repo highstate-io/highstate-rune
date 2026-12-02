@@ -33,15 +33,12 @@ pub enum FilePayload {
     /// A picture file's bytes (`image::is_image`).
     Image(Vec<u8>),
     Missing,
-    /// The read failed for another reason (the server away, a sign-in page answering): the raw
-    /// error, which the panel says in words and which a reopen reads again. Desktop's
-    /// `FileEntryState` tells these apart too (`content-machine.ts`).
+    /// The read failed for another reason (the server is unavailable or a sign-in page answered).
+    /// Keep the raw error so the panel can explain it. Reopening the file retries the read.
     Failed(highstate_kit::wire_error::WireError),
 }
 
-/// A skill's file that is no file on a disk (`isVirtualSkill`, official
-/// `packages/app/src/workspaces/files/model.tsx:245`): `skill://<id>/<file>`, or a built-in
-/// skill's older `/builtin/<file>`.
+/// Recognize virtual skill files in `skill://<id>/<file>` and legacy `/builtin/<file>` form.
 pub fn is_virtual_skill(path: &str) -> bool {
     skill_file(path).is_some() || path.starts_with("/builtin/")
 }
@@ -57,11 +54,9 @@ pub fn is_outside(path: &str) -> bool {
     is_virtual_skill(path) || highstate_kit::path::is_absolute(path)
 }
 
-/// A skill's virtual file (`readBuiltin`, `model.tsx:257-269`, anomalyco/opencode#66201):
-/// `skill://<id>/<file>` is read through the server, which loads what a skill serves on demand
-/// (an MCP server's); a `/builtin/` path, and a `skill://` one on a server from before that
-/// endpoint (it answers 404), has its body inline in the skills list, where official read both
-/// until that change.
+/// Fetch `skill://` files on demand so skills can serve content dynamically. For legacy
+/// `/builtin/` paths or a 404 from the skill file endpoint, read the inline content from the
+/// skills list.
 fn fetch_skill_file(server: &Server, directory: &str, path: &str) -> FilePayload {
     let location = format!("location%5Bdirectory%5D={}", percent_encode(directory));
     if let Some(rest) = skill_file(path) {
@@ -92,8 +87,8 @@ pub fn fetch_live_file_payload(server: &Server, directory: &str, path: &str) -> 
     if is_virtual_skill(path) {
         return fetch_skill_file(server, directory, path);
     }
-    // A file outside the session's folder is read with its own folder as the Location and its
-    // name as the path, as Desktop reads it (`/api/fs/read/todo.md?location[directory]=<folder>`).
+    // For absolute paths, use the parent folder as the request location and the basename as the
+    // file path. This also handles files outside the session directory.
     let (directory, path) = if highstate_kit::path::is_absolute(path) {
         let folder = highstate_kit::path::parent(path);
         (if folder.is_empty() { "/" } else { folder }, highstate_kit::path::basename(path))

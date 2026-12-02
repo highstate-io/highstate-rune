@@ -1,8 +1,5 @@
-//! The Settings screen (`settings/shell.tsx`, `navigation.tsx`, `settings.css`): the rail of
-//! pages beside the open page. At 1008 pt and wider the two sit where Home's columns do, centred
-//! in 1056 with 24 pt gutters (a 256 pt rail, and a 728 pt page column 28 past it whose cards
-//! are Home's 720); from 800 the rail narrows to 240; below that the rail gives way to a bar with Back and the page menu. The
-//! whole screen scrolls, the rail holding at its top, so the wheel anywhere moves the page.
+//! Responsive settings navigation. Wide windows show the rail beside the page; narrow
+//! windows use a Back button and a page menu. The screen scrolls as a unit.
 
 use highstate_i18n::t;
 use highstate_ui::focus::FocusExt;
@@ -15,10 +12,10 @@ use crate::host::SettingsHost;
 use crate::pages::{self, Page};
 use crate::search;
 
-/// `tabs-v2-trigger`: 13 on 16 at 440, -0.04 tracking.
+/// Navigation tab label.
 const TAB: rune::TextStyle = rune::TextStyle::new(13.0, 440.0).lh(16.0).tracking(-0.04);
 const BACK: rune::TextStyle = rune::TextStyle::new(13.0, 440.0).lh(16.0);
-/// A page row's hover (`settings-nav-groups` `tabs-v2-trigger-wrapper`: 120 ms ease-in-out).
+/// Hover transition for navigation rows.
 const NAV_FADE: rune::Anim = rune::Anim::new(rune::Curve::tween(0.12, rune::Easing::EASE_IN_OUT));
 
 /// `RootSettings`'s groups: client preferences, server pages, plugin pages and about.
@@ -58,11 +55,11 @@ fn glyph(s: &dyn SettingsHost, page: &Page) -> &'static Icon {
 
 /// The screen at `width` points: the rail and the page, or the narrow layout.
 pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, height): (f32, f32)) -> El {
-    // `.settings-panel` (`padding-inline: 4px`) is the rows' container.
+    // Exclude the panel padding when measuring space for settings rows.
     let narrow = width > 0.0 && width < 800.0;
     crate::note_panel_width(if narrow { width - 8.0 } else { 0.0 }, s.narrow_sm());
     let content = pages::view(s, p);
-    // The whole screen scrolls with no bar, as Desktop hides it.
+    // Scroll the entire screen without a visible scrollbar.
     let screen = |inner: El| {
         highstate_ui::scroller::scroller("settings").hidden(
             col()
@@ -80,7 +77,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, heigh
     };
 
     if narrow {
-        // `--settings-mobile-inner-inset`: 8 in a narrow window, else 16 (`settings.css:33`).
+        // Horizontal inset for the narrow layout.
         let inset = if s.narrow() { 8.0 } else { 16.0 };
         let field = col().key("settings-search-list").w_full().child(search::field(s, p, true));
         let field = if search::active(s) && !s.settings_pages().find.collapsed_narrow {
@@ -100,11 +97,8 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, heigh
             // keyboard focus while a layout switch or zoom moves the screen across 800.
             .child(screen(row().w_full().px(inset).child(row().w_full().child(col().key("settings-content").w_full().min_w(0.0).child(content)))));
     }
-    // `settings.css` (opencode#65998): Settings lines up with Home. The layout is Home's 1056 box
-    // centred with 24 of padding each side: the sidebar is Home's 256 projects column, and the
-    // content starts 28 past it and runs 4 into the end gutter, so its panels' 4 of shadow room
-    // sits in Home's 32 column gap and the cards span Home's 720 sessions column. From 800 to
-    // 1007 the sidebar is 240 and the content has no margins.
+    // Align the wide rail and content with the Home columns. At intermediate widths
+    // use a narrower rail and remove the content margins.
     let wide = width <= 0.0 || width >= 1008.0;
     let (rail_w, pad_start, pad_end, margin) = if wide { (256.0, 0.0, 12.0, (28.0, -4.0)) } else { (240.0, 16.0, 24.0, (0.0, 0.0)) };
     let rail = col()
@@ -127,8 +121,8 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, (width, heigh
         .child(screen(row().w_full().px(24.0).justify_center().child(row().w_full().max_w(1056.0 - 48.0).items_start().child(rail).child(page))))
 }
 
-/// `.settings-nav`: Back, the search, then the page groups (or the search's results). A
-/// project's pages have Back to projects and their tabs, without the search.
+/// Show grouped pages or search results in the rail. Project pages use a Back to projects
+/// action and project tabs instead of the search field.
 fn nav<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, width: f32, height: f32) -> El {
     let is_project = matches!(s.settings_pages().page, Page::Project(..));
     if let Page::Project(dir, _) = &s.settings_pages().page {
@@ -199,7 +193,6 @@ fn nav_item<H: SettingsHost + 'static>(s: &H, p: &Pal, page: &Page) -> El {
         .w_full()
         .h(28.0)
         .px(6.0)
-        // `tabs-v2-trigger`'s gap is 8 (opencode#65998; measured next to official).
         .gap(8.0)
         .center_y()
         .radius(6.0)
@@ -224,7 +217,7 @@ fn press_back(host: &mut dyn SettingsHost, project: bool, tx: &mut Tx) {
     }
 }
 
-/// `.settings-back`: the arrow and "Back to app" ("Back to projects" on a project's pages).
+/// Return to the app, or to the projects list from a project page.
 fn back_button<H: SettingsHost + 'static>(p: &Pal, project: bool) -> El {
     let words = if project { t!("settings.backToProjects") } else { t!("settings.backToApp") };
     row()
@@ -266,7 +259,7 @@ fn pick_narrow_page(host: &mut dyn SettingsHost, picked: Option<&str>, tx: &mut 
     }
 }
 
-/// `.settings-mobile-nav`: Back on the bar's start, the open page's menu at its end.
+/// In narrow windows, place Back and the current page’s menu at opposite ends.
 fn narrow_bar<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, inset: f32) -> El {
     let current = label(s, &s.settings_pages().page);
     let trigger = row()

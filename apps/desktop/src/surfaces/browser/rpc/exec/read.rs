@@ -14,8 +14,8 @@ use super::target_url::parse_agent_url;
 use super::{ExecPhase, StepOutcome, cdp_err_msg, check_page_guards, send_rpc_cdp, send_rpc_cdp_in_frame};
 use crate::App;
 
-const WAIT_POLL_INTERVAL: Duration = Duration::from_millis(50); // official waitFor (cdp.ts:95)
-/// Hard cap on serialized JSON returned by `browser.evaluate` (`chromium.ts:1552`).
+const WAIT_POLL_INTERVAL: Duration = Duration::from_millis(50);
+/// Hard cap on serialized JSON returned by `browser.evaluate`.
 const MAX_EVAL_JSON_CHARS: usize = 512_000;
 
 pub(super) struct InspectState {
@@ -83,8 +83,8 @@ impl WaitState {
     }
 }
 
-/// Computes metadata-only authorization target (`resources`, `key`) for `cmd`
-/// (`chromium.ts:1956-2002`). Shared by `inspect: true` and pre/post-execution enforcement.
+/// Computes metadata-only authorization target (`resources`, `key`) for `cmd`.
+/// Shared by `inspect: true` and pre/post-execution enforcement.
 pub(super) fn compute_target(
     att: &SessionAttachment,
     app: &App,
@@ -166,12 +166,11 @@ pub(super) fn compute_target(
             .to_owned();
         TargetMeta { resources: vec![path.clone()], key: format!("navigate.path:{generation}:{path}") }
     } else if let Some(refs) = super::action_refs(cmd).filter(|r| !r.is_empty() && !super::CAPTURES.contains(&ty)) {
-        // A ref names its own frame, which wins over any `frameID` the caller passed (official
-        // `chromium.ts:2112-2118`): authorise the frames the refs live in, never the caller's.
+        // Authorize each ref's own frame even when the caller supplied a different frame ID.
         let tab_refs = att.refs.get(&host_id);
         let mut resources = vec![tab.url.clone()];
         for r in &refs {
-            // An unknown ref is stale here, as official `target(ref)` throws (`chromium.ts:2112`).
+            // An unresolved ref is stale; it cannot establish a frame for authorization.
             if tab_refs.and_then(|t| t.resolve(r)).is_none() {
                 return Err(Outcome::fail(failure_code::STALE_REF, format!("Element ref {r} is stale or absent. Refresh the snapshot first.")));
             }
@@ -221,11 +220,9 @@ pub(super) fn compute_target(
     Ok(target)
 }
 
-/// Returns `true` when `cmd` targets or covers page frames and carries a server-authorized
-/// `target` that must be verified against a live `Page.getFrameTree` before execution
-/// (matching official `packages/gui-plugins/src/browser/chromium.ts:1518`). Commands that touch
-/// no frame (`tabs.*`, `navigate`, `navigate.path`, `back`, `forward`, `reload`, `stop`,
-/// `preview`, `network.get`, `files.get`) incur zero extra CDP round trips.
+/// Check whether the server-authorized target needs verification against the live
+/// `Page.getFrameTree` before execution. Commands that do not access frames skip this CDP round
+/// trip.
 pub(super) fn needs_live_frame_verify(cmd: &Command) -> bool {
     if cmd.target.is_none() || cmd.tab_id().is_none() {
         return false;

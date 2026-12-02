@@ -1,6 +1,4 @@
-//! The inspector beside the list: the selected automation's name, status and actions, then when
-//! it runs, what it does and how its last run went, then where it lives
-//! (packages/app/src/automations/view.tsx:AutomationInspector).
+//! Inspector for the selected automation: name, status, actions, schedule, task, last run, and location.
 
 use highstate_i18n::t;
 use highstate_kit::model::{AutomationAction, AutomationOutcome, AutomationStatus, AutomationTarget, AutomationTrigger};
@@ -40,7 +38,7 @@ pub(super) fn inspector(s: &App, p: &Pal, entry: &Entry, context: &[String]) -> 
         // A path's end names the folder: the cut falls at its start, the whole path on hover.
         text(folder).key("auto-detail-folder").font(CODE).color(p.muted).dir(Direction::Ltr).truncate_head().help(info.directory.clone()),
     ));
-    // Only a creator the app can name: a raw session ID says nothing (view.tsx:AutomationInspector).
+    // Omit the creator link when only a raw session ID is available.
     if let (Some(id), Some(name)) = (&info.session_id, &entry.creator) {
         meta = meta.child(field(
             p,
@@ -90,10 +88,9 @@ fn header(s: &App, p: &Pal, entry: &Entry, context: &[String]) -> El {
                 .key("auto-pause-resume"),
         );
     }
-    // Official's Delete is a ghost-muted word beside Pause (`view.tsx:150`). It asks first
-    // (`delete_dialog`), so here it is a trash glyph that stays quiet until the pointer is on it.
-    // Its wash bleeds past the article's edge by its 6 pt of padding and the 1.5 pt of air in the
-    // glyph's own box, so the trash's ink stands on the edge the cards and the rule keep.
+    // Align the trash glyph with the cards' right edge. The hover background extends past it by 6
+    // pt of button padding plus 1.5 pt inside the glyph box. Pressing the button opens the
+    // confirmation dialog.
     let delete = icon_button(p, "auto-delete", t!("automations.delete.title"), &ic::OUTLINE_TRASH, p.danger).mr(-7.5);
     actions = actions.child(if busy {
         delete.disabled(true).opacity(0.5)
@@ -214,9 +211,8 @@ fn do_block(s: &App, p: &Pal, entry: &Entry) -> El {
     }
 }
 
-/// When it last ran and how often, anything unusual about that run, the session it woke unless
-/// Do already names it, and what the run logged. Official shows the output whole in a box
-/// (`view.tsx:200`), its first line a raw `Prompted ses_…`.
+/// Show the last run's time, frequency, notable outcome, and log output. Include the session
+/// it prompted unless the Do field already names it.
 fn last_run_block(s: &App, p: &Pal, entry: &Entry) -> El {
     let info = &entry.row;
     let Some(at) = info.last_run_at else {
@@ -267,7 +263,7 @@ fn restates_do(action: &AutomationAction, delivery: Delivery<'_>) -> bool {
     )
 }
 
-/// A session the app can't name reads "another session" (view.tsx:AutomationInspector).
+/// Use the localized “another session” fallback when the session has no title.
 fn unknown_session(title: Option<String>) -> String {
     title.unwrap_or_else(|| t!("automations.session.unknown").to_owned())
 }

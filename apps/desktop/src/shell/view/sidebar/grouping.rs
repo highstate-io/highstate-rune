@@ -1,4 +1,4 @@
-//! The Customize sidebar's grouping, ordering and filtering (`shell/titlebar/sidebar-view.ts`):
+//! The Customize sidebar's grouping, ordering and filtering:
 //! pure, over rows the view gathers from the open tabs and the server's sessions.
 
 use std::collections::{BTreeMap, HashMap, HashSet};

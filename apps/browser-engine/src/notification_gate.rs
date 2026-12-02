@@ -1,5 +1,4 @@
-//! A page's notifications reach the person through the app's own system notifications, as
-//! official's Electron shows them (its `Notification` is the system's, under the app's name).
+//! A page's notifications reach the person through the app's own system notifications.
 //!
 //! The engine's own Chromium shows nothing a person sees: it has no Start-menu identity on
 //! Windows and no notification rights on macOS, so `new Notification()` fired `show` and vanished.

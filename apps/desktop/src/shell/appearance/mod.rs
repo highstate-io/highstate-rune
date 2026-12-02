@@ -1,8 +1,7 @@
-//! Settings › Appearance, as Desktop has it (`settings/appearance/appearance.tsx`): colour
-//! scheme, theme (`highstate_ui::themes`), the UI, code and terminal fonts, interface zoom and Reduce
-//! motion (System / On / Off). The font rows take any family name, as Desktop's do: one of the
-//! faces the app bundles picks it, and any other installed family stands before the default,
-//! which Rune loads from the system by name.
+//! Settings › Appearance controls the colour scheme, theme, UI, code and terminal fonts, interface
+//! zoom, and Reduce motion (System, On or Off). Each font field accepts a family name. Bundled
+//! families use the bundled face; for other names, Rune looks up the installed family before falling
+//! back to the default.
 
 pub mod background;
 pub mod knobs;
@@ -38,11 +37,8 @@ impl Motion {
     }
 }
 
-/// The weights the bundled mono faces answer, as Desktop's `@font-face` rules declare them
-/// (`packages/app/src/index.css`, `opencode#64797`): OpenMono Regular answers every weight below
-/// 600 and OpenMono Bold answers 600 and up. Without them inline code, which Desktop sets at the
-/// medium weight 530 (`session-ui/src/components/markdown.css:431-441`), matched the Bold cut.
-/// Commit Mono, which Desktop doesn't bundle, splits its Regular and Bold cuts the same way.
+/// Use Regular below 600 and Bold from 600 for both bundled mono families. This keeps
+/// inline code (weight 530) on the Regular face.
 pub const FACE_WEIGHTS: &[rune::text::FaceWeights] = &[
     rune::text::FaceWeights { family: "OpenMono", weight: 400.0, range: (100.0, 599.0) },
     rune::text::FaceWeights { family: "OpenMono", weight: 700.0, range: (600.0, 900.0) },
@@ -71,9 +67,9 @@ fn apply_font_args(settings: &mut crate::settings::Settings) {
     }
 }
 
-/// `--color-theme <id>` paints a run in one of Desktop's themes (`themes::all`), `--scheme
-/// light|dark|system` in one of its modes; `--ui-font` and `--code-font` pick its fonts;
-/// `--text-renderer <name>` sets Text rendering (`text_rendering::TextRenderer::name`).
+/// Applies appearance overrides for this run: `--color-theme <id>`, `--scheme
+/// light|dark|system`, `--ui-font <family>`, `--code-font <family>` and `--text-renderer
+/// <name>`.
 pub fn apply_args(app: &mut App) {
     let args = rune::extra_args();
     let value = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1));
@@ -187,7 +183,7 @@ impl App {
         });
     }
 
-    /// Swaps the theme in this frame, as Desktop does: no crossfade.
+    /// Applies the theme in the current frame without a crossfade.
     pub fn set_theme(&mut self, id: &str, tx: &mut Tx) {
         tx.instant();
         let id = crate::themes::all()[crate::themes::index(id)].id.clone();

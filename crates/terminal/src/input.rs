@@ -233,8 +233,8 @@ impl VtCore {
         self.format_with(GhosttyFormatterTerminalOptions::vt_full())
     }
 
-    /// Serializes terminal state to VT escape sequences, capping scrollback at `max_scrollback` rows
-    /// (matching OpenCode Desktop's 2,000-line persistence cap) while keeping full viewport + styles.
+    /// Serializes the full viewport and its styles as VT escape sequences, retaining at most
+    /// `max_scrollback` rows of history.
     pub fn serialize_vt_capped(&self, max_scrollback: usize) -> Vec<u8> {
         let mut sb = GhosttyTerminalScrollbar::default();
         let cols = self.cb().size.columns.max(1);

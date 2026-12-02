@@ -1,16 +1,15 @@
-//! Session tabs' metadata loads across every server a window shows
-//! (`shell/titlebar/tab-load-machine.ts`, ported transition for transition). Only a tab that
-//! needs its session has an entry: the active tab, and any tab without a saved title. A
-//! background tab with a saved title shows it with no request at all, so a window full of tabs
-//! from a server that is away paints from what it saved.
+//! Session tabs' metadata loads across every server a window shows. Only a tab that needs its session
+//! has an entry: the active tab, and any tab without a saved title. A background tab with a saved title
+//! shows it with no request at all, so a window full of tabs from a server that is away paints from
+//! what it saved.
 
 use highstate_kit::servers::key::{ServerKey, TabKey};
 use rune::machine::{Attempt, Effects};
 
-/// `SESSION_TAB_LOAD_TIMEOUT_MS` (`tab-load-machine.ts:5`).
+/// `SESSION_TAB_LOAD_TIMEOUT_MS`.
 pub const SESSION_TAB_LOAD_TIMEOUT_MS: u64 = 15_000;
 
-/// One session tab, read in one pass with the strip (`SessionTabSnapshot`, `:7-19`).
+/// One session tab, read in one pass with the strip.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Snapshot {
     pub key: TabKey,
@@ -26,7 +25,7 @@ pub struct Snapshot {
     pub connected: bool,
 }
 
-/// A tab's fetch (`SessionTabLoad`, `:21-28`). `Unavailable`: it failed or timed out without the
+/// A tab's fetch. `Unavailable`: it failed or timed out without the
 /// server saying the session is gone; it retries once the connection comes back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Load {
@@ -34,7 +33,6 @@ pub enum Load {
     Unavailable { connected: bool },
 }
 
-/// `SessionTabLoadsState` (`:30-36`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum State {
     Active { issued: Attempt, entries: Vec<(TabKey, Load)> },
@@ -61,7 +59,7 @@ pub enum Effect {
     LoadClear { attempt: Attempt },
 }
 
-/// How a session tab shows (`SessionTabView.phase`, `:76-83`).
+/// How a session tab shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Phase {
     Preparing,
@@ -74,7 +72,7 @@ pub enum Phase {
 }
 
 /// The title a tab falls back to: the generic session label, its saved title, the label of a
-/// session that couldn't load, or none (`fallbackTitle`, `:80-81`).
+/// session that couldn't load, or none.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FallbackTitle {
     Session,
@@ -83,7 +81,7 @@ pub enum FallbackTitle {
     None,
 }
 
-/// What [`view`] reads beside the machine (`SessionTabViewInput`, `:67-74`).
+/// What [`view`] reads beside the machine.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ViewInput<'a> {
     pub active: bool,
@@ -104,7 +102,7 @@ pub struct View<'a> {
     pub fallback_directory: Option<&'a str>,
 }
 
-/// `transitionSessionTabLoads` (`tab-load-machine.ts:95-120`).
+/// `transitionSessionTabLoads`.
 pub fn step(state: &mut State, event: Event) -> Effects<Effect> {
     let State::Active { issued, entries } = state else { return Effects::none() };
     match event {
@@ -115,7 +113,7 @@ pub fn step(state: &mut State, event: Event) -> Effects<Effect> {
         }
         Event::Sync(tabs) => sync(issued, entries, tabs),
         Event::LoadSettled { key, attempt, .. } | Event::LoadTimedOut { key, attempt, .. } if !loading(entries, &key, attempt) => Effects::none(),
-        // A loaded or missing session leaves the entry: the tab reads both from the cache (`:109-111`).
+        // A loaded or missing session leaves the entry: the tab reads both from the cache.
         Event::LoadSettled { key, attempt, cached, missing, .. } if cached || missing => {
             entries.retain(|(k, _)| *k != key);
             Effects::one(Effect::LoadClear { attempt })
@@ -133,7 +131,6 @@ fn loading(entries: &[(TabKey, Load)], key: &TabKey, attempt: Attempt) -> bool {
     entries.iter().any(|(k, l)| k == key && *l == Load::Loading { attempt })
 }
 
-/// `selectSessionTabView` (`:122-160`).
 pub fn view<'a>(state: &State, key: &TabKey, input: ViewInput<'a>) -> View<'a> {
     let persisted = input.persisted_title.filter(|t| !t.is_empty()).map(|_| FallbackTitle::Persisted);
     if let Some(draft_dir) = input.pending {
@@ -160,7 +157,6 @@ pub fn view<'a>(state: &State, key: &TabKey, input: ViewInput<'a>) -> View<'a> {
     view(Phase::Loading, persisted.is_some(), persisted.unwrap_or(FallbackTitle::None))
 }
 
-/// `sync` (`:162-217`).
 fn sync(issued: &mut Attempt, entries: &mut Vec<(TabKey, Load)>, tabs: Vec<Snapshot>) -> Effects<Effect> {
     let mut starts = Vec::new();
     let mut next: Vec<(TabKey, Load)> = Vec::new();
@@ -192,7 +188,7 @@ fn sync(issued: &mut Attempt, entries: &mut Vec<(TabKey, Load)>, tabs: Vec<Snaps
     fx
 }
 
-/// `clearAll` (`:219-223`): a loading entry that leaves clears its timeout.
+/// A loading entry that leaves clears its timeout.
 fn clear_all(entries: &[(TabKey, Load)], gone: impl Fn(&TabKey) -> bool) -> Effects<Effect> {
     let mut fx = Effects::none();
     for (key, load) in entries {

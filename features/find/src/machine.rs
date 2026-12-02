@@ -1,5 +1,4 @@
-//! Find's explicit state machine: Desktop's `TimelineSearchState`
-//! (`session/timeline/search-machine.ts:30-33`).
+//! State and transitions for session transcript search.
 
 use std::sync::Arc;
 
@@ -45,10 +44,9 @@ impl OpenFind {
     }
 }
 
-/// Find's state: Desktop's `TimelineSearchState` (`session/timeline/search-machine.ts:30-33`).
-/// Its query is the bar's field (`input`), and its open variant owns the incremental indexing and
-/// matching pipeline so closing drops it structurally; `seeking` has no counterpart, as Rune
-/// scrolls to a row that isn't built yet in the frame it asks.
+/// The open state owns the indexing and matching pipeline, so closing Find drops both. The query
+/// lives in the bar’s input. Rune can request a scroll to an unmounted row without a separate
+/// seeking state.
 #[derive(Default)]
 pub enum State {
     #[default]

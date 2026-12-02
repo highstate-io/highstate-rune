@@ -1,6 +1,6 @@
 // Checks that every HTTPS request and `wss://` socket trusts the roots `crates/net-trust` gives it (the
 // compiled-in list and the operating system's store), so a network that inspects TLS with a company root
-// in the system store works for every path, as it does in Desktop. Flags, outside the allowed files: a ureq agent not
+// in the system store works for every path. Flags, outside the allowed files: a ureq agent not
 // started from `net_trust::agent_config()` (`Agent::config_builder()`, `Agent::new_with_defaults`,
 // ureq's default agent `ureq::get(…)` and the like), a hand-made `RootCerts`, and a WebSocket opened
 // with the library's own roots (`tungstenite::connect(…)`, `tungstenite::client_tls(…)`, or

@@ -1,11 +1,7 @@
-//! What lands in an open session while it shows: Desktop's steer arrival
-//! (`session-ui/src/timeline/steer-arrival-machine.ts:13-24`, `SteerArrivalState`) as Rune shows
-//! it. Rows already there when a session shows, and history loaded above them, appear as they
-//! are; a session's first load lands in place rather than growing in. A prompt landing below
-//! what was seen grows in: Desktop grows its row (`growIn`), Rune lights it, Kit's glow
-//! ([`TimelineHost::user_glow_at`](crate::TimelineHost::user_glow_at)), and the glow ending is
-//! Desktop's `grown`. Rune draws a row in the frame it lands, so Desktop's `arriving` (landed,
-//! not yet rendered) passes in that frame and has no state here.
+//! Rows already present when a session opens, and history loaded above them, appear in place
+//! without an arrival glow. A prompt landing below the previously seen rows glows until
+//! [`TimelineHost::user_glow_at`](crate::TimelineHost::user_glow_at) ends. Rune draws a row
+//! in the frame it lands, so there is no separate state for a row awaiting its first render.
 //!
 //! A host takes [`Seen::of`] before it applies what the stream brought and hands it to
 //! [`Arrivals::landed`] after, or names each arrival itself ([`Event::Arrived`]).

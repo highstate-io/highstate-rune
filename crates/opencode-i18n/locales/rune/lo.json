@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "ບໍ່ແມ່ນການສົ່ງອອກເຊດຊັນ",
   "rune.home.noServer.checking": "ກຳລັງກວດຫາເຊີບເວີ",
   "rune.home.noServer.copyCommand": "ສຳເນົາຄໍາສັ່ງ",
-  "rune.home.noServer.description": "ເລີ່ມ OpenCode Desktop ຫຼື ແລ່ນ:",
+  "rune.home.noServer.description": "ເພື່ອເລີ່ມເຊີບເວີພາຍໃນເຄື່ອງ ໃຫ້ແລ່ນຄຳສັ່ງນີ້:",
   "rune.home.noServer.remoteDescription": "ບໍ່ມີການຕອບກັບທີ່ {{address}}.",
   "rune.home.noServer.remoteTitle": "ເຂົ້າເຖິງ OpenCode ບໍ່ໄດ້",
   "rune.home.noServer.retry": "ລອງເຊື່ອມຕໍ່ໃໝ່",

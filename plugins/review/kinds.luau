@@ -1,5 +1,5 @@
 --!strict
--- The review's path helpers (kinds.ts): each changed file's and folder's change kind, and the
+-- The review's path helpers: each changed file's and folder's change kind, and the
 -- depth-first order with folders before their sibling files that the change tree and the file
 -- arrows follow.
 

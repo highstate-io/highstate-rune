@@ -1,11 +1,11 @@
 --!strict
--- The SSH plugin's app half (Desktop's `main.ts`, `controller.ts`, `bootstrap.ts`): once per
--- process. It owns the connections' machine (`machine.luau`) and runs its effects: a connect
--- parses the target, opens a sign-in listener (`Askpass`), resolves where `ssh` goes
--- (`ssh -G`), finds or installs and starts the host's OpenCode service and reads its
--- registration, forwards a free local port to it through an `ssh -L` tunnel, and waits for
--- `/api/info` to answer. Every step is a process the host supervises; a stop kills them and
--- closes the listener. Windows reach it through the `ssh` contract.
+-- The SSH plugin's app half runs once per process. It owns the connections' machine
+-- (`machine.luau`) and runs its effects: a connect parses the target, opens a sign-in
+-- listener (`Askpass`), resolves where `ssh` goes (`ssh -G`), finds or installs and
+-- starts the host's OpenCode service and reads its registration, forwards a free local
+-- port to it through an `ssh -L` tunnel, and waits for `/api/info` to answer. Every step
+-- is a process the host supervises; a stop kills them and closes the listener. Windows
+-- reach it through the `ssh` contract.
 
 local plugin = require("@opencode/plugin")
 local machine = require("./machine")
@@ -82,8 +82,7 @@ return plugin.defineApp(function(ctx)
                     name = command.name(item.config),
                     label = I18n:T("label"),
                     state = if stage == "connecting" then "starting" elseif stage == "authentication" then "auth" elseif stage == "ready" or stage == "failed" then stage else "stopped",
-                    -- Every saved host is in the app's registry, up or not, as Desktop lists it
-                    -- (renderer.tsx sets no `listed`): Home shows its lock, spinner or red dot.
+                    -- List disconnected hosts too, so Home can show their connection status.
                     listed = true,
                     -- Its tunnel keeps it reachable: a check of a new port shows the spinner.
                     managed = true,
@@ -253,8 +252,8 @@ return plugin.defineApp(function(ctx)
         health(attempt, { url = `http://127.0.0.1:{localPort}`, password = password })
     end
 
-    -- `bootstrap.ts`: the host's registered service, whatever its version, or the CLI installed
-    -- and its service started. The app's version only picks which CLI to install.
+    -- Use the host’s registered service regardless of its version. If it is missing, use the app version
+    -- to choose the CLI to install and start.
     local function bootstrap(attempt: number, target: command.Target)
         local version = Server:Version() or ""
         local args = command.sshArgs(target)

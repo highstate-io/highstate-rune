@@ -1,12 +1,7 @@
-//! Focus rescue state machine for the sidebar inbox (`packages/ui/src/context/focus-rescue.tsx`,
-//! `packages/app/src/shell/titlebar/inbox.tsx`, `opencode#65690`, `opencode#66547`).
-//!
-//! Tracks whether the last focus-moving gesture was a keyboard navigation key
-//! (`Tab` / `Arrow*` / `Home` / `End` without Ctrl/Alt/Cmd) or pointer/non-navigation input, and
-//! tracks the focused inbox row's section, container, epoch, and visible sibling order. When that
-//! row remounts (section move, Shelf <-> Inline toggle, virtual-list epoch change) or disappears
-//! (delete, archive, section collapse), `step` returns a focus effect whose ring and scroll
-//! behaviour match `focus-rescue.tsx` (`focusVisible: ring, preventScroll: !ring`).
+//! Restore focus when a sidebar inbox row moves or disappears. Track the focused row by key
+//! across section moves, shelf toggles, and list remounts. If the row disappears, use its
+//! previous sibling order to find a visible neighbor. Keyboard navigation enables the focus ring
+//! and scrolling during restoration.
 
 use rune::machine::Effects;
 use rune::{Key, KeyEvent};
@@ -15,7 +10,7 @@ use crate::App;
 use crate::inbox_order::{Folds, Group, Order, inbox_successor};
 use crate::restore::{InboxUi, WorkingPlacement};
 
-/// Whether keyboard navigation keys drove focus last (`focus-rescue.tsx:64-73`).
+/// Whether keyboard navigation keys drove focus last.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Modality {
     #[default]
@@ -45,9 +40,9 @@ pub struct FocusRescue {
 }
 
 pub enum FocusEvent<'a> {
-    /// Any key event observed in capture phase (`focus-rescue.tsx:66-69`).
+    /// Any key event observed in capture phase.
     Key(&'a KeyEvent),
-    /// Any pointer press (`focus-rescue.tsx:71-73`).
+    /// Any pointer press.
     Pointer,
     /// An inbox card gained focus.
     Focused {
@@ -77,9 +72,8 @@ pub enum FocusEffect {
     Focus { key: String, ring: bool, scroll: bool },
 }
 
-/// `NAVIGATION` in `packages/ui/src/context/focus-rescue.tsx:64` (`opencode#65690`):
-/// Tab, arrows, Home, and End without Ctrl/Alt/Meta. Typing, Enter, PageUp/PageDown, and shortcuts
-/// never turn the focus ring on for a rescued control.
+/// Tab, arrow keys, Home, and End enable the focus ring on restoration. Shift is allowed for
+/// reverse navigation; Ctrl, Alt, and system-key shortcuts are excluded.
 pub fn is_navigation_key(ev: &KeyEvent) -> bool {
     !(ev.mods.ctrl || ev.mods.alt || ev.mods.cmd || ev.mods.logo)
         && matches!(ev.key, Key::Tab | Key::Up | Key::Down | Key::Left | Key::Right | Key::Home | Key::End)
@@ -130,13 +124,12 @@ pub fn step(state: &mut FocusRescue, event: FocusEvent<'_>) -> Effects<FocusEffe
                 return Effects::none();
             }
             let ring = state.modality == Modality::Keyboard;
-            // Remounted elsewhere (section change, Shelf <-> Inline, or virtual-list epoch):
-            // follow the same key (`focus-rescue.tsx:171` `keyed(spot.key)`, `opencode#66547`).
+            // Follow the same row across section moves, shelf toggles, and list remounts.
             if now_group.is_some() {
                 return Effects::one(FocusEffect::Focus { key, ring, scroll: ring });
             }
             // Removed or collapsed: rescue to the nearest surviving visible row below, else above,
-            // without scrolling when `!ring` (`focus-rescue.tsx:155,194`).
+            // without scrolling when `!ring`.
             let next = inbox_successor(&order, &key, |k| now_order.iter().any(|v| v == k));
             match next {
                 Some(target) => Effects::one(FocusEffect::Focus { key: target, ring, scroll: ring }),

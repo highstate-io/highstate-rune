@@ -1,12 +1,9 @@
-//! Inline code that names a file becomes a link to it, as Desktop's Markdown marks it
-//! (`session-ui/src/components/markdown.tsx` `markInlineCode` and `inlineCodeKind`): code that
-//! reads as a path is checked, and shows as a link (`text-code-path`, no chip) while the answer is
-//! yes. In a previewed Markdown file the path resolves against the file's folder and is checked
-//! by listing that folder (`artifact-view.tsx`'s `links.exists`). In a finished reply it is
-//! checked as Desktop's file plugin checks a link with no base (`resolve-link.ts`
-//! `checkFileLinkExists`): an absolute path by listing its folder, any other by the server's file
-//! search, where the path itself or a unique or several files ending with it count; a click
-//! searches again and opens the file, or the Open file picker on the path when several match.
+//! Inline code that reads as a path appears as a link, not a chip, if a matching file exists.
+//! In a previewed Markdown file, the path resolves against the file's folder and is checked by
+//! listing that folder. In a finished reply, an absolute path is checked by listing its folder;
+//! other paths use the server's file search. An exact match or one or more files ending with
+//! the path count. A click searches again and opens the file, or the Open file picker on the
+//! path when several match.
 
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -44,7 +41,7 @@ impl CodePaths {
     }
 }
 
-/// How long an answer about a reply's path stands (`link-exists-machine.ts`): a yes 60 s, a no 5 s.
+/// How long an answer about a reply's path stands: a yes 60 s, a no 5 s.
 const FOUND_FOR: Duration = Duration::from_secs(60);
 const MISSING_FOR: Duration = Duration::from_secs(5);
 
@@ -227,9 +224,9 @@ pub(crate) fn execute_check_code_path(srv: &Server, dir: &str, target: &str) -> 
         .any(|(p, is_dir)| !is_dir && p == target)
 }
 
-/// `checkFileLinkExists` with no base: `~` names the server's `home` (no until it is known,
-/// opencode#65689) and network shares are no; an absolute path is listed in its folder; any other is
-/// searched for.
+/// Resolve `~` against the server's home directory. An unknown home leaves tilde paths unresolved.
+/// Reject network shares, check absolute paths by listing their parent, and search for relative
+/// paths.
 fn reply_path_exists(srv: &Server, dir: &str, home: &str, code: &str) -> bool {
     if browser_policy::is_raw_unc_href(code) {
         return false;
@@ -431,7 +428,7 @@ pub(crate) fn apply_code_link_resolved(
     }
 }
 
-/// The side region's Open file picker, its filter holding `query` (`renderer.tsx` `openPicker`).
+/// Open the side region's file picker with `query` as its initial filter.
 pub fn open_file_picker(host: &mut dyn FilesHost, query: &str, tx: &mut Tx) {
     let Some(sid) = host.active_session_id().map(str::to_owned) else { return };
     crate::ops::ensure_workspace_files(host, &sid);

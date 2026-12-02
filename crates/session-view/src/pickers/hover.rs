@@ -1,7 +1,5 @@
-//! When the lit model's flyout opens beside its row, as in Desktop's model dialog
-//! (`select-dialog.tsx:723-1068`): [`machine`] is Desktop's `select-dialog-machine.ts`, and this
-//! module feeds it the pointer, the wheel, the keys and its timers. Every model has a flyout: its
-//! efforts, or Default alone.
+//! The highlighted model's flyout opens beside its row. This module feeds [`machine`] pointer,
+//! wheel, keyboard and timer events. Every model has a flyout: its efforts, or Default alone.
 //!
 //! - The first flyout waits 100 ms of the pointer on a row; while one is open, and for 300 ms
 //!   after the pointer leaves it, the next opens at once.
@@ -13,7 +11,7 @@
 //!   highlight as the arrow keys and typing move it; rows they scroll under a still pointer leave
 //!   the highlight where the keys put it.
 //! - A new query starts the list from the top; results that land later for the same query bring
-//!   the lit row back into view unless it's the first (`search-list.tsx:189-207`).
+//!   the lit row back into view unless it's the first.
 
 pub mod machine;
 
@@ -25,8 +23,8 @@ use rune::{El, PointerEvent, Tx};
 use super::{Kind, PickerHost};
 use machine::{Effect, Event, Onto, Point, Rect, State, Timer};
 
-/// The machine's one timer (Desktop's `timer`): `Schedule` replaces it and `Cancel` clears it.
-/// It's due at `at` on the window's clock (`Tx::clock`), and the poll fires it.
+/// The machine has one pending timer. Scheduling replaces it; cancellation clears it. Polling
+/// fires it when the window clock reaches `at`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 enum Wait {
     #[default]
@@ -34,8 +32,7 @@ enum Wait {
     Due { kind: Timer, attempt: Attempt, at: f64 },
 }
 
-/// The pointer (Desktop's `pointer`): `Moved` in this frame's input, else `Still`. A row coming
-/// under a still pointer is the list scrolling (Desktop's `scroll` listener and `follow`).
+/// Tracks whether the pointer moved this frame so a row scrolling beneath it can be distinguished from pointer movement.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 enum Pointer {
     #[default]
@@ -58,8 +55,7 @@ pub struct Hover {
     state: State,
     wait: Wait,
     pointer: Pointer,
-    /// The pointer's last point on a row: a row's move at the same point is rows moving under a
-    /// still pointer, which Desktop's row skips (`movementX === 0 && movementY === 0`).
+    /// Last pointer position reported by a row. A repeated position means the rows moved beneath the pointer.
     row_at: Option<Point>,
     /// The arrow keys have moved through the results since the query last changed.
     pub navigated: bool,
@@ -108,9 +104,8 @@ pub fn in_triangle(apex: Point, flyout: Rect, p: Point) -> bool {
     machine::inside(p, apex, Some(flyout))
 }
 
-/// What the pointer at `at` is over, as Desktop's `relatedTarget` and `event.target` say: the
-/// flyout, a model row (`[data-slot="search-list-row"]`) rather than a header or the list's
-/// padding, or anything else. `then` hears it after the handler.
+/// After the handler returns, calls `then` with the hit target at window point `at`. Only
+/// option rows count as rows; headers and list padding do not.
 fn onto<S: PickerHost>(s: &S, at: Point, tx: &mut Tx, then: impl FnOnce(&mut S, Onto, &mut Tx) + 'static) {
     if s.pickers().hover.flyout.is_some_and(|f| at[0] >= f[0] && at[0] <= f[0] + f[2] && at[1] >= f[1] && at[1] <= f[1] + f[3]) {
         return tx.element_at_in("effort-flyout", at[0], at[1], move |s: &mut S, _, tx: &mut Tx| then(s, Onto::Flyout, tx));
@@ -147,7 +142,7 @@ pub trait ModelHover: PickerHost + Sized + 'static {
         }
     }
 
-    /// The pointer moved on the model row `key` (Desktop's row `onMouseMove`).
+    /// Handles pointer movement over model row `key`, ignoring repeated coordinates from scrolling.
     fn model_row_moved(&mut self, key: &str, at: Point, tx: &mut Tx) {
         let h = &mut self.pickers_mut().hover;
         if h.row_at == Some(at) {
@@ -159,9 +154,8 @@ pub trait ModelHover: PickerHost + Sized + 'static {
         self.flyout_event(Event::RowMoved { id: key, active: active.as_deref(), point: at, flyout }, tx);
     }
 
-    /// The pointer came onto (`inside`) or left the model row `key`. Onto it under a still
-    /// pointer, the list scrolled it there (Desktop's `follow`); off it, the row the pointer
-    /// enters, the flyout or anything else decides (Desktop's row `onMouseLeave`).
+    /// On entry, a stationary pointer means the list scrolled the row into place. On exit,
+    /// the destination determines whether the flyout stays open.
     fn model_row_hovered(&mut self, key: &str, inside: bool, tx: &mut Tx) {
         let pointer = self.pickers().hover.pointer;
         if inside {
@@ -212,8 +206,7 @@ pub trait ModelHover: PickerHost + Sized + 'static {
         self.flyout_event(Event::Dismissed, tx);
     }
 
-    /// The pointer anywhere in the window (Desktop's document `pointermove`): off the rows and
-    /// the flyout, leaving the triangle closes the flyout.
+    /// Tracks window-wide pointer movement so leaving the safe triangle outside the rows and flyout can dismiss the flyout.
     fn model_pointer_moved(&mut self, at: Point, tx: &mut Tx) {
         let h = &mut self.pickers_mut().hover;
         if h.pointer.point() != Some(at) {
@@ -230,8 +223,7 @@ pub trait ModelHover: PickerHost + Sized + 'static {
         });
     }
 
-    /// Opens the model `key`'s flyout beside its row at once, or closes it when it's open (the
-    /// storybook's O; Desktop's flyout opens only on hover).
+    /// The storybook's O shortcut toggles the model's flyout immediately.
     fn pin_effort_flyout(&mut self, key: &str, tx: &mut Tx) {
         if self.pickers().hover.flyout_model() == Some(key) {
             return self.flyout_event(Event::Dismissed, tx);
@@ -263,16 +255,14 @@ pub fn poll<S: PickerHost + 'static>(s: &mut S, now: f64, tx: &mut Tx) -> bool {
     let fresh = revealed.as_ref().is_none_or(|(q, _)| *q != query);
     let changed = revealed.as_ref().is_some_and(|(q, r)| *q == query && *r != rows);
     if fresh {
-        // A new query starts from its first row at the top, the flyout beside it
-        // (`search-list.tsx:132-140`, `select-dialog.tsx:689-692`); so does the dialog opening.
+        // A new query starts from its first row at the top, the flyout beside it; so does the dialog opening.
         s.model_keyed(tx);
         s.pickers_mut().hover.navigated = false;
         tx.scroll_to_y("picker-scroll", 0.0);
     } else if changed {
-        // Results that land later for the same query bring the lit row back into view, unless
-        // it's the first, which shows from the top. A row the pointer lit leaves the list where
-        // it is (`search-list.tsx`: `pointed === key`, opencode#65649): the flyout's Unfavorite
-        // moves its row to its group, and the list does not follow it.
+        // When results change for the same query, reveal the highlighted row, scrolling to the
+        // top for the first result. Preserve the scroll position for a pointer highlight:
+        // unfavoriting a model can move its row to another group.
         let active = s.picker_active();
         let pointed = active.as_deref().is_some_and(|a| s.pickers().active.pointed(a));
         match active.filter(|a| items.first().is_some_and(|i| i.key != *a)) {
@@ -310,9 +300,8 @@ pub fn row<S: PickerHost + 'static>(e: El, key: &str) -> El {
         .on_hover_change(move |s: &mut S, inside, tx: &mut Tx| s.model_row_hovered(&hovered, inside, tx))
 }
 
-/// The model list's scroll: where it draws, and a wheel scroll lighting the rows it brings under
-/// the pointer. The list moving (Desktop's window `resize`) closes the flyout, which was placed
-/// beside its row.
+/// Wheel scrolling highlights the row under the pointer. A change to the list's drawn bounds
+/// dismisses the flyout because its placement was based on the previous bounds.
 pub fn scroll<S: PickerHost + 'static>(e: El) -> El {
     e.on_drawn_layout_tx(|s: &mut S, r, tx: &mut Tx| {
         let was = s.pickers_mut().hover.list.replace(r);

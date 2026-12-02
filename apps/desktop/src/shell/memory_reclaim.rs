@@ -343,10 +343,8 @@ fn retain_global_user_messages(s: &App) {
     highstate_kit::model::retain_user_messages(&|id| messages.contains(id));
 }
 
-/// Bounds glibc's per-thread C-library arenas at startup on Linux/glibc before worker threads
-/// spawn, unless the caller explicitly configured `MALLOC_ARENA_MAX` or `GLIBC_TUNABLES`.
-/// Four arenas accommodate concurrent Mesa/Vulkan shader-compile, GLib/GIO, and fontconfig
-/// threads without letting 30+ app threads allocate unbounded 64 MiB glibc arenas.
+/// Limit glibc arenas shared by native libraries before worker threads start. Respect
+/// explicit MALLOC_ARENA_MAX and glibc.malloc.arena_max settings.
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
 #[allow(unsafe_code)]
 pub(crate) fn bound_glibc_arenas() {

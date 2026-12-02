@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "सत्र निर्यात होइन",
   "rune.home.noServer.checking": "सर्भर जाँच हुँदैछ",
   "rune.home.noServer.copyCommand": "आदेश प्रतिलिपि गर्नुहोस्",
-  "rune.home.noServer.description": "OpenCode Desktop सुरु गर्नुहोस्, वा चलाउनुहोस्:",
+  "rune.home.noServer.description": "स्थानीय सर्भर सुरु गर्न यो आदेश चलाउनुहोस्:",
   "rune.home.noServer.remoteDescription": "{{address}} मा कसैले जवाफ दिएन।",
   "rune.home.noServer.remoteTitle": "OpenCode मा पुग्न सकिँदैन",
   "rune.home.noServer.retry": "जडान पुन: प्रयास गर्नुहोस्",

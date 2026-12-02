@@ -1,4 +1,4 @@
-//! The lodger in the final "e" (Desktop's `new-session/wordmark.tsx` `mountLodger`): eyes peek out
+//! The lodger in the final “e”: its eyes peek out
 //! when the pointer comes near; dragging them pulls the lodger and a single corner pin out on a
 //! stretchy neck; pull far enough and the pin sets off the pin board. From its perch beside the
 //! board it can be carried back into the hole, tapped to hop, or dropped on the composer to play.
@@ -24,7 +24,7 @@ pub const BLINK: f64 = 0.16;
 /// Each letter's bottom-centre pivot.
 pub const LETTER_CX: [f64; 8] = [12.0, 42.0, 72.0, 102.0, 132.0, 162.0, 192.0, 222.0];
 
-/// Everything the lodger draws, as `render` writes it (`c` in Desktop).
+/// The lodger’s current drawing parameters.
 #[derive(Clone, Copy, Debug)]
 pub struct Critter {
     pub t0: f64,
@@ -205,8 +205,7 @@ impl Lodger {
             self.pack(now - self.c.t0, cue, s);
         }
         self.render();
-        // Desktop draws only in these frames: a squash still running when they stop stays
-        // drawn as it was until the next one, and so does it here.
+        // Keep the last drawn squash until the next animation frame.
         self.frames.step(FrameLoopEvent::EndFrame { now, keep_running: wordmark::animating(*s.state) });
         self.frames.is_running()
     }
@@ -321,9 +320,7 @@ impl Lodger {
                     return false;
                 }
                 self.c.eyes = eyes;
-                // Not Desktop's: it skips every hidden move that leaves the opacity as it is
-                // (`wordmark.tsx:1065-1070`), so within 10 units of the hole, where it's full,
-                // the open eyes stop following the pointer: on the grip itself. Here they follow.
+                // Keep tracking pointer movement over the grip even after the eyes reach full opacity.
                 same
             }
             State::Idle { .. } => true,
@@ -476,10 +473,8 @@ pub struct BallPose {
     pub curl: f64,
 }
 
-/// Sends events to the wordmark machine for the lodger and Brick Breaker, and collects what they
-/// ask of the egg. The egg mounts or drops the pin board as the state asks once the call returns,
-/// in the same frame, where Desktop's view does it inside the dispatch: nothing the lodger reads
-/// in between depends on it.
+/// Dispatch wordmark events and collect the effects requested by the lodger and the game.
+/// The egg updates the board after dispatch returns, within the same frame.
 pub struct Sender<'a> {
     pub state: &'a mut State,
     pub asks: &'a mut Vec<Ask>,
@@ -499,7 +494,7 @@ impl Sender<'_> {
         self.asks.push(a);
     }
 
-    /// Desktop's `PinSound` call at `now`: it draws its random numbers there and then.
+    /// Request a sound at `now`, drawing its random values immediately.
     pub fn sound(&mut self, cue: super::sound::Cue, now: f64) {
         if let Some(s) = super::sound::ask(cue, now) {
             self.asks.push(Ask::Sound(s));

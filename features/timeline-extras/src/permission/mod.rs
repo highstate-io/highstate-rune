@@ -1,6 +1,5 @@
-//! The permission dock's reply orchestration (`permission-machine.ts`) and a question form's
-//! reply orchestration (`question::reply`, `question-machine.ts`). A reply the server refuses,
-//! or one that takes too long, gives the dock back with a toast.
+//! Coordinate permission and question replies. If the server rejects a reply or the request
+//! times out, re-enable the dock and show a toast.
 
 use std::collections::HashMap;
 use std::time::Duration;
@@ -28,8 +27,7 @@ pub struct Sent(pub HashMap<String, Request>);
 
 pub struct Request {
     kind: Kind,
-    /// Answers the worker still owes for replies called off (`Abort`): they're dropped when
-    /// they come, as Desktop's aborted fetch never answers.
+    /// Number of aborted replies whose worker responses still need to be discarded.
     owed: u32,
 }
 
@@ -189,9 +187,7 @@ pub fn reply_timed_out(host: &mut dyn PermissionHost, kind: ReplyTimeoutKind, id
 }
 
 /// The worker's answer to request `id`'s reply: taken, or refused with `error`. A
-/// permission the server no longer has counts as answered (`isPermissionNotFoundError` in
-/// `packages/app/src/session/requests/model.ts:273`, detected on the typed `WireError` in
-/// [`failed`]).
+/// permission the server no longer has counts as answered; [`failed`] detects this using the typed `WireError`.
 pub fn reply_answered(host: &mut dyn PermissionHost, id: &str, result: Result<(), &str>) {
     if !host.permission_sent().contains(id) {
         return;
@@ -227,17 +223,14 @@ pub fn reply_answered(host: &mut dyn PermissionHost, id: &str, result: Result<()
     }
 }
 
-/// Whether `e` means the server no longer holds this permission request
-/// (`isPermissionNotFoundError`, `packages/app/src/session/requests/model.ts:273`,
-/// `packages/client/src/solid/data.ts:569`). Checked on the typed `WireError` rather than the
-/// formatted toast text, which omits the HTTP status code when the server includes a message.
+/// A 404 or a tagged PermissionNotFoundError means the request is gone. Check the wire error:
+/// formatted toast text can omit the HTTP status when the server sends a message.
 fn is_permission_not_found(e: &WireError) -> bool {
     e.status() == Some(404)
         || matches!(&e.kind, WireKind::Status { tag: Some(tag), .. } if tag == "PermissionNotFoundError")
 }
 
-/// Whether `e` means the server already removed or settled this form
-/// (`isFormNotFoundError` / `isFormAlreadySettledError`, `packages/client/src/solid/data.ts:492`).
+/// Whether the server already removed or settled the form.
 fn is_form_already_gone(e: &WireError) -> bool {
     e.status() == Some(404)
         || matches!(

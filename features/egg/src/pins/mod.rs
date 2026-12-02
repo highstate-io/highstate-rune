@@ -1,6 +1,5 @@
-//! The new-session wordmark as a 3D pin board, Desktop's `new-session/pin-board.tsx` without its
-//! DOM: pins tilt toward the pointer and sink under it; a click or drag knocks pins out, they pop
-//! toward the viewer, pile up on the composer, then slot back in. In a game the pins are Brick
+//! The pin board behind the wordmark: pins tilt toward the pointer and sink under it.
+//! A click or drag knocks pins toward the viewer. They pile up on the composer, then slot back in. In a game the pins are Brick
 //! Breaker's bricks. Coordinates are the new-session panel's points; `draw.rs` turns the pins into
 //! the quads `gpu.rs` draws.
 

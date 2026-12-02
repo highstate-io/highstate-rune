@@ -200,9 +200,7 @@ impl BrowserHost {
                 tx.live_only();
                 true
             })
-            // Ctrl + wheel (and off macOS a pinch, which arrives as one) steps the page's zoom
-            // presets (`chromium.ts:289` `zoom-changed`), leaving the window's own pinch zoom alone.
-            // A macOS pinch gesture is no `zoom-changed` in Electron, so it goes on to the window.
+            // Ctrl-wheel steps the page zoom. On macOS, pass pinch gestures to the window.
             .on_magnify(move |s: &mut S, m: MagnifyEvent, _tx| {
                 if cfg!(target_os = "macos") && !m.wheel {
                     return false;

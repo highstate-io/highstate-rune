@@ -145,7 +145,7 @@ impl InputState {
                 None,
             );
         }
-        // A cancelled or failed press never leaves the button down (official `chromium.ts:1852-1856`).
+        // A cancelled or failed press never leaves the button down.
         if let Some((x, y, button)) = self.pressed.take() {
             let _ = app.workspace_panes.browser.host.send_typed_cdp(
                 self.host_id,
@@ -263,8 +263,9 @@ fn start_drag(att: &mut SessionAttachment, app: &mut App, cmd: &Command) -> Step
         Err(o) => return StepOutcome::Done(o),
     };
     app.workspace_panes.browser.host.set_agent_driven(host_id, true);
-    // Match official `chromium.ts:1812-1815`: scroll destination first, then scroll source and
-    // save `from`, then re-measure destination WITHOUT scrolling so `from` stays in place.
+    // Scroll the destination into view first, then scroll to the source and save its center.
+    // Measure the destination again without scrolling so the saved source coordinates stay
+    // valid.
     let mut steps = VecDeque::new();
     steps.push_back(InputStep::ResolvePoint(to_bid.clone()));
     steps.push_back(InputStep::ResolvePoint(from_bid.clone()));
@@ -579,7 +580,7 @@ fn dispatch_next_step(att: &SessionAttachment, app: &mut App, st: &mut InputStat
                 return Some(Outcome::fail(failure_code::OPERATION_FAILED, "Missing drag endpoints."));
             };
             // Enqueue each step sequentially (never pipelined fire-and-forget) so any InputGuard
-            // refusal aborts cleanly and releases `SetInterceptDrags(false)` (`review-rd294.md` #8).
+            // refusal aborts cleanly and releases `SetInterceptDrags(false)`.
             let mut seq = Vec::with_capacity(12);
             seq.push(InputStep::SendInput { method: "Input.dispatchMouseEvent", params: json!({ "type": "mouseMoved", "x": fx.round(), "y": fy.round() }) });
             seq.push(InputStep::SendInput { method: "Input.dispatchMouseEvent", params: json!({ "type": "mousePressed", "x": fx.round(), "y": fy.round(), "button": "left", "buttons": 1, "clickCount": 1 }) });

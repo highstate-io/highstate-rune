@@ -1,6 +1,6 @@
 name: Highstate PR Build
 
-# Builds every open PR touching apps/desktop (or its path crates) as a side-by-side
+# Builds matching same-repository PRs targeting dev as a side-by-side
 # macOS app ("Highstate · <branch>.app", io.highstate.rune.pr.<N>, badged icon)
 # (ad-hoc signed: PR code never reaches the release environment), unsigned Windows setups
 # (x64, arm64) under the same name and id, and unsigned Linux x64 packages

@@ -64,7 +64,7 @@ pub struct BackgroundResult {
 }
 
 impl BackgroundResult {
-    /// Maps `state` to the timeline's [`Outcome`], matching `timeline-next/row.tsx`.
+    /// Maps the notice state to a timeline [`Outcome`]. Missing and unrecognized states count as completed.
     pub fn outcome(&self) -> Outcome {
         match self.state.as_deref() {
             Some("error") => Outcome::Error,

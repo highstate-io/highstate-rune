@@ -36,9 +36,8 @@ const WAIT: Duration = Duration::from_secs(30);
 const SHOW: Duration = Duration::from_secs(5);
 /// The same for a relaunch (Restart, an update's) on macOS, which Rune held up to 10 s for its old copy.
 const SHOW_RELAUNCH: Duration = Duration::from_secs(2);
-/// The same where the instance claim admits one launch (not macOS): the holder is a copy closing,
-/// which lets go of the profile ~1 ms after its last save (`harness/perf/relaunch-wait.ts`). One
-/// that hasn't in this time is hung: the window shows rather than stay hidden for `WAIT`.
+/// Wait briefly for a closing process to release its lease, then show the window
+/// with the held profile rather than leaving it hidden for the full lock timeout.
 const SHOW_CLOSING: Duration = Duration::from_secs(1);
 
 /// A relaunch (Restart, an update's): Rune names the copy it replaces and waits for it at most 10 s.

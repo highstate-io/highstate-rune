@@ -1,5 +1,4 @@
-//! Pure server address and pairing-link parsers (Desktop's `servers/connect/pairing.ts`,
-//! `normalizeServerUrl`): what the Add server / Edit server form accepts, without network I/O.
+//! Parses server addresses and pairing links for the Add server and Edit server forms without network I/O.
 
 use serde_json::Value;
 

@@ -40,7 +40,7 @@ pub struct BrowserTab {
     pub(crate) scroll_cursor: crate::scroll_cursor::ScrollCursor,
     /// Why the page shows no document (`TabSnapshot::load_error`).
     pub load_error: Option<String>,
-    /// Site favicon as a bounded `data:image/png;base64,...` data URL (`UP-109` `#65094`).
+    /// Site favicon as a size-limited `data:image/png;base64,...` URL.
     pub favicon: Option<String>,
     /// Set on isolated `oc-preview://` tabs so chrome renders them as previews.
     pub preview: Option<crate::protocol::PreviewKindTag>,
@@ -101,7 +101,7 @@ impl BrowserTab {
         (px(self.viewport_pt.0), px(self.viewport_pt.1))
     }
 
-    /// Active `(emulation_scale, is_mobile)` for pointer resolution (`chromium.ts:2486-2499`).
+    /// Active `(emulation_scale, is_mobile)` for pointer resolution.
     pub fn emulation_info(&self) -> (f64, bool) {
         self.device.as_ref().map_or((1.0, false), |d| {
             (f64::from(d.fit([self.viewport_pt.0, self.viewport_pt.1])).clamp(0.25, 4.0), d.profile != crate::device::Profile::Desktop)
@@ -234,7 +234,7 @@ pub struct BrowserHost {
     /// Per-tab `(last_engine_favicon, url -> favicon)` cache (bounded to 32 URLs/tab) so same-origin
     /// bfcache Back/Forward restores each page's icon when CEF omits `on_favicon_urlchange`.
     pub(crate) tab_favicons: HashMap<u64, (Option<String>, HashMap<String, String>)>,
-    /// Extension wake requests (`EngineMsg::ExtensionWakeTab`) drained by desktop's `poll_browser`.
+    /// Extension tab wake requests awaiting the desktop’s next `poll_browser` call.
     pub(crate) pending_ext_wakes: VecDeque<crate::residency::ExtensionWakeRequest>,
 }
 
@@ -397,7 +397,7 @@ impl BrowserHost {
     /// Whether browser text Copy/Cut/Paste should route through Rune's host clipboard instead of
     /// CEF's native clipboard. Active on Linux when Rune runs on Wayland while CEF runs under X11
     /// Ozone (XWayland), where CEF touching the X11 clipboard breaks the Wayland host clipboard
-    /// until a window focus cycle (#1308).
+    /// until a window focus cycle.
     pub fn uses_host_clipboard(&self) -> bool {
         #[cfg(target_os = "linux")]
         {
@@ -787,7 +787,7 @@ impl BrowserHost {
     }
 
     pub fn step_zoom(&mut self, tab_id: u64, dir: i32) {
-        // Chromium's 17 zoom presets (`packages/gui-plugins/src/browser/chromium.ts:118, 144-150`).
+        // Chromium’s zoom presets, ordered from smallest to largest.
         const STEPS: [f64; 17] = [
             0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0, 5.0,
         ];
@@ -1203,10 +1203,9 @@ impl BrowserHost {
             self.reload_ignore_cache(tab_id);
             return KeyForward::StateChanged;
         }
-        // Every other chord and the function keys go to the page, as official leaves them there
-        // (`keys.ts` `pageShortcut` forwards only the shell's own): Ctrl+P / S / U, Ctrl+Shift+I,
-        // F1-F12. The engine refuses Chrome's own command for each (#767), so only the page sees
-        // them. Alt+F4 still closes the window.
+        // Forward remaining shortcuts, including Ctrl+P, Ctrl+S, Ctrl+U, Ctrl+Shift+I, and
+        // F1–F12, to the page. The engine suppresses Chromium’s built-in commands for these keys.
+        // Alt+F4 remains a window shortcut.
         let (text, named) = match &ev.key {
             Key::Text(s) => (Some(s.clone()), None),
             Key::Command(c) => (Some(c.to_string()), None),

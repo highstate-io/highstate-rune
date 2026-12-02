@@ -1,7 +1,7 @@
 //! Desktop-side MV3 browser extension lifecycle, verified startup spec sync, and monotonic
 //! [`InstallMachine`] state stored in an `highstate_kernel::Slot` (zero `struct App` fields).
 //!
-//! Security invariants (`notes/review-rd274.md` & `notes/review-rd280.md`):
+//! Security invariants:
 //! - Always constructs [`ExtensionManager`] via [`ExtensionManager::in_user_data`] anchored at the
 //!   per-user app data directory (`crate::dirs::data()`), never `ExtensionManager::new`.
 //! - Never writes profile files during unattended runs without `RUNE_DIRS_ROOT`.
@@ -580,7 +580,7 @@ pub fn poll(app: &mut App) -> bool {
 }
 
 /// Syncs app notification settings to the browser engine and delivers extension OS notifications
-/// (`chrome.notifications`, `extension-api/notifications.ts:18-92`) via `highstate-feature-notifications`.
+/// via `chrome.notifications` and `highstate-feature-notifications`.
 fn poll_extension_notifications(app: &mut App) {
     let allowed = crate::notifications::extension_notifications_allowed(app);
     app.workspace_panes
@@ -616,8 +616,8 @@ fn poll_extension_notifications(app: &mut App) {
                 body,
             } => {
                 let os_id = format!("ext-{ext_id}-{notif_id}");
-                // A web page's own (`page:<tab>`, the engine's notification gate) reads as the
-                // page wrote it, as official's Electron shows it; its site is the body's last line.
+                // For page notifications (`page:<tab>`), preserve the page's title. The last line
+                // of the body identifies the site.
                 let title = if ext_id.starts_with("page:") {
                     ext_name
                 } else {

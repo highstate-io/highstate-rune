@@ -257,7 +257,7 @@ fn move_menu(s: &App, project: &highstate_kit::model::Project, dir: &str, info: 
         menu = menu.item(Item::new("move-local", t!("plugin.details.workspace.local")).icon(&ic::MONITOR).enabled(!running));
     }
     menu = menu.item(Item::new("move-new", t!("plugin.details.workspace.new")).icon(&ic::PLUS).enabled(!running));
-    // The server's worktree inventory, as Desktop lists it when the menu opens (`list-worktrees`).
+    // When the menu opens, offer the server’s worktrees other than the current one.
     let worktrees: Vec<String> = s.project_worktrees(&project.id, &project.directory).into_iter().filter(|w| norm(w) != norm(dir)).collect();
     // The existing worktrees in a submenu of their own, flush against its row (`Menu.Sub gutter={0}`).
     if !worktrees.is_empty() {
@@ -302,7 +302,7 @@ fn copied(s: &mut App, value: &str, tx: &mut Tx) {
     crate::status_toast::succeed(s, t!("common.copied"), value);
 }
 
-/// The folder's row in the card (Desktop's `fileManagerApp(os).actionLabel`).
+/// Use the platform file manager’s name in the folder action label.
 #[cfg(target_os = "windows")]
 pub(crate) fn reveal_label() -> &'static str {
     highstate_i18n::t!("session.header.reveal.fileExplorer")

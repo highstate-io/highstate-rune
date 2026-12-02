@@ -1,5 +1,5 @@
 {
-  "$comment": "The OpenCode plugin contract: the single source of truth for plugin types, the plugin.toml schema, the selene std, the API docs and the host's Rust decoders. Edit this file, then run `cargo run -p highstate-plugin-spec -- --write`. Type strings use Luau syntax; `integer` is a whole number (Luau `number`).",
+  "$comment": "The Highstate plugin contract: the single source of truth for plugin types, the plugin.toml schema, the selene std, the API docs and the host's Rust decoders. Edit this file, then run `cargo run -p highstate-plugin-spec -- --write`. Type strings use Luau syntax; `integer` is a whole number (Luau `number`).",
   "contract": "1.13",
   "versioning": {
     "format": "MAJOR.MINOR",
@@ -369,7 +369,7 @@
       { "value": "group", "doc": "A group title over the rows that follow." },
       { "value": "separator", "doc": "A divider." }
     ] },
-    { "name": "DialogSize", "rust": true, "doc": "A dialog's size: one of Desktop's four presets, each clamped to the window.", "values": [
+    { "name": "DialogSize", "rust": true, "doc": "Dialog size preset, clamped to the window.", "values": [
       { "value": "normal", "doc": "Confirmations, sign-ins and small forms: 480 points wide, as tall as its content. The default." },
       { "value": "tall", "since": "1.11", "doc": "A short form that reveals a list under a choice: 480 points wide, as tall as its content up to 600 points, its top edge kept so that it only grows downward." },
       { "value": "large", "doc": "Palettes, pickers and lists: 680 by 600 points." },
@@ -535,9 +535,9 @@
       { "name": "label", "type": "string?", "doc": "The accessible name." },
       { "name": "help", "type": "string?", "doc": "A tooltip." },
       { "name": "helpSide", "type": "Side?", "doc": "Where the tooltip shows. Defaults to below." },
-      { "name": "helpOpen", "type": "boolean?", "since": "1.7", "doc": "Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's \"Copied\" for a moment after the press." },
+      { "name": "helpOpen", "type": "boolean?", "since": "1.7", "doc": "Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”." },
       { "name": "dir", "type": "(\"ltr\" | \"rtl\" | \"auto\")?", "doc": "Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's." },
-      { "name": "cursor", "type": "(\"default\" | \"pointer\" | \"text\" | \"grab\" | \"grabbing\" | \"not-allowed\" | \"move\" | \"col-resize\" | \"row-resize\" | \"ew-resize\" | \"ns-resize\" | \"nwse-resize\" | \"nesw-resize\" | \"crosshair\" | \"cell\" | \"zoom-in\" | \"zoom-out\")?", "since": "1.10", "doc": "The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`)." }
+      { "name": "cursor", "type": "(\"default\" | \"pointer\" | \"text\" | \"grab\" | \"grabbing\" | \"not-allowed\" | \"move\" | \"col-resize\" | \"row-resize\" | \"ew-resize\" | \"ns-resize\" | \"nwse-resize\" | \"nesw-resize\" | \"crosshair\" | \"cell\" | \"zoom-in\" | \"zoom-out\")?", "since": "1.10", "doc": "Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`." }
     ] },
     { "name": "UiPin", "kind": "record", "rust": true, "doc": "Offsets from the parent's edges for an out-of-flow node. Give one or two per axis.", "fields": [
       { "name": "left", "type": "number?", "doc": "From the left edge." },
@@ -669,13 +669,13 @@
       { "name": "disabled", "type": "boolean?", "doc": "Cannot change." },
       { "name": "onChange", "type": "UiHandler?", "doc": "Runs with the new state in `event.checked`." }
     ] },
-    { "name": "UiCheckboxProps", "kind": "record", "extends": ["UiLayoutProps"], "doc": "`ui.checkbox` props: Desktop's compact checkbox (`Checkbox appearance=\"compact\"`) with its label.", "fields": [
+    { "name": "UiCheckboxProps", "kind": "record", "extends": ["UiLayoutProps"], "doc": "`ui.checkbox` props: a compact checkbox with a label.", "fields": [
       { "name": "text", "type": "string", "doc": "The label, beside the box." },
       { "name": "description", "type": "string?", "doc": "A line under the label." },
       { "name": "checked", "type": "boolean", "doc": "Ticked." },
-      { "name": "indeterminate", "type": "boolean?", "since": "1.11", "doc": "Some of what it stands for is ticked: the box shows a dash, as Desktop's `indeterminate`. A press still reports the opposite of `checked`." },
-      { "name": "surface", "type": "(\"base\" | \"layer-1\")?", "doc": "The background the box sits on: `base` (the default) or `layer-1`, as Desktop's `surface`; an unticked box takes its fill." },
-      { "name": "presentation", "type": "boolean?", "since": "1.12", "doc": "Draws only the checkbox box visually with no role, focus or click handler, for use inside an `option` row (Desktop's `Checkbox presentation`)." },
+      { "name": "indeterminate", "type": "boolean?", "since": "1.11", "doc": "Show a dash for a partially checked group. Pressing the box still reports the opposite of `checked`." },
+      { "name": "surface", "type": "(\"base\" | \"layer-1\")?", "doc": "Background beneath the checkbox: `base` (default) or `layer-1`. The unchecked box uses this fill." },
+      { "name": "presentation", "type": "boolean?", "since": "1.12", "doc": "Draw just the box, without a role, focus or click handler. Use inside a row that handles selection." },
       { "name": "disabled", "type": "boolean?", "doc": "Cannot change; drawn at half opacity." },
       { "name": "onChange", "type": "UiHandler?", "doc": "Runs with the new state in `event.checked`." }
     ] },
@@ -684,7 +684,7 @@
       { "name": "description", "type": "string?", "doc": "A line under the label." },
       { "name": "checked", "type": "boolean", "doc": "Selected." },
       { "name": "tone", "type": "Tone?", "doc": "Colors the description, as a status line." },
-      { "name": "lineHeight", "type": "number?", "doc": "The label's line height: 20 by default, as Desktop's radio label; 16 for a list row whose label sets its own." },
+      { "name": "lineHeight", "type": "number?", "doc": "Label line height in points. Defaults to 20; use 16 for a compact list row." },
       { "name": "disabled", "type": "boolean?", "doc": "Cannot change." },
       { "name": "onChange", "type": "UiHandler?", "doc": "Runs as the user picks the row." }
     ] },
@@ -698,9 +698,9 @@
       { "name": "readOnly", "type": "boolean?", "doc": "Takes no typing but looks as usual, such as while what was typed is sent." },
       { "name": "multiline", "type": "boolean?", "doc": "Grows to more lines. Enter inserts a line break; Mod+Enter submits." },
       { "name": "variant", "type": "FieldVariant?", "doc": "The look. Defaults to `default`." },
-      { "name": "icon", "type": "IconName?", "since": "1.7", "doc": "An icon in the box before the text, as Desktop's `TextInput` `leadingIcon`: a search field's magnifying glass. The `default` variant only." },
-      { "name": "clearable", "type": "boolean?", "since": "1.7", "doc": "A Clear button at the box's end that empties the field, as Desktop's `TextInput` `showClearButton`: set it while the field has text. The `default` variant only." },
-      { "name": "focusDown", "type": "string?", "since": "1.7", "doc": "The key of the element Down moves the keyboard to from this field, or that element's first focusable control: a list under its search field, as official's site chooser does. The `default` variant only." },
+      { "name": "icon", "type": "IconName?", "since": "1.7", "doc": "Leading icon in a `default` field, such as a magnifying glass in a search field." },
+      { "name": "clearable", "type": "boolean?", "since": "1.7", "doc": "Show a Clear button at the end of a `default` field. Set while the field has text; pressing it empties the field." },
+      { "name": "focusDown", "type": "string?", "since": "1.7", "doc": "The key of the element Down moves the keyboard to from this field, or that element's first focusable control: for example, a list below its search field. The `default` variant only." },
       { "name": "keys", "type": "{ string }?", "doc": "Keys the field hands to its editor's `KeyPressed` instead of handling them: any of `ArrowUp`, `ArrowDown` and `Escape`." },
       { "name": "onSubmit", "type": "UiHandler?", "doc": "Runs on Enter with the text in `event.text`." }
     ] },
@@ -718,7 +718,7 @@
       { "name": "value", "type": "string", "doc": "What `onChange` receives in `event.value`." },
       { "name": "label", "type": "string", "doc": "The option's visible text." }
     ] },
-    { "name": "UiSelectProps", "kind": "record", "extends": ["UiLayoutProps"], "official": "Select", "doc": "`ui.select` props: Desktop's `Select` dropdown control (`select-v2`).", "fields": [
+    { "name": "UiSelectProps", "kind": "record", "extends": ["UiLayoutProps"], "official": "Select", "doc": "`ui.select` props: a dropdown for choosing one of the supplied options.", "fields": [
       { "name": "value", "type": "string?", "doc": "The selected option's `value`." },
       { "name": "placeholder", "type": "string?", "doc": "Text shown when no option matches `value`." },
       { "name": "options", "type": "{ UiSelectOption }", "doc": "The options, in order." },
@@ -733,7 +733,7 @@
     { "name": "UiLoaderProps", "kind": "record", "extends": ["UiLayoutProps"], "doc": "`ui.loader` props: the app's spinner.", "fields": [
       { "name": "size", "type": "number?", "doc": "Width and height in points. Defaults to 16." }
     ] },
-    { "name": "UiServerIndicatorProps", "kind": "record", "extends": ["UiLayoutProps"], "doc": "`ui.serverIndicator` props: a server's health as Settings > Servers shows it (Desktop's `ServerRow.Indicator`).", "fields": [
+    { "name": "UiServerIndicatorProps", "kind": "record", "extends": ["UiLayoutProps"], "doc": "`ui.serverIndicator` props: the connection and health indicator used in Settings > Servers.", "fields": [
       { "name": "health", "type": "ServerHealth?", "doc": "Its latest health check: a green dot once it answered, red when it didn't, a faint one when unknown." },
       { "name": "auth", "type": "boolean?", "doc": "It waits for the user to sign in: a lock." },
       { "name": "connecting", "type": "boolean?", "doc": "It is starting or connecting: a spinner." }
@@ -756,7 +756,7 @@
     ] },
     { "name": "UiSettingsListProps", "kind": "record", "extends": ["UiLayoutProps"], "doc": "`ui.settingsList` props: a card of settings rows split by hairlines.", "fields": [
       { "name": "title", "type": "string?", "doc": "A section title above the card." },
-      { "name": "catalog", "type": "boolean?", "doc": "Desktop's catalog list (`data-variant=\"catalog\"`): rows 16 in from the card's sides, for lists of entries rather than controls." }
+      { "name": "catalog", "type": "boolean?", "doc": "Use list-entry spacing, with rows inset 16 points from the sides of the card." }
     ] },
     { "name": "UiFlyoutRowProps", "kind": "record", "extends": ["UiLayoutProps"], "doc": "`ui.flyoutRow` props: a popover row that opens a nested popover beside it. The host owns placement, hover intent and dismissal.", "fields": [
       { "name": "text", "type": "string", "doc": "The row's label." },
@@ -768,10 +768,10 @@
       { "name": "side", "type": "Side?", "doc": "The side of the row the nested popover opens on. Defaults to `right`; a popover at the window's right edge opens its rows' lists on the `left`." },
       { "name": "radius", "type": "number?", "doc": "Corner radius of the row's hover and open fill. Defaults to 4." }
     ] },
-    { "name": "UiBadgeProps", "kind": "record", "extends": ["UiLayoutProps"], "official": "Badge", "doc": "`ui.badge` props: Desktop's compact badge, a short muted label in a 16-point tag.", "fields": [
+    { "name": "UiBadgeProps", "kind": "record", "extends": ["UiLayoutProps"], "official": "Badge", "doc": "`ui.badge` props: a short muted label in a 16-point tag.", "fields": [
       { "name": "text", "type": "string", "doc": "Its label, on one line; cut short where it has no room." }
     ] },
-    { "name": "UiDialogHeaderProps", "kind": "record", "extends": ["UiLayoutProps"], "official": "DialogHeader", "doc": "`ui.dialogHeader` props: the app's dialog header (`DialogHeader` with a `DialogTitleGroup`), 16 in from the frame, with its close button.", "fields": [
+    { "name": "UiDialogHeaderProps", "kind": "record", "extends": ["UiLayoutProps"], "official": "DialogHeader", "doc": "`ui.dialogHeader` props: dialog title, optional description, badge and close button.", "fields": [
       { "name": "title", "type": "string", "doc": "The dialog's title: 15 pt, wrapping anywhere unless `wrapTitle` is false." },
       { "name": "description", "type": "string?", "doc": "A muted line under the title." },
       { "name": "badge", "type": "string?", "since": "1.11", "doc": "A badge after the title on its line, such as a profile's name. The title then stays on one line, and each is cut short where the line has no room for both." },
@@ -926,7 +926,7 @@
       { "name": "usageProviderId", "type": "string?", "doc": "The provider of the step `usage` came from." },
       { "name": "usageModelId", "type": "string?", "doc": "The model of the step `usage` came from." },
       { "name": "usageMessageId", "type": "string?", "doc": "The id of the message `usage` came from: the last step with tokens after the last finished compaction and before a staged revert." },
-      { "name": "windowStart", "type": "string?", "doc": "The oldest message Desktop's timeline would hold: its first read on opening the session, a page of 20 per approach of the top since, and every message after. `usage` and the Context tab's counts come from these messages, as Desktop's do. Empty while that is not known yet; nil before this window opened the session (every message counts)." },
+      { "name": "windowStart", "type": "string?", "doc": "ID of the oldest message counted toward `usage` and the Context tab. Scrolling back through history extends this window. An empty string means the boundary is not known yet; nil means the session has not been opened in this window and all messages count." },
       { "name": "usageCreated", "type": "number?", "doc": "When the message `usage` came from was created, in milliseconds since the Unix epoch." },
       { "name": "providerId", "type": "string?", "doc": "The provider of the model the session runs with." },
       { "name": "modelId", "type": "string?", "doc": "The model the session runs with." },
@@ -1427,12 +1427,12 @@
       { "name": "order", "type": "integer?", "since": "1.5", "doc": "Palette order, ascending. Commands without an order are listed after ordered commands." },
       { "name": "section", "type": "CommandSection?", "doc": "The Settings › Shortcuts section. Defaults to `general`." },
       { "name": "bind", "type": "string?", "doc": "The default keybind, such as `\"mod+shift+t\"`." },
-      { "name": "follows", "type": "string?", "since": "1.7", "doc": "The id of the command whose keybind this one shares, such as `\"tab.close\"`: Settings > Shortcuts lists that one and leaves this one out, unless the user has bound this one itself (Desktop's `follows`)." },
+      { "name": "follows", "type": "string?", "since": "1.7", "doc": "ID of the command whose keybind this one shares, such as `\"tab.close\"`. Settings > Shortcuts lists the shared binding unless this command has an explicit override." },
       { "name": "slash", "type": "CommandSlash?", "doc": "Also offers it as a slash command." },
       { "name": "hidden", "type": "(boolean | (() -> boolean))?", "doc": "Keeps it out of the palette. The keybind still works. A function makes it reactive: the host calls it as it lists commands, and again only once something it read changes. Keep it cheap, and don't yield." },
       { "name": "suggested", "type": "boolean?", "doc": "Also lists it under Suggested." },
       { "name": "featured", "type": "boolean?", "doc": "Lists it when the palette opens without a query." },
-      { "name": "enabled", "type": "(boolean | (() -> boolean))?", "doc": "False takes it out of the palette and the slash list and turns its keybind off, and `Commands:Run` declines it. Defaults to true. A function makes it reactive, as Desktop's command accessor is: the host calls it as it lists commands or matches a key, and again only once something it read changes (`Layout:Narrow`, the routed session, a store value). Keep it cheap, and don't yield." },
+      { "name": "enabled", "type": "(boolean | (() -> boolean))?", "doc": "When false, hide the command in the palette and slash list, disable its keybind, and decline `Commands:Run`. Defaults to true. A function is evaluated when listing commands or matching a key, then again when a value it read changes. Keep it cheap and do not yield." },
       { "name": "editable", "type": "boolean?", "doc": "The keybind also fires while a text field has focus." },
       { "name": "requiresSession", "type": "boolean?", "doc": "Offered only while a session is open." },
       { "name": "run", "type": "(input: string?) -> ...any", "doc": "Runs it, as a coroutine. `input` is the slash command's arguments. Return `false` before the first yield to decline the key, so it reaches its target; any other return handles it." }
@@ -1492,7 +1492,7 @@
       { "name": "first", "type": "boolean?", "doc": "Its tab sits at the front of the strip." },
       { "name": "fallback", "type": "boolean?", "doc": "Its tab is selected when the selected tab closes." },
       { "name": "mobile", "type": "PanelMobileView?", "doc": "Its view in a narrow window: a switcher tab or a More drawer row. Without one, a narrow window doesn't offer it." },
-      { "name": "enabled", "type": "(boolean | ((sessionId: string) -> boolean))?", "doc": "False withdraws the panel: no tab, launcher or narrow view. Defaults to true. A function offers it per session, as Desktop's panel accessor does (`session.project` for Session details): the host calls it with the routed session as it lists panels, and again only once something it read changes. Keep it cheap, and don't yield." },
+      { "name": "enabled", "type": "(boolean | ((sessionId: string) -> boolean))?", "doc": "When false, hide the panel’s tab, launcher and narrow view. Defaults to true. A function is evaluated per session when the host lists panels, then again when a value it read changes. Keep it cheap and do not yield." },
       { "name": "pane", "type": "PanelPane?", "doc": "The pane a new tab opens in beside none of the plugin's others. Defaults to `side`." },
       { "name": "closed", "type": "ClosedTab?", "doc": "What Recently closed lists for its closed tab." },
       { "name": "isWide", "type": "(() -> boolean)?", "doc": "Asks for the wider session minimum while it returns true. Read on every layout: keep it cheap, and don't yield." },
@@ -1678,7 +1678,7 @@
       { "name": "id", "type": "string", "doc": "The entry's id." },
       { "name": "key", "type": "string", "doc": "Its key: `<plugin>:<id>`." },
       { "name": "tab", "type": "string", "doc": "The tab it covers: `<server>:<sessionId>` for a session, the draft's id for a draft." },
-      { "name": "visit", "type": "integer", "doc": "The window's page visit: it changes whenever the window shows another page, so a cover can offer something once per visit, as Desktop's SSH cover offers its sign-in." },
+      { "name": "visit", "type": "integer", "doc": "Changes when the window shows another page, so a cover can offer an action once per visit." },
       { "name": "dialog", "type": "boolean", "doc": "A dialog shows over the window. A cover offers nothing that opens a dialog while one shows." }
     ] },
     { "name": "ServerSourceSpec", "kind": "record", "rust": true, "official": "Server", "doc": "A source of servers, such as SSH hosts or WSL distributions. Add it in the app half to list entries, and in each window half to draw them: the host runs a window half's `row`, `cover`, `connect`, `reconnect` and `remove`, else the app half's.", "fields": [
@@ -1704,8 +1704,8 @@
       { "name": "size", "type": "DialogSize?", "doc": "Its size preset." },
       { "name": "layer", "type": "DialogLayer?", "since": "1.5", "doc": "Which modal overlay layer the dialog draws in (`\"standard\"` beneath elevated recovery/server dialogs, or `\"elevated\"` above them). Defaults to `\"elevated\"`." },
       { "name": "radius", "type": "number?", "since": "1.5", "doc": "Corner radius in points. Defaults to 6 for `normal` dialogs and 12 for `tall`, `large` and `x-large`." },
-      { "name": "hideScrollbar", "type": "boolean?", "since": "1.5", "doc": "Hides the scroll bar when a `normal` dialog's content overflows, as Desktop's `dialog-content` does. Defaults to false." },
-      { "name": "render", "type": "(view: View, props: DialogProps) -> UiNode?", "doc": "Draws its body inside the host's dialog frame: Desktop's dialog with the overlay elevation. A normal one is as tall as its content on layer-01 with 6-point corners; a tall one is as tall as its content up to its size's height on bg-base with 12-point corners, and what in it may shrink (`shrink = true`, `minH = 0`) gives way once it is that tall; a large or x-large one is its size's height on bg-base with 12-point corners, so its body can fill it (`h = \"full\"`)." },
+      { "name": "hideScrollbar", "type": "boolean?", "since": "1.5", "doc": "Hide the scrollbar when content overflows a `normal` dialog. Defaults to false." },
+      { "name": "render", "type": "(view: View, props: DialogProps) -> UiNode?", "doc": "Draws its body inside the host's dialog frame with overlay elevation. A normal one is as tall as its content on layer-01 with 6-point corners; a tall one is as tall as its content up to its size's height on bg-base with 12-point corners, and what in it may shrink (`shrink = true`, `minH = 0`) gives way once it is that tall; a large or x-large one is its size's height on bg-base with 12-point corners, so its body can fill it (`h = \"full\"`)." },
       { "name": "onDismiss", "type": "(() -> ())?", "doc": "Runs when Esc or a click outside closes it." }
     ] },
     { "name": "PopoverProps", "kind": "record", "doc": "What a popover's render receives.", "fields": [
@@ -1854,10 +1854,10 @@
       { "name": "PanelSidebar", "kind": "method", "sig": "() -> PanelSidebarInfo", "doc": "The file sidebar `ui.panelSidebar` draws." },
       { "name": "TogglePanelSidebar", "kind": "method", "sig": "() -> ()", "doc": "Shows or hides it." },
       { "name": "MovePanelSidebar", "kind": "method", "sig": "(side: PanelSidebarSide) -> ()", "since": "1.9", "doc": "Puts it on an edge of the panel, for every side panel." },
-      { "name": "OpenDrawerView", "kind": "method", "sig": "(title: string, data: { [string]: any }?) -> ()", "doc": "From a `drawer` kind panel's view in a narrow window's More drawer: shows a nested view in the drawer in its place (Desktop's `useDrawer().open`), with a back button named after the panel's view. The panel's render draws it, with `props.drawer` set to `data`. Does nothing elsewhere." },
+      { "name": "OpenDrawerView", "kind": "method", "sig": "(title: string, data: { [string]: any }?) -> ()", "doc": "From a `drawer` panel in a narrow window’s More drawer, show a nested view with a back button named for the panel view. The panel renders it with `props.drawer` set to `data`. Does nothing elsewhere." },
       { "name": "RegionOpen", "kind": "method", "sig": "(sessionId: string?) -> boolean", "doc": "A session's side region is open. Defaults to the routed session." },
-      { "name": "RegionFocused", "kind": "method", "sig": "() -> boolean", "doc": "The side region has the keyboard: the last focus, click or key was in it, as Desktop's side focus reads (`#review-panel[data-focused]`). Read it when a command runs: Desktop's Open browser shortcut focuses the new tab's address only from inside the region." },
-      { "name": "Focus", "kind": "method", "sig": "(key: string) -> ()", "since": "1.7", "doc": "Moves the keyboard to the element with `key`, or to its first focusable control, and draws its focus ring: where a shortcut leaves the keyboard. Official's Toggle browser toolbar shortcut leaves it on the Options button." }
+      { "name": "RegionFocused", "kind": "method", "sig": "() -> boolean", "doc": "Whether the last focus, click or key event was in the side region. Read when a command runs to decide whether to focus its target there." },
+      { "name": "Focus", "kind": "method", "sig": "(key: string) -> ()", "since": "1.7", "doc": "Moves the keyboard to the element with `key`, or to its first focusable control, and draws its focus ring: where a shortcut leaves the keyboard." }
     ] },
     { "name": "Links", "halves": ["window"], "doc": "Routes local links to the plugins that handle them.", "members": [
       { "name": "Open", "kind": "method", "sig": "(link: Link) -> boolean", "doc": "Opens a link with the best handler. False when no handler matches." },
@@ -1879,7 +1879,7 @@
       { "name": "Channel", "kind": "field", "type": "Channel", "doc": "Its release channel." },
       { "name": "Platform", "kind": "field", "type": "Platform", "doc": "The operating system." },
       { "name": "Commit", "kind": "field", "type": "string?", "doc": "The commit this build was made from, when the build knows it." },
-      { "name": "BetaNotes", "kind": "field", "type": "any?", "doc": "The changes a local or beta build carries (Desktop's `OPENCODE_BETA_NOTES`): `{ sha, commits, notes }`, each note `{ type, summary, sha, pr?, author? }`, newest first; nil in other builds." },
+      { "name": "BetaNotes", "kind": "field", "type": "any?", "doc": "Changes included in a local or beta build: `{ sha, commits, notes }`, each note `{ type, summary, sha, pr?, author? }`, newest first. Nil in other builds." },
       { "name": "Locale", "kind": "method", "sig": "() -> string", "doc": "The interface language, such as `\"en\"`." },
       { "name": "Arg", "kind": "method", "sig": "(name: string) -> string?", "doc": "The value of command-line option `--name`." },
       { "name": "LogsDir", "kind": "method", "sig": "() -> string?", "doc": "The folder the app writes its logs to." },
@@ -1954,7 +1954,7 @@
       { "name": "Sheet", "kind": "method", "sig": "(document: OfficeDocument) -> integer", "doc": "The workbook's sheet on show, from 1: the one `Office:SetSheet` chose, or the one a link in the sheet went to. Reading it redraws the caller when it changes." },
       { "name": "Close", "kind": "method", "sig": "(document: OfficeDocument) -> ()", "doc": "Releases it and ends its thread." }
     ] },
-    { "name": "Updater", "halves": ["window", "app"], "doc": "The app's own updates (Desktop's `Updater` IPC). The host checks, downloads and verifies on its own schedule; a plugin draws where it stands and asks for a check or the install.", "members": [
+    { "name": "Updater", "halves": ["window", "app"], "doc": "App updates. The host checks, downloads and verifies on its own schedule. Plugins can show progress and request a check or installation.", "members": [
       { "name": "State", "kind": "method", "sig": "() -> UpdaterState?", "doc": "Where it stands; nil when no updater runs in this build. Read in a render, it redraws as it moves." },
       { "name": "CheckAsync", "kind": "method", "sig": "() -> UpdaterState", "yields": true, "doc": "Checks for a newer version now, joining a check already running, and resumes with the state the check settled on: `up-to-date`, `ready`, `download-required`, `error`, or the work under way." },
       { "name": "InstallAsync", "kind": "method", "sig": "() -> string?", "yields": true, "doc": "Restarts into the ready version, or opens a required download's page: resumes with nil once it handed off (a restart then quits the app on its own), else why it could not." },
@@ -2021,18 +2021,18 @@
     { "name": "button", "category": "control", "sig": "(props: UiButtonProps) -> UiNode", "props": "UiButtonProps", "doc": "The app's own button." },
     { "name": "iconButton", "category": "control", "sig": "(props: UiIconButtonProps) -> UiNode", "props": "UiIconButtonProps", "doc": "The app's own icon button." },
     { "name": "switch", "category": "control", "sig": "(props: UiSwitchProps) -> UiNode", "props": "UiSwitchProps", "doc": "The app's own switch." },
-    { "name": "checkbox", "category": "control", "since": "1.7", "sig": "(props: UiCheckboxProps) -> UiNode", "props": "UiCheckboxProps", "doc": "Desktop's compact checkbox with its label." },
+    { "name": "checkbox", "category": "control", "since": "1.7", "sig": "(props: UiCheckboxProps) -> UiNode", "props": "UiCheckboxProps", "doc": "Compact checkbox with a label." },
     { "name": "radio", "category": "control", "sig": "(props: UiRadioProps) -> UiNode", "props": "UiRadioProps", "doc": "A radio row." },
     { "name": "field", "category": "control", "sig": "(props: UiFieldProps) -> UiNode", "props": "UiFieldProps", "doc": "The app's own text field." },
     { "name": "listbox", "category": "layout", "since": "1.12", "sig": "(props: UiListboxProps?, children: { UiNode }?) -> UiNode", "props": "UiListboxProps", "doc": "A listbox container (`role=\"listbox\"`) of selectable `ui.option` rows." },
     { "name": "option", "category": "layout", "since": "1.12", "sig": "(props: UiOptionProps?, children: { UiNode }?) -> UiNode", "props": "UiOptionProps", "doc": "One selectable option row (`role=\"option\"`) inside a `ui.listbox`." },
-    { "name": "select", "category": "control", "since": "1.12", "sig": "(props: UiSelectProps) -> UiNode", "props": "UiSelectProps", "doc": "Desktop's select dropdown control." },
+    { "name": "select", "category": "control", "since": "1.12", "sig": "(props: UiSelectProps) -> UiNode", "props": "UiSelectProps", "doc": "Dropdown for choosing a single option." },
     { "name": "segmented", "category": "control", "sig": "(props: UiSegmentedProps) -> UiNode", "props": "UiSegmentedProps", "doc": "The app's segmented control." },
     { "name": "loader", "category": "control", "sig": "(props: UiLoaderProps?) -> UiNode", "props": "UiLoaderProps", "doc": "The app's spinner." },
     { "name": "progressCircle", "category": "content", "sig": "(props: UiProgressCircleProps) -> UiNode", "props": "UiProgressCircleProps", "doc": "The app's progress ring: a track and an arc from twelve o'clock, clockwise." },
     { "name": "serverIndicator", "category": "control", "sig": "(props: UiServerIndicatorProps) -> UiNode", "props": "UiServerIndicatorProps", "doc": "A server's health indicator, for a server source's row." },
     { "name": "pill", "category": "control", "sig": "(props: UiPillProps) -> UiNode", "props": "UiPillProps", "doc": "A status capsule." },
-    { "name": "badge", "category": "control", "since": "1.11", "sig": "(props: UiBadgeProps) -> UiNode", "props": "UiBadgeProps", "doc": "Desktop's compact badge." },
+    { "name": "badge", "category": "control", "since": "1.11", "sig": "(props: UiBadgeProps) -> UiNode", "props": "UiBadgeProps", "doc": "Compact badge for a short label." },
     { "name": "settingsRow", "category": "control", "sig": "(props: UiSettingsRowProps, control: UiNode?) -> UiNode", "props": "UiSettingsRowProps", "doc": "A settings row: title and description beside a control." },
     { "name": "settingsList", "category": "control", "sig": "(props: UiSettingsListProps, rows: { UiNode }) -> UiNode", "props": "UiSettingsListProps", "doc": "A card of settings rows." },
     { "name": "flyoutRow", "category": "control", "sig": "(props: UiFlyoutRowProps) -> UiNode", "props": "UiFlyoutRowProps", "doc": "A popover row that opens a nested popover." },

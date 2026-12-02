@@ -1,8 +1,7 @@
-//! Brick Breaker (Desktop's `new-session/brick-breaker.tsx` `mountGame`): the lodger curls into
-//! the ball, the pins are the bricks, and the composer shrinks into the paddle. Like Arkanoid, the
+//! The lodger becomes the ball, the pins become bricks, and the composer shrinks into a paddle. The
 //! ball waits on the paddle until it is served with a click or Space. The physics steps on the
 //! frame's own time, clamped to 1/240-1/30 s, with substeps short enough that the ball can't
-//! tunnel through a pin, as Desktop's does: a 240 Hz display plays at the same speed as 60 Hz.
+//! tunnel through a pin.
 
 pub mod machine;
 
@@ -87,7 +86,7 @@ pub struct Game {
     start_composer: Box,
     start_from: Box,
     composer: Box,
-    /// The paddle as drawn (rounded as Desktop writes it to the DOM) and its tilt in degrees.
+    /// The rendered paddle bounds and tilt in degrees.
     pub drawn: Box,
     pub drawn_tilt: f64,
     /// The paddle's fill moving from the composer's surface to `icon-muted` and back (0 to 1),
@@ -416,8 +415,7 @@ impl Game {
         }, now);
     }
 
-    /// The paddle's box as Desktop writes it: size to a tenth of a point, position to a tenth,
-    /// tilt to a hundredth of a degree.
+    /// Round paddle size and position to tenths of a point and tilt to hundredths of a degree.
     fn draw(&mut self, b: Box, tilt: f64) {
         self.drawn = Box { x: (b.x * 10.0).round() / 10.0, y: (b.y * 10.0).round() / 10.0, w: (b.w * 10.0).round() / 10.0, h: (b.h * 10.0).round() / 10.0, r: b.r };
         self.drawn_tilt = (tilt * 100.0).round() / 100.0;

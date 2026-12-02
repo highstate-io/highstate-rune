@@ -333,7 +333,7 @@ impl App {
     }
 
     /// Search sessions (⇧⌘F): opens the session palette, or under Consolidated opens Home with
-    /// its inline search field focused (`titlebar.tsx`'s `session.search.dialog`).
+    /// its inline search field focused.
     pub fn open_session_search(&mut self, tx: &mut Tx) {
         if !self.settings.navigation_prototype() {
             return open_session_search(self, tx);
@@ -449,7 +449,7 @@ impl Feature<App> for SwitcherFeature {
             )
             .bind_id(Bind::SessionSearch.id()),
         );
-        // `quick.open` (`titlebar.tsx`): the session search with recent projects ahead.
+        // `quick.open`: the session search with recent projects ahead.
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "quick.open",
@@ -468,7 +468,7 @@ impl Feature<App> for SwitcherFeature {
             )
             .bind_id(Bind::CommandSearch.id()),
         );
-        // Desktop's `file.open` (`use-session-commands.tsx:551-558`): Ctrl+P's search, as `/open`.
+        // `/open` opens the same file search as Ctrl+P.
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "file.open",

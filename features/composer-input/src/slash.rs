@@ -1,6 +1,5 @@
-//! The `/` command popover over the composer, as in Desktop (`suggestions/machine.ts`,
-//! `composer/model.ts`'s `slashCommands`): the server's commands for the composer's directory,
-//! then the app's own (those with a `/name`), filtered by the draft's first word.
+//! The `/` command popover lists the server's commands for the composer's directory, then the
+//! app's own (those with a `/name`), filtered by the draft's first word.
 //! Picking an app command runs it at once; a server command fills in `/name `.
 
 use std::cell::RefCell;
@@ -20,10 +19,7 @@ pub struct Command {
     pub description: String,
 }
 
-/// The app's `/` commands in the order Desktop registers them: the session's
-/// (`use-session-commands.tsx:445-500`), Open file (`:515-522`), the terminal plugin after it
-/// (`gui-plugins/src/terminal/renderer.tsx:90`), MCPs (`:655-664`), then the composer's
-/// (`composer/commands.tsx:109-162`) and BTW (`gui-plugins/src/btw/renderer.tsx:47`).
+/// The app's `/` command order: session commands, Open file, the terminal plugin, MCPs, composer commands, then BTW.
 const ORDER: [&str; 14] = ["new", "undo", "redo", "compact", "fork", "export", "open", "terminal", "mcp", "model", "connect", "reload", "agent", "btw"];
 
 /// One app or plugin `/` command offered alongside the server's commands.
@@ -71,7 +67,7 @@ impl Slash {
     }
 
     /// Drops the cached directory mark when `command.updated` arrives for this directory or with
-    /// no location (`packages/client/src/solid/data.ts:1522-1540`, `opencode#66813`), so
+    /// no location, so
     /// `poll_commands` re-fetches `/api/command` immediately if open or on the next `/` open.
     pub fn invalidate(&mut self, dir: Option<&str>) {
         if dir.is_none() || self.dir.as_deref() == dir {
@@ -145,9 +141,7 @@ pub fn slash_query(host: &dyn SlashHost) -> Option<String> {
     host.slash_suggest().state.commands().map(|l| l.query.clone())
 }
 
-/// Every `/` command, as Desktop lists them (`composer/model.ts:261-291`): the server's, then
-/// the app's in Desktop's order ([`ORDER`]), each with its description only (none for
-/// `/new` and `/terminal`) and its keys.
+/// Lists server commands first, followed by app commands in [`ORDER`], with descriptions and keybindings where available.
 pub fn slash_list(host: &dyn SlashHost) -> Vec<Item> {
     let server = host.slash().commands.iter().map(|c| Item {
         id: c.name.clone(),
@@ -175,9 +169,8 @@ pub fn slash_list(host: &dyn SlashHost) -> Vec<Item> {
     server.chain(own).collect()
 }
 
-/// The commands the query finds by name or title, best first, as Desktop's `commandList`
-/// filters them (`editor/interaction.ts:336-340`: fuzzysort over `trigger` and `title`); all
-/// of them, in order, for no query.
+/// Returns fuzzy matches by command name or title, best match first. An empty slash query
+/// preserves the full list’s display order.
 pub fn slash_items(host: &dyn SlashHost) -> Vec<Item> {
     let Some(query) = slash_query(host) else { return Vec::new() };
     let list = slash_list(host);
@@ -330,13 +323,12 @@ fn prepare_commands_view(host: &dyn SlashHost, width: f32, boundary: Option<f32>
     Some((spec, rows, active, has_search))
 }
 
-/// The `/` popover over the composer: each command's `/name`, its description, and its keys
-/// in words at the end (`editor.tsx:1400-1402`: `keybind.join("+")`, muted).
+/// Renders the slash command popover with each command’s `/name`, description, and keybinding.
 pub fn commands_view<H: SlashHost + SuggestionsHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> Option<El> {
     s.slash_suggest().state.commands()?;
     let width = cx.layout_size("composer").map_or(0.0, |[w, _]| w);
     let (mut spec, rows, active, has_search) = prepare_commands_view(s, width, boundary(cx))?;
-    // The commands menu searches in a field of its own, its placeholder the slash (`editor.tsx:201-211`).
+    // The commands menu searches in a field of its own, its placeholder the slash.
     if has_search {
         spec.search = Some(suggest_search::<H>(p, &s.slash_suggest().search, spec.label, "/"));
     }

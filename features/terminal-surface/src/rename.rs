@@ -1,12 +1,10 @@
-//! A terminal tab's inline rename (`TerminalTabLabel`, `inline-rename.ts`): a double-click on
-//! its title or the label's context menu turns the title into a field over it, Enter or a click
-//! away saves it on the server, Escape drops it. An emptied field gives back the shell's title.
+//! Double-clicking a terminal title or choosing Rename from its menu opens an inline field.
+//! Enter or a click away saves the title on the server; Escape cancels. Saving an empty field
+//! restores the shell's title.
 //!
-//! The edit is Desktop's `gui-plugins/src/terminal/rename-machine.ts` (`RenameState`): `Arming`
-//! shows the field while focus settles (the double-click or the closing menu still moves it, so
-//! a blur then doesn't end the edit), and the next frame arms it; `Editing` saves on blur. Each
-//! save takes an attempt (`machine.ts` `Mutations.renames`), so only the newest answer for a
-//! terminal lands.
+//! `Arming` ignores blur while the initiating double-click or menu dismissal is still moving
+//! focus. On the next frame, `Editing` starts saving on blur. Each save has an attempt ID so a
+//! stale response cannot overwrite a newer rename for the same terminal.
 
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
@@ -169,9 +167,9 @@ pub fn menu(host: &mut dyn TerminalSurfaceHost, id: &str, press: PointerPress, t
     );
 }
 
-/// The label menu's Close (`terminal().close(id)`, `terminal/model.ts:551-553`): ends the shell on
-/// the server and the tab leaves as an exited terminal's does, so the panel stays open on a New
-/// tab when it was the last, where closing the panel's tab would shut the panel.
+/// Close from the label menu ends the server shell and handles the tab like an exited terminal.
+/// Closing the last one this way leaves the panel open on a New tab; the panel's own tab-close
+/// action would close the panel.
 fn close(host: &mut dyn TerminalSurfaceHost, id: &str, tx: &mut Tx) {
     let ws = host
         .terminal()

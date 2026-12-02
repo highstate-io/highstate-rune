@@ -1,7 +1,6 @@
-//! The display language, as Desktop's language provider has it (`runtime/i18n/language.tsx`):
-//! Settings › Preferences › Language picks one of Desktop's locales (`highstate_i18n::locales`),
-//! and until one is picked the system's preferred languages choose (`detectLocale`). A pick
-//! switches every window at once: each rebuilds its memoized rows on its next poll.
+//! Use the system’s preferred languages until the user selects a locale in Settings ›
+//! Preferences › Language. The choice applies to every window; each rebuilds its cached rows on
+//! its next poll.
 
 use rune::Tx;
 
@@ -52,12 +51,9 @@ fn text_language() {
     rune::text::set_language(Some(highstate_i18n::locale().tag()));
 }
 
-/// Rune's own words in the chosen language, as Desktop translates them: the text menu's Cut,
-/// Copy, Paste and Select All (`desktop.menu.*`, environment.ts), its Spellcheck items
-/// (`desktop.contextMenu.*`, spellcheck.ts) and the macOS menu bar's Edit items and menu titles
-/// (native/menu.ts), and the dictionaries by Chromium's names for them (`nativeLanguageOptions`),
-/// which Rune sorts in `intl.names.locale`. Learn Spelling, No Guesses Found and the app and
-/// Window menus' role items stay in English, as Electron's are.
+/// Localize Rune’s text-editing, spellcheck, and macOS menu labels and supply display names for
+/// dictionaries. Learn Spelling, No Guesses Found, and role items in the app and Window menus
+/// retain their English defaults.
 fn label(label: rune::Label<'_>) -> Option<String> {
     let key = match label {
         rune::Label::Language(tag) => return Some(highstate_i18n::names::language_name(tag)),

@@ -1,7 +1,7 @@
 --!strict
 -- The details popover's explicit machines: a footer action that reads the server's configuration
--- (`config-action-machine.ts`) and a location's MCP servers, their toggles and sign-ins in flight
--- and their error dialog (`mcp-machine.ts`). Each takes a state and an event and returns the
+-- and a location's MCP servers, their toggles and sign-ins in flight
+-- and their error dialog. Each takes a state and an event and returns the
 -- next state and the effects to run; the plugin runs the effects.
 
 local machine = {}
@@ -86,10 +86,10 @@ export type McpErrorDialog =
     -- the error text the user last copied.
     | { status: "open", attempt: number, name: string, error: string, copied: string? }
 
--- `McpState`: the MCP list of one server and directory, its toggles in flight (attempt by
--- name) and its error dialog, shared by the popover and the drawer that list it. Toggles and
--- dialogs take attempt numbers from `issued`, so a result whose attempt the state no longer
--- holds is stale. Desktop drops the state once nothing lists it; here it lives with the plugin.
+-- `McpState`: the MCP list of one server and directory, its toggles in flight (attempt by name)
+-- and its error dialog, shared by the popover and the drawer that list it. Toggles and dialogs
+-- take attempt numbers from `issued`, so a result whose attempt the state no longer holds is
+-- stale. The state lives with the plugin.
 export type McpState = { issued: number, toggles: { [string]: number }, dialog: McpErrorDialog }
 
 export type McpEvent =
@@ -148,7 +148,7 @@ function machine.mcpDialog(state: McpState, attempt: number, status: string?): {
     }
 end
 
--- `transitionMcp` (`mcp-machine.ts`).
+-- `transitionMcp`.
 function machine.mcp(state: McpState, event: McpEvent): (McpState, { McpEffect })
     if event.type == "toggle.requested" then
         -- One toggle per server at a time, from its row and its dialog alike.

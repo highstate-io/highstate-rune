@@ -1,6 +1,6 @@
-//! Latest-page prefetch into a bounded in-memory cache (as Desktop keeps none on disk; a restored
-//! tab's first screen comes from the storage's session preview). Two read lanes keep a foreground
-//! click independent of speculative reads. Neither lane writes to the server or to a file.
+//! Latest-page prefetch into a bounded in-memory cache. A restored tab's first screen comes
+//! from the stored session preview. Two read lanes keep a foreground click independent of
+//! speculative reads. Neither lane writes to the server or to a file.
 use crate::pickers::PickerHost as _;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Condvar, Mutex, PoisonError, mpsc::{Receiver, Sender, channel}};
@@ -542,10 +542,9 @@ impl crate::App {
             self.timeline_fx.ends.progress(id);
         }
         if page.history {
-            // A page whose oldest raw server message didn't move strictly earlier (or repeated its
-            // own cursor) stops paging instead of looping (`history-machine.ts` `stalled`). Tracking
-            // raw server `stubs` keeps paging across pages of non-rendered message types (`synthetic`,
-            // `system`, `idle`) and when history re-enters on an already-populated shared transcript.
+            // Use raw server stubs to measure progress: a page can contain only hidden messages or
+            // messages already in the transcript. Stop if the oldest position fails to move earlier or
+            // the server repeats the cursor.
             let id = id.clone();
             if let bridge::ReadOf::Before(sent) = &page.read_of {
                 let oldest = crate::context_window::oldest_position(&page.stubs);

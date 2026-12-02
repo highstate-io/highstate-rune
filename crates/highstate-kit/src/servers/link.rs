@@ -4,19 +4,15 @@
 //! stream opening and dropping, with the typed error it dropped with; health probes; the launch's
 //! first reads; the OS saying the network changed or the machine woke); the header's status and
 //! the reconnect wake come from it, so they can't disagree.
-//!
-//! Desktop has the stream's `connecting | connected | reconnecting` and a health check apart
-//! (`client/src/solid/connection.ts`, `runtime/server/health-machine.ts`); this is Rune's.
 
 use rune::machine::Effects;
 
 use crate::wire_error::{WireError, WireKind};
 
-/// A drop shorter than this says nothing (Kit's grace before the header says Reconnecting).
+/// Seconds to wait before showing Reconnecting for a dropped stream or a suspect link.
 pub const QUIET: f64 = 2.0;
-/// A suspect link whose stream stays up this long is fine after all: the app reopens a stream
-/// that's silent for 45 s (`reconnect::STREAM_IDLE`, official `defaultIdleTimeout = 45_000`),
-/// and the server writes a heartbeat every 15.
+/// After a call fails, allow the desktop stream's 45 s idle timeout plus the [`QUIET`] grace
+/// period for a drop to be reported. If the link is still suspect then, a tick restores Online.
 pub const SUSPECT_FOR: f64 = 45.0 + QUIET;
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -28,9 +24,9 @@ pub enum Link {
     Online,
     /// The stream dropped at `since` and is reopening; `shown` once it has lasted [`QUIET`].
     Reopening { since: f64, shown: bool },
-    /// The stream is up, but a read or write failed for want of a link at `since`; `shown` once
-    /// it has lasted [`QUIET`]. Any answer clears it, and so does the stream outliving its idle
-    /// limit without dropping ([`SUSPECT_FOR`]).
+    /// A read or write failed at `since` while the stream was open. Show Reconnecting after [`QUIET`].
+    /// [`Event::Heard`] and [`Event::StreamUp`] restore [`Link::Online`], as does [`Event::Tick`]
+    /// once [`SUSPECT_FOR`] has elapsed since the failure. A compatible health probe leaves the link suspect.
     Suspect { since: f64, shown: bool },
     /// It took the connection at launch but hasn't answered the first reads since `since`: the
     /// window shows what it saved and says the server is slow, rather than nothing until the
@@ -86,7 +82,7 @@ pub enum Effect {
     Repaint,
     /// Look again at this time.
     WakeAt(f64),
-    /// Reopen the stream and probe now, without waiting out a backoff.
+    /// Wake pending stream retries and request a health check for this server.
     Reconnect,
 }
 
@@ -219,4 +215,3 @@ impl Link {
         matches!(self, Link::Reopening { .. } | Link::Offline { .. } | Link::Intercepted { .. })
     }
 }
-

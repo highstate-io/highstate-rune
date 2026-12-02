@@ -1,5 +1,4 @@
-//! Full 4-intent vertical drag state machine for grouped side tabs
-//! (`packages/app/src/shell/titlebar/tab-group-drag-machine.ts`, #64407):
+//! Full 4-intent vertical drag state machine for grouped side tabs:
 //! - `MoveGroup`: drag a group header to move the entire group.
 //! - `PlaceTab`: drag a tab within a group, across manual groups, or outdent to ungroup.
 //! - `JoinGroup`: drop a tab onto a manual group header to join it (expanding if collapsed).
@@ -12,7 +11,7 @@ use std::time::Duration;
 
 use crate::model::{Color, Doc, ManualGroup, Mode, canonical_order, next_manual_color, next_manual_number, prune_empty};
 
-/// `TAB_COMBINE_DWELL_MS` (`tab-group-drag-machine.ts:12`): 220 ms dwell arms combining two tabs.
+/// `TAB_COMBINE_DWELL_MS`: 220 ms dwell arms combining two tabs.
 pub const COMBINE_DWELL_SECS: f64 = 0.22;
 
 #[derive(Clone, Debug, PartialEq)]

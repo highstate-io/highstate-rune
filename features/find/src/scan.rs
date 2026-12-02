@@ -50,8 +50,8 @@ pub(crate) enum Indexing {
     Running { shape: u64 },
 }
 
-/// Where a new query's lit match goes: the first in the session (official's `queryChanged`), or,
-/// for Find opened on a search result, the first in that message once every match is known.
+/// Select the first match in the session for a new query. When Find opens from a search result,
+/// select the first match in that message once matching completes.
 #[derive(Clone, Default, PartialEq)]
 pub(crate) enum Target {
     #[default]
@@ -90,9 +90,7 @@ pub(crate) fn target_waits(s: &dyn FindHost) -> bool {
     !loaded && s.has_unloaded_older_messages(id)
 }
 
-/// Keeps Find's session up with the route: another session's timeline keeps Find open on
-/// that session's matches (`session.changed`), and leaving the session view closes it, as
-/// Desktop's search goes with its session screen (`disposed`).
+/// Keep Find open when switching sessions and search the newly active transcript. Close Find when leaving the session view.
 fn sync_session(s: &mut dyn FindHost) -> Option<String> {
     let Some(id) = s.active_session_id().map(str::to_owned) else {
         let dirty = {
@@ -181,9 +179,8 @@ pub(crate) fn sync_index_inner(s: &mut dyn FindHost) -> bool {
                 // Few rows can match: all of them, now (including right when `f.indexer` lands
                 // after a tab switch or early keystroke, avoiding a second worker hop).
                 Some(rows) => Answer::Complete { query: q.clone(), shape, results: Arc::new(index.search(&rows, &q, fold)) },
-                // Too many: the first match in the session, which official lights and brings into
-                // view on every new query (`search-machine.ts` `queryChanged`, `seek(.., 0)`), found
-                // by scanning from the start, and the rows on screen; the worker counts the rest.
+                // Search visible rows and look for the first match from the start so the UI can
+                // reveal it before the worker finishes counting all matches.
                 None => {
                     let mut rows = rows_on_screen(s, &current, &index);
                     let first = index.first_match(&q, fold, KEY_BUDGET);
@@ -198,7 +195,7 @@ pub(crate) fn sync_index_inner(s: &mut dyn FindHost) -> bool {
                 }
             },
             // The index is a change behind (or not made yet): wait for `f.indexer`, keeping
-            // `want_reveal` false across session switches (`search-machine.ts:154-160`).
+            // `want_reveal` false across session switches.
             _ => Answer::Waiting { query: q.clone(), reveal: want_reveal },
         };
         let complete = {

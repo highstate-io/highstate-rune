@@ -1,7 +1,5 @@
-//! Copying a file to the server for a prompt to name by path, as Desktop's attachment destination
-//! does (`composer/attachments/destination.ts`): the body streams into the server's temporary
-//! directory, one folder per upload, and reports how much has gone as it goes, as an
-//! `XMLHttpRequest`'s `upload.onprogress` does there.
+//! Streams prompt attachments to the server's temporary directory and reports upload progress.
+//! Each upload gets its own folder so the prompt can refer to the file by path.
 
 use std::io::Read;
 
@@ -18,12 +16,12 @@ pub enum UploadError {
 }
 
 impl Server {
-    /// Streams `size` bytes from `body` into the server's temporary directory as `name` and
-    /// returns the path there. `sent` hears the bytes sent so far after each piece goes; when it
-    /// answers false the request ends there. Like Desktop's, the request has no time limit of its
-    /// own: the caller decides when a body that stops moving has stalled.
+    /// Streams `size` bytes from `body` to a temporary file named `name` on the server and
+    /// returns its path. After each chunk, `sent` receives the cumulative byte count and can
+    /// return `false` to cancel. The caller handles stall detection; the upload has no timeout of
+    /// its own.
     pub fn upload(&self, directory: &str, name: &str, body: &mut dyn Read, size: u64, sent: &mut dyn FnMut(u64) -> bool) -> Result<String, UploadError> {
-        // What Desktop's request rejects with (`destination.ts:60-64`): its status, or nothing more.
+        // Include the HTTP status in the upload error message when available.
         let failed = |status: Option<u16>| UploadError::Failed(status.map_or_else(|| "Upload failed".to_owned(), |n| format!("Upload failed with status {n}")));
         let info = self.get("/api/info").map_err(|e| UploadError::Failed(e.to_string()))?;
         let tmp = info["paths"]["tmp"].as_str().ok_or_else(|| UploadError::Failed("GET /api/info: no paths.tmp".into()))?;

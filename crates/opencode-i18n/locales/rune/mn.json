@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "Сессийн экспорт биш",
   "rune.home.noServer.checking": "Сервер шалгаж байна",
   "rune.home.noServer.copyCommand": "Тушаалыг хуулах",
-  "rune.home.noServer.description": "OpenCode Desktop-ийг эхлүүлэх эсвэл ажиллуулна уу:",
+  "rune.home.noServer.description": "Дотоод серверийг эхлүүлэхийн тулд энэ командыг ажиллуулна уу:",
   "rune.home.noServer.remoteDescription": "{{address}} хаягаас хариу ирсэнгүй.",
   "rune.home.noServer.remoteTitle": "OpenCode-д хүрэх боломжгүй",
   "rune.home.noServer.retry": "Холболтыг дахин оролдох",

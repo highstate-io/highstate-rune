@@ -1,8 +1,8 @@
-//! Jump to message (Ctrl+Alt+G, ⌥⌘G on macOS), as Desktop's `DialogJumpToMessage`
-//! (`session/commands/dialog-jump-to-message.tsx`, `jump-to-message.tsx`): the open session's
-//! sent prompts, newest first, narrowed by what's typed, each a snippet around its match and when
-//! it was sent. Choosing one puts it at the timeline's top as Previous and Next message do; one
-//! the timeline hasn't loaded yet is paged back to first (`machine.rs`).
+//! Jump to a sent prompt in the active session (Ctrl+Alt+G, or ⌥⌘G on macOS).
+//!
+//! The dialog lists prompts newest first, with their send times. Typing filters the list and
+//! shows a snippet around each match. Selecting a prompt aligns it with the top of the timeline,
+//! loading older history first if needed.
 
 pub mod machine;
 
@@ -42,8 +42,7 @@ pub struct HistoryReply {
     pub result: Result<Vec<Prompt>, String>,
 }
 
-/// Open-only dialog context carried inside [`State`] while the Jump to message dialog is open
-/// (`dialog-jump-to-message.tsx`, `jump-to-message.tsx`).
+/// Open-only dialog context carried inside [`State`] while the Jump to message dialog is open.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct OpenDialog {
     session: String,
@@ -89,7 +88,7 @@ impl JumpState {
     }
 }
 
-/// A row: its prompt and the snippet shown (`jump-to-message.tsx` `rows`).
+/// A prompt paired with the snippet displayed in its result row.
 struct Row {
     prompt: Prompt,
     snippet: String,
@@ -455,7 +454,7 @@ fn highlighted(s: &str, q: &str, style: TextStyle, color: Color, accent: Color) 
     }
 }
 
-/// `getRelativeTime` (`shell/time.ts`): "Just now", "5m ago", "3h ago", "2d ago", then the local
+/// `getRelativeTime`: "Just now", "5m ago", "3h ago", "2d ago", then the local
 /// date ("Nov 3", with its year when not this year's).
 fn relative_time(now: i64, then: i64) -> String {
     let s = (now - then).div_euclid(1000);
@@ -479,18 +478,16 @@ fn relative_time(now: i64, then: i64) -> String {
     highstate_i18n::date::format(style, session_view::turn_errors::moment(at))
 }
 
-/// The search block (`.command-palette-compact [data-slot="search-list-search"]`,
-/// `shell/commands/dialog.css:145-158`): 6 above the 28-tall field, 6 to its 1 pt `::after`
-/// hairline, 2 under it.
+/// Search block: 6 above the 28-tall field, 6 between the field and the 1 pt hairline, and 2 below the hairline.
 const HEAD_H: f32 = 6.0 + 28.0 + 6.0 + 1.0 + 2.0;
-/// `fork-dialog-section` (`shell/search-list.css:249-263`): 10 above and 2 below its 18-tall line.
+/// Section heading: 10 points above and 2 below its 18-point line.
 const SECTION_H: f32 = 10.0 + 18.0 + 2.0;
-/// A row (`.fork-dialog [data-slot="search-list-row"]`, 32 tall), and the 2 between rows.
+/// Rows are 32 points tall with 2 points between them.
 const ROW_H: f32 = 32.0;
 const ROW_GAP: f32 = 2.0;
 /// `fork-dialog-section`'s words: 12 at 440 on an 18 line, `text-faint`.
 const SECTION: TextStyle = TextStyle::new(12.0, 440.0).lh(18.0).tracking(0.05);
-/// `.fork-dialog .search-list-trailing`: 11, tabular.
+/// Timestamps use 11-point tabular digits.
 const TIME: TextStyle = TextStyle::new(11.0, 440.0).lh(16.0).tracking(0.05).features("'tnum' 1");
 const EMPTY_H: f32 = 120.0;
 
@@ -577,8 +574,7 @@ fn dialog_shell(p: &Pal, w: f32, scroll_h: f32, search: El, note: &'static str, 
         .child(scroll)
 }
 
-/// Desktop's `JumpToMessage` (`jump-to-message.tsx`) in `<Dialog size="large" fit>`, as Fork from
-/// message draws it: large, as tall as its rows up to the size's height.
+/// The large jump dialog fits its rows up to the large dialog's height limit.
 pub fn view<H: MessageNavHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> [El; 2] {
     let host: &dyn MessageNavHost = s;
     let [win_w, win_h] = dialog_window(cx, host.zoom());

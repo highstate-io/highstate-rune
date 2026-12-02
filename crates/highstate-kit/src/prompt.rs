@@ -32,8 +32,9 @@ pub struct Prompt {
     /// and `files` a file comment's lines; these go in `metadata.comments`.
     #[serde(alias = "quotes")]
     pub comments: Vec<crate::quote::PromptComment>,
-    /// The agent to switch the session to first (`POST …/agent`), as Desktop applies the
-    /// composer's choice; None leaves it as it is. Also kept in `metadata.agent`.
+    /// Agent selected in the composer. If set, switch the session via `POST …/agent`
+    /// before sending and record the choice in `metadata.agent`. `None` keeps the
+    /// current agent.
     pub agent: Option<String>,
     /// The model and effort (its `variant`, empty for the model's default) to switch the session
     /// to first (`POST …/model`, which takes them together); None leaves them as they are. Also
@@ -153,7 +154,7 @@ impl Prompt {
         let display = self.display_text.as_ref().filter(|d| **d != self.text);
         let mut metadata = serde_json::Map::new();
         if display.is_some() || !self.attachments.is_empty() || !self.comments.is_empty() {
-            // Desktop reads `displayText` only beside a `comments` list.
+            // Include `comments` even when empty: Desktop reads `displayText` only when the list is present.
             let attachments: Vec<Value> =
                 self.attachments.iter().map(|a| serde_json::json!({ "name": a.name, "mime": a.mime, "path": a.path })).collect();
             let comments: Vec<Value> = self.comments.iter().map(crate::quote::PromptComment::json).collect();
@@ -161,8 +162,8 @@ impl Prompt {
             metadata.insert("comments".into(), comments.into());
             metadata.insert("attachments".into(), attachments.into());
         }
-        // The choice the prompt was sent with, as Desktop records it: a queued prompt runs with
-        // the session's choice when it's delivered, so only here does it say what was meant.
+        // Record the agent and model selected at send time. A queued prompt runs with the
+        // session settings in effect at delivery, which may have changed.
         if let Some(agent) = &self.agent {
             metadata.insert("agent".into(), agent.clone().into());
         }

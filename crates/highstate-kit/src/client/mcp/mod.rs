@@ -233,9 +233,7 @@ pub(super) struct InnerState {
     tools_gen: u64,
 }
 
-/// The socket's life, one state at a time (`ClientMcpStatus` reads it). Official
-/// `packages/client/src/mcp.ts` keeps the same lifecycle in `disposed`, `delay`, `timer` and
-/// `socket`.
+/// Connection lifecycle reported through ClientMcpStatus.
 pub(super) enum Conn {
     /// The worker is opening a socket.
     Dialing,

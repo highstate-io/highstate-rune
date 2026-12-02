@@ -51,9 +51,8 @@ pub fn scene(scene: &mut super::gpu::Scene, live: &Live, p: &Pal, slots: &[(u32,
             scene.quads[n].1 = q.shadows;
         }
     }
-    // The panel's origin in device px, as Chromium paints Desktop's: rounded up to whole pixels,
-    // with what's inside it at its own fractional offsets from there (measured: at 1.875x the
-    // panel at 84.375 paints from 85). Before the egg has read a layout, the slots' own rects.
+    // Round the panel origin up to device pixels while keeping fractional offsets inside it.
+    // Fall back to the slot rects until the panel layout is available.
     let geo = live.geo.get();
     let origin = |rect: [f32; 4], scale: f64| if geo.panel[3] > 0.0 { [(geo.panel[0] * scale).ceil(), (geo.panel[1] * scale).ceil()] } else { [f64::from(rect[0]), f64::from(rect[1])] };
     if let (Some((rect, scale)), Some(b)) = (at(BACK), live.board.as_deref()) {
@@ -126,7 +125,7 @@ fn mid(out: &mut Vec<Shape>, live: &Live, p: &Pal, rect: [f32; 4], now: f64) {
     }
 }
 
-/// The paddle: the composer's box shrinking into it and back, `--v2-elevation-raised` under it.
+/// Draw the paddle as the composer shrinks into it and expands back, with the raised shadow underneath.
 fn paddle(out: &mut Vec<Shape>, g: &super::brick::Game, p: &Pal, origin: [f64; 2], scale: f64, now: f64) {
     out.clear();
     let opacity = g.opacity.value(now);

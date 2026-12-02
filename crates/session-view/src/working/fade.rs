@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use rune::{Anim, Curve, Easing, Live, Spring};
 
-/// How long a fade takes, either way (official's `timeline-status-lane` fade).
+/// Duration in seconds for both fade directions.
 pub(super) const FADE: f32 = 0.16;
 
 /// The lane's fades.

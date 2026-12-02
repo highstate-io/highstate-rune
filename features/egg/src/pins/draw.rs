@@ -1,7 +1,5 @@
-//! The pin board as filled parallelograms (`pin-board.tsx` `draw`, `drawBoard`, `drawCube`,
-//! `readColors`; `pin-quads.ts`): one list for the pins behind the composer, whose first
-//! `shadows` quads blend by MAX so overlapping shadows merge instead of darkening, and one for
-//! the pins popped toward the viewer.
+//! Build separate quad lists for pins behind the composer and pins raised toward the viewer.
+//! The rear list starts with shadow quads; MAX blending keeps overlaps from darkening.
 
 use super::machine::{PinPhase, close_age};
 use super::{Entrance, Pins, chain_of, close_of};
@@ -12,7 +10,7 @@ const LOOSE: usize = 4;
 /// The light's direction, (0.55, -0.83) normalised.
 const LIGHT: [f64; 2] = [0.552380364401192, -0.8335921862781622];
 
-/// A quad: corner (x, y), edges u and v, premultiplied colour (`pin-quads.ts` `FLOATS`).
+/// A quad: corner (x, y), edges u and v, and premultiplied colour.
 pub type Quad = [f32; 10];
 
 #[derive(Default)]
@@ -42,7 +40,7 @@ impl Quads {
     }
 }
 
-/// Straight sRGB 0-255 and alpha 0-1, as `pin-quads.ts` takes them.
+/// Straight sRGB (0–255) and alpha (0–1).
 pub type Rgba = [f64; 4];
 
 /// Theme colours (`readColors`).
@@ -241,7 +239,7 @@ impl Pins {
         s.orders[key] = order;
     }
 
-    /// Each diagonal goes out grouped by colour, as Desktop's 2D fallback fills each run as one path.
+    /// Group each diagonal’s quads by colour.
     fn flush(&self, quads: &mut Quads, band: &[usize], colors: &Colors, sgn: [f64; 2], o: [f64; 2], side: [usize; 2]) {
         let v = self.view;
         let (half, size) = (v.size / 2.0, v.size);

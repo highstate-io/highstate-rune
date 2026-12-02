@@ -1,15 +1,14 @@
 --!strict
--- Desktop's built-in review plugin (`packages/gui-plugins/src/review`): the Review tab of a
--- session's side region (its title the count of changed files), its narrow window's Changes
--- view, Open review (Ctrl+Alt+R, ⌃⌘R on macOS) and the + menu's Review row, the `open_diff` MCP
--- tool, and the `review.changes` and `review.details` contracts the Files tree and the session
--- details read. The changes themselves come from the host's diff engine (`Diff`).
+-- Registers the session Review tab and the narrow-window Changes view. The tab title includes
+-- the changed-file count from `Diff`. Review is available through Open review (Ctrl+Alt+R, ⌃⌘R
+-- on macOS), the + menu, and the `open_diff` MCP tool. The Files tree and session details use
+-- the `review.changes` and `review.details` contracts.
 
 local plugin = require("@opencode/plugin")
 local kinds = require("@self/kinds")
 local panel = require("@self/panel")
 
--- The tab's id: its key is `review:changes`, as Desktop's.
+-- The plugin namespace makes the full tab key `review:changes`.
 local TAB = "changes"
 
 return plugin.defineWindow(function(ctx)
@@ -29,7 +28,7 @@ return plugin.defineWindow(function(ctx)
         menuTrigger = true,
         docs = {},
         filter = ctx:CreateEditor(""),
-        -- Desktop's `layout` review style (split) and `review-panel-v2` expand mode (collapse).
+        -- Default to split diffs and collapsed changes.
         style = Store:Value("diff", { diffStyle = "split" :: panel.DiffStyle }),
         expand = Store:Value("panel", { expandMode = "collapse" :: panel.ExpandMode }),
         source = Store:SessionValue("session", {} :: { mode: DiffSource?, file: string? }),

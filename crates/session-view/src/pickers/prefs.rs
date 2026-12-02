@@ -1,7 +1,6 @@
-//! The model list's Favorites, Recent and what Manage models shows, as Desktop keeps them
-//! (`providers/models.tsx` `ModelState`): lists of `{ providerID, modelID }`, newest first.
-//! Recent holds the last five picks; `user` holds each model Manage models showed or hid. The
-//! host keeps them (Desktop's `model` key); fixtures and tests keep them in memory.
+//! Favorites, recent picks and model visibility share OpenCode Desktop’s `model` storage format.
+//! Favorites and recent picks are ordered newest first; recent keeps five. The `user` entries
+//! record which models were explicitly shown or hidden. An in-memory host can omit the writer.
 
 use std::collections::BTreeMap;
 
@@ -39,7 +38,7 @@ fn refs(keys: &[String]) -> Vec<Value> {
 }
 
 impl ModelPrefs {
-    /// The prefs saved as `v` (Desktop's `ModelState`); picks and stars are kept with `write`.
+    /// Loads preferences from Desktop's `ModelState` JSON. When supplied, `write` persists subsequent changes.
     pub fn from_json(v: &Value, write: Option<Write>) -> ModelPrefs {
         let mut recent = keys(&v["recent"]);
         recent.truncate(RECENT_LIMIT);
@@ -98,7 +97,7 @@ impl ModelPrefs {
         self.speeds.get(key).map(String::as_str)
     }
 
-    /// Remembers the model `key`'s speed; none is its standard one (`models.tsx` `speed.remember`).
+    /// Saves the preferred speed for `key`. Pass `None` to restore standard speed.
     pub fn set_speed(&mut self, key: &str, speed: Option<&str>) {
         match speed {
             Some(speed) => self.speeds.insert(key.to_owned(), speed.to_owned()),
@@ -112,7 +111,7 @@ impl ModelPrefs {
         self.variants.get(key).map(String::as_str)
     }
 
-    /// Remembers the model `key`'s effort; "" is its default (`models.tsx` `setVariant`).
+    /// Saves the preferred effort for `key`, treating an empty string as `default`.
     pub fn set_variant(&mut self, key: &str, variant: &str) {
         let variant = if variant.is_empty() { "default" } else { variant };
         if self.variants.get(key).is_some_and(|v| v == variant) {

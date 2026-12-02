@@ -1,4 +1,4 @@
-//! Word (`document.worker.ts`): the editing engine seeds from the file, lays it out with measured
+//! Word: the editing engine seeds from the file, lays it out with measured
 //! bundled faces, and builds its display list; each page then becomes a scene on request. After
 //! BetterOffice's native viewer (`document.rs` `load_docx`, Apache-2.0).
 

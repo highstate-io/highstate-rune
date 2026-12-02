@@ -1,25 +1,23 @@
-//! A provider's mark beside its name (Manage models), as Desktop's `ProviderModelIcon`
-//! (`provider-group.tsx:23-47`).
+//! Provider icons for the Manage models list.
 
 use rune::Icon;
 use rune_theme_opencode::provider_icons;
 
-/// The mark for the provider of a row `key` ("provider:model"). A provider with no mark of its
-/// own by id tries its id without a `console-` prefix, hyphens or suffix, then takes Desktop's
-/// stand-in, its custom provider mark ([`CUSTOM`]).
+/// Returns the provider icon for a `provider:model` key. Lookup tries the provider ID as
+/// written, then without `console-`. From that stripped ID it also tries removing all hyphens,
+/// then taking only the part before the first hyphen. Falls back to [`CUSTOM`].
 pub fn mark(key: &str) -> &'static Icon {
     let id = key.split(':').next().unwrap_or("");
     let bare = id.strip_prefix("console-").unwrap_or(id);
     [id, bare, &bare.replace('-', ""), bare.split('-').next().unwrap_or(bare)]
         .into_iter()
-        // Desktop never draws its `synthetic` mark for a provider (`provider-group.tsx:33`).
+        // Exclude the `synthetic` icon from provider rows.
         .filter(|id| *id != "synthetic")
         .find_map(provider_icons::named)
         .unwrap_or(&CUSTOM)
 }
 
-/// Desktop's mark for a provider it has no icon for (`providers/custom-managed-provider.svg`,
-/// `provider-group.tsx:23-47`), less its backdrop blur.
+/// Fallback icon from Desktop's `providers/custom-managed-provider.svg`, with the backdrop blur omitted.
 pub static CUSTOM: Icon = Icon {
     name: "custom-managed-provider",
     view: 16.0,

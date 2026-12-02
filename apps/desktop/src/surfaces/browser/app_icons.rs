@@ -82,12 +82,10 @@ impl AppIcons {
     }
 }
 
-/// The other browsers and their profiles (`cookies::sources::list_sources`), listed off the UI
-/// thread: it reads each browser's `Local State` / `profiles.ini`, which can be large. An ask returns
-/// the last listing at once (`None` before the first is in: Desktop's `sourcesLoaded`,
-/// `gui-plugins/src/browser/jobs.ts:313`) and, when that is older than `FRESH`, starts
-/// another; its end says so (`Landed`), wakes the app and moves `Dep::Browser`'s version, so the
-/// page and the pane's sign-in offer draw again with it.
+/// Cached list of browsers and profiles available for cookie import. Requests return the last result
+/// immediately (`None` before the first scan). Missing or stale results trigger a background scan
+/// because browser profile files can be large. Completion wakes the app and updates `Dep::Browser` so
+/// the page and sign-in offer refresh.
 #[derive(Default)]
 pub struct ImportSources {
     listed: Arc<Mutex<Option<(rune::time::Instant, Vec<browser_pane::cookies::BrowserSource>)>>>,

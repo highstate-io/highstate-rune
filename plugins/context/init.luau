@@ -1,8 +1,7 @@
 --!strict
--- Desktop's built-in Context plugin (`packages/gui-plugins/src/context`): the session header's
--- context ring (its `session.header` slot, order 10) with the session's tokens and spend, which
--- opens the Context tab; and that tab, with the session's token and cost figures, its system
--- prompt and its raw messages, which it exports.
+-- The context ring in the `session.header` slot (order 10) shows the session's tokens and spend.
+-- It opens the Context tab, which shows token and cost figures, the system prompt and raw messages,
+-- and can export the session's messages.
 
 local plugin = require("@opencode/plugin")
 local indicator = require("@self/indicator")
@@ -52,7 +51,7 @@ return plugin.defineWindow(function(ctx)
         end,
     })
 
-    -- Opened from its header button, so it has no New tab card (Desktop gives it no menu item).
+    -- Opened from its header button, so it has no New tab card.
     handle = ctx:AddPanel({
         id = "main",
         title = I18n:T("tab.title"),

@@ -1,9 +1,6 @@
-//! A file's change as Desktop's timeline draws it with Pierre (`session-ui/src/pierre/index.ts`):
-//! one column, 13 px mono on 24 px rows over `background-stronger`; a changed line tinted green
-//! or red with a 2 pt bar at its left edge and its number in the same colour, the words that
-//! changed in it on a stronger tint; no `+`/`-` column; a quiet 24 px row between hunks
-//! (`hunkSeparators: "simple"`, as a tool's partial patch has). Each hunk's sides are coloured
-//! as whole chunks, so a comment or string that spans lines keeps its colour.
+//! Inline unified diff for timeline file changes. Numbered rows mark additions and
+//! removals with a bar; changed words have a stronger tint. Highlight each side of
+//! a hunk together so strings and comments keep their colour across lines.
 
 use std::ops::Range;
 use std::rc::Rc;
@@ -15,9 +12,9 @@ use rune_kit::syntax::{Highlight, SyntaxTheme};
 use crate::palette::Pal;
 use crate::style::{CODE, INSTANT, readable};
 
-/// Pierre's row height (`--diffs-line-height`).
+/// Height of an inline diff row.
 const ROW: f32 = 24.0;
-/// Pierre's tab size (`--diffs-tab-size`).
+/// Tab width used when displaying code.
 const TAB: &str = "  ";
 
 /// Above this many rows a change draws its lines as virtual rows: a patch of thousands of lines
@@ -71,10 +68,8 @@ impl Look {
                 row().key("n").w(self.numbers).h(ROW).justify_end().center_y()
                     .child(text(number.map(|n| n.to_string()).unwrap_or_default()).font(font).color(ink)),
             )
-            // Changed words round at Pierre's 3 px (`[data-diff-span] { border-radius: 3px }`).
             .child(readable(p, text(shown).font(font).color(p.syntax.parameter).spans(spans).span_radius(3.0).wrap_anywhere()).grow(1.0).min_w(0.0).pl(2.0 * ch).pr(ch));
-        // Pierre lights an unchanged line under the pointer (`lineHoverHighlight: "both"`); a
-        // changed one it mixes toward its own fill, which leaves it as it is.
+        // Apply the hover fill only to unchanged rows so change colours stay visible.
         line = match fill {
             Some(f) => line.fill(f),
             None => line.hover(p.diff.hover).hover_motion(INSTANT, INSTANT),
@@ -152,14 +147,13 @@ fn virtual_view<S: 'static>(look: Look, lang: Option<String>, fd: FileDiff, out:
         .virtual_rows_version(version)
 }
 
-/// The theme a file's code colours by: Desktop's `syntax-*` tokens in every theme, as Pierre's
-/// `OpenCodeTheme` paints them.
+/// Build the highlighter palette from the current theme.
 fn syntax(p: &Pal) -> SyntaxTheme {
     p.syntax.syntax(SyntaxTheme::from_kit(crate::palette::kit(p)), p.diff_add, p.diff_del)
 }
 
 
-/// The highlighter's name for `fd`'s language, from its file name as Desktop's diffs pick it.
+/// Look up the syntax language from the changed file’s path.
 fn language(fd: &FileDiff) -> Option<String> {
     fd.language().map(str::to_owned)
 }
@@ -238,11 +232,8 @@ fn expand_tabs(line: &str, spans: Vec<Span>) -> (String, Vec<Span>) {
     (line.replace('\t', TAB), spans)
 }
 
-/// `content`'s lines numbered, coloured as `lang`, as Pierre's file view shows a text in a dialog:
-/// numbers 12 pt in, right-aligned in `digits` characters, with 4 pt above and below. `ink`
-/// colours every line's text in place of the syntax colours (`--opencode-diffs-fg`, as a host
-/// tints plain lines such as error output). A line doesn't light under the pointer
-/// (`lineHoverHighlight="disabled"`, opencode#66295).
+/// Render numbered code for the details dialog using the shared gutter width.
+/// An explicit ink colour overrides syntax colours for plain text such as errors.
 pub fn code(p: &Pal, content: &str, lang: Option<&str>, digits: usize, ink: Option<rune::Color>) -> El {
     let theme = syntax(p);
     let font = CODE.lh(ROW);

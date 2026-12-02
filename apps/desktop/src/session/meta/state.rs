@@ -1,12 +1,9 @@
-//! Whether an open session tab can show: its session is known, still resolving, gone from its
-//! server, or its server isn't answering. One state per (server, session), as OpenCode Desktop's
-//! `packages/app/src/session/resolution-machine.ts` (`resolving | unreachable | ready |
-//! not-found`, 30 s `SESSION_RESOLUTION_TIMEOUT_MS`), combined with the server's health into what
-//! the tab shows (`sessionRouteView`): a session it holds shows even while its server is away; one
-//! it doesn't shows "Can't reach this server" (`session/server-unavailable-panel.tsx`), and one its
-//! server deleted "This session cannot be found" (`session/route-error.tsx`). Beyond Desktop, a
-//! session whose messages are on screen is never replaced by a panel: offline, signed out or on
-//! an unsupported server it stays readable, and the header says which ([`status`]).
+//! Track resolution per (server, session): resolving, unreachable, ready or not found, with a
+//! 30 s resolution timeout. The tab combines resolution with server health. A session the
+//! server deleted shows "This session cannot be found". If the server is unreachable, a known
+//! session still shows; otherwise the tab shows "Can't reach this server". Loaded messages
+//! stay readable while offline, signed out or on an unsupported server, and the header says
+//! why the session isn't live ([`status`]).
 
 use std::collections::HashMap;
 
@@ -163,11 +160,10 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
     changed
 }
 
-/// What the tab of `id` shows: its resolution with its server's health, as `sessionRouteView`
-/// (`resolution-machine.ts:151-179`), with one difference: a session whose messages are loaded
-/// (from its server, or the boot record's preview at launch) stays readable whatever its server
-/// says, and the header says why it isn't live ([`status`]). Desktop covers it with the signed
-/// out or incompatible panel, and an unreachable one whose info it hadn't listed.
+/// What the tab of `id` shows, based on session resolution and server health. A confirmed
+/// missing session shows the not-found view. Otherwise, messages loaded from the server or
+/// from the boot record's preview at launch stay readable, and the header says why the
+/// session isn't live ([`status`]).
 pub fn view(s: &App, id: &str) -> View {
     let key = crate::servers::runtime::active(s);
     let resolution = s.services.session_states.get(&server(s), id);
@@ -187,9 +183,7 @@ pub fn view(s: &App, id: &str) -> View {
         Some(Resolution::Ready) => View::Session,
         _ if known && !offline(s) => View::Session,
         Some(Resolution::Unreachable) => View::Unreachable,
-        // Nothing known of it and its server isn't answering (never reached, its stream is down,
-        // or its health check failed): say so rather than wait blank, as Desktop's
-        // `unreachable | stopped` health does.
+        // Without session data, show the connection failure instead of an empty session.
         _ if offline(s) || crate::reconnect::link_of(s, key.as_str()).dropped() => View::Unreachable,
         _ => View::Session,
     }

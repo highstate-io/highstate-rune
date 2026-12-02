@@ -1,5 +1,5 @@
 //! Manual unread is local to a client and scoped to the server and root session. The server's
-//! viewed watermark cannot go backwards (`shell/notifications/notification.tsx`). Windows share
+//! viewed watermark cannot go backwards. Windows share
 //! the set; SQLite saves it through the existing state writer. No boot read or new state file.
 
 use std::cell::RefCell;

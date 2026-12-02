@@ -1,9 +1,8 @@
 //! A tool step's sidebar button (on its row while hovered) opens what it touched in the side
 //! region: an edit or a patch in Changes, scrolled to that change and selected; a read or a
-//! write in Files, at the lines read. A press on the row folds the step open inline, as
-//! Desktop's does; the button follows how Desktop's file links open (`gui-plugins/src/file/renderer.tsx`, `LinkHandler`): the side region opens
-//! if it was shut, the file's tab is added or selected, and the lines are selected and
-//! scrolled into view. Here it opens at once, focus stays in the timeline, and the same click
+//! write in Files, at the lines read. A press on the row folds the step open inline. The
+//! button opens the side region at once if it was shut, adds or selects the file's tab, and
+//! selects and scrolls the lines into view. Focus stays in the timeline, and the same click
 //! or Esc puts the side region back how it was.
 
 use rune::{Anim, El, Tx};
@@ -220,9 +219,8 @@ fn patch_text_anchor(text: &str, path: &str) -> Option<Anchor> {
         .or_else(|| removed.map(|text| Anchor { side: Side::Old, text, near: None }))
 }
 
-/// The step's "open in sidebar" button, beside its row while hovered, when the step has somewhere
-/// to open: a press on the row itself folds the step open inline, as Desktop's does. An edit,
-/// write or patch shows in a card of file rows, which take none, as Desktop's don't.
+/// Show a sidebar action for tool rows with a navigation target. Edit, write, and patch cards use
+/// file rows and omit this button.
 pub fn action(s: &App, p: &Pal, session: &str, call: &session_view::tools::Call) -> Option<El> {
     let directory = s.session(session).map(|i| i.directory.as_str()).unwrap_or("");
     let (id, name, status, input, metadata) = (call.id, call.name, call.status, call.input, call.metadata);
@@ -243,10 +241,8 @@ pub fn action(s: &App, p: &Pal, session: &str, call: &session_view::tools::Call)
         .hover(p.hover)
         .press(p.pressed)
         .hover_motion(Anim::INSTANT, Anim::INSTANT)
-        // It shows while the pointer is anywhere over its tool's row and hides at once as it
-        // leaves (`basic-tool.css:200-213`, no transition); hidden, it stays pressable, as
-        // Desktop's tool actions do. On the button rather than its glyph, so the row's hover
-        // reveals it, not only its own.
+        // Apply opacity to the button so hovering anywhere on the row reveals it
+        // immediately. The transparent button still accepts presses.
         .group_opacity(if session_view::style::hover_none() { 1.0 } else { 0.0 }, 1.0)
         .child(rune::icon(&rune_theme_opencode::icons::SIDEBAR, 14.0).color(ink))
         .on_press_tx({

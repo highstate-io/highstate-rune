@@ -1,4 +1,4 @@
-//! Queue tray above the composer and alternate-delivery hint (`queue-panel.tsx`, `editor.tsx`).
+//! Queue tray above the composer and alternate-delivery hint.
 //!
 //! All state queries and pointer/keyboard handlers operate on `&dyn QueueHost` / `&mut dyn QueueHost`.
 //! Generic `H: QueueHost + 'static` bounds appear strictly on `rune::El` view wrappers and delegate
@@ -32,7 +32,7 @@ const LABEL: rune::TextStyle = rune::TextStyle::new(11.0, 530.0).lh(14.0).tracki
 /// Four rows show; more scroll, with half a row peeking.
 const ROW_H: f32 = 33.0;
 const MAX_LIST_H: f32 = 148.0;
-/// How far the tray runs under the composer card (`-mb-3`, `queue-panel.tsx:93`).
+/// How far the tray runs under the composer card.
 const TUCK: f32 = 12.0;
 /// Past this many rows the queue builds only those in sight of its scroll.
 const VIRTUAL_PAST: usize = 12;
@@ -70,16 +70,9 @@ fn attachments_label(n: usize) -> String {
     if n == 1 { "1 attachment".into() } else { format!("{n} attachments") }
 }
 
-/// The queue: Desktop's tray above the composer (`queue-panel.tsx:88-158`). The tray is the
-/// page's own colour (`bg-v2-background-bg-base`) inside a 0.5 pt `border-border-base` ring with
-/// 10 pt corners (`rounded-xl`: the app's `--radius-xl` is 0.625rem), 6 pt in on the sides and
-/// top; its bottom runs 12 pt under the composer, which stays its own rounded card on top
-/// (`relative z-10`), so 6 pt of tray show under the last row (`pb-[18px]`), or none past four
-/// rows, where the list scrolls (`pb-3`). Empty, it closes to nothing on its height spring,
-/// clipped as it goes (`Grow`), and the composer comes down to where it was.
-///
-/// A question or permission in the composer's place closes it, as Desktop hides its queue while
-/// a dock blocks the composer (`SessionQueuePanel hidden={blocked}`); it opens again after.
+/// Queue tray above the composer. The composer overlaps the tray by 12 pt, leaving 6 pt below
+/// the last row. With more than four rows the list scrolls without that extra space. The tray
+/// collapses when empty or when a question or permission dock covers the composer.
 pub fn panel<H: QueueHost + 'static>(host: &H, p: &Pal, session: &str, busy: bool) -> El {
     let rows = shown_rows(host, session);
     let shell = col().key("queue").w_full().max_w(highstate_ui::style::dock_w()).clip_soft(0.0);
@@ -147,22 +140,18 @@ pub fn panel<H: QueueHost + 'static>(host: &H, p: &Pal, session: &str, busy: boo
     shell.role("list").label_static(highstate_i18n::t!("rune.queue.label")).mb(-TUCK).child(tray.child(list))
 }
 
-/// "Queue ⌘⏎" (or "Steer ⌘⏎") beside the submit button while a turn runs and the composer holds
-/// a prompt: submits with the delivery Enter doesn't use. The keys show only in a window at least
-/// 640 wide (`sm`; `hidden sm:block`, `editor.tsx:1456-1458`). It sits in the toolbar's free
-/// `room`, which it never widens, as the word and the keys, the word alone, or nothing: in a
-/// narrow window it can't push the mic and Send aside.
+/// Offers the delivery mode Enter does not use while a turn is running and the composer holds a
+/// prompt. The hint uses only spare toolbar space: it drops the shortcut first, then the label.
+/// Shortcut keys appear only at window widths of 640 or more.
 ///
-/// When `has_queue` (queued prompts exist and none is open for edit), its tooltip lists both the
-/// alternate shortcut and `Alt+Enter` "Queue first" (`editor.tsx:1471-1495`, `#63109`).
+/// When queued prompts exist and none is open for editing, the tooltip also lists Alt+Enter for Queue first.
 pub fn alternate_hint<H: QueueHost + 'static>(p: &Pal, room: f32, sm: bool, steer: bool, has_queue: bool) -> Option<El> {
     let (word, labels) = alternate_hint_spec(room, sm, steer)?;
     let hint = row()
         .key("alternate-delivery")
         .role("button")
         .label(word)
-        // `button-v2` ghost-faint at size small (`editor.tsx:1448-1455`, `button.css:46-50`):
-        // 24 tall, 6 in, 4 pt corners, 12 before Send (`me-3`, the toolbar's 2 pt gap and 10).
+        // The 10 pt margin and 2 pt toolbar gap leave 12 pt before Send.
         .h(24.0)
         .px(6.0)
         .mr(10.0)
@@ -177,7 +166,7 @@ pub fn alternate_hint<H: QueueHost + 'static>(p: &Pal, room: f32, sm: bool, stee
         // The keys sit in a block `span` (`hidden sm:block`) whose line box sets the inline-flex
         // `Keybind` on its baseline, 2 pt below the button's centre (measured at a true 1x).
         .children((!labels.is_empty()).then(|| keymap_chips(p, labels).offset(0.0, 2.0)));
-    // `inactive={delivery !== "steer" && !view.submit.queue?.count()}` (`editor.tsx:1474`).
+    // `inactive={delivery !== "steer" && !view.submit.queue?.count()}`.
     let hint = if has_queue {
         hint.help(word)
             .help_keys(Bind::SubmitAlternate.keycaps())
@@ -194,8 +183,7 @@ pub fn alternate_hint<H: QueueHost + 'static>(p: &Pal, room: f32, sm: bool, stee
 
 fn alternate_hint_spec(room: f32, sm: bool, steer: bool) -> Option<(&'static str, Vec<String>)> {
     let word = if steer { highstate_i18n::t!("ui.promptInput.steer") } else { highstate_i18n::t!("ui.promptInput.queue") };
-    // Its padding and right margin, the word, and the keycaps 6 after it (`gap-1.5`), each
-    // Desktop's neutral `Keybind` chip 2 apart (`keymap::chips`).
+    // Measure the label with button padding and margin. Keycaps need another 6 pt after the label and 2 pt between chips.
     let labels: Vec<String> = Bind::SubmitAlternate.keycaps().iter().map(|k| k.to_uppercase()).collect();
     let caps: f32 = labels.iter().map(|k| (rune::text::measure(k, &[], KEYMAP_LABEL, None).0 + 8.0).max(14.0)).sum();
     let keys = caps + 6.0 + 2.0 * labels.len().saturating_sub(1) as f32;
@@ -275,7 +263,7 @@ fn row_state(host: &dyn QueueHost, session: &str, r: &QueueRow, k: usize, busy: 
     }
 }
 
-/// The queue's rows (`queue-machine.ts` `selectQueueRows`); none while a dock covers the composer.
+/// The queue's rows; none while a dock covers the composer.
 fn shown_rows(host: &dyn QueueHost, session: &str) -> Vec<QueueRow> {
     if host.dock_shown() {
         return Vec::new();
@@ -324,17 +312,15 @@ fn icon_button<H: QueueHost + 'static>(p: &Pal, key: &str, label: &str, glyph: &
         .radius(4.0)
         .hover(p.hover)
         .press(p.pressed)
-        // The row it takes away goes at once (rows enter and leave on `SpringPair::NONE`), and the
-        // tray closes over it on its height spring, as Desktop's `Grow` does.
+        // The row disappears immediately; only the tray height animates.
         .on_press(move |s: &mut H| f(s))
         .child(icon(glyph, size).color(p.icon_muted))
 }
 
-/// A row (`queue-panel.tsx:194-300`): the drag handle, the words (a click opens them in the
-/// composer), the attachment count, and the actions, which show on hover, always on the parked
-/// first row and while the row is open in the composer. While the actions hide, the words run on
-/// to the row's end, where Desktop stops them at the hidden actions. A row whose change is on its
-/// way shows its words faint and a loader in place of its actions.
+/// A queue row shows the drag handle, prompt text (click to open it in the composer), attachment
+/// count, and actions. Actions show on hover, always on the parked first row, and while the row
+/// is open in the composer. When actions are hidden, the text can extend to the row's end. While
+/// a change is pending, the text is faint and a loader replaces the actions.
 fn queue_row<H: QueueHost + 'static>(p: &Pal, session: &str, r: &QueueRow, ids: &[String], st: RowState) -> El {
     let busy = st.busy;
     let label = if r.text.is_empty() { attachments_label(r.files) } else { r.text.clone() };
@@ -360,7 +346,7 @@ fn queue_row<H: QueueHost + 'static>(p: &Pal, session: &str, r: &QueueRow, ids: 
         .key("steer")
         .role("button")
         .label(steer_label)
-        // `button-v2` small, ghost-faint, with `gap-0.5 ps-1`.
+        // Small ghost-faint button with a 2 pt gap and 4 pt leading padding.
         .h(24.0)
         .pl(4.0)
         .pr(9.0)
@@ -382,7 +368,7 @@ fn queue_row<H: QueueHost + 'static>(p: &Pal, session: &str, r: &QueueRow, ids: 
         .child(icon(&ic::ARROW_UP, 16.0).color(p.icon_muted))
         .child(text(steer_label).font(UI_MED).color(p.faint));
     // Its tooltip shows only while the turn runs (`inactive={!working}`); row 0 also shows the
-    // empty-composer `Mod+Enter` shortcut (`queue-panel.tsx:256-267`, `#63111`).
+    // empty-composer `Mod+Enter` shortcut.
     let steer = if busy {
         let s = steer.help(highstate_i18n::t!("session.queue.steerTooltip")).help_above();
         if st.index == 0 { s.help_keys(Bind::SubmitAlternate.keycaps()) } else { s }
@@ -396,13 +382,13 @@ fn queue_row<H: QueueHost + 'static>(p: &Pal, session: &str, r: &QueueRow, ids: 
         .self_start()
         .shrink()
         .min_w(0.0)
-        // `rounded-sm`: the app's `--radius-sm` is 0.25rem.
+        // The edit button has a 4 pt corner radius.
         .radius(4.0)
         .on_press_tx(move |s: &mut H, tx: &mut Tx| on_edit_press(s, &se, &ie, tx))
         .child(text(label.clone()).key("label").font(UI).color(color).truncate_fade())
         .child(marker(format!("edit-{}", st.index)));
-    // `queue-panel.tsx:228-230`: `cursor-progress` while the message is being sent, `cursor-text`
-    // at rest, neither (the arrow) while it is open in the composer.
+    // Use the progress cursor while sending and the text cursor when the queued message
+    // can be opened for editing. Leave the cursor unchanged while the editor is open.
     let words = if r.pending {
         words.cursor(rune::Cursor::Progress)
     } else if st.editing {
@@ -473,7 +459,7 @@ fn marker(key: String) -> El {
     el().key(key).pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
 }
 
-/// The drag handle (`queue-panel.tsx:206-215`): six 2 pt squares in two columns, 2 apart and
+/// The drag handle: six 2 pt squares in two columns, 2 apart and
 /// 2.25 down, inside 4 of padding, in `bg-layer-04`. The pointer drags it; the keys lift it from
 /// focus.
 fn handle<H: QueueHost + 'static>(p: &Pal, session: &str, id: &str, ids: &[String], index: usize, disabled: bool) -> El {
@@ -485,7 +471,7 @@ fn handle<H: QueueHost + 'static>(p: &Pal, session: &str, id: &str, ids: &[Strin
     }
     let (sd, idd, idsd) = (session.to_owned(), id.to_owned(), ids.to_vec());
     let (sk, idk, idsk) = (session.to_owned(), id.to_owned(), ids.to_vec());
-    // No grab cursor: Desktop forces `.cursor-grab` back to the arrow (`packages/desktop/src/renderer/styles.css:4`).
+    // Keep the default arrow over the reorder handle.
     h.focusable(true)
         .on_drag(move |s: &mut H, d: &mut rune::Drag, tx: &mut Tx| on_handle_drag(s, &sd, &idd, &idsd, d, tx))
         .on_key(move |s: &mut H, ev: &KeyEvent, tx: &mut Tx| on_handle_key(s, &sk, &idk, &idsk, ev, tx))

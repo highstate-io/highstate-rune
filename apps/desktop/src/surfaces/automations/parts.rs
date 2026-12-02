@@ -110,10 +110,8 @@ pub(super) fn icon_button(p: &Pal, key: &str, label: &str, glyph: &'static rune:
 /// [`fold::OVER`] lines, with its Copy button in the corner. `slot` names the card among its
 /// automation's; `id` is that automation's key.
 ///
-/// Official's box scrolls inside a 224 pt cap (`view.tsx:251`, `max-h-56 overflow-auto`), a
-/// second scroller inside the inspector's own and no way to copy. This folds as the timeline
-/// folds a long prompt, and gives the box official's `layer-01` with a hairline, which alone is
-/// lost on a light base.
+/// Long text folds like a timeline prompt rather than scrolling inside the inspector. The card
+/// has a contrasting fill because a hairline alone is hard to see on a light base.
 pub(super) fn body_card(s: &App, p: &Pal, id: &str, slot: &'static str, body: &str, code: bool) -> El {
     // The card's own insets around the button; the text adds its own to stand 14 pt in, its first
     // line centred on the button.

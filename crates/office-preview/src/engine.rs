@@ -1,6 +1,6 @@
-//! One thread per open file, as Desktop gives each its own worker (`office-worker.ts`): it opens
-//! the file, then answers for pages, slides and sheet frames one job at a time, newest first. Its
-//! engines keep per-thread state, so the document never leaves it. Dropping the `Worker` ends it.
+//! One worker thread per open file: it opens the file, then answers for pages, slides and
+//! sheet frames one job at a time, newest first. Its engines keep per-thread state, so the
+//! document never leaves it. Dropping the `Worker` ends it.
 //!
 //! This is all an app calls of the engines, so it is also the line a build can cut them off at:
 //! `crates/office-library` exports `start`, `send` and `close` from a library of its own, and
@@ -27,7 +27,7 @@ pub enum Job {
     /// Sheet `sheet`'s extent and panes.
     Layout { sheet: usize },
     /// The cells of sheet `sheet` in a viewport, CSS px: x, y, width, height.
-    /// `ratio`: device pixels per CSS px, which the frame's lines snap to (`canvas2d.ts`).
+    /// `ratio`: device pixels per CSS px, which the frame's lines snap to.
     Frame { sheet: usize, viewport: [f64; 4], ratio: f64, ticket: u64 },
     /// The cells of a range of sheet `sheet` as they show, for a copy or screen readers.
     Cells { sheet: usize, range: Range, ticket: u64, purpose: Purpose },

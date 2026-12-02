@@ -1,13 +1,12 @@
-//! The model picker: Desktop's `DialogSelectModel` (`providers/models/select-dialog.tsx:629-1124`,
-//! `select-dialog.css`), a dialog centred over the scrim rather than a popover on the composer.
+//! The model picker is a dialog centred over the scrim rather than a popover on the composer.
 //!
-//! - **The dialog** (`select-dialog.css:40-45`, `shell/commands/dialog.css:6-12`): 480 wide
-//!   and 480 tall, less 24 and 96 in a small window, 12 pt corners on `bg-base`, floating.
-//! - **The search** (`select-dialog.css:49-96`): Search models, with Connect an integration and
-//!   Manage models at its end, and a hairline under it.
-//! - **The list** (`select-dialog.css:98-187`): Favorites, Recent, then each provider, under
-//!   headers that stick for the whole list; 28 pt rows with the check before the name, and on
-//!   the lit row its effort, "Default ›", whose flyout ([`super::flyout`]) opens beside it.
+//! - **The dialog**: 480 pt wide and 480 pt tall, limited to the window width less 24 pt
+//!   and the window height less 96 pt. It floats over the scrim with 12 pt corners.
+//! - **The search**: Search models, with Connect an integration and Manage models at its end,
+//!   and a hairline under it.
+//! - **The list**: Favorites, Recent, then each provider, under sticky headers. Each 28 pt row
+//!   shows the check before the name. The highlighted row also shows its effort, such as
+//!   "Default ›", with a flyout ([`super::flyout`]) that opens beside it.
 
 use highstate_kit::model::capitalize;
 use rune::{El, Icon, Span, Spring, Transition, Tx, col, el, icon, rich, row, text};
@@ -18,9 +17,9 @@ use crate::palette::{Elevate as _, Pal};
 use crate::popover::{self as pop, LIST};
 use crate::style::UI;
 
-/// `<Dialog size="large" fit>` (`select-dialog.tsx`): the large size, 32 short of a narrower window
+/// `<Dialog size="large" fit>`: the large size, 32 short of a narrower window
 /// and 96 short of a shorter one (the scrim's padding). It fits its rows up to the size's
-/// height, its top edge where the full-height dialog's would be (`dialog.css:166-176`).
+/// height, its top edge where the full-height dialog's would be.
 const SIZE: crate::dialog::DialogSize = crate::dialog::DialogSize::Large;
 /// `search-list-empty`: "No model results" in the middle of 120 pt.
 const EMPTY_H: f32 = 120.0;
@@ -36,17 +35,15 @@ static STAR_FILLED: Icon = Icon {
     body: r#"<path d="M8 2.25L9.85 6L13.98 6.6L10.99 9.52L11.69 13.63L8 11.69L4.31 13.63L5.01 9.52L2.02 6.6L6.15 6Z" fill="currentColor" stroke="currentColor" stroke-linejoin="round"/>"#,
 };
 
-/// A favorite model's star, where it isn't already under Favorites (a search lists each model
-/// under its provider). Desktop's dialog shows no mark here, so a search can't tell which of a
-/// model's providers is the favorite without opening its flyout; this mark is Rune's addition.
+/// A favorite model's star outside the Favorites section. Search lists models under each
+/// provider, so the star identifies the favorited provider without opening the flyout.
 pub(super) fn favorite_star(p: &Pal) -> El {
     icon(&STAR_FILLED, STAR).key("favorite").color(p.icon_muted)
 }
 
 /// The scrim, the dialog and the lit model's flyout, while the model picker is open.
 pub fn layer<S: PickerHost>(s: &S, p: &Pal) -> Vec<El> {
-    // A press on the scrim closes it and hands focus back to the composer, as Desktop's picker
-    // does on an outside click.
+    // Pressing the scrim closes the picker and returns focus to the composer.
     let scrim = col().key("picker-model-scrim").absolute(0.0, 0.0).w_full().h_full().px(16.0).py(48.0).center()
         .fill(p.scrim)
         .transition(Transition::none())
@@ -55,10 +52,9 @@ pub fn layer<S: PickerHost>(s: &S, p: &Pal) -> Vec<El> {
             tx.instant();
             s.close_picker(true);
         })
-        // Desktop's dialog: Tab cycles its search, Connect and Manage; Escape or a press outside
-        // closes it and the composer takes the keys back. The modal is the scrim rather than the
-        // dialog, as Desktop's overlay holds both, so the pointer over the scrim still reaches the
-        // flyout's watch (`hover::watch`) and the flyout drawn after it.
+        // Tab cycles through search, Connect and Manage; Escape or a press outside closes the
+        // dialog and returns focus to the composer. The scrim, not the dialog, is modal so pointer
+        // events over it still reach the flyout's watch (`hover::watch`) and the flyout drawn after it.
         .modal_tx(true, |s: &mut S, tx: &mut Tx| {
             tx.instant();
             s.close_picker(true);
@@ -126,7 +122,7 @@ fn list<S: PickerHost>(s: &S, p: &Pal) -> El {
     hover::scroll::<S>(list.build("picker-scroll", f32::MAX).shrink().min_h(0.0))
 }
 
-/// A model's row (`select-dialog.tsx:911-979`, `select-dialog.css:177-218`): its check slot, its
+/// A model's row: its check slot, its
 /// name with the query marked, its provider after it in Favorites and Recent, Free and Latest,
 /// and on the lit row the effort it would run with and a chevron. A press picks it.
 fn model_row<S: PickerHost>(s: &S, p: &Pal, item: &Item, lit: bool, selected: bool, query: &str) -> El {
@@ -201,9 +197,8 @@ fn model_row<S: PickerHost>(s: &S, p: &Pal, item: &Item, lit: bool, selected: bo
     hover::row::<S>(r, &key).children(flyout::anchor(s, &key))
 }
 
-/// Where the query first shows in a model's name, ignoring case: the one stretch Desktop's
-/// `SearchHighlight` marks (`search-list.tsx:385-411`). None when it isn't there as typed, or
-/// when lowercasing moves the name's offsets.
+/// Returns the byte range of the first case-insensitive match for the trimmed query. Skips
+/// highlighting if lowercasing changes the name's byte length.
 fn search_match(name: &str, query: &str) -> Option<std::ops::Range<usize>> {
     let needle = query.trim().to_lowercase();
     let hay = name.to_lowercase();
@@ -213,7 +208,7 @@ fn search_match(name: &str, query: &str) -> Option<std::ops::Range<usize>> {
     hay.find(&needle).map(|at| at..at + needle.len())
 }
 
-/// A `ghost-muted` button at the search's end (`select-dialog.tsx:1010-1034`): it closes the
+/// A `ghost-muted` button at the search's end: it closes the
 /// dialog and opens Manage models, or hands Connect to the host. Its tooltip sits above it
 /// (`Tooltip placement="top" gutter={4}`).
 fn model_action<S: PickerHost>(p: &Pal, action: ModelAction) -> El {

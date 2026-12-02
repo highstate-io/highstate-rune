@@ -1,22 +1,18 @@
-//! The tips' pacing (`packages/app/src/tips/queue.ts` `selectTip`) and the machine that shows
-//! them (`tips/model.ts` `createTipToasts`, with the coordinator's `tip` from
-//! `shell/notifications/coordinator.ts`): nothing for [`STARTUP_DELAY`] after the window opens,
-//! the first tip [`FIRST_TIP_DELAY_MS`] after the app was first seen, then at most one a day, each
-//! one until it's closed or its button is pressed, shown by one focused window at a time. Checked
-//! when the person next acts (input, focus, a route change), never on an idle timer.
-
+//! Show tips in one focused window in response to activity, focus or navigation. Wait for
+//! both [`STARTUP_DELAY`] and [`FIRST_TIP_DELAY_MS`]; after that, show at most one new tip
+//! per day. Each stays visible until dismissed or activated.
 use std::cell::Cell;
 
 use serde::{Deserialize, Serialize};
 
-/// `queue.ts` `TIP_INTERVAL_MS`.
+/// Minimum interval between different tips.
 pub const TIP_INTERVAL_MS: i64 = 24 * 60 * 60 * 1000;
-/// `queue.ts` `FIRST_TIP_DELAY_MS`.
+/// Minimum time since first launch before a tip is eligible.
 pub const FIRST_TIP_DELAY_MS: i64 = 60 * 60 * 1000;
-/// `model.ts` `STARTUP_DELAY`, in the clock's seconds.
+/// Delay after opening a window, in seconds.
 pub const STARTUP_DELAY: f64 = 2.0 * 60.0;
 
-/// One of `model.ts`'s tips, in its order, which is their priority.
+/// An install tip; the order in `TIPS` sets its priority.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tip {
     Browse,
@@ -63,8 +59,7 @@ impl Tip {
         }
     }
 
-    /// Only offer an install while the corresponding tool is missing.
-    /// Matches `packages/app/src/tips/model.ts` (`#64583` suppresses Hex on `(hover: none)` devices).
+    /// Offers a tip only if its tool is missing. Hex also requires hover support.
     fn applies(self, installed: &Installed) -> bool {
         match self {
             Tip::Browse => !installed.browse,
@@ -73,7 +68,7 @@ impl Tip {
     }
 }
 
-/// `model.ts` `History`, kept in `opencode.global.dat`'s `tips.queue` as Desktop keeps it.
+/// Tip history stored under `tips.queue` in `opencode.global.dat`, using Desktop's field names.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct History {
@@ -140,8 +135,7 @@ impl Drop for Claim {
     }
 }
 
-/// Whether the server's MCP list was asked for since its link last came up (`model.ts` syncs it
-/// each time the connection comes back).
+/// Whether the server's MCP list was asked for since its link last came up.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Sync {
     #[default]
@@ -251,7 +245,7 @@ fn polled(state: &mut State, poll: Poll) -> Vec<Effect> {
         State::Starting { .. } => {
             // Past the startup quiet window, checked on the person's next input, focus or route
             // change instead of a timer. Browse can show once listed; Hex waits for an explicit false
-            // and is skipped on touch-only devices (#64583).
+            // and is skipped on touch-only devices.
             let check_hex = !poll.touch && poll.hex_installed.is_none();
             *state = State::Awake { sync: Sync::Offline, phase: Phase::Checking };
             let mut effects = polled(state, poll);
@@ -290,7 +284,7 @@ fn polled(state: &mut State, poll: Poll) -> Vec<Effect> {
             }
             *phase = Phase::Idle;
             let Some(tip) = selected.filter(|_| poll.open) else { return effects };
-            // `model.ts`'s show callback: the first showing of a tip starts its day.
+            // Start the cooldown when a different tip first appears.
             let history = (poll.history.current != tip.id()).then(|| History { current: tip.id().to_owned(), shown_at: poll.now, ..poll.history });
             effects.push(Effect::Show { tip, history });
             effects

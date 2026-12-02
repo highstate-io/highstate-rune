@@ -1,10 +1,9 @@
-//! Key chords in progress (`shell/commands/command.tsx`, `keymap.ts`, `key-sequence.tsx`,
-//! opencode#64395): a shortcut of several strokes ("Ctrl+K Ctrl+C") holds the keys it has so far,
-//! and a card at the window's foot lists the keys that continue it and what each runs. Escape
-//! clears it, Backspace drops its last stroke, and a key that doesn't continue it ends it and
-//! goes on as any key. Desktop reads these keys on the document before the focused element:
-//! here a focused field asks first ([`field_key`], from `App::shortcut`) and the window's key
-//! handler asks before anything else ([`window_key`]).
+//! Tracks multi-stroke shortcuts such as `Ctrl+K Ctrl+C`. A card at the bottom of the window
+//! lists valid next strokes and their commands. Escape clears the sequence; Backspace removes the
+//! last stroke. An unmatched key clears the sequence and continues through normal key handling.
+//!
+//! [`field_key`] checks sequences before a focused field edits its text. [`window_key`] checks
+//! them before other window shortcuts.
 
 use highstate_kernel::OverlayKind;
 use highstate_ui::keymap::sequence::{self, Outcome, Pending, Stroke};
@@ -31,11 +30,11 @@ pub(crate) struct State {
 
 pub(crate) static SEQUENCE: highstate_kernel::Slot<State> = highstate_kernel::Slot::new();
 
-/// `key-sequence.tsx`'s row text: 13px on the compact 16px line.
+/// Continuation rows use 13 px text on a 16 px line.
 const ROW: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0).tracking(-0.04);
 
 /// A key from a focused text field, before the field edits with it. A chord whose first key
-/// types a character never starts here (`outsideText`).
+/// types a character never starts here.
 pub(crate) fn field_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     if resting(s) {
         return false;
@@ -64,16 +63,14 @@ fn resting(s: &App) -> bool {
 }
 
 fn key(s: &mut App, ev: &KeyEvent, editing: bool, tx: &mut Tx) -> bool {
-    // A modifier going down is no stroke, and a fired command's stand-in key is none either.
-    // Desktop's keymap takes the modifier's own keydown for a key that continues nothing, so there
-    // Ctrl+K Ctrl+C runs only with Ctrl held from the first key to the last. That is a bug there
-    // (opencode#65734, draft fix opencode#65735), not copied: letting the modifier go is fine here.
+    // Ignore modifier-only events so releasing and pressing Ctrl again between strokes preserves
+    // the sequence. A fired command's stand-in key does not count as a stroke either.
     if matches!(ev.key, Key::Modifier { .. }) {
         return false;
     }
     let bound = sequence::all();
     let bare = ev.mods == Mods::default();
-    // `createAppKeymap`'s `blocked`: no shortcut runs while Settings records one or a dialog is open.
+    // Block sequence matching while Settings records a shortcut or a dialog is open.
     let recording = s.settings_open() && s.kernel.slots.untracked(&crate::settings::SETTINGS_PAGES).shortcuts.capture.recording().is_some();
     let blocked = recording || s.kernel.overlays.has_kind(OverlayKind::Dialog);
     let mut pending = s.kernel.slots.untracked(&SEQUENCE).pending.clone();
@@ -114,7 +111,7 @@ fn run(s: &mut App, id: &str, tx: &mut Tx) {
     sequence::with_fired(id, || super::keys::on_key(s, &stand_in, tx));
 }
 
-/// The command's title for the hint (`command.title(id)`), its id when it has none here.
+/// Use the keymap or catalog title for the hint, falling back to the command ID.
 fn title(s: &App, id: &str) -> String {
     if let Some(bind) = Bind::by_id(id) {
         return bind.binding().title();
@@ -122,7 +119,7 @@ fn title(s: &App, id: &str) -> String {
     s.catalog().into_iter().find(|c| c.id == id).map_or_else(|| id.to_owned(), |c| c.title.to_owned())
 }
 
-/// `KeySequenceHint`: the strokes so far as neutral keycaps, then a row per key that continues
+/// Show the strokes so far as neutral keycaps, then a row per key that continues
 /// them: its keycaps and the command it runs, or "…" when more keys follow. It takes no pointer.
 pub(crate) fn view(s: &App, p: &Pal) -> Option<El> {
     let state = s.kernel.slots.get(&SEQUENCE);
@@ -149,7 +146,6 @@ pub(crate) fn view(s: &App, p: &Pal) -> Option<El> {
         .min_w(240.0)
         .padding(12.0)
         .gap(8.0)
-        // ounded-xl is 10px in Desktop's theme (measured on the card: border-radius 10px).
         .radius(10.0)
         .fill(p.bg_base)
         .elevate(p.floating)

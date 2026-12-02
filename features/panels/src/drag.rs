@@ -1,5 +1,5 @@
-//! Dragging side, split and bottom tabs between panes (`runtime/plugin/pane-drag-machine.ts`,
-//! `pane-drag.tsx`). A plain state machine: a press on a tab arms it, 4 pt of travel drags it,
+//! Dragging side, split and bottom tabs between panes. A plain state machine: a press on a tab
+//! arms it, 4 pt of travel drags it,
 //! and the release drops it on the zone under the pointer: between two tabs of a strip, on a
 //! pane, on the lower half of a lone side pane (which splits it), or on the bottom quarter of the
 //! chat (which opens the bottom pane). Escape, a lost window and a session switch cancel it.
@@ -153,7 +153,7 @@ fn inside(r: Rect, [x, y]: [f32; 2]) -> bool {
     r[2] > 0.0 && r[3] > 0.0 && x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]
 }
 
-/// The zone under `at` for tab `key` (`hit` in `pane-drag.tsx`).
+/// Returns the drop target under `at`, excluding the dragged tab `key` when choosing an insertion point.
 fn hit(z: &Zones, at: [f32; 2], key: &str) -> Option<DropTarget> {
     if let Some((pane, bounds, tabs)) = z.strips.iter().find(|(_, r, _)| inside(*r, at)) {
         let tabs: Vec<&(String, Rect)> = tabs.iter().filter(|(k, _)| k != key).collect();
@@ -240,11 +240,10 @@ pub fn side_new_tab_gesture(host: &mut dyn PanelsHost, pane: SessionPane, id: &s
     tx.live_only();
 }
 
-/// A press on a side, split or bottom tab, from its `on_drag`. A mouse selects the tab as
-/// its button goes down (`Tabs.Trigger`'s Kobalte `onPointerDown`,
-/// `create-selectable-item.ts`), so the release's click is the press's and draws nothing; a
-/// finger selects on the tap. `shown`: the tab is already selected in the pane that has the
-/// keyboard, where a press changes nothing. A draggable tab's press also arms its drag.
+/// Handles selection and dragging for side, split, and bottom tabs. A mouse press selects
+/// immediately, so the click on release needs no redraw. Touch selects on tap. `shown`
+/// means the tab is already selected in the pane with keyboard focus. Pressing a draggable
+/// tab also arms its drag.
 pub fn side_tab_gesture(
     host: &mut dyn PanelsHost,
     key: &str,

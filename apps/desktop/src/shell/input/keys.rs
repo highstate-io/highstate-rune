@@ -27,7 +27,7 @@ pub(crate) fn on_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     match &ev.key {
         // Unmodified Page Up and Page Down page the timeline wherever the pointer and focus are,
         // as a chat pages its messages from the composer; modified page keys and active IME
-        // composition keep their native meaning (`session/composer/region.tsx:174-184`).
+        // composition keep their native meaning.
         Key::PageUp | Key::PageDown
             if !(ev.mods.shift || ev.mods.cmd || ev.mods.alt || ev.mods.ctrl) && !s.composer.is_composing() =>
         {
@@ -96,9 +96,7 @@ fn overlays_and_shortcuts(s: &mut App, ev: &KeyEvent, tx: &mut Tx, include_panel
         || s.picker_key(ev, tx)
 }
 
-/// The window's commands that a focused field doesn't keep for itself, as Desktop matches its
-/// command keybinds on the document before the field (`command.tsx` `handleKeyDown`, capture):
-/// the composer and Home search ask for them first too, so Alt+Home goes Home from them.
+/// The composer and Home search check window commands before editing so shortcuts such as Alt+Home work while typing.
 pub(crate) fn global(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     crate::shortcuts::run_global(s, ev, tx)
 }

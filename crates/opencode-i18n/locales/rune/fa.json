@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "خروجی جلسه نیست",
   "rune.home.noServer.checking": "در حال بررسی سرور",
   "rune.home.noServer.copyCommand": "کپی دستور",
-  "rune.home.noServer.description": "OpenCode Desktop را اجرا کنید، یا اجرا کنید:",
+  "rune.home.noServer.description": "برای راه‌اندازی سرور محلی، این دستور را اجرا کنید:",
   "rune.home.noServer.remoteDescription": "هیچ پاسخی از {{address}} نیامد.",
   "rune.home.noServer.remoteTitle": "دسترسی به OpenCode ممکن نیست",
   "rune.home.noServer.retry": "تلاش دوباره برای اتصال",

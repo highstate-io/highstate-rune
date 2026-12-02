@@ -1,10 +1,8 @@
 --!strict
--- Remote access as Desktop's main process changes it (`main-machine.ts`): the background
--- service's setting, read and written through `opencode service`, one command at a time. A
--- change restarts the service, so its steps run as one job and no read lands between them. A
--- change first reads the setting, so one that already matches restarts nothing, unless the
--- caller asks for the restart a tunnel that never connected needs. `step` changes the state and
--- returns the effects; `call` is the window's request id each job answers.
+-- Serialize `opencode service` jobs so reads cannot interrupt a setting change and restart.
+-- Read the current setting first and skip the restart if it already matches, unless the caller
+-- requests a restart to recover a disconnected tunnel. `step` updates state and returns
+-- effects; `call` identifies the window request to answer.
 
 local service = {}
 

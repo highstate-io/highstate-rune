@@ -1,12 +1,11 @@
 //! Manifest parsing, `__MSG_*__` localization, verified raster icon reading, match-pattern
 //! algebra, compatibility classification, and strict Chrome version comparison.
 //!
-//! Mirrors upstream `packages/gui-plugins/src/browser/profile/{extensions,compatibility,extension-api/match-pattern}.ts`
-//! with stricter guarantees for Rune Desktop (Chromium 156):
+//! Manifest checks for the embedded browser:
 //! - MV2 classified `Unsupported(ManifestV2)` (Chromium 156 refuses MV2).
 //! - Strict Chrome dotted-integer version validation (1–4 segments, ASCII digits only).
 //! - Surfaces `proxy`, `declarativeNetRequest*`, `management`, `externally_connectable`, and
-//!   `web_accessible_resources` in review grants (where upstream omits them).
+//!   `web_accessible_resources` in review grants.
 //! - Handles port-wildcard all-sites patterns (`https://*:*/*`, `*://*:443/*`).
 //! - Sniffs icon magic bytes AND raster header dimensions (`1..=1024`) via bounded non-symlink reads.
 
@@ -30,17 +29,17 @@ const MAX_MANIFEST_BYTES: u64 = 1024 * 1024;
 const MAX_LIST_ITEMS: usize = 256;
 const MAX_ITEM_CHARS: usize = 256;
 
-/// Native Chromium permissions still refused at install/load because they bypass the extension
+/// Native Chromium permissions refused at install/load because they bypass the extension
 /// host boundary (`debugger` attaches CDP to any tab; `proxy` MITMs all traffic).
 /// `nativeMessaging`, `downloads`, and `management` are stripped from Chromium's C++
 /// `PermissionsData` at load time (with fail-closed post-load verification) and answered by dead
-/// stubs, so extensions declaring them install as `Partial` matching official Electron.
+/// stubs, so extensions declaring them install as `Partial`.
 pub const DISALLOWED_REQUIRED_PERMS: &[&str] = &[
     "debugger",
     "proxy",
 ];
 
-/// Parsed fields of an extension's `manifest.json` (`extensions.ts:15-44`).
+/// Parsed fields of an extension's `manifest.json`.
 #[derive(Clone, Debug)]
 pub struct Manifest {
     pub manifest_version: u32,
@@ -285,9 +284,8 @@ pub fn compare_versions(a: &str, b: &str) -> Option<Ordering> {
     Some(pa.cmp(&pb))
 }
 
-/// Permissions supported natively in CEF 156 or via our extension host shim (`compatibility.ts:14-33`
-/// minus `management`, `proxy`, `declarativeNetRequestFeedback`, and MV3 `webRequest*`, which are
-/// stripped in C++ so extensions can never observe `Default` agent tabs or bypass Rune guards).
+/// Permissions supported by CEF or the extension host shim. The native integration restricts
+/// management, proxy, network feedback, and MV3 web request access.
 const SUPPORTED_PERMS: &[&str] = &[
     "activeTab",
     "alarms",
@@ -337,7 +335,7 @@ const FEATURE_ORDER: &[ExtensionFeature] = &[
     ExtensionFeature::Other,
 ];
 
-/// Classifies extension compatibility for Rune Desktop's Chromium 156 engine (`compatibility.ts:93-120`).
+/// Classifies manifest compatibility with the embedded Chromium engine.
 pub fn extension_compatibility(manifest: &Manifest) -> ExtensionCompatibility {
     let mut declared = HashSet::new();
     for perm in manifest.permissions.iter().chain(manifest.optional_permissions.iter()) {
@@ -423,7 +421,7 @@ fn permission_feature(perm: &str) -> Option<ExtensionFeature> {
 }
 
 /// Deduplicated, breadth-sorted host patterns from `host_permissions`, `permissions`, and
-/// `content_scripts[].matches` (`compatibility.ts:130-142`). Never truncates — `parse_manifest`
+/// `content_scripts[].matches`. Never truncates — `parse_manifest`
 /// fails closed if any source list exceeds `MAX_LIST_ITEMS`.
 pub fn review_hosts(manifest: &Manifest) -> Vec<String> {
     let mut set = HashSet::new();
@@ -470,9 +468,8 @@ pub fn is_all_sites_pattern(pattern: &str) -> bool {
     host == "*"
 }
 
-/// High-level access badges for the extension list & review dialog (`compatibility.ts:144-161`,
-/// plus Rune Desktop's additional disclosures for `proxy`, `declarativeNetRequest*`, `management`,
-/// `externally_connectable`, and `web_accessible_resources`).
+/// Builds access badges for the extension list and install review, including network rules,
+/// proxy access, extension management, external connections, and web-accessible resources.
 pub fn extension_access(manifest: &Manifest) -> Vec<ExtensionAccess> {
     let sites = review_hosts(manifest);
     let all = sites.iter().any(|p| is_all_sites_pattern(p));
@@ -523,7 +520,7 @@ pub fn extension_access(manifest: &Manifest) -> Vec<ExtensionAccess> {
     out
 }
 
-/// Whether match pattern `granted` covers every URL covered by `requested` (`match-pattern.ts:43-54`).
+/// Whether match pattern `granted` covers every URL covered by `requested`.
 /// Bounded on pattern length (`<= 256` bytes) to guarantee zero worst-case CPU DoS.
 pub fn covers_pattern(granted: &str, requested: &str) -> bool {
     if granted.len() > MAX_ITEM_CHARS || requested.len() > MAX_ITEM_CHARS {

@@ -1,8 +1,5 @@
-//! Settings › Server / Servers (`settings/servers/servers.tsx`, `servers/registry/row-menu.tsx`):
-//! with one server, its connection (health, name, address, and row menu) and its preferences
-//! (Terminal shell, from the server's shells, written to its global config); with more, one card
-//! per server ([`inventory`]), with each reachable server's Terminal shell picker moved into a
-//! submenu of its `...` row menu (`anomalyco/opencode#63539`).
+//! Server connections and terminal shell preferences. For a single server the picker
+//! is inline; for multiple servers each reachable server has a shell submenu.
 
 pub mod inventory;
 pub mod switcher;
@@ -125,7 +122,7 @@ fn set_shell(s: &mut dyn SettingsHost, key: &ServerKey, value: &str) {
     });
 }
 
-/// Desktop's `ServerHealthIndicator` drawn for `health`.
+/// Render the connection health indicator.
 pub fn status_indicator(p: &Pal, health: Option<&Health>) -> El {
     status_mark(p, indicator(health))
 }
@@ -264,7 +261,7 @@ fn connection_row<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, server:
     }
 }
 
-/// Radio-style Terminal shell submenu (`packages/app/src/servers/registry/row-menu.tsx` `ShellSubmenu`).
+/// Choose one of the shells reported by this server.
 fn shell_submenu(opts: &[(String, String)], current: &str) -> Menu {
     let items = opts.iter().enumerate().map(|(i, (val, label))| {
         Item::new(format!("shell:{i}"), label.clone()).checked(val == current)
@@ -508,7 +505,7 @@ fn http_row_with<H: SettingsHost + PopupHost + 'static>(p: &Pal, server: &HttpSe
         .child(row().gap(8.0).center_y().children(authenticate).child(dots))
 }
 
-/// Desktop's `SettingsServerSwitcher` on a per-server page's header ([`switcher::view`]).
+/// Server picker in a server-specific settings header; see [`switcher::view`].
 pub fn switcher<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> Option<El> {
     switcher::view(s, p)
 }

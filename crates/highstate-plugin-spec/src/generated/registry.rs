@@ -179,7 +179,7 @@ string_enum! {
         Composer = "Composer",
         /// Office documents laid out and drawn by the host, each on a thread of its own.
         Office = "Office",
-        /// The app's own updates (Desktop's `Updater` IPC). The host checks, downloads and verifies on its own schedule; a plugin draws where it stands and asks for a check or the install.
+        /// App updates. The host checks, downloads and verifies on its own schedule. Plugins can show progress and request a check or installation.
         Updater = "Updater",
         /// Developer diagnostics. Local and beta builds only, except `Get` of an experiment and `HeapSnapshotAsync`; elsewhere the rest return nil.
         Diagnostics = "Diagnostics",

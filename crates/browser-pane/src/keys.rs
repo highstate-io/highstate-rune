@@ -12,7 +12,7 @@ static ZOOM_IN_KEYS: LazyLock<Keybind> = LazyLock::new(|| Keybind::new("mod+=, m
 static ZOOM_OUT_KEYS: LazyLock<Keybind> = LazyLock::new(|| Keybind::new("mod+-, mod+shift+-, mod+_"));
 static ZOOM_RESET_KEYS: LazyLock<Keybind> = LazyLock::new(|| Keybind::new("mod+0"));
 
-/// Page zoom direction requested by `ev` (`packages/gui-plugins/src/browser/chromium.ts:124-130`).
+/// Page zoom direction requested by `ev`.
 pub(crate) fn page_zoom_dir(ev: &KeyEvent) -> Option<i32> {
     if ZOOM_IN_KEYS.matches(ev) {
         Some(1)

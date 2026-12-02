@@ -9,28 +9,28 @@ use highstate_ui::palette::{Elevate as _, Pal, kit};
 
 use crate::ConnectHost;
 
-/// Desktop's body copy in its views: 13 on 20 at 440, tracking -0.04.
+/// Default body text for connect views.
 pub(crate) const BODY: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0).tracking(-0.04);
 /// 13 on 20 at 530.
 pub(crate) const BODY_MED: TextStyle = TextStyle::new(13.0, 530.0).lh(20.0).tracking(-0.04);
 /// 13 on 16 at 530 (`line-height-compact`).
 pub(crate) const LABEL: TextStyle = TextStyle::new(13.0, 530.0).lh(16.0).tracking(-0.04);
 
-/// `opencode-logo.tsx`: OpenCode's mark, which Desktop draws for the `opencode` provider.
+/// OpenCode provider mark.
 pub(crate) static OPENCODE_LOGO: Icon = Icon {
     name: "opencode-logo",
     view: 16.0,
     body: r#"<g transform="translate(1.2 1.2) scale(0.85)"><path opacity="0.2" d="M11.1999 12.8H4.79993V6.40002H11.1999V12.8Z" fill="currentColor"/><path d="M11.2 3.2H4.79998V12.8H11.2V3.2ZM14.4 16H1.59998V0H14.4V16Z" fill="currentColor"/></g>"#,
 };
 
-/// The dialog's own close cross (`overlays/dialog/dialog.tsx`): a 1 pt stroke corner to corner.
+/// The dialog's own close cross: a 1 pt stroke corner to corner.
 pub(crate) static DIALOG_CLOSE: Icon = Icon {
     name: "dialog-close",
     view: 16.0,
     body: r#"<path d="M12.4446 3.55469L3.55566 12.4436M3.55566 3.55469L12.4446 12.4436" stroke="currentColor" stroke-linejoin="round"/>"#,
 };
 
-/// `button-v2` at size normal: 28 tall, 11 in from each side, 6 pt corners, tabular numerals.
+/// Matches the normal `button-v2`: 28 pt tall with 11 pt horizontal padding, a 6 pt corner radius, and tabular numerals.
 #[allow(deprecated)]
 pub(crate) fn button(label: impl Into<String>, variant: ButtonVariant) -> Button {
     let label = label.into();
@@ -44,7 +44,7 @@ pub(crate) fn badge(p: &Pal, label: impl Into<String>) -> El {
     Badge::new(label).build(kit(p))
 }
 
-/// Desktop's `Loader` beside muted words: a sign-in or a check under way.
+/// Show a spinner and announce the status of an ongoing sign-in or connection check.
 pub(crate) fn status_row(p: &Pal, key: &str, label: &str) -> El {
     row()
         .key(key.to_owned())
@@ -56,8 +56,8 @@ pub(crate) fn status_row(p: &Pal, key: &str, label: &str) -> El {
         .child(text(label.to_owned()).font(BODY).color(p.muted))
 }
 
-/// A provider's 16 pt mark (`ProviderModelIcon`): OpenCode's logo, the provider's own icon by
-/// id (less a `console-` prefix), else Desktop's custom provider mark.
+/// Render the provider mark. For Console connections, also try the ID without `console-`.
+/// Fall back to the custom-provider mark when no icon matches.
 pub(crate) fn provider_mark(id: &str, color: Color) -> El {
     if id == "opencode" {
         return icon(&OPENCODE_LOGO, 16.0).color(color);
@@ -70,7 +70,7 @@ pub(crate) fn provider_mark(id: &str, color: Color) -> El {
     }
 }
 
-/// `--v2-elevation-overlay` on a dialog surface.
+/// Apply overlay elevation to the dialog surface.
 pub(crate) fn overlay(p: &Pal, e: El) -> El {
     e.elevate(p.overlay)
 }
@@ -81,7 +81,7 @@ pub(crate) fn dialog_window<H: ConnectHost + 'static>(s: &H, cx: &Cx<H>) -> [f32
     cx.layout_size("zoom").unwrap_or([1280.0 / zoom, 820.0 / zoom])
 }
 
-/// Unified step action footer (`providers/connect/step-actions.tsx`, `#63829`): secondary actions
+/// Unified step action footer: secondary actions
 /// first, primary action furthest right.
 pub(crate) fn step_actions() -> El {
     row().w_full().justify_end().center_y().gap(8.0)

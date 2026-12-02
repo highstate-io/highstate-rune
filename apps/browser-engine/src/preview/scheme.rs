@@ -1,7 +1,7 @@
 //! Shared `oc-preview` custom scheme registration invoked by BOTH the browser process
 //! (`SidecarCefApp`) and every renderer/helper subprocess (`opencode_browser_engine_helper`).
 //!
-//! Security properties (`packages/gui-plugins/src/schemes.ts`, #63002):
+//! Security properties:
 //! - `STANDARD`: standard `scheme://host/path` origin parsing (per-grant random UUID host).
 //! - `DISPLAY_ISOLATED`: other schemes (`http:`, `https:`, `file:`) cannot embed/link `oc-preview:`.
 //! - `SECURE`: treated as a secure context like `https:`.

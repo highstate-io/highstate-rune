@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "Sessiya eksporti emas",
   "rune.home.noServer.checking": "Server tekshirilmoqda",
   "rune.home.noServer.copyCommand": "Buyruqni nusxalash",
-  "rune.home.noServer.description": "OpenCode Desktop’ni ishga tushiring yoki bajaring:",
+  "rune.home.noServer.description": "Mahalliy serverni ishga tushirish uchun quyidagi buyruqni bajaring:",
   "rune.home.noServer.remoteDescription": "{{address}} manzilidan javob kelmadi.",
   "rune.home.noServer.remoteTitle": "OpenCode bilan bog‘lanib bo‘lmayapti",
   "rune.home.noServer.retry": "Ulanishni qayta urinish",

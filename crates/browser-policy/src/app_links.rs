@@ -1,13 +1,9 @@
-//! App-scheme link validation matching official `origin/dev` `b9a60d9d`
-//! (`packages/app/src/runtime/plugin/app-links.ts:22-29, 35-88` and
-//! `packages/gui-plugins/src/browser/refusal-notice.ts:3-36, 44-55`), plus two stricter
-//! Rune-desktop rules (`ours.md`):
-//! 1. Strict RFC 3986 URI character confinement (`is_strict_rfc3986_uri`) refusing `"`, spaces,
-//!    `\`, `< > ` ^ { | }`, controls, bidi, non-ASCII, and malformed `%XX` before any OS handoff or
-//!    review bar (`mailto:` included — no exemption).
-//! 2. Strict RFC 6068 query-key allow-list for `mailto:` (`to`, `cc`, `bcc`, `subject`, `body`
-//!    only; anything else downgrades to `Copy` instead of official's two-key `attach`/`attachment`
-//!    blocklist).
+//! App-scheme link validation:
+//! 1. `is_strict_rfc3986_uri` rejects quotes, spaces, backslashes, angle brackets, backticks,
+//!    carets, braces, vertical bars, controls, bidi characters, non-ASCII characters, and malformed
+//!    `%XX` escapes before any OS handoff or review bar. This includes `mailto:` links.
+//! 2. The RFC 6068 query-key allow-list for `mailto:` permits only `to`, `cc`, `bcc`, `subject`,
+//!    and `body`. Any other key downgrades the link to `Copy`.
 
 /// Where an app-scheme link originated.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,8 +20,7 @@ pub enum AppSchemeAction {
     /// Direct handoff to the system mail client (`mailto:` passing RFC 3986 + RFC 6068 allow-list;
     /// the OS mail client's compose window displays every recipient).
     Mail,
-    /// May offer an explicit "Open" action behind the 500 ms guarded review bar (subject to
-    /// official's `fits()` full-visibility check and 60 s token TTL).
+    /// Allows the review bar to offer Open after a 500 ms guard, subject to full visibility and a 60 s token lifetime.
     Open,
     /// Copy-only (never launches an external OS handler).
     Copy,
@@ -159,9 +154,8 @@ pub fn classify_app_link(value: &str, source: AppSchemeSource) -> Option<AppSche
     })
 }
 
-/// Whether `value` uses one of the page-only editor schemes (`vscode:`, `vscode-insiders:`,
-/// `cursor:`, `zed:`, `jetbrains:`) that require host-recorded document input before offering
-/// Open (`refusal-notice.ts:52-54`).
+/// Whether `value` uses one of the page-only editor schemes (`vscode:`, `vscode-insiders:`, `cursor:`,
+/// `zed:`, `jetbrains:`) that require host-recorded document input before offering Open.
 pub fn is_page_only_app_scheme(value: &str) -> bool {
     let Some((raw, _)) = value.split_once(':') else {
         return false;
@@ -200,11 +194,9 @@ pub fn is_confirmed_app_scheme_url(value: &str, source: AppSchemeSource) -> bool
         )
 }
 
-/// Strict RFC 6068 query-key allow-list (`to`, `cc`, `bcc`, `subject`, `body` only): stricter than
-/// official's two-key `attach`/`attachment` blocklist (`app-links.ts:24`), closing proprietary
-/// client keys (`attachment-url`, `send-now`, `x-attach`, `body-file`, etc.). Preserves `+`
-/// verbatim (no `+` -> space, no key `.trim()`) and fails closed to `Copy` on any other key or
-/// invalid percent-decoded key.
+/// Allows only `to`, `cc`, `bcc`, `subject`, and `body` as decoded query keys. Keys are not
+/// trimmed, and `+` stays literal. Invalid or unrecognized keys make the link copy-only so mail
+/// clients cannot interpret them as commands.
 fn mailto_query_allowed(tail: &str) -> bool {
     let Some((_, query_and_frag)) = tail.split_once('?') else { return true };
     let query = query_and_frag.split('#').next().unwrap_or(query_and_frag);

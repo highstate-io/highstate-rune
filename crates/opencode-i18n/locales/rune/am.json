@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "የክፍለ ጊዜ ወደ ውጭ መላኪያ አይደለም",
   "rune.home.noServer.checking": "አገልጋይ እየተፈለገ ነው",
   "rune.home.noServer.copyCommand": "ትዕዛዙን ቅዳ",
-  "rune.home.noServer.description": "OpenCode Desktopን ጀምር፣ ወይም አስኪድ፦",
+  "rune.home.noServer.description": "የአካባቢውን አገልጋይ ለማስጀመር ይህን ትዕዛዝ ያስኪዱ፦",
   "rune.home.noServer.remoteDescription": "በ{{address}} ምንም ምላሽ አልተገኘም።",
   "rune.home.noServer.remoteTitle": "OpenCodeን ማግኘት አልተቻለም",
   "rune.home.noServer.retry": "ግንኙነቱን እንደገና ሞክር",

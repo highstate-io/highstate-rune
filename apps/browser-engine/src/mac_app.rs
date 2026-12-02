@@ -123,7 +123,7 @@ static COOKIE_KEY: std::sync::OnceLock<CookieKey> = std::sync::OnceLock::new();
 /// unlocked, readable and writable uses the Keychain. A locked keychain would make Chromium show
 /// macOS's unlock dialog and hold every cookie until it is answered, and a missing one (or no
 /// login session) fails the read outright, so such a run uses the mock key; `Profile::open` then
-/// gives it a throwaway profile (READER-9 #378 should-fix 2).
+/// gives it a throwaway profile.
 pub fn decide_cookie_key() -> KeyDecision {
     let signed = is_developer_id_signed() || debug_override("OPENCODE_BROWSER_FAULT_SIGNED").is_some();
     let mock = std::env::var_os("OPENCODE_BROWSER_MOCK_KEYCHAIN").as_deref() == Some(std::ffi::OsStr::new("1"));
@@ -181,7 +181,7 @@ const DEVELOPER_ID_REQUIREMENT: &str = "anchor apple generic and identifier \"co
 /// Keychain item `"OpenCode Browser Safe Storage"`, whose access list names that signature. Ad-hoc,
 /// "Apple Development", other-team or self-signed builds, and a signed build whose signature no
 /// longer validates, would make macOS ask the person for their password (`SecurityAgent`) or
-/// re-ACL the item, so they stay on `--use-mock-keychain` (READER-9 #378 should-fix 1).
+/// re-ACL the item, so they stay on `--use-mock-keychain`.
 pub fn is_developer_id_signed() -> bool {
     const K_SEC_CS_DEFAULT_FLAGS: u32 = 0;
     const K_CF_STRING_ENCODING_UTF8: u32 = 0x0800_0100;

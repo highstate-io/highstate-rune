@@ -1,7 +1,5 @@
-//! Settings › About › Third-party notices (`settings/about/notices/dialog.tsx`): an x-large
-//! scrollable dialog listing Highstate's bundled third-party notices, clickable upstream
-//! repository links, verbatim notices, and collapsible full license texts parsed from the
-//! repository's `THIRD_PARTY_NOTICES.md`.
+//! Display the bundled third-party notices, repository links and expandable license texts
+//! from `THIRD_PARTY_NOTICES.md`.
 
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
@@ -195,7 +193,7 @@ fn render_entry<H: SettingsHost + 'static>(
                 .color(p.faint)
                 .spans(vec![Span::new(0, end).color(p.text).underline(p.text)])
                 .link(Link::new(0..end, href).role("link").label(name).hover(LinkPaint::new().color(p.text).underline(p.text)))
-                // An `ExternalLink` outside `.settings-about-content`: `a { cursor: default }` (`base.css:84`).
+                // Keep the arrow over the linked package name; the underline identifies the link.
                 .cursor(rune::Cursor::Default)
                 .on_link(|s: &mut H, u: &str, tx: &mut Tx| crate::open_external(s, u, tx))
                 .wrap()

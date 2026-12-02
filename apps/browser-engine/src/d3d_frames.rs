@@ -111,7 +111,7 @@ impl Gpu {
         })
     }
 
-    /// Waits until the GPU has run everything submitted so far (a copy takes ~0.1 ms). False if
+    /// Waits until the GPU has run everything submitted so far. False if
     /// the device was lost or it took over a second.
     fn finish(&self) -> bool {
         match &self.sync {

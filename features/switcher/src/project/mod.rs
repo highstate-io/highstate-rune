@@ -1,5 +1,5 @@
-//! ⇧⌘O ("Search projects"), Desktop's project and worktree switcher (`new-session/location/dialog.tsx`),
-//! which the new-session page's project and worktree buttons open too.
+//! ⇧⌘O ("Search projects") opens the project and worktree switcher, as do the new-session page's project
+//! and worktree buttons.
 //!
 //! Lists this client's recent/used projects first, then any other server projects (`Other projects`),
 //! a Git project's worktrees behind its chevron (its checkout, New worktree, then the server's
@@ -149,17 +149,15 @@ pub enum StepMode {
     Branches { project: String, server: Option<ServerKey>, direct: bool, directory: String, list: branches::List },
 }
 
-/// State that exists only while the project/worktree/branch switcher dialog is open
-/// (`new-session/location/dialog.tsx`, `new-session/location/machine.ts`).
+/// State that exists only while the project/worktree/branch switcher dialog is open.
 #[derive(Clone, Debug)]
 pub struct OpenState {
     pub mode: StepMode,
     /// The steps to step back through, innermost last.
     pub(crate) history: Vec<location::Frame>,
-    /// The lit row: the first until one's chosen, which holds while the step lists it
-    /// (`dialog.tsx:212-217`); typing keeps it.
+    /// The lit row: the first until one's chosen, which holds while the step lists it; typing keeps it.
     pub(crate) active: Highlight,
-    /// The pointer's last point on a row: only a pointer that moved takes one (`dialog.tsx:395-399`).
+    /// The pointer's last point on a row: only a pointer that moved takes one.
     pub(crate) pointer: Option<[f32; 2]>,
     pub(crate) restore_composer: bool,
     /// Every ready server's projects, when more than one is listed (`servers.rs`).
@@ -168,7 +166,7 @@ pub struct OpenState {
 }
 
 /// Modal lifecycle of [`ProjectSwitcher`]: step, history, highlight, pointer, focus-return origin,
-/// and listed servers live only while the dialog is open (`new-session/location/dialog.tsx`).
+/// and listed servers live only while the dialog is open.
 #[derive(Clone, Debug, Default)]
 pub enum ProjectSwitcherState {
     #[default]
@@ -318,7 +316,7 @@ pub fn rows(host: &dyn ProjectSwitcherHost) -> Vec<SwitcherRow> {
     if let StepMode::Branches { list, .. } = &open.mode {
         return branches::rows(list, q);
     }
-    // A folder that can't be chosen is left out; New worktree stays (`dialog.tsx`'s `omit`).
+    // Hide the excluded directory but keep the New worktree action available.
     if let Purpose::Worktree { omit } = &open.purpose {
         let mut rows = step_rows(host, open, q);
         rows.retain(|r| !matches!(&r.kind, RowKind::Worktree { directory, .. } if same_directory(directory, omit)));
@@ -350,7 +348,7 @@ fn step_rows(host: &dyn ProjectSwitcherHost, open: &OpenState, q: &str) -> Vec<S
         StepMode::Worktrees { project: pid, .. } => {
             let Some(project) = host.project(pid) else { return Vec::new() };
             let (id, root) = (project.id.clone(), project.directory.clone());
-            // The checkout and New worktree, then the worktrees (`dialog.tsx:156-173`).
+            // The checkout and New worktree, then the worktrees.
             let main = SwitcherRow {
                 key: format!("wt:main:{id}"),
                 title: project.name.clone(),
@@ -424,7 +422,7 @@ pub fn toggle(host: &mut dyn ProjectSwitcherHost, tx: &mut Tx) {
         return;
     }
     // Outside a new session's page it opens one and searches there, so the pick is that
-    // draft's project (`titlebar.tsx:478-492`); the page's own command searches in place.
+    // draft's project; the page's own command searches in place.
     if !host.is_draft_route() && !host.is_stage() {
         host.open_draft_tab();
         if !highstate_ui::style::touch_controls() {
@@ -675,8 +673,7 @@ pub fn key(host: &mut dyn ProjectSwitcherHost, ev: &KeyEvent, tx: &mut Tx) -> bo
     if host.project_switcher().search.is_composing() {
         return false;
     }
-    // ⌘O is Add project here, as Desktop binds `project.open` while this dialog shows. One that
-    // lists a single project's worktrees has no projects to open one from, and leaves it to the app.
+    // ⌘O adds a project in the project picker. The worktree-only picker leaves the shortcut to the app.
     let only = matches!(host.project_switcher().state.open_state().map(|open| &open.purpose), Some(Purpose::Worktree { .. }));
     if !only && Bind::OpenProject.matches_tx(ev, tx) {
         add_project(host, tx);
@@ -688,7 +685,7 @@ pub fn key(host: &mut dyn ProjectSwitcherHost, ev: &KeyEvent, tx: &mut Tx) -> bo
         (len, search.anchor == len && search.focus == len, search.anchor == 0 && search.focus == 0)
     };
     let plain = !ev.mods.shift && !ev.mods.cmd && !ev.mods.alt;
-    // Right to left, ← goes forward (`machine.ts:152-153`).
+    // Right to left, ← goes forward.
     let rtl = highstate_i18n::direction() == highstate_i18n::Direction::Rtl;
     let pressed = match ev.key {
         Key::Right if plain => if rtl { location::Pressed::Backward } else { location::Pressed::Forward },
@@ -769,7 +766,7 @@ fn project_row_item(p: &Project, used: bool) -> SwitcherRow {
     }
 }
 
-/// A Git project steps into its worktrees (`dialog.tsx:185`), as does one the server already
+/// A Git project steps into its worktrees, as does one the server already
 /// knows worktrees of.
 fn drillable(host: &dyn ProjectSwitcherHost, project_id: &str) -> bool {
     project_git(project_id) || host.project(project_id).is_some_and(|p| !host.project_worktrees(project_id, &p.directory).is_empty())

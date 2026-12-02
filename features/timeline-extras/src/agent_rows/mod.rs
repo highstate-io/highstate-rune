@@ -280,10 +280,8 @@ pub fn agent_run(host: &dyn AgentRowsHost, parent: &str, call: &str, child: Opti
     Run { state, steps, taken, ms, result, error }
 }
 
-/// When `child`'s current run started, as Desktop dates it (`session/requests/background.ts`):
-/// the latest call to it (`call`, when it began running), else the child's creation. A long
-/// lived child that a newer call or message woke again started no earlier than it last went
-/// idle, and a start we saw live is exact.
+/// Return the start time of `child`'s current run. Use the latest call time when available, or
+/// the child's creation time. The last idle time and any start observed live are lower bounds.
 pub fn run_started(host: &dyn AgentRowsHost, child: &str, call: Option<i64>) -> i64 {
     let info = host.session_info(child);
     let created = info.map_or(0, |i| i.created);

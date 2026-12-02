@@ -1,7 +1,6 @@
-//! The toast that lists the uploads in flight (`attachments/uploads.tsx` `UploadToast`): one
-//! persistent toast while any file is copying, a row per file with its name, its percent and a
-//! bar, and a button that cancels it. It goes when the last upload settles. It stacks with the
-//! status toasts (`highstate_ui::toast`) as Sonner stacks them.
+//! One persistent toast tracks all active uploads. Each row shows the filename, progress
+//! percentage, progress bar, and cancel button. The toast shares the status toast stack and
+//! disappears when the last upload finishes, fails, or is cancelled.
 
 use rune::{El, Spring, TextStyle, Transition, Tx, col, el, icon, row, text};
 use rune_theme_opencode::icons as ic;
@@ -28,7 +27,7 @@ fn cancel_button_shell(p: &Pal, name: &str) -> El {
         .size(16.0, 16.0)
         .radius(4.0)
         .center()
-        // `cursor: pointer` (`attachments.css:85`), which Desktop's cursor reset does not name.
+        // The cancel control stops the upload.
         .cursor(rune::Cursor::Pointer)
         .hover(p.hover)
         .hover_group()

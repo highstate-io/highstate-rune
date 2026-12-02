@@ -17,23 +17,21 @@ pub(super) const BRANCH_RETRY_DELAY: f64 = 1.0;
 pub(super) const BRANCH_RETRY_MAX_DELAY: f64 = 4.0;
 /// Retries after the first failed lookup before the folder rests as failed until a reconnect.
 pub(super) const BRANCH_RETRY_LIMIT: u32 = 2;
-/// `CHECKOUT_PLACEHOLDER_DELAY_MS` (`new-session/workspace/checkout-machine.ts:2`): wait 250 ms
+/// `CHECKOUT_PLACEHOLDER_DELAY_MS`: wait 250 ms
 /// before showing the skeleton pill so fast `/api/vcs` loads paint the branch name directly.
 const CHECKOUT_PLACEHOLDER_DELAY: f64 = 0.25;
 
 type BranchKey = (ServerKey, String);
 
-/// Keyed by `(ServerKey, same_directory_key(dir))` (`inbox-branch-machine.ts:14-17`) so two servers
+/// Keyed by `(ServerKey, same_directory_key(dir))` so two servers
 /// sharing a path (e.g. `/workspace`) stay isolated and Windows drive/UNC paths compare
-/// case-insensitively (`packages/util/src/path.ts:60-72`).
+/// case-insensitively.
 fn branch_key(server: &ServerKey, dir: &str) -> BranchKey {
     (server.clone(), highstate_servers::home::same_directory_key(dir))
 }
 
-/// Reads the checked-out Git branch of a local folder directly from `.git/HEAD` (or a worktree's
-/// `gitdir:` target) without calling `/api/vcs` or booting a server project location. Matches
-/// official's `git symbolic-ref --quiet --short HEAD` (`packages/core/src/plugin/vcs/git.ts`):
-/// returns `Some(branch)` for `ref: refs/heads/<branch>` and `None` for detached HEAD or non-git.
+/// Read the local branch from Git's HEAD file, following worktree `gitdir:` links. A detached
+/// HEAD or missing repository has no branch name.
 fn read_local_git_branch(dir: &Path) -> Option<String> {
     let head = find_git_head(dir)?;
     let content = read_bounded(&head)?;
@@ -121,9 +119,8 @@ impl Branches {
         )
     }
 
-    /// Merely showing a row must not boot its server location: booting advances project recency.
-    /// On a local server, [`poll`] resolves observed folders directly from `.git/HEAD` off-thread
-    /// so Inbox and Home show the same branch mark as official without touching `/api/vcs`.
+    /// Opening a server location changes project recency. For local folders, `poll` reads
+    /// `.git/HEAD` off-thread so displaying a row does not count as a visit.
     pub(super) fn observe(&mut self, server: &ServerKey, dirs: impl IntoIterator<Item = String>) {
         for dir in dirs {
             if dir.is_empty() {
@@ -163,7 +160,7 @@ impl Branches {
         }
     }
 
-    /// A folder's branch changed on `server` (`packages/client/src/solid/data.ts:1478-1481`):
+    /// A folder's branch changed on `server`:
     /// store unconditionally scoped by `server` so events received before a draft opens are never dropped.
     pub fn updated(&mut self, server: &ServerKey, dir: &str, branch: Option<String>) {
         if !dir.is_empty() {
@@ -321,7 +318,7 @@ impl Branches {
                 // Non-git folders answer HTTP 200 with `{ branch: {} }` and no provider: settle
                 // immediately as `Ok(None)` instead of retrying 3× (and 3× again on reconnect).
                 // If a newly created git worktree's VCS provider loads later, `vcs.branch.updated`
-                // SSE populates it via `Branches::updated` (`packages/client/src/solid/data.ts:1475-1478`).
+                // SSE populates it via `Branches::updated`.
                 let result = server.get(&path).map_err(|_| ()).map(|v| {
                     let data = v.get("data").unwrap_or(&v);
                     data["branch"]["current"].as_str().map(str::to_owned)

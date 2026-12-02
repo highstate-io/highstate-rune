@@ -1,6 +1,5 @@
 //! Wire types, constants, identifiers, and SSE control frame decoder for the OpenCode
-//! `experimental.browser` v4 RPC protocol (`packages/plugin-browser/src/rpc.ts`,
-//! `packages/gui-plugins/src/browser/pane-machine.ts`).
+//! `experimental.browser` v4 RPC protocol.
 
 use base64::Engine as _;
 use serde::{Deserialize, Serialize};
@@ -17,20 +16,19 @@ pub const CONTROL_EVENT: &str = "rpc.experimental.browser.control";
 /// Protocol version spoken by this client (`Browser.Control` `version: 4`).
 pub const PROTOCOL_VERSION: u32 = 4;
 
-/// Capability advertised in `attached.capabilities` when binary multiplexed WebSocket streaming is enabled
-/// (`packages/plugin-browser/src/tunnel-host.ts:7`).
+/// Capability advertised in `attached.capabilities` when binary multiplexed WebSocket streaming is enabled.
 pub const STREAM_CAPABILITY: &str = "tunnel.ws.v1";
 
-/// Fixed experimental WebSocket upgrade path (`packages/plugin-browser/src/tunnel-host.ts:8`).
+/// Fixed experimental WebSocket upgrade path.
 pub const BROWSER_TUNNEL_PATH: &str = "/api/experimental/browser/tunnel";
 
-/// Binary stream protocol version (`packages/plugin-browser/src/stream-wire.ts:3`).
+/// Binary stream protocol version.
 pub const STREAM_PROTOCOL_VERSION: u8 = 1;
 
-/// WebSocket close code when the browser attachment is closed normally (`tunnel-host.ts:9`).
+/// WebSocket close code when the browser attachment is closed normally.
 pub const CLOSE_ATTACHMENT_CLOSED: u16 = 4001;
 
-/// WebSocket close code when another desktop window replaced this attachment (`tunnel-host.ts:10`).
+/// WebSocket close code when another desktop window replaced this attachment.
 pub const CLOSE_ATTACHMENT_REPLACED: u16 = 4002;
 
 /// Maximum combined bytes for upload/download/capture transfers (`Browser.MAX_FILE_BYTES`, 5 MiB).
@@ -60,7 +58,7 @@ pub const RETRY_MAX_MS: u64 = 30_000;
 /// Maximum concurrent server-side TCP tunnels per attachment (`BrowserTunnelMachine.MAX_TUNNELS`).
 pub const MAX_TUNNELS: usize = 64;
 
-/// Failure codes acted on by the server (`Browser.FailureCode` in `packages/plugin-browser/src/rpc.ts:12-23`).
+/// Browser failure codes recognized by the server.
 pub mod failure_code {
     pub const CONDITION_UNMET: &str = "condition_unmet";
     pub const DOCUMENT_CHANGED: &str = "document_changed";
@@ -324,8 +322,8 @@ impl Outcome {
     }
 }
 
-/// Decoded SSE `rpc.experimental.browser.control` frame for one `connectionID`
-/// (`pane-machine.ts:65-73, 167-182`).
+/// Result of decoding an `rpc.experimental.browser.control` SSE frame for a
+/// given `connectionID`. Frames for other connections are marked `Foreign`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ControlFrame {
     Foreign,
@@ -403,7 +401,6 @@ pub struct TunnelRead {
 }
 
 /// Short-lived single-use upgrade ticket returned by `experimental.browser/tunnel.ticket`
-/// (`packages/plugin-browser/src/rpc.ts` `TunnelTicket`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TunnelTicket {
     pub ticket: String,
@@ -412,8 +409,7 @@ pub struct TunnelTicket {
     pub path: String,
 }
 
-/// Explicit non-downgrading failure kind when upgrading or maintaining a binary stream tunnel
-/// (`packages/gui-plugins/src/browser/tunnel-client.ts:18`).
+/// Explicit non-downgrading failure kind when upgrading or maintaining a binary stream tunnel.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TunnelUpgradeFailureKind {
     Auth,
@@ -425,7 +421,7 @@ pub enum TunnelUpgradeFailureKind {
 }
 
 /// Explicit non-downgrading failure raised when a server advertises `tunnel.ws.v1` and the
-/// ticket or WebSocket upgrade fails (`tunnel-client.ts:24-34`).
+/// ticket or WebSocket upgrade fails.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TunnelUpgradeError {
     pub kind: TunnelUpgradeFailureKind,
@@ -451,7 +447,7 @@ impl std::fmt::Display for TunnelUpgradeError {
 
 impl std::error::Error for TunnelUpgradeError {}
 
-/// Terminal closure details of one multiplexed binary WebSocket (`stream-mux.ts:43-47`).
+/// Terminal closure details of one multiplexed binary WebSocket.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MuxCloseInfo {
     pub code: u16,
@@ -459,7 +455,7 @@ pub struct MuxCloseInfo {
     pub replaced: bool,
 }
 
-/// Terminal outcome of one held `experimental.browser/attach` call (`pane-machine.ts:62`).
+/// Terminal outcome of one held `experimental.browser/attach` call.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AttachOutcome {
     Closed,

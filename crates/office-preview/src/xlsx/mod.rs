@@ -1,4 +1,4 @@
-//! Excel (`spreadsheet.worker.ts`): the workbook opens for reading, and each scroll position of a
+//! Excel: the workbook opens for reading, and each scroll position of a
 //! sheet is a frame, a display list of the cells in that viewport with the grid that places them,
 //! drawn as a scene.
 
@@ -24,8 +24,8 @@ pub struct Xlsx {
 /// A range of cells, zero-based and inclusive: top, left, bottom, right (`CellRange`).
 pub type Range = [u32; 4];
 
-/// A sheet's extent, frozen panes and what selecting on it needs (`spreadsheet.worker.ts`
-/// `show`): its used range, merged cells and hidden rows and columns. CSS px.
+/// A sheet's extent, frozen panes and what selecting on it needs: its used range, merged cells and
+/// hidden rows and columns. CSS px.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SheetLayout {
     pub width: f64,
@@ -57,9 +57,8 @@ pub struct SheetFrame {
 }
 
 impl Xlsx {
-    /// Opens `bytes` and calculates its formulas as Desktop's engine does at open
-    /// (`Session::open`), so formulas the file stored no result for show one; `now_serial` is the
-    /// local time as a 1900-system serial, for `NOW()` and `TODAY()`.
+    /// Opens the workbook and recalculates formulas so cells without cached results can display a
+    /// value. `now_serial` supplies local time for `NOW()` and `TODAY()` as an Excel 1900-system serial.
     pub fn open(bytes: &[u8], now_serial: Option<f64>) -> Result<Xlsx> {
         let workbook = Workbook::open_recalculated(bytes, CalculationOptions { now_serial })?;
         let sheets = (0..workbook.sheet_count()).map(|i| workbook.sheet(SheetId(i as u32)).map(|s| s.name.clone()).unwrap_or_default()).collect();
@@ -79,7 +78,7 @@ impl Xlsx {
             ..SheetLayout::default()
         };
         // One cell is enough: the lists before the cells are complete however soon the export
-        // stops (`spreadsheet.worker.ts` `layout`).
+        // stops.
         let options = XlsxExportOptions {
             scope: Some(vec![XlsxExportScope { sheet: sheet as u32, range: Some("A1:XFD1048576".into()) }]),
             max_cells: Some(1),

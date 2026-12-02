@@ -1,8 +1,7 @@
 --!strict
--- Desktop's built-in BTW plugin (`packages/gui-plugins/src/btw`): `/btw <question>` asks the
--- session's model a one-shot side question (`POST /api/session/:id/generate`), without adding
--- to the conversation, and shows it in a tab of its own: the question as a prompt, Working while
--- it runs, then the answer as a reply, or why it failed with Retry. Each tab's chat is kept in
+-- `/btw <question>` asks the session's model a one-shot side question (`POST /api/session/:id/generate`)
+-- without adding to the conversation. Its tab shows the question as a prompt, Working while it runs,
+-- then the answer as a reply or the reason it failed with Retry. Each tab's chat is kept in
 -- the session's store until the tab closes.
 
 local plugin = require("@opencode/plugin")
@@ -42,8 +41,7 @@ return plugin.defineWindow(function(ctx)
 
     local dispatch: (session: string, event: machine.Event) -> ()
 
-    -- Tabs whose answer or failure arrived while they were open but not shown (`model.ts`'s
-    -- `unread`), by `{session}\n{tab id}`.
+    -- Key unread replies and failures by session and tab ID. A result is unread if its tab was hidden when it arrived.
     local unread: { [string]: boolean } = {}
 
     -- A request's answer, failure or timeout. A closed tab or a superseded retry no longer runs
@@ -265,8 +263,7 @@ return plugin.defineWindow(function(ctx)
             return tabs
         end,
         render = function(view, props)
-            -- Shown on screen, the tab's answer is read (`renderer.tsx`: `btw.seen` while the panel
-            -- is visible).
+            -- Mark the result as read once its tab is visible.
             local id = props.instance or ""
             local key = `{props.sessionId}\n{id}`
             if unread[key] and Layout:PanelState(id, props.sessionId) == "visible" then

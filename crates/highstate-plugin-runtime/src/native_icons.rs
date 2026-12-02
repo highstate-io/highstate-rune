@@ -1,4 +1,4 @@
-//! Desktop's icons the core panels draw that the theme's set doesn't name: the review toolbar's
+//! Icons the core panels draw that the theme's set doesn't name: the review toolbar's
 //! file arrows and its segmented controls' marks (`review-arrow-left`, `review-arrow-right`,
 //! `review-unified`, `review-split`, `review-expand-lines`, `review-collapse-lines`,
 //! `select-chevron`), under the names plugins pass to `ui.icon` and `ui.segmented`.

@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "Nu este un export de sesiune",
   "rune.home.noServer.checking": "Se caută serverul",
   "rune.home.noServer.copyCommand": "Copiază comanda",
-  "rune.home.noServer.description": "Pornește OpenCode Desktop sau rulează:",
+  "rune.home.noServer.description": "Pentru a porni serverul local, execută:",
   "rune.home.noServer.remoteDescription": "Nimic nu a răspuns la {{address}}.",
   "rune.home.noServer.remoteTitle": "OpenCode nu poate fi accesat",
   "rune.home.noServer.retry": "Reîncearcă conexiunea",

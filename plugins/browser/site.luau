@@ -1,8 +1,6 @@
 --!strict
--- Site information under the address field's site button matching upstream
--- `packages/gui-plugins/src/browser/panel.tsx` `SiteInformation` (`live-browser-site-info-dark.png`)
--- and `site-machine.ts`: two views in one popover — status-first connection info + "Site settings"
--- entry, then detailed cookies/cache/permissions/agent/network controls with Back navigation.
+-- The address bar's site button opens connection information. Site settings shows
+-- cookie, cache, permission, agent and network controls; Back returns to the summary.
 
 local ui = require("@opencode/ui")
 local address = require("./address")
@@ -181,7 +179,7 @@ export type Env = {
     canClearCache: () -> boolean,
 }
 
--- Renders the two-view Site information popover (`live-browser-site-info-dark.png`).
+-- Render the selected view of the site information popover.
 function site.render(env: Env, view: View, url: string): ui.Node
     local state = env.state()
     local shownHost = hostDisplay.displayHost(url)
@@ -192,8 +190,8 @@ function site.render(env: Env, view: View, url: string): ui.Node
     local kind = connection(url)
     local isWeb = site.isWeb(url)
 
-    -- View 1: status-first connection overview + "Site settings >" drill-in on all pages (including
-    -- workspace/preview tabs so Agent and Remote server info stay reachable, matching `panel.tsx:1926-1953`).
+    -- Show the connection overview and Site settings entry on every page, including workspace and preview
+    -- tabs, so Agent and Remote server details remain accessible.
     if not state.detailed then
         local items: { ui.Node } = {
             ui.row({ key = "browser-site-host", w = "full", px = 12, py = 4, gap = 8, align = "start" }, {
@@ -229,7 +227,7 @@ function site.render(env: Env, view: View, url: string): ui.Node
                 ui.row({ w = 16, h = 20, center = true }, { ui.icon("outline-chevron-right", { size = 16, color = "icon-weak" }) }),
             }),
         }))
-        -- Leaving this view from a control in it puts focus on Back (`panel.tsx:1814-1816`).
+        -- Leaving this view from a control in it puts focus on Back.
         return ui.col({
             key = "browser-site-card",
             w = 261,
@@ -304,7 +302,7 @@ function site.render(env: Env, view: View, url: string): ui.Node
     if remote and remote ~= "" then
         table.insert(items, row("server", env.I18n:T("site.network", { server = remote }), nil, nil))
     end
-    -- Leaving this view from a control in it puts focus on the "Site settings" row (`panel.tsx:1814-1816`).
+    -- Leaving this view from a control in it puts focus on the "Site settings" row.
     return ui.col({
         key = "browser-site-card",
         w = 261,

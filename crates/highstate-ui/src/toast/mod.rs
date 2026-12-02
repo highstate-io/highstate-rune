@@ -1,10 +1,8 @@
-//! Toast notifications at the window's bottom-right, matching OpenCode Desktop's `Toast.Region`
-//! (`packages/ui/src/feedback/toast/toast.tsx`, `toast.css`), with instant entrance and exit
-//! (`docs/kit-design.md`).
+//! Toast notifications appear and disappear instantly at the window's bottom-right (`docs/kit-design.md`).
 //!
-//! Toasts stack as Sonner stacks them (`rune_kit::ToastStack`): the newest in front, up to two
-//! more peeking behind it; hovering the stack spreads them out, and while hovered or while the
-//! window is hidden no toast's timer advances. A toast shown again in front pulses.
+//! [`rune_kit::ToastStack`] shows the newest toast in front, with up to two more peeking behind it.
+//! Hovering spreads the stack out. No toast's timer advances while the stack is hovered or the
+//! window is hidden. A toast shown again in front pulses.
 //!
 //! Pure toast state ([`StatusToast<C>`], [`Entry<C>`], [`Shown<C>`], [`ToastAction<C>`],
 //! [`ToastButton<C>`]) is parameterized on a host-defined custom action payload `C` (defaulting to
@@ -28,10 +26,10 @@ pub use state::{
 };
 pub use view::{neutral_lift, view};
 
-/// Desktop's `duration={5000}` on `Toast.Region`.
+/// Default toast duration: five seconds.
 pub const DURATION: f64 = 5.0;
 
-/// `toast.css`: `transform 280ms cubic-bezier(0.2, 0, 0, 1)`, `height` the same.
+/// Position and height share the same 280 ms transition.
 pub(super) const MOVE: Anim = Anim::new(Curve::tween(MOVE_SECS, Easing::cubic(0.2, 0.0, 0.0, 1.0)));
 /// `opacity 160ms ease-out`.
 pub(super) const FADE: Anim = Anim::new(Curve::tween(FADE_SECS, Easing::EASE_OUT));
@@ -88,17 +86,17 @@ pub enum ToastAction<C = ()> {
     Custom(C),
 }
 
-/// A button shown in a toast's multi-button action row (`button-v2` small, neutral or ghost).
+/// A small neutral or ghost `button-v2` in a toast's action row.
 ///
-/// Covers both built-in recovery notices and plugin-supplied toast buttons without coupling
-/// `highstate-ui` to host app types or scripting runtimes.
+/// Built-in recovery notices and plugins use the same button type, so `highstate-ui` does not
+/// depend on host app types or scripting runtimes.
 #[derive(Clone, Debug)]
 pub struct ToastButton<C = ()> {
     /// Explicit element key (prefix with `"toast-"` so focus expands the stack). Defaults to
     /// `"toast-action-{index}"` when `None`.
     pub key: Option<&'static str>,
     pub label: String,
-    /// `true` for Desktop's ghost button, `false` for its primary neutral button.
+    /// Uses the ghost button style when `true` and the primary neutral style when `false`.
     pub secondary: bool,
     /// Host-defined payload dispatched through [`ToastHost::on_custom_action`].
     pub action: C,

@@ -1,5 +1,4 @@
-//! Side tab groups saved state and computed sections
-//! (`packages/app/src/shell/titlebar/tab-groups.ts`, #64407).
+//! Side tab groups saved state and computed sections.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -282,10 +281,9 @@ fn stable_colors(seeds: impl IntoIterator<Item = String>, prefix: &str, remember
     out
 }
 
-/// Records the position and default color of each automatic group the first time it appears
-/// (`rememberAutoGroups`, #65165). Without this, group order follows the first tab of each group
-/// in tab order and colors depend on which groups are open, so closing one tab could reorder or
-/// recolor the groups that remain.
+/// Returns updated group order and default colors when an automatic group lacks either entry
+/// (`rememberAutoGroups`, #65165). Remembering both on first appearance keeps tab closures from
+/// reordering or recoloring the remaining groups.
 pub fn remember_auto_groups(groups: &[Group], doc: &Doc) -> Option<(Vec<String>, BTreeMap<String, Color>)> {
     let auto: Vec<&Group> = groups.iter().filter(|g| matches!(g.kind, Kind::Server | Kind::Project)).collect();
     let known: BTreeSet<&str> = doc.group_order.iter().map(String::as_str).collect();

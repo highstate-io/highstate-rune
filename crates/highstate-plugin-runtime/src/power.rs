@@ -1,8 +1,7 @@
-//! `Power`: keeps the display awake while any plugin holds a lock (Desktop's
-//! `powerSaveBlocker.start("prevent-display-sleep")`). One blocker serves the whole process:
-//! every window runs on the UI thread, where Windows' execution state lives; on macOS and Linux
-//! a supervised `caffeinate -d` or `systemd-inhibit` runs while it's held. A lock goes with the
-//! plugin half that took it.
+//! `Power` keeps the display awake while any plugin holds a lock. All windows share one
+//! process-wide blocker. On Windows, the UI thread owns the execution state; macOS and Linux
+//! use a supervised `caffeinate -d` or `systemd-inhibit` process, respectively. Each lock
+//! belongs to the plugin half that acquired it.
 // The OS call that keeps the display awake; the block says what it relies on.
 #![allow(unsafe_code)]
 

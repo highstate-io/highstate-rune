@@ -62,9 +62,8 @@ struct Open {
     gesture: Gesture,
 }
 
-/// The press under way on the open diagram, as Desktop's preview zoom has it
-/// (`ui/src/components/image-zoom-machine.ts:10-19`, `PreviewZoomGesture`). Rune's drag reports
-/// where its press began and whether it moved, so only the pan keeps state here.
+/// Gesture state for the open diagram. Rune reports the press origin and whether the pointer
+/// moved; only panning needs the previous pointer position.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 enum Gesture {
     #[default]

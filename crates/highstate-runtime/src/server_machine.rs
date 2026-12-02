@@ -1,8 +1,6 @@
-//! The Add server and Edit server form (Desktop's `servers/connect/machine.ts`, the dialog's
-//! surface): a pairing link or an address and password, and an optional name, checked against the
-//! server before it's saved. `Submitting` carries the attempt its results must match; `Closed`
-//! keeps the draft so the dialog shows its values as it goes, and ignores every later event, so
-//! the form closes at most once. Desktop has no camera, so the scanner never shows.
+//! Validate a pairing link or an address and password before saving a server.
+//! The name is optional. Only results for the current submission attempt count.
+//! Closing preserves the draft during dismissal and ignores subsequent events.
 
 use crate::pairing;
 

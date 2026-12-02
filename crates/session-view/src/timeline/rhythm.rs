@@ -1,23 +1,13 @@
-//! The timeline's vertical rhythm, as Desktop's New timeline spaces rows
-//! (`timeline-next/spacing.ts`, `timeline-next.css`): by who did what. Each thing the user did
-//! (a prompt, a command) stands apart, the agent's reply reads as one stretch, and what happened
-//! to the session (a switch, a notice) sits together. The room is measured between what a reader
-//! sees (a line of text, a card's edge), never between the rows' boxes:
+//! Vertical spacing between visible content edges in the timeline. Use `L` (32 pt) between
+//! different actors, around user actions, and before report-back events. Within a reply, use `M`
+//! (20 pt) between prose and activity or between assistant activity blocks, and `S` (16 pt)
+//! between like items such as prose rows or a script and its file changes.
 //!
-//! | above, below                                                    | gap     |
-//! |-----------------------------------------------------------------|---------|
-//! | a different block, or either is the user's, or work reporting back | `L` 32 |
-//! | the agent's words beside its activity, in a block               | `M` 20  |
-//! | two of the same kind (words, or lines of activity), in a block  | `S` 16  |
+//! Dividers, compactions, Changed files, the live tail, and tool images retain their own spacing.
+//! A settled footer counts toward the gap below its reply text.
 //!
-//! Dividers, compactions, Changed files, the running turn's tail and a tool's pictures keep their
-//! own room; a row under one of them stands the room it was built with below it. A finished
-//! turn's tail (`tail::settled_tail`, its Copy shown under the pointer) counts toward the gap
-//! under its words.
-//!
-//! A row holds the room over what it shows, so a row that arrives brings its own room and the
-//! settled row above it never grows after the fact; only a prompt's room is held by the row
-//! above it, as older history loads above prompts ([`space_at`]).
+//! Rows normally carry the gap above them. The preceding row carries a prompt’s gap so loading
+//! older history preserves the prompt’s height ([`space_at`]).
 
 use highstate_kit::model::{Message, Part, Transcript};
 
@@ -61,7 +51,7 @@ pub struct Edges {
     top: f32,
     bottom: f32,
     reports: bool,
-    /// An `AssistantPart` activity row (`timeline-next/row.tsx:806-816`, `opencode#66509`):
+    /// An `AssistantPart` activity row:
     /// blocks stand `M` (20 pt) apart except before a script's own changes, which keep `S` (16 pt).
     assistant_part: bool,
     /// A `Calls::Files` row beginning with a script's own `Step::Change` (`TimelineRow.scriptChanges`).
@@ -75,10 +65,9 @@ const fn edges(who: Who, item: Item, inset: f32) -> Edges {
 
 /// A 28 pt trigger around a 16 pt line.
 const LINE_INSET: f32 = 6.0;
-/// Half-leading over and under `md` in points, as Desktop trims it (`timeline-next.css:449-452`,
-/// `text-box: trim-both text`): Inter's ascent (1984/2048 em) and descent (494/2048) rounded to
-/// device pixels, the leading floored above them and the rest below, as Blink splits it and Rune
-/// lays the line out.
+/// Return top and bottom leading in points. Round Inter’s ascent and descent to device pixels
+/// before splitting the remaining line height; floor the top share and leave the remainder
+/// below.
 fn line_insets(md: rune::TextStyle) -> (f32, f32) {
     let s = crate::scroller::device_scale();
     let line = (md.line_px() * s * 64.0).round() / 64.0;
@@ -104,14 +93,14 @@ fn atx_heading(line: &str) -> Option<rune::TextStyle> {
 }
 
 /// Top half-leading of `body`'s first line in points when it starts with text (rather than a
-/// fenced block), matching `text-box: trim-both text` (`timeline-next.css:425-428`).
+/// fenced block), matching `text-box: trim-both text`.
 pub(crate) fn prose_top_inset(body: &str) -> f32 {
     let first = body.trim().lines().next().unwrap_or("");
     if first.starts_with("```") || first.starts_with("~~~") { 0.0 } else { line_insets(atx_heading(first).unwrap_or(crate::style::MD)).0 }
 }
 
 /// Bottom half-leading of `body`'s last line in points when it ends in text (rather than a
-/// fenced block, table, rule, or image), matching `text-box: trim-both text` (`timeline-next.css:425-428`).
+/// fenced block, table, rule, or image), matching `text-box: trim-both text`.
 pub(crate) fn prose_bottom_trim(body: &str) -> f32 {
     let last = body.trim().lines().next_back().unwrap_or("").trim();
     if last.is_empty()
@@ -126,10 +115,9 @@ pub(crate) fn prose_bottom_trim(body: &str) -> f32 {
     line_insets(atx_heading(last).unwrap_or(crate::style::MD)).1
 }
 
-/// Words. Every prose row trims its own bottom half-leading via `.mb(-prose_bottom_trim(body))`
-/// (`timeline-next.css:425-428`, `text-box: trim-both text`), so `whole_rows()` rounds the
-/// trimmed height just as Blink + TanStack Virtual (`virtualizer.tsx:369`) do; the footer under
-/// it moves down by the same trim (`parts::footer_top`), which its tail's room counts.
+/// Prose rows apply their own negative bottom margin so `whole_rows()` rounds the trimmed
+/// height. Only the top inset belongs here; `parts::footer_top` accounts for the trim when
+/// positioning the footer.
 fn prose(body: &str) -> Edges {
     Edges { top: prose_top_inset(body), ..edges(Who::Agent, Item::Prose, 0.0) }
 }
@@ -152,8 +140,7 @@ pub fn block_edges(b: &Block) -> Edges {
             assistant_part: true,
             ..edges(Who::Agent, Item::Line, LINE_INSET)
         },
-        // A subagent's rows, its reports too, continue the reply (`spacing.ts`'s `reportsBack`
-        // counts only events rows).
+        // Subagent rows and their reports continue the assistant reply.
         Block::Subagent { .. } | Block::Group { .. } | Block::Thought { .. } => Edges { assistant_part: true, ..edges(Who::Agent, Item::Line, LINE_INSET) },
         Block::Calls { kind, steps, .. } => {
             let top = if *kind == turns::Calls::Files && turns::file_run_head_is_card(steps) { 0.0 } else { LINE_INSET };
@@ -201,8 +188,8 @@ fn edges_of(t: &Transcript, row: &RowContent) -> Option<Edges> {
     })
 }
 
-/// The gap between two rows (`spacing.ts`'s `gap` + `timeline-next/row.tsx:805-816`):
-/// blocks stand `M` apart while a script stands `S` from its own file changes.
+/// Gap between visible row edges. Adjacent assistant activity blocks use `M`, except
+/// for a script followed by its own file changes (`S`).
 fn gap(above: Edges, below: Edges) -> f32 {
     if below.reports || above.who != below.who || below.who == Who::User {
         L
@@ -219,17 +206,12 @@ pub(super) fn space(t: &Transcript, out: &mut [RowSpec]) {
     space_at(t, out, 0..out.len());
 }
 
-/// [`space`] for rows `at` alone, from the row above them: where two spans of a projection meet
-/// (`projection`).
+/// Apply [`space`] to rows in `at`, including the gap from the preceding row where projection spans meet.
 ///
-/// Each row holds the room over what it shows, so a row arriving under a settled one brings its
-/// own: the reply's first words under a prompt, a call under the words before it, never moving
-/// the row above. A prompt (and its pictures) is the exception: the row above holds the room
-/// over it (`timeline-next/spacing.ts` `timelineGaps`, official `packages/app/AGENTS.md` "Rows
-/// that load above the reader", opencode#66014). Older history loads above prompts only, since
-/// a span starts at one (`span::boundary`), and a prompt that took its room on top would grow
-/// there when the turn before it arrived and move what is on screen. The room is whole points,
-/// as rows stack (`virtualizer.tsx:362`), so a row is as tall as before with it.
+/// A new row normally carries its own top gap, preserving the height of the settled row above. For a
+/// prompt and its pictures, the preceding row carries the gap instead: spans start at prompts
+/// (`span::boundary`), so prepending older history must not resize the prompt already on screen. Use
+/// whole-point gaps to match virtual row stacking.
 pub(super) fn space_at(t: &Transcript, out: &mut [RowSpec], at: std::ops::Range<usize>) {
     let mut above: Option<(usize, Option<Edges>)> = out[..at.start.min(out.len())].iter().enumerate().next_back().map(|(i, r)| (i, edges_of(t, &r.content)));
     let end = at.end.min(out.len());

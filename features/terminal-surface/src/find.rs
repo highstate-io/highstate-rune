@@ -1,8 +1,8 @@
-//! Finding text in a terminal's screen and scrollback: Ctrl+F (⌘F), or Ctrl+Shift+F while a
-//! program runs full screen (it keeps Ctrl+F: vim and less page with it). The bar looks like the
-//! session's Find bar and sits at the pane's top right; the worker runs libghostty-vt's
-//! own search (`crates/terminal/src/find.rs`), so it follows output as it arrives. Enter goes to
-//! the next older match, Shift+Enter to the newer one, Escape closes. Desktop's terminal has none.
+//! Searches the terminal screen and scrollback with libghostty-vt, updating matches as output
+//! arrives. Ctrl+F (⌘F on macOS) opens the find bar at the pane’s top right. Use Ctrl+Shift+F in
+//! full-screen programs so they can handle Ctrl+F themselves.
+//!
+//! Enter selects the next older match, Shift+Enter selects the next newer match, and Escape closes the bar.
 
 use rune::{El, Key, KeyEvent, TextEdit, TextStyle, Transition, Tx, icon, row, text};
 use rune_theme_opencode::icons as ic;

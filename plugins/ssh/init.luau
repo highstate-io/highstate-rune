@@ -1,9 +1,7 @@
 --!strict
--- Desktop's built-in SSH plugin (`packages/gui-plugins/src/ssh`), the window half
--- (`renderer.tsx`, `state.ts`): each host's row in Settings › Servers, Add SSH server
--- (`server.add` and the palette), Connect and Authenticate (`server.row`), and the dialog its
--- prompts show in. The app half (`app.luau`) runs the connections and answers through the `ssh`
--- contract.
+-- The window registers SSH server rows, the Add SSH server command, and the connection dialog.
+-- It sends connection requests and prompt answers to the process-wide controller through the
+-- `ssh` contract.
 
 local plugin = require("@opencode/plugin")
 local dialog = require("@self/dialog")
@@ -46,8 +44,8 @@ return plugin.defineWindow(function(ctx)
         return nil
     end
 
-    -- This window's own attempts (Desktop's `window-machine.ts`): which servers it started, the
-    -- prompt it answered last, and an attempt whose prompts should open the dialog.
+    -- Track the attempts this window started, the last prompt it answered for each server, and
+    -- the server whose prompts should open its dialog.
     local started: { [string]: number } = {}
     local answered: { [string]: string } = {}
     local prompting: string? = nil
@@ -182,9 +180,8 @@ return plugin.defineWindow(function(ctx)
         start(it.config)
     end
 
-    -- The cover's sign-in offer (`selectSshCanOffer`, `cover.offered` in `window-machine.ts`):
-    -- the server waits for a sign-in nobody answers (no prompt of an attempt in any window), no
-    -- dialog shows, the app half answers, and its cover hasn't offered it on this visit.
+    -- Offer sign-in once per cover visit when the controller is available, the server is
+    -- waiting for authentication without an active prompt, and no dialog is showing.
     local offered: { [string]: number } = {}
 
     function env.canOffer(id: string, visit: number, dialogShows: boolean): boolean

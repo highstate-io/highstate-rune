@@ -1,5 +1,5 @@
 //! External browser discovery, OS key-store unwrapping, Choose-sites host listing, and cookie
-//! reading across all 15 Chromium/Firefox/Safari browsers (`profile/sources.ts`).
+//! reading across Chromium, Firefox, and Safari profiles.
 //!
 //! Security properties:
 //! - `read_source_hosts` and `read_source_cookies` only accept `(source_id, profile_id)` pairs
@@ -240,7 +240,7 @@ fn sanitize_profile_name(raw: &str, fallback: &str) -> String {
 }
 
 /// Lists installed external browsers with at least one profile holding cookies, ordered by most
-/// recently modified cookie database first (`sources.ts::listSources`).
+/// recently modified cookie database first.
 pub fn list_sources() -> Vec<BrowserSource> {
     let mut found: Vec<(u128, BrowserSource)> = Vec::new();
     for def in definitions() {
@@ -271,7 +271,7 @@ pub fn list_sources() -> Vec<BrowserSource> {
 }
 
 /// Lists the registrable sites a browser profile has cookies for (without reading or decrypting any
-/// cookie name/value, so no DPAPI/Keychain prompt is triggered; `sources.ts::readSourceHosts`).
+/// cookie name or value, so no DPAPI or Keychain decryption is needed).
 pub fn list_source_sites(
     source_id: &str,
     profile_id: &str,
@@ -300,9 +300,8 @@ pub fn list_source_sites(
     }
 }
 
-/// The browsing-history database of a validated `(source_id, profile_id)` (`sources.ts:300-318`
-/// `readSourceHistory`): Chromium's `<profile>/History`, Firefox's `<profile>/places.sqlite`,
-/// Safari's `~/Library/Safari/History.db`. Only ids `list_sources()` returned resolve.
+/// Find the history database for IDs returned by `list_sources()`: Chromium's profile History file,
+/// Firefox's places.sqlite, or Safari's ~/Library/Safari/History.db.
 pub fn source_history_database(source_id: &str, profile_id: &str) -> Option<(BrowserEngineKind, PathBuf)> {
     let (def, target) = locate_one(source_id, profile_id)?;
     let path = match def.engine {
@@ -340,7 +339,7 @@ pub fn read_source_hosts(
 }
 
 /// Reads and decrypts cookies from a validated `(source_id, profile_id)`, optionally restricted to
-/// `chosen_sites` from `list_source_sites` (`sources.ts::readSource`).
+/// chosen_sites from list_source_sites.
 pub fn read_source_cookies(
     source_id: &str,
     profile_id: &str,
@@ -531,7 +530,7 @@ fn local_state_profiles(root: &Path) -> BTreeMap<String, String> {
         && let Some(profile) = state.profile
     {
         for (id, info) in profile.info_cache {
-            // Only accept plain single-component directory names (`sources.ts:424`).
+            // Only accept plain single-component directory names.
             let plain = !id.is_empty()
                 && id != "."
                 && id != ".."

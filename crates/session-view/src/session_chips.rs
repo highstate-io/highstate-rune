@@ -26,7 +26,7 @@ fn escape(t: &str) -> String {
 
 /// `src` with each id [`find`] finds rewritten: known sessions become `[@Title](session:<id>)`,
 /// while unknown, archived, or active-session IDs stay inline code wrapped in `session-raw:<id>`
-/// so right-clicking still opens the session reference menu (`markdown-session-links.ts`, #63083).
+/// so right-clicking still opens the session reference menu.
 pub fn rewrite(src: &str, known: impl Fn(&str) -> Option<SessionRef>) -> Option<String> {
     let found = find(src);
     if found.is_empty() {
@@ -67,8 +67,8 @@ pub fn chips<S: TimelineHost>(s: &S, src: &str) -> Option<String> {
     rewrite(src, |id| s.session_ref(id))
 }
 
-/// A session reference's look (`markdown.css`'s `.markdown-session-link`, anomalyco/opencode#63083):
-/// muted medium-weight text with hover underline for known sessions, plain mono for unknown IDs.
+/// Style session links as muted, medium-weight text with a hover underline. Raw session IDs keep
+/// their inline-code appearance.
 pub fn look(p: &Pal, url: &str) -> Option<(Span, LinkPaint)> {
     if session_of_link(url).is_some() {
         let rest = Span::new(0, 0).color(p.muted).weight(530.0);
@@ -107,8 +107,7 @@ pub fn tips<S: TimelineHost>(s: &S, src: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-/// "5m ago"-style age from milliseconds, in the interface's language, as Desktop's short
-/// relative times (`common.time.*.short`).
+/// Format the age between two millisecond timestamps as localized short text, such as “5m ago” (`common.time.*.short`).
 fn ago(now: i64, then: i64) -> String {
     let s = ((now - then) / 1000).max(0);
     match s {

@@ -33,8 +33,7 @@ impl From<FileLineSelection> for Lines<u32> {
     }
 }
 
-/// What the document holds: Desktop's `packages/app/src/workspaces/files/content-machine.ts`
-/// `FileEntryState` (`loading`, `ready` as text or binary, `missing`, `error`).
+/// File load states distinguish text, binary data, missing files and read failures.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Content {
     #[default]
@@ -131,8 +130,7 @@ pub struct CodeDocState {
     pub(crate) heights: RowHeights,
     pub rev: u64,
     pub keys_rev: u64,
-    /// The line (1-based) the keyboard's line cursor is on: the view's one Tab stop, which Up
-    /// and Down move (a roving tab index).
+    /// One-based line number used for keyboard navigation.
     pub(super) cursor: u32,
 }
 
@@ -205,7 +203,7 @@ impl CodeDocState {
         } else {
             SourceLines::new(content)
         };
-        // Pierre numbers the empty line after a file's last newline too.
+        // Count the empty line after a trailing newline.
         self.trailing = !binary && content.ends_with('\n');
         let count = self.line_count();
         self.line_ids = if binary { std::sync::Arc::from([]) } else { fresh_line_ids(count) };
@@ -231,11 +229,8 @@ impl CodeDocState {
         }
     }
 
-    /// A read's text, split (and folded and searched for Find when it was open) off the UI
-    /// thread (`Prepared::new`), in place of what shows: as Desktop's reload, the selected
-    /// lines and the scroll stay, Find keeps its query and lights the first match again
-    /// (`pierre/file-find-machine.ts`, `refresh.requested` with `reset`), without scrolling, and
-    /// unchanged highlight chunks and row identities carry across.
+    /// Apply text prepared off the UI thread. Keep selection, scroll position and unchanged
+    /// line identities. Refresh the current Find query without scrolling to its first match.
     pub fn refresh(&mut self, prepared: Prepared) {
         let _ = self.content.step(ContentEvent::LoadedText { size: prepared.source.text().len() });
         self.trailing = prepared.trailing;
@@ -449,7 +444,7 @@ impl CodeDocState {
         Some(out.join("\n"))
     }
 
-    /// A press on line `line`'s number (rune-kit's shared gesture, as Pierre's line numbers).
+    /// Begin a line selection from the number gutter.
     pub(crate) fn press_line(&mut self, line: u32, shift: bool) {
         self.step_lines(LineEvent::Press { at: line, column: Column::Numbers, shift });
     }
@@ -487,8 +482,7 @@ impl CodeDocState {
         }
     }
 
-    /// A click on line `line`'s code: it selects that line, or clears it when it was the
-    /// selection (`selection-machine.ts`, the `text` column).
+    /// Clicking code selects its line or clears an existing selection of just that line.
     pub(crate) fn click_code(&mut self, line: u32) {
         self.step_lines(LineEvent::Press { at: line, column: Column::Text, shift: false });
         self.step_lines(LineEvent::Release);
@@ -528,7 +522,7 @@ impl CodeDocState {
         matches!(self.find, DocFind::Open { .. })
     }
 
-    /// The find bar opens (focused) or closes (its query gone with it): Pierre's `file-find`.
+    /// Open and focus Find, or close it and discard its query.
     pub fn set_find_open(&mut self, open: bool) {
         let event = if open { DocFindEvent::Open } else { DocFindEvent::Close };
         if self.find.step(event) {
@@ -677,8 +671,7 @@ impl CodeDocState {
     }
 }
 
-/// Find in a file: Pierre's `createFileFind` (`session-ui/src/pierre/file-find.ts`), closed or
-/// open on the query its matches are for and the lit match.
+/// An open Find bar stores the query and active match index.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum DocFind {
     #[default]

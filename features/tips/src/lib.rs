@@ -1,9 +1,9 @@
-//! Paced one-time tips, as OpenCode Desktop shows them (`packages/app/src/tips/model.ts`,
-//! `tips/queue.ts`): a persistent toast with an Install button, at most one a day and the first
-//! an hour after the app was first seen, each until it's closed or its button is pressed. What
-//! was shown and closed is kept in `opencode.global.dat`'s `tips.queue`, in Desktop's shape, so
-//! a state seeded from Desktop carries it. Only a live window with a person at it shows them;
-//! host scenes can call [`force`] to show one at once.
+//! Shows one-time install tips as persistent toasts in the focused window. User activity can
+//! trigger the first tip an hour after first launch and subsequent tips at most once a day. A
+//! toast stays open until the user dismisses it or presses Install.
+//!
+//! Tip history uses Desktop's `tips.queue` format in `opencode.global.dat`. Host scenes can
+//! call [`force`] to show a tip immediately.
 
 #![forbid(unsafe_code)]
 
@@ -26,8 +26,7 @@ const KEY: &str = "tips.queue";
 #[cfg(not(target_arch = "wasm32"))]
 static HEX_INSTALLED: OnceLock<bool> = OnceLock::new();
 
-/// Opaque identity of the host's current route so tip pacing detects navigation between polls
-/// without heap allocation or coupling to desktop's `Route` type.
+/// Identifies the current route so polling can detect navigation without allocating or depending on the host's route type.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct TipRoute(pub u64);
 
@@ -48,7 +47,7 @@ pub trait TipsHost: highstate_kernel::AppEnv {
     fn is_connected(&self) -> bool;
     /// Whether this window is focused and visible (eligible to display a tip toast).
     fn is_window_open(&self) -> bool;
-    /// Whether the pointer cannot hover (`(hover: none)` in `packages/app/src/tips/model.ts`, #64583).
+    /// Whether the pointer lacks hover support (`hover: none`).
     fn is_touch_device(&self) -> bool {
         false
     }
@@ -156,7 +155,7 @@ fn poll_with(host: &mut dyn TipsHost, focused: bool) -> bool {
     let acted = focused || had_input || route_changed;
     let now = now_ms();
     let mut history = load(&*host);
-    // `model.ts`: the first launch is remembered as soon as the state loads.
+    // Record the first launch as soon as the history loads.
     if history.first_seen == 0 {
         history.first_seen = now;
         save(&*host, &history);

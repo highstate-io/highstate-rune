@@ -145,7 +145,7 @@ pub trait SendFailedHost: highstate_kernel::AppEnv + highstate_kernel::AppFeedba
     fn retain_echoes_without(&mut self, id: &str) {
         let _ = id;
     }
-    /// Removes a rejected/restored prompt from recall history (`removeHistoryEntry`, `model.ts:306`).
+    /// Removes a rejected/restored prompt from recall history.
     fn remove_prompt_history(&mut self, entry: &Entry) {
         let _ = entry;
     }

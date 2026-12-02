@@ -1,6 +1,6 @@
-// Checks that dialogs take one of Desktop's three DialogSize presets (`highstate_ui::dialog::DialogSize`,
-// re-exported as `session_view::dialog::DialogSize`) instead of hardcoding dialog-scale dimensions.
-// Runs on Bun or Node >= 18. Usage: scripts/dialog-size.sh
+// Flags hardcoded dialog dimensions where a size preset should be used.
+// `highstate_ui::dialog::DialogSize` is also available as `session_view::dialog::DialogSize`.
+// Usage: scripts/dialog-size.sh (Bun or Node >= 18)
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";

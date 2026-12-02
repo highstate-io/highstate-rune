@@ -1,5 +1,5 @@
-//! TOCTOU-proof pre-open component walk + open-handle kernel path verification and workspace root
-//! pinning (`packages/gui-plugins/src/browser/disk/{handle-path,contained-file,preview-scope}.ts`, #63002).
+//! Pin the workspace root, verify path components while opening the file, and check its final kernel
+//! path.
 //!
 //! Every local preview read:
 //! 1. Validates the workspace-relative path against `browser_policy::preview::{preview_path_valid, preview_allowed}`.
@@ -121,7 +121,7 @@ pub fn open_verified_file(
     OpenOutcome::Opened { file, verified_rel, size }
 }
 
-/// Exact case-sensitive physical containment check (`contained-file.ts:40-43`).
+/// Exact case-sensitive physical containment check.
 fn relative_inside(root: &str, final_path: &str) -> Option<String> {
     let root_norm = root.trim_end_matches('/');
     let prefix = format!("{root_norm}/");

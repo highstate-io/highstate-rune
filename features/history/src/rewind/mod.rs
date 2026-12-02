@@ -1,14 +1,10 @@
-//! Rewinding a session to a user message, undoing that rewind from its toast, and `/undo` +
-//! `/redo`, matching OpenCode Desktop (`packages/app/src/session/revert.ts`,
-//! `packages/session-ui/src/message/message-content.tsx`, `packages/app/src/composer/submit.ts`).
-//! Each session's operations are [`machine::SessionRevert`] (`session/revert-machine.ts`).
+//! Rewinds a session to a user message and handles `/undo`, `/redo`, and the Undo action on the
+//! Reverted toast. Each session has its own [`machine::SessionRevert`].
 //!
-//! Acting updates the timeline and composer on the press: messages from the boundary onward
-//! leave on the timeline's growth spring, the rewound prompt returns to the composer, and the
-//! `"Reverted"` toast offers `"Undo"`. If the server refuses, or doesn't answer in 30 s, the
-//! timeline, running state and composer draft roll back and a failure toast reports why. An
-//! undelivered prompt is withdrawn instead, its words back in the composer once the server lets
-//! it go.
+//! A rewind immediately animates messages out from the boundary onward and restores the selected
+//! prompt to the composer. If the server rejects the rewind or fails to respond within 30
+//! seconds, the timeline, run state, and draft are restored and a toast explains the failure. For
+//! an undelivered prompt, the draft is restored once the server confirms withdrawal.
 
 pub mod machine;
 pub mod take_back;
@@ -191,8 +187,7 @@ pub fn visible_user_ids(host: &dyn RewindHost, session: &str) -> Vec<String> {
         .collect()
 }
 
-/// What `/undo` rewinds to (`revert-machine.ts` `undo.requested`): the newest user message
-/// before the session's boundary, an undelivered one in the inbox included (which Undo withdraws).
+/// Finds the newest user message before the revert boundary, including undelivered inbox prompts.
 fn undo_target(host: &dyn RewindHost, session: &str) -> Option<String> {
     let boundary = host.session(session).and_then(|i| i.revert.as_deref());
     let sent = host.transcript(session).into_iter().flat_map(|t| &t.messages).filter_map(|m| match m {
@@ -296,7 +291,7 @@ pub fn rewind_to(host: &mut dyn RewindHost, session: &str, message_id: &str, _tx
 }
 
 /// `/undo` and `⌘K → Undo`: rewinds to the newest user message before the session's boundary,
-/// or withdraws it when it's still undelivered (`revert-machine.ts` `undo.requested`).
+/// or withdraws it when it's still undelivered.
 pub fn undo_last(host: &mut dyn RewindHost, tx: &mut Tx) -> bool {
     let Some(session) = host.active_session_id().map(str::to_owned) else { return false };
     if host.rewind().busy(&session) {
@@ -396,7 +391,7 @@ fn revert_effect(host: &mut dyn RewindHost, session: &str, effect: Effect) {
             let why = why.split_once(": ").map_or(why.as_str(), |(_, why)| why).to_owned();
             host.toast_fail(highstate_i18n::t!("common.requestFailed").to_owned(), why);
         }
-        // `revert.ts` `restore`: the withdrawn prompt replaces the draft.
+        // Replace the draft with the withdrawn prompt.
         Effect::RestoreMessage { message, draft } => {
             if let Some(inbox) = host.inbox_mut(session) {
                 inbox.remove(&message);
@@ -453,7 +448,7 @@ pub fn set_session_revert(host: &mut dyn RewindHost, session: &str, revert: Opti
     host.set_session_revert(session, revert);
 }
 
-/// Commits a staged revert locally right before sending a new prompt (`composer/submit.ts`),
+/// Commits a staged revert locally right before sending a new prompt,
 /// so the reverted tail is dropped and the new prompt isn't hidden behind the old boundary.
 pub fn commit_staged_revert(host: &mut dyn RewindHost, session: &str) -> bool {
     let Some(boundary) = host.session(session).and_then(|i| i.revert.clone()) else {
@@ -472,8 +467,7 @@ pub fn commit_staged_revert(host: &mut dyn RewindHost, session: &str) -> bool {
     true
 }
 
-/// Opens message `message_id`'s menu under its corner chevron, as Desktop's `Menu` opens from
-/// its trigger (`message-content.tsx:426-503`), or closes it when it's the one open.
+/// Toggles the message menu anchored to the message’s corner chevron.
 pub fn toggle_message_menu(host: &mut dyn RewindHost, session: &str, message_id: &str, tx: &mut Tx) {
     let key = menu_key(message_id);
     if host.rewind().menu_is(session, message_id) && host.popup_open_at(&key) {
@@ -565,14 +559,13 @@ fn user_menu_shell(host: &dyn RewindHost, p: &Pal, session: &str, id: &str, pend
     Some(
         session_view::timeline::user_menu_button(p, menu_key(id), highstate_i18n::t!("ui.message.moreActions"), open)
             .expanded(open)
-            // `message-content.tsx:436`: default 16 pt `<Icon name="chevron-down" />` inside 20×20 IconButton.
+            // A 16 pt down chevron inside a 20×20 button.
             .child(icon(&ic::CHEVRON_DOWN, 16.0).color(if open { p.icon } else { p.icon_muted })),
     )
 }
 
-/// The chevron in a user message's top trailing corner (`user-message-menu`): `chevron-down` at
-/// 14 pt, icon-muted, or icon-base on the pressed fill while its menu is open (`icon-button.css`'s
-/// ghost-muted).
+/// Menu button in the top trailing corner of a user message. The muted chevron uses the base icon
+/// color while its menu is open.
 pub fn user_menu<H: RewindHost + PopupHost + 'static>(host: &H, p: &Pal, session: &str, id: &str, pending: bool) -> Option<El> {
     let button = user_menu_shell(host, p, session, id, pending)?;
     let (sid, mid) = (session.to_owned(), id.to_owned());
@@ -585,12 +578,11 @@ fn message_menu(host: &dyn RewindHost, session: &str, mid: &str) -> Option<Menu>
     message_items(host, session, mid, menu)
 }
 
-/// Message `mid`'s items after `menu`'s, as Desktop builds them (`message-content.tsx:440-498`):
-/// when it was sent (or Pending), then Move to queue on a steer, Copy message, Fork from here
-/// on a delivered message, and last, after a rule, Delete on a steer or Undo (the newest prompt)
-/// or Revert to here where the session can rewind. A subagent's session can't fork or rewind. A
-/// reply has when it was written and Copy message. The chevron's menu and a right-click's both
-/// take them from here.
+/// Message `mid`'s items after `menu`'s: when it was sent (or Pending), then Move to queue on a
+/// steer, Copy message, Fork from here on a delivered message, and last, after a separator,
+/// Delete on a steer or Undo (the newest prompt) or Revert to here where the session can rewind.
+/// A subagent's session can't fork or rewind. A reply has when it was written and Copy message.
+/// The chevron and right-click menus both use these items.
 pub fn message_items(host: &dyn RewindHost, session: &str, mid: &str, mut menu: Menu) -> Option<Menu> {
     let now_ms = host.now_ms();
     if let Some(reply) = reply_body(host, session, mid) {
@@ -613,7 +605,7 @@ pub fn message_items(host: &dyn RewindHost, session: &str, mid: &str, mut menu: 
     }
     menu = menu.item(Item::new("copy", highstate_i18n::t!("ui.message.copyMessage")).icon(&ic::OUTLINE_COPY).enabled(!body.trim().is_empty()));
     if !root {
-        // Official `timeline-actions.ts:36-45`: child sessions omit fork, revert, and pending actions.
+        // Child sessions omit fork, revert, and pending actions.
         return Some(menu);
     }
     if pending {
@@ -740,7 +732,7 @@ fn restore_pills(
     (out, pills)
 }
 
-/// When a user message was sent, as its menu names it (`message-content.tsx:313-336`): "Today,
+/// When a user message was sent, as its menu names it: "Today,
 /// 6:03 AM" or "Yesterday, …" by the local calendar, then "Nov 7, 6:03 AM" this year, then
 /// "Nov 7, 2025, 6:03 AM". `now` is the app's clock (ms).
 pub fn sent_label(id: &str, now: i64) -> Option<String> {

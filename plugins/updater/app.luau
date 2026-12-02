@@ -1,10 +1,8 @@
 --!strict
--- The Updater plugin's app half (Desktop's `main.ts`): once per process. The host's updater
--- checks, downloads and verifies on its own schedule; this half adds Check for Updates… to the
--- app menu, after About, disabled when no updater runs (`main.ts:123`). On beta builds, a click
--- asks the focused window to check with in-app toasts (windows follow the `updater` contract,
--- whose `checks` grows with each click); on non-beta builds, the host intercepts `updater.check`
--- and shows the native OS dialog (`main.ts:69-128`).
+-- Registers Check for Updates… after About in the app menu. The item is disabled when no updater
+-- is running. On beta, each click increments `updater.checks` so the focused window can show
+-- progress and results. On other builds, the host handles `updater.check` with a native dialog.
+-- The host schedules background checks, downloads and verification.
 
 local plugin = require("@opencode/plugin")
 

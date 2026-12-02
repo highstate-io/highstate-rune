@@ -1,11 +1,10 @@
-//! Bounded wake queue and version-keyed persisted listener set for waking Chromium-suspended
-//! MV3 extension service workers on user-initiated clicks (`action.onClicked`,
-//! `contextMenus.onClicked`, `notifications.onClicked`, `notifications.onClosed`).
+//! Queues action clicks, context menu clicks, and notification clicks or dismissals for
+//! suspended MV3 service workers. Listener registrations persist by extension version; only
+//! a registered listener can trigger a wake.
 //!
-//! Matches official Electron's `worker-events.ts` (`startWorkerForScope`) semantics while
-//! enforcing strict per-extension count + byte bounds, 10 s TTL, zero duplicate delivery,
-//! listener-set gating (never wakes an extension that never registered a listener), and
-//! immediate fail-closed cleanup on disable, uninstall, or failed integrity verification.
+//! Per-extension item and byte limits bound the queue. Events expire after 10 seconds and
+//! are delivered at most once. Disabling or uninstalling an extension, or failing integrity
+//! verification, clears its wake state immediately.
 
 #![forbid(unsafe_code)]
 

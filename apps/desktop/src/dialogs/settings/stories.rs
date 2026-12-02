@@ -83,7 +83,7 @@ rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
     }),
     ("settings-models", |s| on(s, Page::Models)),
     ("settings-extensions", |s| on(s, Page::Extensions)),
-    // Extensions > Plugins matching official `app-dialog-settings--plugins` story (#64511).
+    // Extensions > Plugins.
     ("settings-extensions-plugins", |s| {
         use highstate_kit::model::{PluginFeatures, PluginInfo, PluginSource, PluginState};
         on(s, Page::Extensions);

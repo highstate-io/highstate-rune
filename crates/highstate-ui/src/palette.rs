@@ -13,9 +13,8 @@ pub struct Pal {
     pub dark: bool,
     /// The theme painted, as an index into `themes::all` (0 is OpenCode's default).
     pub theme: usize,
-    /// The system's contrast theme paints the window (`themes::contrast`): where official's look
-    /// shows a highlight only as a faint wash, the app adds an edge in the text colour so it
-    /// stands out at least 3:1.
+    /// Whether the window uses the system contrast theme (`themes::contrast`). In this mode,
+    /// faint highlights gain a text-coloured edge with at least 3:1 contrast.
     pub forced: bool,
     /// `themes::generation` when it was built: a plugin theme reloaded under the same index
     /// builds a new palette, and what memoizes on the theme keys on both.
@@ -46,14 +45,15 @@ pub struct Pal {
     pub info: Color,
     pub ring: Color,
     pub shadow: Color,
-    /// --v2-elevation-floating's far drop.
+    /// Colour of the far drop shadow on floating surfaces.
     pub shadow_far: Color,
-    /// `--v2-elevation-raised`: two drops, a 0.5px ring outside the box and, in dark, the 0.5px
-    /// lit top edge (`0 -0.5px alpha-light-6`). Put them on a surface with [`Elevate::elevate`].
+    /// Raised surfaces combine two drop shadows and a 0.5px outer ring. In dark mode, a
+    /// highlight offset by -0.5px vertically defines the top edge. Apply with
+    /// [`Elevate::elevate`].
     pub raised: [Shadow; 4],
-    /// `--v2-elevation-floating`: menus, popovers, toasts and the composer lane's cards.
+    /// Shadows for menus, popovers, toasts and cards in the composer lane.
     pub floating: [Shadow; 4],
-    /// `--v2-elevation-overlay`: dialogs.
+    /// Shadows for dialogs.
     pub overlay: [Shadow; 4],
     /// `color-mix(in srgb, bg-base 92%, transparent)`: the tint over a frosted surface.
     pub frost: Color,
@@ -69,26 +69,25 @@ pub struct Pal {
     /// A text field's selection: Chromium's default (`::selection` unstyled), white text on its
     /// blue while the window is active and #323232 on grey while it isn't.
     pub field_selection: rune::SelectionStyle,
-    /// The timeline's selection (`quote-highlight.css`): `blue-1100` at 10% in light, `blue-400`
+    /// The timeline's selection: `blue-1100` at 10% in light, `blue-400`
     /// at 25% in dark, the text keeping its colour.
     pub timeline_selection: Color,
     /// A cancelled background shell or subagent's notice: `yellow-900`, `state-fg-warning` in dark.
     pub cancelled: Color,
     pub avatar_fg: Color,
     pub avatars: [(Color, Color); 9],
-    /// The question dock's tokens (`question-prompt.css`, `button.css`).
+    /// The question dock's tokens.
     pub q: Question,
-    /// Desktop's v1 tokens the permission dock still paints with (`theme.css`): `--text-base`
-    /// for its patterns, `--text-weak` for a tool's arguments, `--icon-warning-base` for its
-    /// warning. A chosen theme, which carries only v2 tokens here, gets its nearest v2 ones.
+    /// The permission dock uses the v1 base text colour for patterns, the weak text colour
+    /// for tool arguments and the warning colour for the warning icon. Themes that supply
+    /// only v2 tokens use the closest v2 equivalents.
     pub v1_text_base: Color,
     pub v1_text_weak: Color,
     pub v1_icon_warning: Color,
-    /// `--icon-strong-base` and `--icon-weak-base`: OpenCode's mark (`logo.tsx` `Mark`), as an
-    /// empty side pane draws it.
+    /// Strong and weak icon colours for the OpenCode mark shown in an empty side pane.
     pub v1_icon_strong: Color,
     pub v1_icon_weak: Color,
-    /// The terminal's text: Desktop's `text-stronger` (`terminal.tsx:232`).
+    /// Terminal text colour.
     pub term_fg: Color,
     /// A diff's added and removed colour: `syntax-diff-add`/`-delete`; the default keeps
     /// `success` and `danger`.
@@ -98,35 +97,31 @@ pub struct Pal {
     pub on_fill: Color,
     /// The scrim behind the delete confirmation; a chosen theme's `overlay-simple-overlay-scrim`.
     pub dim: Color,
-    /// The settings switch's thumb (Desktop's `grey-200`, a little darker in dark).
+    /// Thumb colour for the settings switch, with a darker shade in dark mode.
     pub switch_thumb: Color,
     /// The surface lift under a just-arrived prompt.
     pub lift: Color,
-    /// A chosen theme's code colours (Desktop's `syntax-*`); None for the default, whose code
-    /// keeps rune-kit's colours.
+    /// Syntax colours for the chosen theme. The default uses `None` to retain rune-kit's code colours.
     pub code: Option<Code>,
-    /// Every theme's code colours, the default's included: replies' code blocks, as
-    /// Desktop's `markdown.worker.ts` colours them.
+    /// Syntax colours for code blocks in replies, including those in the default theme.
     pub syntax: Code,
     /// `text-text-accent-hover`: a link under the pointer.
     pub accent_hover: Color,
-    /// Desktop's code block fill: the v1 `background-stronger` (`.highlights`).
+    /// Code block background.
     pub code_bg: Color,
-    /// Desktop's v1 raised surface, as `menu-v2`'s standard look draws it (the Windows app menu).
+    /// v1 raised-surface colours for the Windows app menu.
     pub standard: Standard,
     /// `state-bg-danger` and `state-border-danger`: a file's diagnostics.
     pub danger_bg: Color,
     pub danger_border: Color,
-    /// A diff's colours, as Desktop's Pierre theme and file rows draw them.
+    /// Colours for diffs and their file rows.
     pub diff: DiffInk,
-    /// The rest of Desktop's v2 semantic tokens, each theme's own.
+    /// The current theme's remaining v2 semantic tokens.
     pub v2: V2,
 }
 
 impl Pal {
-    /// `box-shadow: 0 0 0 0.5px c`, the hairline of Desktop's elevations: just outside the box,
-    /// at its fractional width, as Chromium draws a box-shadow. A `border` snaps to whole device
-    /// pixels instead, as a CSS border does.
+    /// Creates a 0.5px outer ring for elevated surfaces using a shadow to preserve the fractional width.
     pub fn ring_out(c: Color) -> Shadow {
         Shadow { spread: 0.5, color: c, ..Shadow::default() }
     }
@@ -137,8 +132,8 @@ impl Pal {
     }
 }
 
-/// Desktop's v2 semantic tokens (`theme.css`, `mapping.ts`) that `Pal` doesn't carry above:
-/// what rune-kit's controls paint with, so in a chosen theme they follow it.
+/// Semantic tokens used by rune-kit controls to follow the current theme. These
+/// supplement the tokens stored directly on [`Pal`].
 #[derive(Clone, Copy, Debug)]
 pub struct V2 {
     pub bg_inverse: Color,
@@ -161,15 +156,14 @@ pub struct V2 {
     pub info: rune_kit::StateColors,
 }
 
-/// A diff's colours (`session-ui/src/pierre/index.ts`, `diff-changes.css`).
+/// A diff's colours.
 #[derive(Clone, Copy, Debug)]
 pub struct DiffInk {
-    /// `--text-diff-add-base` and `-delete-base`: a count's `+N -M` and a file's status letter.
-    /// At run time they resolve to `state-fg-success` and `state-fg-danger`.
+    /// Text colours for `+N` and `-M` counts and file status letters. Additions use
+    /// `state-fg-success`; deletions use `state-fg-danger`.
     pub add_text: Color,
     pub del_text: Color,
-    /// `--icon-diff-add-base` and `-delete-base`: a file row's Created and Deleted
-    /// (`message-part.css`, `[data-slot="apply-patch-change"]`), as they resolve at run time.
+    /// Icon colours for Created and Deleted indicators in file rows.
     pub add_icon: Color,
     pub del_icon: Color,
     /// A changed line's fill, its number cell's too.
@@ -190,19 +184,17 @@ pub struct DiffInk {
     pub del_bar: Color,
     /// The quiet row between hunks.
     pub separator: Color,
-    /// An unchanged line under the pointer (Pierre's `lineHoverHighlight`: the diff's
-    /// background mixed 3% toward black, 9% toward white in dark, in Lab). A changed line keeps
-    /// its fill, which Pierre mixes toward itself.
+    /// Hover fill for unchanged lines. In Lab colour space, the diff background mixes 3% toward
+    /// black in light mode or 9% toward white in dark mode. Changed lines retain their fill.
     pub hover: Color,
     /// A selected line and its number (`--diffs-bg-selection`: `bg-accent` at 20%, over the
     /// diff's background), its number in `text-accent` (`--diffs-selection-number-fg`).
     pub selected: Color,
-    /// The empty side of a split row (`--diffs-bg-context-gutter`, which session-ui puts on
-    /// `[data-content-buffer]` in place of Pierre's hatching).
+    /// Background for the empty side of a split diff row.
     pub empty: Color,
 }
 
-/// `menu-v2`'s standard look: Desktop's v1 tokens, as each theme resolves them.
+/// Theme-resolved colours for standard menus.
 #[derive(Clone, Copy, Debug)]
 pub struct Standard {
     /// `surface-raised-stronger-non-alpha`: the surface.
@@ -217,7 +209,7 @@ pub struct Standard {
     pub icon: Color,
 }
 
-/// Desktop's `syntax-*` tokens, as `highlight-theme.tsx` assigns them to token kinds.
+/// Syntax highlighting colours by token kind.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Code {
     pub comment: Color,
@@ -229,7 +221,7 @@ pub struct Code {
     pub constant: Color,
     pub punctuation: Color,
     pub variable: Color,
-    /// `variable.parameter`: the v1 `text-base`.
+    /// `variable.parameter` uses the resolved `text-base` colour.
     pub parameter: Color,
     /// `link_text` in Markdown.
     pub info: Color,
@@ -238,9 +230,9 @@ pub struct Code {
 }
 
 impl Code {
-    /// Desktop's highlight theme (`highlight-theme.tsx`) on rune-kit's token kinds: functions
-    /// `syntax-primitive`, numbers and constants `syntax-constant`, properties and variables
-    /// `syntax-variable`, attributes `syntax-property`, headings bold `syntax-keyword`.
+    /// Maps theme colours to rune-kit token kinds. Functions use `syntax-primitive`, numbers
+    /// and constants use `syntax-constant`, properties and variables use `syntax-variable`,
+    /// and attributes use `syntax-property`. Headings use bold `syntax-keyword`.
     pub fn syntax(&self, base: SyntaxTheme, add: Color, del: Color) -> SyntaxTheme {
         use rune_kit::syntax::Syntax as K;
         [
@@ -273,7 +265,7 @@ impl Code {
 pub struct Question {
     pub layer4: Color,
     pub border_strong: Color,
-    /// `--v2-question-answer-bg-selected`: the highlighted answer.
+    /// Background of the highlighted answer.
     pub selected: Color,
     pub neutral: Color,
     pub neutral_ring: Color,
@@ -291,9 +283,9 @@ pub struct Question {
 /// OpenCode's default theme, which every other lays its tokens over.
 pub(crate) const THEME: &str = include_str!("../../../apps/desktop/assets/theme.json");
 
-/// Token `name` of the active theme in this appearance (a Desktop CSS variable without its
-/// `--`: `text-strong`, `background-bg-layer-04`), for what draws by name rather than through
-/// [`Pal`]. Each theme is read once.
+/// Looks up an active theme token by `name` (without `--`, e.g. `text-strong` or
+/// `background-bg-layer-04`) for callers that draw by name rather than through [`Pal`]. Each
+/// theme is read once per cache key.
 pub fn token(dark: bool, name: &str) -> Option<Color> {
     thread_local! {
         static THEMES: std::cell::RefCell<HashMap<(usize, u64, bool, bool), Theme>> = std::cell::RefCell::new(HashMap::new());
@@ -327,12 +319,10 @@ fn build(theme: usize, dark: bool, raised: bool) -> Pal {
     let diff_del = if themed { c("syntax-diff-delete") } else { danger };
     let code_bg = c("background-stronger");
     let hex = |h: &str| rune::color::hex(h).unwrap_or(text);
-    // `highlight-theme.tsx:13,27,31,56,61` and `resolve.ts:368,405` resolve plain code, diff base
-    // ink, `variable.parameter`, and `syntax-regexp` from each theme's resolved `--text-base`
-    // (`apps/desktop/assets/themes.json`: `#6f6f6f`/`#a0a0a0` in `oc-2`, `#0a0a0a`/`#ffffff` in
-    // `amoled`, etc.) rather than `v1_text_base`'s `text-text-muted` fallback on non-default themes.
+    // Plain code, diff base text, `variable.parameter`, and `syntax-regexp` use the theme's resolved
+    // `text-base` rather than `v1_text_base`'s `text-text-muted` fallback on non-default themes.
     let code_text_base = t.try_color("text-base").unwrap_or_else(|| if themed { text } else { hex(if dark { "#a0a0a0" } else { "#6f6f6f" }) });
-    // Resolved `oc-2` `--text-base` override (`oc-2.json:20,273`): `#6f6f6f` light / `#a0a0a0` dark.
+    // Use the `oc-2.json` light and dark `--text-base` overrides for the default palette.
     let v1_text_base = match (themed, dark) {
         (true, _) => c("text-text-muted"),
         (false, true) => hex("#a0a0a0"),
@@ -349,7 +339,8 @@ fn build(theme: usize, dark: bool, raised: bool) -> Pal {
         punctuation: c("syntax-punctuation"),
         variable: c("syntax-variable"),
         parameter: code_text_base,
-        // The default theme names no `syntax-info`; Desktop's resolves it to these.
+        // The default theme omits `syntax-info`; use `#facffe` in dark mode or `#8c1896` in
+        // light mode when the token is absent.
         info: t.try_color("syntax-info").unwrap_or_else(|| rune::color::hex(if dark { "#facffe" } else { "#8c1896" }).unwrap_or(text)),
         operator: c("syntax-operator"),
         regexp: t.try_color("syntax-regexp").unwrap_or(code_text_base),
@@ -365,7 +356,8 @@ fn build(theme: usize, dark: bool, raised: bool) -> Pal {
         dim: if themed { c("overlay-simple-overlay-scrim") } else { Color::BLACK.alpha(if dark { 0.5 } else { 0.25 }) },
         switch_thumb: if dark { rune::color::hex("#d9d9d9").unwrap_or(Color::WHITE) } else { Color::WHITE },
         lift: if dark { text } else { Color::WHITE },
-        // Resolved `oc-2` `--text-stronger` (`terminal.tsx:232`, `themes.json:6,31`): `#171717` light / `#ededed` dark.
+        // The default terminal foreground is `#171717` in light mode and `#ededed` in dark mode. Other themes use
+        // `text-stronger`.
         term_fg: match (themed, dark) {
             (true, _) => c("text-stronger"),
             (false, true) => hex("#ededed"),
@@ -411,14 +403,13 @@ fn build(theme: usize, dark: bool, raised: bool) -> Pal {
         },
         code: themed.then_some(syntax),
         syntax,
-        // Resolved `oc-2` `--text-base` and `--text-weak` overrides (`oc-2.json:20-21,273-274`).
+        // The default palette overrides the base and weak text colours.
         v1_text_base,
         v1_text_weak: match (themed, dark) {
             (true, _) => c("text-text-faint"),
             (false, true) => hex("#707070"),
             (false, false) => hex("#8f8f8f"),
         },
-        // Resolved `oc-2` `--icon-warning-base` (`amber[isDark ? 8 : 6]`, `theme/resolve.ts:17,327`).
         v1_icon_warning: match (themed, dark) {
             (true, _) => c("state-fg-warning"),
             (false, true) => hex("#c78b05"),
@@ -455,7 +446,7 @@ fn build(theme: usize, dark: bool, raised: bool) -> Pal {
         scrim: c("overlay-simple-overlay-scrim"),
         row_active: if dark { c("alpha-light-10") } else { c("overlay-simple-overlay-hover") },
         info: c("state-fg-info"),
-        // --v2-elevation-raised: a 0.5px ring over two drop shadows.
+        // Raised elevation layers a 0.5 px ring over two drop shadows.
         ring: if dark { c("alpha-light-16") } else { c("alpha-dark-8") },
         shadow: if dark { c("alpha-dark-30") } else { c("alpha-dark-8") },
         shadow_far: if dark { c("alpha-dark-30") } else { c("alpha-dark-4") },
@@ -490,7 +481,8 @@ fn build(theme: usize, dark: bool, raised: bool) -> Pal {
         q: Question {
             layer4: c("background-bg-layer-04"),
             border_strong: c("border-border-strong"),
-            // Light: `blue-100`, which Desktop's themes don't carry; they get a wash of their blue.
+            // In light mode, use `blue-100` for the default theme. Other themes omit that step,
+            // so tint with their `blue-500`.
             selected: if dark {
                 t.alpha(c("blue-500"), 0x26 as f32 / 255.0)
             } else if themed {
@@ -512,8 +504,7 @@ fn build(theme: usize, dark: bool, raised: bool) -> Pal {
 }
 
 pub trait Elevate {
-    /// Lifts a surface by one of Desktop's elevations (`p.raised`, `p.floating`, `p.overlay`),
-    /// its first CSS shadow on top as CSS paints it.
+    /// Applies an elevation (`p.raised`, `p.floating`, or `p.overlay`) with the first shadow on top.
     fn elevate(self, elevation: [Shadow; 4]) -> Self;
 }
 
@@ -523,9 +514,9 @@ impl Elevate for El {
     }
 }
 
-/// Desktop's `--v2-elevation-raised` (`far` 2), `-floating` (8) and `-overlay` (16), in each theme's
-/// alphas (`theme.css`, `mapping.ts`): a far and a near drop, the 0.5px ring outside the box,
-/// and dark's lit top edge, a copy of the box 0.5px up that shows above it.
+/// Builds the raised, floating, and overlay shadow stacks (`far` = 2, 8, and 16 respectively).
+/// Each uses the theme's alpha colours for two drop shadows and a 0.5 px outer ring. In dark mode,
+/// a shadow offset 0.5 px upward lights the top edge.
 fn elevation(t: &Theme, dark: bool, far: f32) -> [Shadow; 4] {
     let c = |n: &str| t.color(n);
     let drop = |y: f32, blur: f32, spread: f32, color| Shadow { y, blur, spread, color, ..Shadow::default() };
@@ -548,8 +539,8 @@ fn elevation(t: &Theme, dark: bool, far: f32) -> [Shadow; 4] {
     ]
 }
 
-/// Pierre's diff colours over Desktop's v2 green and red ramps; a theme without those ramps
-/// tints with its own diff colours instead.
+/// Diff colours use the green and red ramps in the default theme.
+/// Other themes supply their own addition and deletion colours for the tints.
 #[allow(clippy::too_many_arguments)]
 fn diff_ink(t: &Theme, themed: bool, dark: bool, add: Color, del: Color, text: Color, bg: Color) -> DiffInk {
     let ramp = |name: &str, or: Color| if themed { or } else { t.try_color(name).unwrap_or(or) };
@@ -660,9 +651,9 @@ pub fn kit(p: &Pal) -> &'static Kit {
     k
 }
 
-/// The timeline's and Settings' scroll bar thumb, as OpenCode Desktop's ScrollView draws it
-/// (scroll-view.css): an overlay hidden at rest and shown while the pointer is over the area or it
-/// scrolls, a 4 point `border_muted` pill that turns `border_strong` under the pointer.
+/// Overlay scrollbar shared by the timeline and Settings. The 4 pt thumb appears
+/// while scrolling or hovering over the scroll area. Hovering over the thumb changes it from
+/// `border_muted` to `border_strong`.
 pub fn scroll_bar(p: &Pal) -> ScrollBarStyle {
     ScrollBarStyle::scroll_view(kit(p)).thumb(p.border_muted).thumb_hover(p.q.border_strong)
 }
@@ -688,7 +679,7 @@ fn kit_from(p: &Pal) -> Kit {
         *state = rune_kit::StateColors { fg, icon: fg, ..theirs };
     }
     // The system contrast theme (`forced-colors: active`): fields draw a text-colour edge and
-    // focus as a ring in its highlight, the accent there (opencode#65100).
+    // focus as a ring in its highlight, the accent there.
     k.forced = crate::themes::all().get(p.theme).is_some_and(|i| i.id == crate::themes::CONTRAST).then_some(p.bg_accent);
     k
 }

@@ -24,15 +24,11 @@ Start at the top and go deeper only when a feature needs lower-level control. Se
   - `apps/desktop-thin` + `apps/desktop-library`: a packaged Windows build is a thin `highstate-desktop.exe` that loads the app from `highstate-desktop.dll` beside it (`apps/installer/scripts/package.ps1`); `cargo run` and the other platforms build the one-file exe of `apps/desktop`.
   - `apps/browser-engine` (`opencode-browser-engine`): standalone out-of-process CEF sidecar bundle, excluded from the Cargo workspace in root `Cargo.toml`.
 
-Rune comes from `anomalyco/rune` as a git dependency pinned in the root `Cargo.toml`. Keep every `anomalyco/rune` dependency and patch on the same rev (enforced by `scripts/arch-check.sh`); pin only revs on Rune's `dev` branch and land upstream fixes in `anomalyco/rune` first (convention).
+Rune comes from `anomalyco/rune` as a git dependency pinned in the root `Cargo.toml`. Keep every `anomalyco/rune` dependency and patch on the same rev (enforced by `scripts/arch-check.sh`).
 
-## No tests
+## Verification
 
-Application code only. This repo has no automated tests of any kind, and none get added back (Hona and Kit, Nov 10: "Application code is truth, tests are a poor replica"):
-
-- No unit tests, `#[test]` or `#[cfg(test)]` code, `tests.rs` / `*_tests.rs` files, mocks, fuzzers, golden or snapshot files, motion audits, test benchmarks or CI test steps.
-- Don't spend time writing, fixing or running tests. Verify a change by building and running the app (`--fixture`, a story, or live).
-- Stories and `--fixture` are app features for looking at the app, not tests: don't turn them into assertions.
+Build and run the affected workflow in the app. Use a story or `--fixture` for repeatable sample data. The current architecture check rejects Rust test modules and test files; stories and fixtures are application features.
 
 ## Working here
 
@@ -40,9 +36,9 @@ Application code only. This repo has no automated tests of any kind, and none ge
   - `scripts/arch-check.sh`: enforces resolved transitive downward crate layers and zero cycles (`cargo metadata`), zero cross-feature deps, core-crate isolation (temporary exceptions in `scripts/arch-check-exceptions.txt`), core/feature `#![forbid(unsafe_code)]` (including `highstate-platform`), `<= 10` root `.rs` files in `apps/desktop/src/`, `struct App` `<= 94` effective fields (counting through `shell/app_state.rs` and any `Tracked` wrappers), `apps/web` depending directly on `highstate-desktop` with zero duplicated `features/*` deps, zero automated tests (`#[test]`, `#[cfg(...test...)]`, `tests.rs`, `*_tests.rs`, `*_test.rs`, `tests/`), hard `<= 800`-line cap in `apps/desktop/`, `features/`, and hand-written workspace `crates/`, zero `use crate::*;` wildcards in `apps/desktop/src/`, `highstate-feature-*` naming, workspace manifest completeness, a single `anomalyco/rune` rev pin, and `--!strict` built-in Luau plugins.
   - `scripts/file-size.sh`: repo-wide line-count monitor and 1,500-line ratchet across every tracked `.rs` file under `apps/`, `crates/`, and `features/` (including `apps/web/`, `apps/installer/`, `apps/browser-engine/`, `crates/browser-pane/`, and generated files outside `arch-check.sh` Rule 8); warns `> 800`, errors `> 1500` unless ratcheted in `scripts/file-size-exceptions.txt`.
   - `scripts/folder-shape.sh`: enforces prefix-family subfolders and folder breadth (`> 40` warn, `> 60` error).
-  - `scripts/dialog-size.sh`: every dialog takes an `highstate_ui::dialog::DialogSize` preset (re-exported as `session_view::dialog::DialogSize`; `Normal` 480 × 368, `Large` 680 × 600, `XLarge` 880 × 680; `highstate_ui::widgets::{sized, sized_modal}`, re-exported as `crate::widgets` in `apps/desktop`), never its own width or height.
+  - `scripts/dialog-size.sh`: every dialog takes an `highstate_ui::dialog::DialogSize` preset (re-exported as `session_view::dialog::DialogSize`; `Normal` 480 × 368, `Tall` 480 × 600, `Large` 680 × 600, `XLarge` 880 × 680; `highstate_ui::widgets::{sized, sized_modal}`, re-exported as `crate::widgets` in `apps/desktop`), never its own width or height.
   - `scripts/tables-check.sh`: checks `apps/desktop/src/stories/order.rs` against `STORY_LIST`, `apps/desktop/src/shell/commands/order.rs` against registered built-in commands, `crates/opencode-i18n/locales/rune/*.json` coverage and unknown keys against `en.json`, and `cargo run -q -p highstate-plugin-spec -- --check` against `contract.json`.
-  - `scripts/guardrails/cursor-allow.mjs`: the pointer's cursor follows the official app element by element (the arrow on controls; another cursor only where official's source gives one). Every `.cursor(...)` call, text link (`.link`) and selectable text (`.selectable`) under `apps/`, `crates/` and `features/` is listed in `scripts/cursor-allow.txt` (`path | kind | count | the official line that justifies it`); a call that is not listed, a count that differs and a stale line all fail.
+  - `scripts/guardrails/cursor-allow.mjs`: record cursor overrides, links and selectable text in `scripts/cursor-allow.txt` with their interaction rationale. The check validates paths, kinds and counts.
 - **Slow / compile checks (run separately):**
   - `scripts/clippy.sh`: zero clippy diagnostics (`-D warnings`) across the workspace and each feature set that compiles different code.
   - `cargo check -p session-view --examples`: keep `session-view`'s standalone examples building.
@@ -52,10 +48,7 @@ Application code only. This repo has no automated tests of any kind, and none ge
 
 ## Upstream behaviour
 
-The official OpenCode desktop app (`https://github.com/anomalyco/opencode`, mostly `packages/app`, `packages/ui`, and `packages/desktop`) is the reference for inherited features where Highstate intends to preserve OpenCode behaviour. Highstate product decisions and Designer workflows take precedence.
-
-- **Match it:** when behaviour here differs from it, or a change here would alter what a user sees, read the official source, match it, and cite the file in a comment (e.g. `packages/app/...`).
-- **Don't copy bugs:** keep a difference only where the official behaviour is plainly a bug; use judgement and say so in a comment at the site.
+Use OpenCode source as a reference when maintaining an inherited integration or diagnosing a compatibility issue. Design Highstate screens and interactions around the Designer workflow described above. An upstream UI, shortcut or state machine is not a product requirement.
 
 ## Explicit state machines
 
@@ -66,5 +59,4 @@ No implicit state machines. Any behaviour with modes or phases is an explicit st
   - One `enum State` whose variants carry only the data valid in that state, so illegal states can't be represented.
   - One transition function, `step(&mut State, Event) -> Effects`. Effects (I/O, timers, redraws, focus moves) are returned for the caller to run, not performed inside the transition.
   - Timers and async completions arrive as events.
-- **Official machines:** when the official app has a `*-machine.ts` for the same behaviour, match its states and transitions following the rule above.
 - **Touched code:** if you touch code that contains an implicit state machine, convert it in the same change.

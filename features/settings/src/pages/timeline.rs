@@ -1,7 +1,5 @@
-//! Settings › Preferences › Timeline (`settings/general/general.tsx`'s Timeline section,
-//! `settings/timeline-detail.tsx` and `.css`): Timeline detail, a five-stop scale over the
-//! presets with what the chosen one does, and Advanced, each activity's visibility, Group and
-//! Collapse; Timeline width; Background activity; and Changed files.
+//! Timeline detail presets and per-activity controls for visibility, grouping and expansion.
+//! The page also sets timeline width, background activity and changed-file display.
 
 use highstate_i18n::t;
 use highstate_ui::focus::FocusExt;

@@ -10,9 +10,7 @@ pub(in super::super) struct TabRefs {
     pub ref_to_target: HashMap<String, (i64, Option<String>)>,
     /// The frame each ref's snapshot was taken in, when it named one; the engine checks it.
     pub ref_frames: HashMap<String, String>,
-    /// Reused ref lookup keyed by `(cdp_session, frame, backend_node_id)` (official `refs.ts:11`,
-    /// `${sessionID}:${frameID}`): an OOPIF renderer's `backendNodeId`s never collide with the main
-    /// frame's, and a main-frame snapshot never takes over a child frame's refs.
+    /// Key reusable refs by CDP session, frame, and backend node ID so frames with the same node ID keep distinct refs.
     pub backend_to_ref: HashMap<(Option<String>, Option<String>, i64), String>,
     pub picked: HashMap<i64, String>,
 }
@@ -32,8 +30,7 @@ impl TabRefs {
             .collect()
     }
 
-    /// Merges newly assigned refs from a snapshot without wiping other frames' refs (matching
-    /// official `chromium.ts`, which clears `refs` only on document navigation or close).
+    /// Merge snapshot refs while preserving refs from other frames when capacity allows.
     pub fn update_from_snapshot(&mut self, refs: BTreeMap<String, i64>, cdp_session: Option<String>, frame: Option<String>) {
         if self.ref_to_target.len().saturating_add(refs.len()) > MAX_TAB_REFS {
             self.ref_to_target.retain(|k, (_, s)| s != &cdp_session || self.ref_frames.get(k) != frame.as_ref());

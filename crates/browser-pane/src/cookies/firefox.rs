@@ -1,5 +1,5 @@
-//! Firefox-family (Firefox, Zen, LibreWolf, Floorp) `profiles.ini` and `cookies.sqlite` reader
-//! (`profile/firefox.ts`). Reads only the default container (`originAttributes = ''`).
+//! Read Firefox-family profiles.ini and cookies.sqlite. Only the default container is imported
+//! (originAttributes is empty).
 
 use std::path::{Path, PathBuf};
 
@@ -90,7 +90,7 @@ pub fn firefox_profiles(root: &Path, ini: &str) -> Vec<FirefoxProfileEntry> {
     out
 }
 
-/// Firefox 139+ stores milliseconds; earlier versions store seconds (`firefox.ts:66`).
+/// Firefox 139+ stores milliseconds; earlier versions store seconds.
 fn firefox_expiry(raw: i64) -> Option<f64> {
     if raw <= 0 {
         return None;

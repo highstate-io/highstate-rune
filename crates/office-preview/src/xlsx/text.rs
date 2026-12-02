@@ -1,5 +1,4 @@
-//! A spreadsheet cell's text in its own family, weight and slant, as Desktop's canvas draws it
-//! (`canvas2d.ts` `fontString`: `[italic] [bold] <size>px "<family>", sans-serif`): the family's
+//! Draws a spreadsheet cell's text in its own family, weight and slant. Uses the family's
 //! bundled face or its metric-compatible substitute (Carlito for Calibri), else Carlito. A face
 //! that lacks the weight or slant asked for is emboldened or sheared, as `xlsx-raster` does.
 //! After BetterOffice's native viewer (`xlsx_scene.rs`, Apache-2.0).

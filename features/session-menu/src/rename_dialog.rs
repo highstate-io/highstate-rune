@@ -1,10 +1,9 @@
-//! Rename from the inbox's and the project sidebar's session menus: Desktop's `RenameDialog`
-//! (`shell/titlebar/project-session-row.tsx:215-316`, opened from `inbox.tsx:185-197` and
-//! `project-session-row.tsx:185-197`), run as its machine runs it
-//! (`shell/titlebar/session-rename-dialog-machine.ts`). The title opens selected; Save sends a
-//! changed one and waits, the field off, until the server answers, at most 15 s. A failure or a
-//! timeout gives the field back with the draft and says so; a save that lands after its timeout
-//! still closes the dialog if the draft asks for that title.
+//! Rename dialog for inbox and project sidebar session menus.
+//!
+//! The dialog opens with the title selected. Saving a changed title disables the field while
+//! awaiting a reply. Failure or a 15-second timeout reports the error and re-enables editing
+//! with the draft intact. A late success still closes the dialog if the draft matches the saved
+//! title.
 
 use highstate_i18n::t;
 use highstate_kit::client::Write;
@@ -182,9 +181,8 @@ pub(crate) fn dispatch(host: &mut dyn SessionMenuHost, event: Event<'_>, why: Wh
                 }
             }
             Effect::WakeAt(_) => {}
-            // One toast for a failed save (`project-session-row.tsx:276-280`: `common.requestFailed`,
-            // error's words under it, or `common.requestFailed` after a time-out). A server's
-            // refusal has its toast in `session_write_replied`.
+            // Show one toast per failed save. `session_write_replied` already reports a server
+            // refusal; use the generic request failure when no reason is available.
             Effect::Failed => match why {
                 Why::Unsaid => host.toast_fail(t!("common.requestFailed"), t!("common.requestFailed")),
                 Why::NotSent => host.toast_fail(t!("common.requestFailed"), t!("rune.send.disconnected")),

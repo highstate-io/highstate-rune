@@ -1,6 +1,5 @@
-//! The schema. Desktop's tables where the data is the same, with Desktop's columns
-//! (`packages/desktop/src/main/storage/schema.ts:4-40`: `state`, `document`, `blob`, `plugin`),
-//! then Rune's own (`plugin_trust`, `window_state`, `outbox`, `session_preview`, `cache`, `boot`).
+//! The state, document, blob, and plugin tables use the OpenCode Desktop columns for shared data.
+//! Additional tables hold plugin trust, window state, the outbox, previews, cache, and startup data.
 //!
 //! Desktop never opens this file (its own is `drafts.sqlite`), so the layout serves the open:
 //! - Small tables are `WITHOUT ROWID`, clustered on their key: a namespace's rows sit together
@@ -10,8 +9,7 @@
 //! - Desktop's downgrade view (`extension`) and its retired migration steps aren't carried:
 //!   nothing older reads this file.
 //!
-//! The journal (`migration`, as Desktop's `migration.ts:5-33`) records every applied id; whether
-//! anything is pending is answered without reading it: the header's `user_version` holds
+//! The migration journal records every applied ID. The header's `user_version` holds
 //! [`SCHEMA_VERSION`] once the journal is complete.
 
 use rusqlite::Connection;

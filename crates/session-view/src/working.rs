@@ -1,17 +1,13 @@
-//! The Working row under a running turn: Desktop's label, with a smooth sweep
-//! of light across the words, tuned by the Working knobs (⌘⇧K, Working).
+//! The status row beneath a running turn. Its Working label uses a renderer-driven shimmer,
+//! adjustable under Working in ⌘⇧K, without laying out the text each frame.
 //!
-//! The sweep is loops the renderer runs by itself, so nothing lays out again per frame. Its
-//! rhythm is keyed to the run rather than to when a node mounted: [`sync`] notes when each
-//! session's run started, and a loop that mounts mid-run waits for its place (a slide's
-//! `delay`). A new label keeps the same nodes, so their loops carry on at the same phase
-//! (`LoopTrack::retime`).
+//! [`sync`] records each session's run start so a label mounted mid-run joins the current
+//! shimmer cycle. Label changes reuse the animation nodes to preserve that timing.
 //!
-//! The active session's last lane fades Working and Interrupted on [`Fade`] tracks: what the
-//! server brings lands in a commit no input caused, which mounts and unmounts at once. Its
-//! words change in one slot ([`WordMorph`]), and "Waiting for shell" or Thinking holds a moment
-//! when the run drops back to Working ([`Hold`]), so calls and thoughts back to back don't flap
-//! the line.
+//! In the active session's last lane, [`Fade`] animates Working and Interrupted across server
+//! updates. [`WordMorph`] replaces the text in a single slot, and [`Hold`] briefly retains
+//! Thinking or Waiting for shell to avoid flashing Working between consecutive calls or
+//! thoughts.
 
 use std::collections::HashMap;
 
@@ -88,8 +84,7 @@ fn hold_step(hold: &Hold, seen: HoldSeen) -> (Hold, Option<&'static str>) {
     }
 }
 
-/// The sweep across a change of the label's words (Kit's design: Desktop's `TextShimmer` starts
-/// a new text's sweep afresh, `text-shimmer/machine.ts` has no such phase).
+/// Tracks the shimmer across a label change so the current pass can finish.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 enum Relabel {
     #[default]
@@ -106,12 +101,9 @@ pub enum Waiting {
     Answer,
 }
 
-/// The status line's words under a working turn (`timeline-next/status.ts`'s `timelineStatus`,
-/// [`LiveActivity::words`]): the active session's held words while they hold, else Working
-/// unless the turn waits on the user, on a shell command or on its subagents. The subagent wait
-/// is this app's own: official's status line goes with its session's own run, and here a session
-/// whose subagents still run stays live under it (`TimelineHost::is_session_live`), where Working
-/// read as the model thinking while nothing in the session itself ran.
+/// Returns the held status label for this session, if any, or the current activity label. A
+/// session kept live by running subagents reports that wait so Working doesn't imply the parent
+/// model is still running.
 pub fn status<S: TimelineHost>(s: &S, session: &str, run: SessionRunState) -> &'static str {
     match &s.working_state().hold {
         Hold::Holding { session: at, words, .. } if at == session => words,
@@ -128,12 +120,9 @@ fn words_of<S: TimelineHost>(s: &S, run: SessionRunState) -> &'static str {
     }
 }
 
-/// Whether the running turn ends in thoughts (`message-timeline.tsx:495-500` `liveThought`): the
-/// thought the model is writing, or the finished thoughts the turn ends on while nothing else
-/// shows after them (`turns::fold_with`, anomalyco/opencode#66349). Where thoughts group, the
-/// tail's status line reads Thinking; where they stand apart, their row stands in for it. For a
-/// session that is busy: read from the turn's last parts, never a fold of the turn, as each poll
-/// asks.
+/// Returns whether the visible turn ends in an in-progress or finished thought and thinking
+/// details are enabled. Grouped thoughts use the Thinking status; separate thoughts supply their
+/// own row. This is polled while busy, so inspect the tail rather than folding the whole turn.
 pub fn thinking<S: TimelineHost>(s: &S, session: &str) -> bool {
     let detail = s.timeline_detail();
     if detail.placement(crate::detail::Category::Thinking) == crate::detail::Placement::Hidden {
@@ -248,9 +237,9 @@ fn arm<S: TimelineHost>(s: &S, clock: f64, tx: &mut rune::Tx) {
     }
 }
 
-/// The label alone, as wide as its `words`, as Desktop's Working is. Hidden, it is drawn still:
-/// its loops would keep waking frames. On the active session's last lane (`morph`) new words
-/// take its one slot once the old are out ([`WordMorph`]), so it changes width only out of sight.
+/// Sizes the status label to its words and stops the shimmer while hidden to avoid waking frames.
+/// In the active session's last lane, [`WordMorph`] swaps words while invisible so the width
+/// change is hidden.
 pub fn row<S: TimelineHost>(s: &S, p: &Pal, session: &str, live: bool, words: &'static str, morph: Option<(&WordMorph, &str, bool)>) -> El {
     let reduced = s.reduced_motion();
     let (current, outgoing) = match morph {
@@ -291,22 +280,20 @@ pub fn row<S: TimelineHost>(s: &S, p: &Pal, session: &str, live: bool, words: &'
         .child(inner)
 }
 
-/// Desktop's Working lane under a turn (`h-9 pt-3`): its row is the bottom 24 of 36.
-/// Official's `StatusLane` (`timeline-next.css:523-541`) lays the 16 pt label flush at its top
-/// gap without the extra 4 pt centering of a 24 pt box (`LANE_TEXT_TOP`).
+/// The Working lane under a turn reserves 36 pt: 12 pt of padding and a 24 pt row.
+/// The 16 pt label starts at `LANE_TEXT_TOP`, without an extra 4 pt centering offset.
 pub const LANE_PAD: f32 = 12.0;
 pub const LANE_TEXT_TOP: f32 = 11.0;
 pub const H: f32 = 24.0;
 pub const LANE: f32 = LANE_PAD + H;
-/// The status line's height (`--line-height-compact`).
+/// Status text line height.
 pub const LINE: f32 = 16.0;
 /// The lane's row (`timeline-status-lane`: flex, centred, 8 apart): the status line and what
 /// sits beside it, the background hint's 24 pt button centred on the line and reaching 4 past it.
 pub const ROW_TOP: f32 = LANE_TEXT_TOP - (H - LINE) / 2.0;
 
-/// Desktop's reply Copy in that lane (`text-part-copy-wrapper`): a 20 pt square holding a 14 pt
-/// glyph in its middle, 8 pt under the reply's last line, pulled 2 pt toward the text edge when
-/// it leads the footer (`message-part.css:607-609`, `margin-inline-start: -2px`).
+/// The reply Copy button centers a 14 pt glyph in a 20 pt square, 8 pt below the last line. At
+/// the start of the footer it extends 2 pt toward the text edge (`text-part-copy-wrapper`).
 pub const COPY: f32 = 20.0;
 pub const COPY_GLYPH: f32 = 14.0;
 pub const COPY_AT: (f32, f32) = (-2.0, 8.0);
@@ -318,9 +305,7 @@ pub fn width(label: &str) -> f32 {
 
 fn label<S: TimelineHost>(s: &S, p: &Pal, session: &str, on: bool, words: &'static str) -> El {
     let (weak, strong) = colors(p);
-    // Under reduced motion official inherits `[data-slot="timeline-status-label"]`'s muted ink
-    // (`timeline-next.css:566`, `packages/ui/src/typography/text-shimmer/text-shimmer.css:135-147`),
-    // not shimmer's faint base color.
+    // Under reduced motion, the status label uses muted ink rather than the shimmer's faint base color.
     let ink = if on { weak } else { p.muted };
     // One text node: the sheen over it stays the same node, so its loops keep their phase across
     // a change of words.
@@ -346,10 +331,8 @@ fn label<S: TimelineHost>(s: &S, p: &Pal, session: &str, on: bool, words: &'stat
     base.child(sheen(run, words, UI, lit, b))
 }
 
-/// Another running label in the Working label's light (Desktop's `TextShimmer`, as a running
-/// tool's title has it), its rhythm counted from `since` on the app clock. Still when motion
-/// is reduced, in the label's own ink, as Desktop's `data-motion="reduce"` shows the text it
-/// shimmers (`text-shimmer.css`: the base layer whole, the shimmer layer `color: inherit`).
+/// Applies the Working shimmer to a running label, such as a tool title. `since` sets its
+/// phase on the app clock. Reduced motion shows static text in the normal label color.
 pub fn shimmer<S: TimelineHost>(s: &S, p: &Pal, words: &str, font: TextStyle, since: f64) -> El {
     let (weak, strong) = colors(p);
     if s.reduced_motion() {
@@ -431,8 +414,8 @@ fn sheen(run: Run, words: &str, font: TextStyle, lit: Color, b: Band) -> El {
     el().key("sheen").absolute(0.0, 0.0).w(w).h_full().clip_fade(b.soft, 0.0, b.soft, 0.0).looping(spec(b.x0 / w, b.x1 / w)).child(copy)
 }
 
-/// Desktop's `--text-weak` and `--text-strong` (white at 42.2% and 93.6% on dark), each solved
-/// to the opaque colour a browser blends over the page in sRGB.
+/// Returns opaque equivalents of the weak and strong text colors. On the default dark
+/// theme these match 42.2% and 93.6% white blended over the page in sRGB.
 pub fn colors(p: &Pal) -> (Color, Color) {
     if p.theme > 0 {
         return (p.muted, p.text);

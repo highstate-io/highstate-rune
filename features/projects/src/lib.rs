@@ -52,9 +52,9 @@ pub struct ProjectsState {
     pub organize_collapsed: bool,
     pub organize_expanded: HashSet<String>,
     pub organize_order: BTreeMap<String, Vec<String>>,
-    /// The Customize sidebar's view, filters and Show more counts (`sidebar-customized.tsx`).
+    /// The Customize sidebar's view, filters and Show more counts.
     pub customize: sidebar::Customize,
-    /// The Recent sidebar's pins and Show more count (`recent-sessions.tsx`).
+    /// The Recent sidebar's pins and Show more count.
     pub recent: sidebar::Recent,
 }
 
@@ -84,7 +84,7 @@ impl ProjectsState {
         ids
     }
 
-    /// Serializes the organized sidebar's state in Desktop's `sidebar.organize` format.
+    /// Serializes the sidebar's collapse state, expanded entries, and order as `sidebar.organize`.
     pub fn organize_json(&self) -> Value {
         let expanded: Map<String, Value> = self
             .sorted_organize_expanded()
@@ -94,7 +94,7 @@ impl ProjectsState {
         json!({ "projectsCollapsed": self.organize_collapsed, "expanded": expanded, "order": self.organize_order })
     }
 
-    /// Restores the organized sidebar's state from Desktop's `sidebar.organize` JSON.
+    /// Restores the sidebar's collapse state, expanded entries, and order from `sidebar.organize`.
     pub fn restore_organize(&mut self, v: &Value) {
         let strings = |v: &Value| {
             v.as_array()
@@ -132,7 +132,7 @@ fn synthetic_project_id(dir: &str) -> String {
     format!("local_{:016x}", h.finish())
 }
 
-/// Computes Desktop's `server.usedProjectIDs` scope key (`packages/app/src/runtime/server/scope.ts:25-30`).
+/// Computes Desktop's `server.usedProjectIDs` scope key.
 fn used_projects_scope(host: &dyn ProjectsHost, server_base: &str) -> String {
     let active = host.active_server();
     if !active.is_sidecar() {
@@ -232,9 +232,7 @@ pub fn save_used_projects(host: &mut dyn ProjectsHost) {
     });
 }
 
-/// Projects this client has used, in the server's order (most recently active first), one per
-/// directory: using any project of a folder lists that folder's current one
-/// (`projects.used()` in `runtime/server/runtime.tsx`).
+/// Returns the current project for each directory this client has used, in server order (most recently active first).
 pub fn used_projects(host: &dyn ProjectsHost) -> Vec<&Project> {
     let projects = host.projects();
     let used_dirs: HashSet<String> = host
@@ -330,7 +328,7 @@ pub fn project_at<'a>(host: &'a dyn ProjectsHost, dir: &str) -> Option<&'a Proje
     project_exactly_at(host, dir, "").or_else(|| project_containing(host, dir))
 }
 
-/// Resolves a session's project (`projectForSession` in Desktop): a project rooted exactly at
+/// Resolves a session's project: a project rooted exactly at
 /// its directory first (so `"global"` folders and moved repos whose sessions keep an old
 /// project ID resolve as the server does now), then `session.project`, and only then a
 /// project whose root merely contains the directory, so a parent folder like `~/code` that

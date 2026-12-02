@@ -1,15 +1,13 @@
-//! Where the window's own controls sit over the shell (`Cx::chrome_insets`), per tab layout
-//! (`titlebar.tsx`, `shell.tsx`). Top tabs keep a titlebar row everywhere: Desktop's 44pt on
-//! Windows with the caption buttons at its end, 36pt elsewhere with the traffic lights at its
-//! start. Side tabs and the inbox keep the row on Windows only, with the sidebar toggle in it;
-//! elsewhere the traffic lights share the sidebar's header line. Below a Windows row the shell
-//! sits 1pt down, elsewhere 8pt.
+//! Where the window's own controls sit over the shell (`Cx::chrome_insets`), per tab layout. Top
+//! tabs keep a titlebar row everywhere: 44pt on Windows with the caption buttons at its end,
+//! 36pt elsewhere with the traffic lights at its start. Side tabs and the inbox keep the row on
+//! Windows, with the sidebar toggle in it; elsewhere the traffic lights share the sidebar's
+//! header line. Below a Windows row the shell sits 1pt down, elsewhere 8pt.
 //!
-//! Linux takes Windows' row where the window has no frame but Rune's (a Wayland compositor that
-//! draws none, GNOME's: `Cx::chrome_insets` then has a height): the window's controls sit in the
-//! row, in place of a second bar above it. Desktop itself keeps the system's frame on Linux, so
-//! this row is ours alone (#1146). Under X11 and compositors that draw the frame, Linux is as
-//! before.
+//! Linux uses the Windows row when Rune draws the frame, as on a Wayland compositor such as
+//! GNOME's that draws none (`Cx::chrome_insets` then has a height). The window's controls sit in
+//! the row instead of a second bar above it. Under X11 and on compositors that draw the frame,
+//! Linux does not use the Windows row.
 
 use std::cell::Cell;
 
@@ -17,9 +15,9 @@ use rune::{ChromeInsets, Color, Titlebar};
 
 use crate::layout_state::TabLayout;
 
-/// The titlebar the window declares at launch (`App::titlebar`): Desktop's 44pt on Windows
-/// (`defaults.ts`'s `titlebarHeight`) and on Linux, where it is the row Rune's own frame puts the
-/// window's controls in and nothing under a native frame; the session header's 48pt line on macOS.
+/// The titlebar the window declares at launch (`App::titlebar`): 44pt on Windows and Linux, and
+/// the session header's 48pt line on macOS. On Linux, Rune's own frame puts the window's controls
+/// in this row; a native frame leaves no row beneath it.
 pub(crate) const TITLEBAR_H: f32 = if cfg!(any(target_os = "windows", target_os = "linux")) { 44.0 } else { 48.0 };
 
 /// Windows keeps a titlebar row of its own above the sidebar and panels in every layout.
@@ -31,7 +29,7 @@ const TOP_ROW_PAD: f32 = 8.0;
 
 /// The shell's inset above the sidebar and panels (`--shell-top-inset`).
 const TOP_INSET: f32 = 8.0;
-/// Below a Windows row, Desktop keeps only the panels' outline clear.
+/// Gap below the caption row, just enough to expose the panel outline.
 const TOP_INSET_UNDER_ROW: f32 = 1.0;
 
 /// The window's chrome as this frame's view sees it: plain data read once per frame.
@@ -52,7 +50,7 @@ pub(crate) struct WindowChrome {
     pub hairline: f32,
     /// The layout the shell shows: top tabs' while the window is narrow.
     pub layout: TabLayout,
-    /// The window is below Desktop's 768 px breakpoint (`narrow`).
+    /// True when the window is narrower than 768 px.
     pub narrow: bool,
     /// A narrow window keeps its titlebar row along its foot (Settings › Bottom navigation).
     pub bottom: bool,
@@ -67,14 +65,13 @@ thread_local! {
     };
 }
 
-/// The titlebar's height in window points at the app's `zoom`, for `Cx::titlebar_height`.
-/// Desktop's 44 grows with a zoom in and holds zoomed out, as its caption buttons do
-/// (`titleBarOverlay`).
+/// Titlebar height in window points for `Cx::titlebar_height`. It grows above 100% zoom
+/// but retains its base height below 100% to accommodate the caption buttons.
 pub(crate) fn titlebar_height(zoom: f32) -> f32 {
     TITLEBAR_H * zoom.max(1.0)
 }
 
-/// The titlebar macOS declares for `layout` at `zoom` (`titlebar.tsx`): top tabs' 36pt band
+/// The titlebar macOS declares for `layout` at `zoom`: top tabs' 36pt band
 /// with the traffic lights at its start, 14pt in and centred on its controls; at the window's
 /// top edge, `(14, 14)`, while a narrow window keeps the row along its foot (`bottom`); or the
 /// sidebar header's 48pt line, the buttons centred 27pt in and 32pt down at every zoom, as the
@@ -103,12 +100,10 @@ pub(crate) fn saved_mac_titlebar() -> Titlebar {
     mac_titlebar(settings.effective_tab_layout(), zoom.clamp(crate::shortcuts::ZOOM_MIN, crate::shortcuts::ZOOM_MAX), false)
 }
 
-/// Notes the window's chrome for this frame's view (`view::app`), drawn at the app's `zoom`.
-/// The insets and `scale` are the view's (`Cx::chrome_insets`, `Cx::env`), at the zoom. On Windows the row
-/// is the titlebar's height (`titlebar_height`), so it lines up with the caption buttons at
-/// every zoom: 44pt zoomed out (`44 / min(zoom, 1)` in the shell, as Desktop's), and 44 shell
-/// points zoomed in.
-/// `notch`: the browser reports a top safe area (a phone's status bar or camera housing).
+/// Records window chrome for the current frame using the view's insets and scale. Caption rows convert the
+/// titlebar height from window points to shell points so the row stays aligned with the window buttons at
+/// every zoom. `notch` indicates that the browser reports a top safe area, such as a status bar or camera
+/// housing.
 pub(crate) fn set_chrome(insets: ChromeInsets, zoom: f32, scale: f32, layout: TabLayout, narrow: bool, bottom: bool, notch: bool) {
     // Rune's own frame on Linux reports the titlebar's height, as Windows' does; a native frame
     // reports none.
@@ -116,8 +111,7 @@ pub(crate) fn set_chrome(insets: ChromeInsets, zoom: f32, scale: f32, layout: Ta
     let (row_h, row_pad) = match () {
         // Full screen hides the caption buttons, not the row.
         _ if caption_row => (titlebar_height(zoom) / zoom, 0.0),
-        // A narrow page's top row keeps 16 under a top safe area, 8 without one (`titlebar.tsx`'s
-        // `mobileTopClearance`: `max(8px, min(16px, env(safe-area-inset-top) * 1000))`).
+        // On narrow pages, the top row leaves 16 px of clearance with a top safe area and 8 px without one.
         _ if layout == TabLayout::Horizontal && narrow && !bottom && notch => (TOP_ROW_H + 8.0, TOP_ROW_PAD + 8.0),
         _ if layout == TabLayout::Horizontal => (TOP_ROW_H, TOP_ROW_PAD),
         _ => (0.0, 0.0),
@@ -139,15 +133,14 @@ impl WindowChrome {
     /// Where the sidebar and panels start: under the titlebar row, or the shell's inset.
     pub fn top(&self) -> f32 {
         match () {
-            // A titlebar along the foot leaves the panels' top edge to the window's (`shell.tsx:221`).
+            // A titlebar along the foot leaves the panels' top edge to the window's.
             _ if self.bottom => 0.0,
             _ if self.row_h > 0.0 && self.row_pad == 0.0 => self.row_h + TOP_INSET_UNDER_ROW,
             _ => self.row_h + TOP_INSET,
         }
     }
 
-    /// Where the main area starts (`<main>`, `shell.tsx`): right under the titlebar row, above
-    /// the inset the panels keep in it. A plugin's server cover fills it from there.
+    /// Top of `<main>` in window coordinates. Plugin server covers start here, before the panels’ own inset.
     pub fn main_top(&self) -> f32 {
         if self.bottom { 0.0 } else { self.row_h }
     }
@@ -188,10 +181,8 @@ impl WindowChrome {
     }
 }
 
-/// The caption buttons' symbols: white over a dark titlebar, black over a light one, as
-/// Electron's `symbolColor` follows Desktop's tone. It's judged from the theme's own
-/// background, so every theme reads in both modes: whichever of the two contrasts more
-/// (relative luminance 0.179 is where they tie).
+/// Caption symbols use whichever color contrasts more with the theme's titlebar
+/// background: white below relative luminance 0.179, black otherwise.
 pub(crate) fn caption_color(bg: Color) -> Color {
     if bg.luminance() < 0.179 { Color::WHITE } else { Color::BLACK }
 }

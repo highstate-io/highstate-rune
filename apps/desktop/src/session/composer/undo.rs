@@ -1,13 +1,13 @@
-//! One way back for what the app lets a person throw away, beyond Desktop (which has none of
-//! these): a draft tab closed with words or files in it, a window closed with its tabs, a session
-//! archived or deleted, a server removed. Each is offered back for as long as its toast shows (8 s,
-//! held while the pointer is on it): its `Undo` runs the inverse. Each is done at once, as
-//! Desktop does it, except a delete, which the server can't undo: it's only hidden until the toast
-//! goes, sent then (at once when the app quits), and Undo shows it again. A closed draft tab and a
-//! closed window stay reopenable after the toast (⇧⌘T, Reopen closed window), across a restart
-//! too; the others' way back ends with their toast.
+//! Offer Undo for closing a nonempty draft or a window with tabs, archiving or deleting a session,
+//! and removing a server. All windows share one undo state machine. Each offer lasts for its
+//! eight-second toast; hovering pauses the timeout.
 //!
-//! One machine for every window's offers: an offer lives exactly as long as its toast.
+//! Most actions take effect immediately and Undo reverses them. Session deletion is irreversible on
+//! the server, so hide the session locally and send the delete when the toast closes or the app
+//! quits. Undo restores the hidden session before the delete is sent.
+//!
+//! Closed drafts and windows can also be reopened after the toast expires, even after a restart
+//! (⇧⌘T or Reopen closed window). Other actions can only be undone from their toast.
 
 use highstate_kit::servers::ServerKey;
 use rune::Tx;

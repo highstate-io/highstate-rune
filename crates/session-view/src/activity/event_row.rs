@@ -1,8 +1,7 @@
-//! Work that runs on (`timeline-next/event-row.tsx`, as of anomalyco/opencode 0cfe2c2610,
-//! #64017): a run of background shells read like a group's label, "◯ 2 shells · ✓ 1 shell",
-//! opening to each command; and a subagent's event, a row of its own: a mark for what happened,
-//! its agent, and its task, which opens its session. Marks only (t1582): each status is a bare
-//! glyph whose word is its tooltip and accessible name, with no chip around it.
+//! Background shells share a status summary, "◯ 2 shells · ✓ 1 shell", that expands to show
+//! each command. Each subagent event has its own row showing the status mark, agent, and task.
+//! Selecting the task opens the subagent's session. Each status is a bare glyph with the status
+//! word as its tooltip and accessible name.
 
 use rune::{Color, El, Icon, Tx, col, el, icon, row, text};
 
@@ -95,8 +94,8 @@ fn item<S: TimelineHost>(_s: &S, p: &Pal, _session: &str, k: usize, e: &Event) -
         .children(e.failed.then(|| mark(p, Mark::Failed, failed)))
 }
 
-/// What an event's mark shows. The timeline is a set of events, so a Started ring never spins
-/// while its agent runs, unlike official's (#64102).
+/// Status recorded by a timeline event. The `Started` ring stays still because it marks the
+/// start event rather than the agent's current activity.
 #[derive(Clone, Copy, PartialEq)]
 pub enum Mark {
     Started,
@@ -187,7 +186,7 @@ static INFO: Icon = Icon {
     body: r#"<circle cx="8" cy="8" r="5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7.4v3.4M8 5.3v.1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>"#,
 };
 
-/// State colour for a subagent status pill or mark (`timeline-next.css:309-328`).
+/// State colour for a subagent status pill or mark.
 fn state_ink(p: &Pal, m: Mark) -> Color {
     match m {
         Mark::Started => p.faint,
@@ -199,10 +198,12 @@ fn state_ink(p: &Pal, m: Mark) -> Color {
     }
 }
 
-/// A subagent's event, a row of its own (`TimelineEventItem`, anomalyco/opencode #65164):
-/// a 3x10 rounded coloured bar and its status word in the state's colour, its agent's name in
-/// muted ("Explore Agent"), and its task when it names one. 28 tall around its 16 pt line like
-/// the timeline's other rows; no hover fill or title underline, keeping focus ring and click-to-open.
+/// Renders a subagent event as a `TimelineEventItem` (anomalyco/opencode #65164). A 3 × 10 pt rounded
+/// bar and the status text use the state color. The agent name (e.g. “Explore Agent”) is muted, and
+/// the task appears when present.
+///
+/// Like other timeline rows, the row is 28 pt tall with a 16 pt line. It supports focus and
+/// click-to-open without a hover fill or title underline.
 pub fn subagent<S: TimelineHost>(s: &S, p: &Pal, session: &str, e: &Event) -> El {
     let name = match e.agent.as_deref().filter(|a| !a.is_empty()) {
         Some(agent) => highstate_i18n::t!("ui.timeline.subagent.name", name = highstate_kit::model::capitalize(agent)),
@@ -224,7 +225,7 @@ pub fn subagent<S: TimelineHost>(s: &S, p: &Pal, session: &str, e: &Event) -> El
     let (parent, agent) = (session.to_owned(), e.agent.clone().unwrap_or_default());
     let line = line.role("link").radius(4.0).focus_default(p)
         .on_press_tx(move |s: &mut S, tx: &mut Tx| {
-            // A click with a modifier opens nothing (`event-row.tsx`).
+            // A click with a modifier opens nothing.
             if crate::plain_click(tx) {
                 tx.instant();
                 s.open_subagent(&parent, &child, &title, &agent, tx);

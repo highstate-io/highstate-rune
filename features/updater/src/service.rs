@@ -1,6 +1,4 @@
-//! The updater as a host service: plain data in, plain data out, so any UI can drive it (today
-//! the app's own Settings section and sidebar pill; later a Luau plugin drawing Desktop's
-//! updater UI).
+//! The updater as a host service: plain data in, plain data out, so any UI can drive it.
 //!
 //! - **State** ([`Snapshot`]): the machine's view (`UpdaterState`: disabled, idle, checking,
 //!   downloading, up to date, ready, download required, installing, error), the download's [`Progress`], and the
@@ -8,8 +6,7 @@
 //!   changes.
 //! - **Actions**: [`UpdaterService::check`] and [`UpdaterService::install`] each return a
 //!   [`Ticket`]; [`UpdaterService::take_answer`] gives its [`Answer`] once the machine settles it
-//!   (what the check found, or whether the install handed off), which is what Desktop's toasts
-//!   report.
+//!   (what the check found, or whether the install handed off).
 //! - **Lifecycle**: [`UpdaterService::poll`] on the app's thread feeds the worker's results to the
 //!   machine and costs nothing at rest; [`UpdaterService::take_quit`] says the app must quit into
 //!   the update; [`UpdaterService::quitting`] installs a ready update as the app quits.
@@ -212,7 +209,7 @@ impl UpdaterService {
         self.revision != before || self.quit
     }
 
-    /// The app quits: when opt-in install-on-quit is enabled (`opencode#66501`, `platform.ts`), a
+    /// The app quits: when opt-in install-on-quit is enabled, a
     /// ready update not already installing goes in on the way out on a thread of its own
     /// (`super::finish_quit` waits for it before the process exits).
     pub fn quitting(&mut self) {

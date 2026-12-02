@@ -1,13 +1,13 @@
-//! Desktop's default question dock, Classic (`session-question-dock-classic.tsx`,
-//! `question-prompt.css`): a raised body with the question and its answers as bordered cards,
-//! each with its mark and its number key, over a footer tray with Dismiss, Back and Next or
-//! Submit. The header's chevron folds the dock down to its question.
+//! Classic question dock. The header chevron collapses the card to the question; the footer
+//! provides Dismiss, Back, and Next or Submit.
 //!
-//! Keys: 1–9 pick, ↑/↓ (←/→, Home/End) move between answers, Space picks the one moved to, the
-//! submit key (↵, or ⌘↵ / Ctrl+↵ by the setting) picks it and goes on or submits, the other Enter
-//! only picks, ⌘↵ (Ctrl+↵) always goes on, ⌘[ (Alt+← off a Mac) goes back, Esc dismisses. In "Type
-//! your own answer", keys type, the submit key goes on, the other Enter starts a new line, ↑ at
-//! its start goes back to the answers and Esc leaves the field.
+//! Number keys 1–9 select answers. Arrow keys, Home, and End move focus; Space selects the focused
+//! answer. The configured submit shortcut selects and advances (or submits on the last question).
+//! Cmd+Enter or Ctrl+Enter always advances; plain Enter only selects when the modified shortcut is
+//! configured. Cmd+[ on macOS or Alt+Left elsewhere goes back. Escape dismisses the dock.
+//!
+//! In the custom answer field, the submit shortcut advances and the other Enter combination
+//! inserts a newline. Up at the start returns to the answers; Escape leaves the field.
 
 use std::f32::consts::PI;
 
@@ -25,11 +25,11 @@ const HEAD: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0);
 pub(super) const QUESTION: TextStyle = TextStyle::new(13.0, 530.0).lh(16.0);
 const HINT: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0);
 pub(super) const LABEL: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0).tracking(-0.04);
-/// `option-description`: compact leading (OpenCode ee5dfa9d41, `question-prompt.css`).
+/// Compact line height for option descriptions.
 pub(super) const DESC: TextStyle = TextStyle::new(12.0, 440.0).lh(16.0).tracking(0.05);
-/// `question-custom-input`: 13 px on an 18 px line (`question-prompt.css:397-420`).
+/// `question-custom-input`: 13 px on an 18 px line.
 pub(super) const INPUT: TextStyle = TextStyle::new(13.0, 440.0).lh(18.0);
-/// A number key's cap (`keybind-v2` at the shortcut's 10 px, regular).
+/// Number keycap text matches the shortcut’s `keybind-v2` style: 10 px, regular weight.
 const KEY: TextStyle = TextStyle::new(10.0, 400.0).lh(11.0).tracking(0.05).features("\"tnum\", \"lnum\"");
 fn custom_label() -> &'static str {
     highstate_i18n::t!("ui.question.custom.answerPlaceholder")
@@ -76,7 +76,7 @@ pub fn face<S: DockHost>(s: &S, p: &Pal) -> Option<Vec<El>> {
     let question = text(text_of.clone()).key("q-text").font(QUESTION).color(p.text).wrap_anywhere();
     let question = readable(p, if minimized { question.max_lines(3) } else { question });
     let hint = if multi { highstate_i18n::t!("ui.question.classic.multiHint") } else { highstate_i18n::t!("ui.question.singleHint") };
-    // No bar, as Desktop hides it (`question-prompt.css:77-85`).
+    // Question details scroll without a visible scrollbar.
     let text_and_hint = col().w_full().gap(8.0).child(question).children((!minimized).then(|| text(hint).key("q-hint").font(HINT).color(p.faint).wrap()));
     let details = crate::scroller::scroller(format!("q-details-{tab}")).hidden(col().w_full().shrink().min_h(0.0), text_and_hint);
     let details = match max {
@@ -136,8 +136,8 @@ pub fn face<S: DockHost>(s: &S, p: &Pal) -> Option<Vec<El>> {
         if has_custom(field) {
             answers = answers.child(custom(s, p, &f, tab, multi, editing, ring && focus >= list.len()));
         }
-        // No bar, as Desktop hides it (`question-prompt.css:186-194`).
-        // Room for the picked card's shadow, which the scroll box would clip (`margin: -4px; padding: 4px`).
+        // Hide the scrollbar. The padding leaves room for the selected card’s shadow inside
+        // the scroll box; the negative margins preserve card alignment.
         crate::scroller::scroller(format!("q-scroll-{tab}")).hidden(col().w_full().shrink().min_h(0.0).mx(-4.0).my(-4.0).transition(fade()), answers.padding(4.0))
     });
 
@@ -217,25 +217,22 @@ pub fn face<S: DockHost>(s: &S, p: &Pal) -> Option<Vec<El>> {
     Some(vec![body, footer])
 }
 
-/// How the cards' feedback eases (`question-prompt.css`: `--question-feedback-duration: 120ms`,
-/// `ease`), and at once while keys drive the dock (`[data-keyboard="true"]` sets it to 0s).
+/// Card feedback uses a 120 ms `ease` transition for pointer input and updates
+/// immediately during keyboard navigation.
 pub(super) fn feedback(keyboard: bool) -> Anim {
     if keyboard { Anim::INSTANT } else { Anim::new(Curve::tween(0.12, Easing::EASE)) }
 }
 
-/// An answer's card (`question-option`): `bg-base` under a hairline; picked, a raised card on a
-/// `layer-02` wash; under the pointer, `layer-01` (anomalyco/opencode#66169 swapped the two,
-/// `question-prompt.css:2`, `:488`); moved to by key, the focus ring. The
-/// hover's `background-color` and the wash's opacity (its `::before`) both ease on `feedback`;
-/// the hairline goes at once (`box-shadow` isn't transitioned). The hover is the pointer's own
-/// track, so moving over the answers commits nothing.
+/// An unselected card has an inset hairline and a `layer-01` hover fill. Selection raises the
+/// card and adds a `layer-02` wash; keyboard focus adds a ring. Only the hover fill and wash
+/// animate. Hovering leaves the selection unchanged.
 fn card(p: &Pal, picked: bool, ring: bool, keyboard: bool) -> El {
     let ease = feedback(keyboard);
     let wash = p.layer2;
     // Its hairline, elevation and ring change at once (`Spring::NONE`): only the hover and the wash ease.
     let c = row().w_full().gap(8.0).radius(6.0).fill(p.bg_base).motion(Spring::NONE).hover_motion(ease, ease);
     let c = if picked {
-        // `--v2-elevation-raised`; CSS paints its first shadow on top, so the last goes first.
+        // Apply the raised shadows in reverse order so the far shadow stays behind the edge.
         let [far, near, edge_ring, edge] = p.raised;
         c.box_shadow(edge).box_shadow(edge_ring).box_shadow(near).box_shadow(far)
     } else {
@@ -271,8 +268,7 @@ pub(super) fn progress<S: DockHost>(s: &S, p: &Pal, f: &Form, tab: usize, live: 
     }))
 }
 
-/// The header's chevron (`icon-button-v2`, ghost, large): folds the dock to its question and back,
-/// turning over as it does.
+/// The header chevron collapses the dock to its question and expands it again.
 fn chevron<S: DockHost>(p: &Pal, minimized: bool, live: bool) -> El {
     let label = if minimized { highstate_i18n::t!("session.question.restore") } else { highstate_i18n::t!("session.question.minimize") };
     let b = el()
@@ -313,8 +309,7 @@ pub(super) fn mark(p: &Pal, multi: bool, picked: bool, keyboard: bool) -> El {
     };
     // A picked circle drops its hairline; a picked square keeps it.
     let b = if picked && !multi { b } else { b.box_shadow(Shadow { spread: 0.5, color: p.q.border_strong, inset: true, ..Shadow::default() }) };
-    // The dot and the tick are always there, shown once picked, as Desktop fades them (`opacity`
-    // on `feedback`); the box's own fill changes at once.
+    // Keep the check or dot mounted so its opacity can animate when selection changes. The box fill updates immediately.
     let inner = if multi {
         icon(&ic::CHECK, 16.0).key("check").color(p.icon_contrast)
     } else {
@@ -323,9 +318,8 @@ pub(super) fn mark(p: &Pal, multi: bool, picked: bool, keyboard: bool) -> El {
     el().key("mark").size(16.0, 20.0).center().child(b.child(inner.opacity(if picked { 1.0 } else { 0.0 }).opacity_motion(feedback(keyboard))))
 }
 
-/// An answer's number key (`keybind-v2`): filled, or outlined once picked. Its `background-color`
-/// and `box-shadow` ease on `feedback` (`--keybind-transition-duration`, `keybind.css`): the fill
-/// and the outline are two layers that cross-fade.
+/// An answer’s number key is filled until picked, then outlined. The fill and outline
+/// are separate layers that cross-fade with `feedback` for pointer input and switch immediately for keyboard input.
 pub(super) fn shortcut(p: &Pal, n: usize, picked: bool, keyboard: bool) -> El {
     let ease = feedback(keyboard);
     let layer = |key: &'static str, on: bool| el().key(key).absolute(0.0, 0.0).w_full().h_full().radius(2.0).opacity(if on { 1.0 } else { 0.0 }).opacity_motion(ease);
@@ -335,9 +329,8 @@ pub(super) fn shortcut(p: &Pal, n: usize, picked: bool, keyboard: bool) -> El {
     row().key("shortcut").h(20.0).self_center().center_y().child(cap.child(text(n.to_string()).font(KEY).color(p.muted)))
 }
 
-/// "Type your own answer" (`question-option[data-custom]`): its mark, the field in an answer's
-/// place, and its number key. The field is of several lines and grows with its text
-/// (anomalyco/opencode#66169: a `textarea`, `question-prompt.css:361-420`).
+/// "Type your own answer": its mark, a field in place of the answer, and its number key.
+/// The multiline field grows with its text.
 fn custom<S: DockHost>(s: &S, p: &Pal, f: &Form, tab: usize, multi: bool, editing: bool, ring: bool) -> El {
     let live = !super::busy(s, f);
     let field = &f.fields[tab];
@@ -350,7 +343,7 @@ fn custom<S: DockHost>(s: &S, p: &Pal, f: &Form, tab: usize, multi: bool, editin
         .key("q-input")
         .spellcheck(s.composer_spellcheck())
         .label(custom_label())
-        // `dir="auto"` (`session-question-dock-classic.tsx:725`).
+        // `dir="auto"`.
         .dir(rune::Direction::Auto)
         .w_full()
         .color(p.text)
@@ -501,7 +494,7 @@ pub fn key<S: DockHost>(s: &mut S, ev: &KeyEvent, tx: &mut Tx) -> bool {
         return true;
     }
     // The rest move and pick among the answers, which a folded dock hides; header and footer
-    // buttons keep their own Space/Enter/arrows (`session-question-dock-classic.tsx:354-396`).
+    // buttons keep their own Space/Enter/arrows.
     if minimized || !focus_in_options(tx.focused()) {
         return false;
     }
@@ -519,8 +512,7 @@ pub fn key<S: DockHost>(s: &mut S, ev: &KeyEvent, tx: &mut Tx) -> bool {
         tx.instant();
         let d = dock(s, &f);
         (d.focus, d.keyboard) = (to, true);
-        // The arrows and End land in the typed answer's field rather than on its mark, so the
-        // answer is typed at once (`session-question-dock-classic.tsx:235-247`, `:335`, `:421`).
+        // When an arrow key or End reaches the custom answer, focus its field so the user can type immediately.
         if to >= n && ev.key != Key::Home {
             enter_field(s, &f, tab);
         }
@@ -538,7 +530,7 @@ pub fn key<S: DockHost>(s: &mut S, ev: &KeyEvent, tx: &mut Tx) -> bool {
     dock(s, &f).keyboard = true;
     match enter {
         // The submit key on an answer picks it first on a single choice; on many, it moves on
-        // with the answers already marked (`session-question-dock-classic.tsx:440-445`).
+        // with the answers already marked.
         Some(Enter::Submit) if focus < n => {
             if !f.multi(tab) {
                 select(s, &f, tab, focus);
@@ -546,7 +538,7 @@ pub fn key<S: DockHost>(s: &mut S, ev: &KeyEvent, tx: &mut Tx) -> bool {
             next(s, &f, tx);
         }
         // On the typed answer's mark it opens the field while that is still empty on a single
-        // choice, since there is nothing to pick yet (`:449-457`).
+        // choice, since there is nothing to pick yet.
         Some(Enter::Submit) if f.multi(tab) => next(s, &f, tx),
         Some(Enter::Submit) if s.dock().typed.get(&f.key(tab)).is_none_or(|t| t.text.trim().is_empty()) => toggle_custom(s, &f, tab),
         Some(Enter::Submit) => {
@@ -563,14 +555,13 @@ pub fn key<S: DockHost>(s: &mut S, ev: &KeyEvent, tx: &mut Tx) -> bool {
     true
 }
 
-/// Puts the caret in the typed answer's field without picking that answer: typing in it does
-/// (`session-question-dock-classic.tsx:730-735`).
+/// Puts the caret in the typed answer's field without picking that answer: typing in it does.
 pub(super) fn enter_field<S: DockHost>(s: &mut S, f: &Form, tab: usize) {
     s.composer_edit_mut().focused = false;
     s.dock_mut().typed_mut(&f.id, &f.fields[tab].key).focused = true;
 }
 
-/// Keys in the open "Type your own answer" (`session-question-dock-classic.tsx:738-771`): Esc
+/// Keys in the open "Type your own answer": Esc
 /// leaves the field for its card, ⌘↵ and Back as anywhere, ↑ at the field's start goes back to
 /// the answers above it, the submit key moves on; everything else types, the other Enter a new
 /// line.

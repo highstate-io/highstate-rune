@@ -27,7 +27,7 @@ pub(super) fn service_methods(lua: &Lua, t: &Table) -> mlua::Result<()> {
             })
         })?,
     )?;
-    // Selects the address-bar inline-completion range (`panel.tsx:255`, backward so caret sits at `focus`).
+    // Select the inline completion backward so the address-bar caret stays at `focus`.
     t.raw_set(
         "SetAddressSelection",
         lua.create_function(|lua, (_this, anchor, focus): (Table, usize, usize)| {
@@ -86,8 +86,8 @@ pub(super) fn file_json(f: &browser_pane::DownloadFile) -> serde_json::Value {
     serde_json::json!({ "id": f.id, "name": f.name, "mime": f.mime, "bytes": f.bytes, "state": state, "error": f.error })
 }
 
-/// Reads a completed download of the page, off the UI thread: its text when it's UTF-8, else
-/// its bytes in base64, as Desktop's `files.get` hands a file over; at most 5 MiB, its limit.
+/// Read a completed download for this page off the UI thread, up to 5 MiB. Return UTF-8 text
+/// when valid and base64-encoded bytes otherwise.
 fn read_file(lua: &Lua, a: MultiValue, done: Completer) -> mlua::Result<()> {
     const MAX: u64 = 5 * 1024 * 1024;
     let (id, file_id): (String, String) = mlua::FromLuaMulti::from_lua_multi(a, lua)?;
@@ -138,30 +138,28 @@ fn read_file(lua: &Lua, a: MultiValue, done: Completer) -> mlua::Result<()> {
 }
 
 pub(super) fn tab_methods(lua: &Lua, m: &Table) -> mlua::Result<()> {
-    // The strip's amber `prompt.tab` dot: the page waits on the user while the pane doesn't show it
-    // (official `asking`, `packages/gui-plugins/src/browser/model.ts:900-904` at `b9a60d9d`).
+    // Show an amber prompt dot when a tab hidden from view needs the user’s input.
     m.raw_set(
         "Asking",
         lua.create_function(|lua, this: Table| {
             read_tab(lua, &this, "BrowserTab:Asking", |app, id| Ok(app.browser_tab_asking(id)))
         })?,
     )?;
-    // The strip's blue `tab.activity` dot: an agent opened or drove this tab while hidden
-    // (official `unseen`, `packages/gui-plugins/src/browser/machine.ts:690-715` at `b9a60d9d`).
+    // Show a blue activity dot when an agent opened or used this tab while it was hidden.
     m.raw_set(
         "Unseen",
         lua.create_function(|lua, this: Table| {
             read_tab(lua, &this, "BrowserTab:Unseen", |app, id| Ok(app.browser_tab_unseen(id)))
         })?,
     )?;
-    // True while a link-opened tab's first page has not named itself yet (`UP-118`, `pane-machine.ts`).
+    // True while a link-opened tab's first page has not named itself yet.
     m.raw_set(
         "Unnamed",
         lua.create_function(|lua, this: Table| {
             read_tab(lua, &this, "BrowserTab:Unnamed", |app, id| Ok(app.browser_tab_unnamed(id)))
         })?,
     )?;
-    // Shift+Click on the toolbar Reload button triggers hard reload (`panel.tsx:973`).
+    // Shift+Click on the toolbar Reload button triggers a hard reload.
     m.raw_set(
         "ReloadFromClick",
         lua.create_function(|lua, this: Table| {
@@ -186,7 +184,7 @@ pub(super) fn tab_methods(lua: &Lua, m: &Table) -> mlua::Result<()> {
             })
         })?,
     )?;
-    // Opens the floating "Add page to session" note editor (`panel.tsx:1615-1665`).
+    // Opens the floating "Add page to session" note editor.
     m.raw_set(
         "OpenNote",
         lua.create_function(|lua, this: Table| {
@@ -199,7 +197,7 @@ pub(super) fn tab_methods(lua: &Lua, m: &Table) -> mlua::Result<()> {
             })
         })?,
     )?;
-    // True while element picker or element-comment spotlight is active (`panel.tsx:1244`).
+    // True while the element picker or element-comment spotlight is active.
     m.raw_set(
         "OverlayAccent",
         lua.create_function(|lua, this: Table| {

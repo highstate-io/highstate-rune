@@ -48,7 +48,7 @@ impl Lookups {
 
 /// What session `id` is, as loaded or as the `@` search found it; one neither knows is
 /// looked up once, and stays text if the server hasn't it either. The active session itself
-/// and archived sessions keep their raw IDs (`session-ui-provider.tsx:186-192`).
+/// and archived sessions keep their raw IDs.
 pub fn session_ref_of(host: &dyn MentionsHost, id: &str) -> Option<SessionRef> {
     if host.active_session_id() == Some(id) {
         return None;
@@ -72,9 +72,8 @@ fn look_up_session(host: &dyn MentionsHost, id: &str) {
     host.send_request(Request::Lookup(id.to_owned()));
 }
 
-/// The session reference menu at the pointer (`SessionReferenceMenu`, anomalyco/opencode#63083):
-/// Open Session (when not the active session), Copy Session ID, and Copy Session Title (when known
-/// and unarchived).
+/// The session reference menu at the pointer: Open Session (when not the active session),
+/// Copy Session ID, and Copy Session Title (when known and unarchived).
 pub fn open_session_chip_menu(host: &mut dyn MentionsHost, id: &str, press: PointerPress, tx: &mut Tx) {
     let is_current = host.active_session_id() == Some(id);
     let title = host

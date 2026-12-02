@@ -1,9 +1,9 @@
-//! The storybook's Usage dialog (`Dialogs/Usage`) and `--scene usage`, rendered by the built-in
-//! Luau `usage` plugin (`plugins/usage/`) with Desktop's story data
-//! (`usage/dialog.standalone.stories.tsx`): an Acme workspace with OpenCode Go, an Anthropic
-//! budget and a shared pool; a per-model budget the model in use reached; the model budget or
-//! the workspace's reached; out of credits; no budgets; and signed out.
-//! `--playground Dialogs/Usage --variant <name> --whole-window --snap out.png`.
+//! Usage dialog scenes (`Dialogs/Usage` and `--scene usage`) render the built-in Luau plugin in
+//! `plugins/usage/` with standalone usage dialog fixtures. The Acme workspace includes OpenCode Go, an
+//! Anthropic budget, and a shared pool. Variants cover model and workspace budget limits, exhausted
+//! credits, no budgets, and signed-out users.
+//!
+//! Capture a variant with `--playground Dialogs/Usage --variant <name> --whole-window --snap out.png`.
 
 use rune::{El, Play, col};
 use serde_json::{Value, json};

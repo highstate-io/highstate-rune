@@ -1,5 +1,4 @@
-//! Explicit state machines for the desktop's loopback tunnel proxy and each tunnel's read pump
-//! (`packages/plugin-browser/src/proxy-machine.ts`).
+//! State machines for the desktop's loopback tunnel proxy and each tunnel's read pump.
 
 /// Lifecycle of the local loopback HTTP proxy listener.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

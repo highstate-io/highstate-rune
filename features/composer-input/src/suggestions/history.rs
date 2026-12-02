@@ -1,7 +1,6 @@
-//! Shift+↑'s list of sent prompts over the composer (`editor.tsx` `ComposerEditorPopover` with
-//! `history`): a search field pinned over whole rows, the highlighted one previewed in the
-//! draft. Focus leaving it for the draft keeps the preview to edit (`popover.close`); leaving
-//! it for anywhere else puts the draft back (`popover.dismiss`).
+//! Shift+↑ opens searchable prompt history above the composer. Highlighting a row previews the
+//! prompt in the draft. Moving focus to the draft keeps the preview for editing; moving focus
+//! elsewhere restores the original draft.
 
 use rune::{Color, Cx, El, TextStyle, Tx, col, row, text};
 use session_view::composer::composer_fill;
@@ -13,16 +12,15 @@ use super::SuggestionsHost;
 use super::machine::Popover;
 use super::popover::{boundary, max_height, suggest_search};
 
-/// `palette-menu-row[data-size=compact]` (`palette-menu.css:40-67`): 28 tall, 8 in, 6 pt corners.
+/// Height of a compact prompt-history row.
 const ROW_H: f32 = 28.0;
 const PAD: f32 = 6.0;
-/// `palette-menu-title`: 13 at 530 on the 16 pt compact line, -0.04 tracking.
+/// Title style for a compact prompt-history row.
 const TITLE: TextStyle = TextStyle::new(13.0, 530.0).lh(16.0).tracking(-0.04);
 /// A shell entry's title: the mono face at 440.
 const SHELL_TITLE: TextStyle = TextStyle::new(13.0, 440.0).mono().lh(16.0).tracking(-0.04);
 
-/// The sent prompts the history list's query finds, newest first, by id (`history:<n>`) and
-/// title (`interaction.ts` `suggestions`: the label and the description, lowercased).
+/// Match sent prompt text case-insensitively and return history IDs and titles, newest first.
 pub fn history_rows(host: &dyn SuggestionsHost, query: &str) -> Vec<(String, String)> {
     let query = query.trim().to_lowercase();
     host.prompts()
@@ -102,7 +100,7 @@ fn frame_shell(p: &Pal, width: f32, list_h: f32, search: El, row_els: Vec<El>) -
         .transition(rune::Transition::none())
         .preserve_focus_on_press(true)
         .child(search)
-        // `MenuScroll` (`editor.tsx:1314`).
+        // `MenuScroll`.
         .child(scroller("history-scroll").bar(Bar::MenuScroll).build::<()>(p, col().w_full().h(list_h), items))
 }
 

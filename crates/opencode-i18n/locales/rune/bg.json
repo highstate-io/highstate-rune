@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "Не е експорт на сесия",
   "rune.home.noServer.checking": "Търсене на сървър",
   "rune.home.noServer.copyCommand": "Копиране на командата",
-  "rune.home.noServer.description": "Стартирайте OpenCode Desktop или изпълнете:",
+  "rune.home.noServer.description": "За да стартирате локалния сървър, изпълнете:",
   "rune.home.noServer.remoteDescription": "Нищо не отговори на {{address}}.",
   "rune.home.noServer.remoteTitle": "Няма връзка с OpenCode",
   "rune.home.noServer.retry": "Повторно свързване",

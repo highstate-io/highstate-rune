@@ -21,9 +21,6 @@
 //! the frames above it as `library+offset`, in `<logs>/last-fault.txt` and on stderr (`place`).
 //! That needs neither the profile nor a window, so a headless run and a fault before the first
 //! frame write it too.
-//!
-//! Explicit lifecycle machine matching Official's
-//! `packages/desktop/src/main/windows/recovery-machine.ts` (`RecoveryIncident` `terminated`).
 #![cfg_attr(not(target_arch = "wasm32"), allow(unsafe_code))]
 #![cfg_attr(target_arch = "wasm32", allow(dead_code))]
 
@@ -78,7 +75,7 @@ pub enum Previous {
     },
 }
 
-/// Session lifecycle of the exit record (`packages/desktop/src/main/windows/recovery-machine.ts`).
+/// Session lifecycle of the exit record.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum State {
     /// Before Frame 1 presents: no descriptor kept open, zero pre-frame I/O.

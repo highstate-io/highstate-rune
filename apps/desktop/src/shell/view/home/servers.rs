@@ -8,23 +8,22 @@ use highstate_servers::ServerConn;
 use highstate_servers::health::Indicator;
 
 // ---------------------------------------------------------------------------------------------
-// Home's projects grouped by server (`home/projects/view.tsx:276-511`, `view.css`,
-// `servers/registry/row.tsx`): once more than one server is listed, or one asks for a sign-in,
+// Home's projects grouped by server: once more than one server is listed, or one asks for a sign-in,
 // each server's row (its collapse chevron, status mark, name and badge, and its More options and
 // Add project at the end), then its sign-in button or its projects.
 
 /// The chevron's turn (`transition-transform duration-150 ease-in-out`).
 const TURN: Curve = Curve::tween(0.15, Easing::cubic(0.42, 0.0, 0.58, 1.0));
 
-/// Home groups its projects by server: more than one is listed, or one is signing in
-/// (`view.tsx:247-251`).
+/// Home groups its projects by server: more than one is listed, or one is signing in.
 pub(super) fn grouped(s: &App) -> bool {
     let servers = &s.kernel.slots.get(&crate::projects::HOME_STATE).servers;
     servers.len() > 1 || servers.iter().any(|v| v.sign_in_required() || v.connecting())
 }
 
-/// The groups, `gap-4` in the column (`gap-1` in the narrow dropdown); each `gap-1`, its row
-/// then, past a hairline, its sign-in button or its projects. `width` is a row's.
+/// Server groups are 16 pt apart in the column and 4 pt apart in the narrow dropdown. Each
+/// group uses 4 pt gaps: a hairline separates the server row from its sign-in button or
+/// projects. `width` is the row width.
 pub(super) fn groups(s: &App, p: &Pal, dropdown: bool, width: f32) -> El {
     let sel = home_state::selection(s);
     let mut list = col().key("home-servers").w_full().gap(if dropdown { 4.0 } else { 16.0 });
@@ -61,14 +60,12 @@ fn same_dir(a: &str, b: &str) -> bool {
     highstate_servers::home::same_directory_key(a) == highstate_servers::home::same_directory_key(b)
 }
 
-/// `mx-3 h-px bg-v2-border-border-base`.
 fn hairline(p: &Pal) -> El {
     el().key("hairline").mx(12.0).h(1.0).fill(p.border)
 }
 
-/// `HomeServerRow`: 28 tall, the row's surface (`view.css`: bg-base, layer-01 hovered or while
-/// its menu is open, layer-03 selected, at 60% while the server is down), the nav button with
-/// its chevron, status and name, and its actions at the end, revealed on hover.
+/// The server header combines navigation and collapse controls with trailing hover actions.
+/// Keep the hover surface visible while the menu is open.
 fn server_row(s: &App, p: &Pal, v: &ServerView, selected: bool, collapsed: bool) -> El {
     let key = v.key.clone();
     let menu = menu_key(&key);
@@ -109,7 +106,6 @@ fn server_row(s: &App, p: &Pal, v: &ServerView, selected: bool, collapsed: bool)
         .opacity(if dimmed { 0.6 } else { 1.0 })
         .child(text(v.label.clone()).key("name").font(UI).color(if selected { p.text } else { p.muted }).group_color(p.text).shrink().min_w(0.0).truncate().dir(rune::Direction::Auto));
     if let Some(badge) = v.conn.label() {
-        // `rounded-[3px] border px-1 py-0.5 text-[9px] leading-none text-muted`.
         label = label.child(
             row().key("badge").px(4.0).py(2.0).radius(3.0).box_shadow(Pal::ring_in(p.border)).child(text(badge.to_owned()).font(rune::TextStyle::new(9.0, 440.0).lh(9.0)).color(p.muted)),
         );
@@ -133,7 +129,8 @@ fn server_row(s: &App, p: &Pal, v: &ServerView, selected: bool, collapsed: bool)
         .child(label);
     let nav = if healthy || auth { nav.on_press_tx(move |s: &mut App, tx: &mut Tx| focus(s, &focus_key, tx)) } else { nav };
 
-    // `pl-2`, two 20 pt buttons `gap-1`, `right-1`: the fade runs over the first 8.
+    // The fade covers the leading 8 pt of the action row. The two 20 pt buttons sit 4
+    // pt apart, with the last button inset 4 pt from the right.
     let actions_w = 8.0 + 20.0 + 4.0 + 20.0;
     let fade = surface(hovered);
     let (menu_target, add_target) = (key.clone(), key.clone());
@@ -171,13 +168,13 @@ fn server_row(s: &App, p: &Pal, v: &ServerView, selected: bool, collapsed: bool)
     r
 }
 
-/// `ServerHealthIndicator` (`servers/registry/row.tsx`): a 6 pt dot (success, critical or faint),
+/// `ServerHealthIndicator`: a 6 pt dot (success, critical or faint),
 /// a small lock while it waits for a sign-in, a 12 pt loader while it connects, or the warning.
 fn indicator(p: &Pal, mark: Indicator) -> El {
     let token = |name: &str, fallback: Color| session_view::palette::token(p.dark, name).unwrap_or(fallback);
     let dot = |c: Color| el().key("dot").size(6.0, 6.0).my(3.5).radius(3.0).fill(c);
     match mark {
-        // Desktop's v1 `icon-success-base` and `icon-critical-base`, as the MCP dots take them.
+        // Use the same health colors as the MCP status dots.
         Indicator::Healthy => dot(crate::widgets::status_ink(p, "connected")),
         Indicator::Unreachable => dot(crate::widgets::status_ink(p, "failed")),
         Indicator::Unknown => dot(p.icon_faint),

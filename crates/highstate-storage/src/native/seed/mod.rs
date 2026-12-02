@@ -1,24 +1,17 @@
-//! First-run migration from Official Desktop (`drafts.sqlite`, `opencode.settings`,
-//! `window-state-<id>.json`) on a fresh profile, in two halves: [`collect`] reads Desktop's rows
-//! (it needs no database of ours, so a new profile's open runs it before the database exists and
-//! builds the first `BootPacket` from what it read), [`commit`] writes them.
+//! First-run migration from Official Desktop. [`collect`] reads `drafts.sqlite`,
+//! `opencode.settings`, and `window-state-<id>.json` before Rune creates its database, so the first
+//! `BootPacket` can use the imported rows. [`commit`] persists them.
 //!
-//! Safety invariants:
-//! 1. **Zero writes to Official Desktop's folder:** `drafts.sqlite` is read in place only while
-//!    nobody writes it (no `-wal`, no rollback journal: opened `immutable`, so no lock and no
-//!    `-shm`, and thrown away if the file changed during the read); otherwise it (+ `-wal`; never
-//!    `-shm`) is read via plain shared file reads into memory with the WAL's committed frames
-//!    applied (`image`), thrown away if either file changed during the read, and verified with
-//!    `PRAGMA integrity_check`. When that fails, both files are copied into a scratch directory
-//!    inside OUR profile, recovered and verified there, and deleted on drop.
-//! 2. **Explicit allow-list + credential scrubbing:** only approved settings, zoom, window frames,
-//!    tabs, drafts + attachment blobs, prompt history, and strictly allow-listed, userinfo-stripped
-//!    HTTP server entries are imported (never passwords, tokens, `ssh.servers`, `bundledCliVersion`,
-//!    or plugin stores such as `plugin.browser/sitePermissions` or `plugin.pairing`).
-//! 3. **Atomic settle + bounded retries:** migrated data, rebuilt boot record, and the settled
-//!    header flags (`groups | FLAG_SEED_SETTLED`) commit in one SQLite transaction. A crash before
-//!    commit or a transient locked/torn read leaves migration unsettled and retries up to
-//!    `MAX_SEED_ATTEMPTS` launches; once settled, migration never runs again.
+//! - Desktop's folder is read-only. A database with no WAL or rollback journal can be read in place
+//!   as `immutable` if it stays unchanged. Otherwise, migration verifies an in-memory image with
+//!   committed WAL frames applied, falling back to recovery in a private scratch copy. Verification
+//!   uses `PRAGMA integrity_check`.
+//! - Migration imports allow-listed settings, zoom, window frames, tabs, drafts and attachments,
+//!   prompt history, and selected HTTP server fields. Server URLs have userinfo removed; passwords,
+//!   tokens, SSH server settings, and plugin stores are excluded.
+//! - One transaction writes the imported data, rebuilt boot record, and `groups |
+//!   FLAG_SEED_SETTLED`. Unsettled migrations can retry for up to `MAX_SEED_ATTEMPTS` launches. A
+//!   settled migration does not run again.
 
 mod drafts;
 mod image;
@@ -56,8 +49,7 @@ pub(crate) const MAX_SEED_ATTEMPTS: u32 = 5;
 pub(crate) const META_NS: &str = "rune.storage";
 pub(crate) const ATTEMPTS_KEY: &str = "official_seed_attempts";
 
-/// Allow-listed keys copied verbatim from Official's `opencode.global.dat` (`server` is normalized
-/// and scrubbed separately via [`scrub_server_json`]).
+/// Keys copied verbatim from `opencode.global.dat`. The `server` key is handled by [`scrub_server_json`].
 const GLOBAL_ALLOW: &[&str] = &["language", "layout", "tips.queue", "settings.v3"];
 /// Allow-listed keys copied from each `opencode.window.<id>.dat` namespace (consumed by Rune).
 const WINDOW_ALLOW: &[&str] = &["tabs", "tabs.recent", "tabs.info", "tabs.closed", "lastActiveUrl"];
@@ -78,8 +70,8 @@ pub(crate) enum SeedOutcome {
     Failed { exhausted: bool, report: String },
 }
 
-/// The tabs (`tabs`, `tabs.info`) of the window Desktop wrote last, read via a private scratch
-/// copy so Official Desktop's folder is never written to.
+/// Returns (`tabs`, `tabs.info`) for the window Desktop wrote last, using a read-only
+/// snapshot. Retries without an in-place read if the source changed.
 pub fn recent_tabs_in(dirs: &[PathBuf]) -> Option<(Value, Value)> {
     let scratch = std::env::temp_dir().join(format!("highstate-rune-seed-{}", std::process::id()));
     // Read in place when nobody writes the database; from a copy when it was written to meanwhile.
@@ -162,13 +154,12 @@ fn strip_url_userinfo(raw: &str) -> Option<String> {
     Some(format!("{scheme_lower}://{host_port}{suffix}"))
 }
 
-/// Strictly allow-lists and normalizes Official's `opencode.global.dat / server` JSON:
-/// - Keeps `lastProjectID`, `usedProjectIDs`, `hostnames`, `projects`, `hidden`.
-/// - Normalizes legacy bare-string and flat `{ url }` `StoredServer` entries as well as modern
-///   `{ type: "http", http: { url, username }, displayName, label }` entries.
-/// - Copies ONLY explicitly allow-listed fields (`type`, `displayName`, `label`, `http.url` with
-///   userinfo stripped, `http.username`) so no passwords, tokens, passphrases, or unlisted nested
-///   objects can ever pass through.
+/// Normalizes the `server` value from `opencode.global.dat` and returns the imported URLs. Copies
+/// `lastProjectID`, `usedProjectIDs`, `hostnames`, `projects`, and `hidden` verbatim.
+///
+/// Converts legacy URL strings, flat `{ url }` entries, and modern HTTP entries to the HTTP
+/// format. Within each server entry, keeps only `type`, `displayName`, `label`, `http.username`,
+/// and `http.url`, stripping userinfo from the URL.
 fn scrub_server_json(raw: &str) -> Option<(String, HashSet<String>)> {
     let root = serde_json::from_str::<Value>(raw).ok()?;
     let obj = root.as_object()?;
@@ -183,7 +174,7 @@ fn scrub_server_json(raw: &str) -> Option<(String, HashSet<String>)> {
         let mut clean_list = Vec::with_capacity(list.len());
         for entry in list {
             let clean_entry = match entry {
-                // Legacy bare-string StoredServer (`persistence.ts:19-30`)
+                // Legacy bare-string StoredServer
                 Value::String(raw_url) => {
                     let Some(url) = strip_url_userinfo(raw_url) else { continue };
                     imported_urls.insert(url.trim_end_matches('/').to_owned());

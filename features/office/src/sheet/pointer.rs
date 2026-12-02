@@ -1,4 +1,4 @@
-//! A grid's pointer gesture (`sheet-pointer-machine.ts`): a press on a cell, a whole row or column
+//! A grid's pointer gesture: a press on a cell, a whole row or column
 //! header, or the corner that selects all; a drag moves the selection's far corner, along the
 //! headers only along them. Rune's drag already belongs to the pointer that started it, so the
 //! machine has no pointer ids, and its release always arrives (`Phase::Up`, cancelled or not).

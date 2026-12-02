@@ -1,16 +1,12 @@
 --!strict
--- Add WSL server, drawn (Desktop's `dialog.tsx`, `dialog.css`): the installed distros to pick
--- from with each one's status, Check again, Need another distro? opening the catalog of distros
--- to install, and the setup card when WSL itself isn't there, each in the host's dialog frame (480,
--- as tall as its content). Desktop's `.settings-wsl-dialog` and `.settings-wsl-not-installed-dialog`
--- rules never match (the class lands on the dialog's content, not its root), so neither changes
--- the frame or the header and footer padding.
+-- Renders the Add WSL server dialog: installed distros and their status, Check again, the catalog
+-- behind Need another distro?, and setup when WSL is missing. Use the host frame: 480 wide,
+-- sized to the content height, with default header and footer padding.
 
 local ui = require("@opencode/ui")
 
 local view = {}
 
--- `text-13-regular` with Desktop's -0.04 tracking.
 local BODY = { size = 13, weight = "regular", lineHeight = 16, tracking = -0.04, color = "text-chrome" }
 
 local function t(env: any, text: any): string
@@ -38,7 +34,7 @@ local function loading(): UiNode
     return container({ ui.row({ w = "full", px = 24, py = 48, center = true }, { ui.loader({ size = 16 }) }) })
 end
 
--- `[data-slot="dialog-footer"]`: its buttons at its end, 8 apart, 16 in.
+-- Align footer buttons to the end with an 8-unit gap and 16 units of padding.
 local function footer(buttons: { UiNode }): UiNode
     local children = { ui.spacer() }
     for _, b in buttons do
@@ -99,7 +95,7 @@ local function catalogCard(env: any, v: View, m: any): UiNode
         ui.icon("download", { size = 16, color = "icon-base" }),
         ui.col({ grow = 1, shrink = true, minW = 0, gap = 6 }, {
             ui.text(env.I18n:T("onboarding.needAnotherDistro"), BODY),
-            -- 12 tall in Desktop's CSS, but its button lays the line out 14 tall.
+            -- Use size 12 for the button hint with a line height of 14.
             ui.text(env.I18n:T("onboarding.needAnotherDistroHint"), { size = 12, weight = "regular", lineHeight = 14, tracking = 0.05, color = "text-muted" }),
         }),
         ui.icon("chevron", { size = 16, color = "icon-weak" }),
@@ -223,7 +219,7 @@ local function setupCard(env: any, v: View, state: string, err: string?, install
         title, description = env.I18n:T("onboarding.wslUnavailable.title"), env.I18n:T("onboarding.wslUnavailable.description")
     end
     local message: { UiNode } = {
-        -- dialog.tsx fills it #DBDBDB in either theme.
+        -- Use the same warning icon fill in both themes.
         ui.icon("warning", { size = 24, color = ui.hex("#DBDBDB") }),
         ui.text(title, { size = 15, weight = "medium", lineHeight = 20, tracking = -0.13, tabular = true, color = "text-chrome" }),
         ui.text(description, { size = 13, weight = "regular", lineHeight = 20, tracking = -0.04, tabular = true, maxW = 300, wrap = true, color = "text-muted", textAlign = "center" }),

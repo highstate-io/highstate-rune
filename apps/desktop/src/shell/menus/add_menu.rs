@@ -1,9 +1,7 @@
-//! The composer's + menu and what it opens, as in Desktop (`composer/editor/editor.tsx`
-//! `ComposerEditorAddMenu`, `suggestions/machine.ts`, `composer/submit.ts`): ⌘U's file picker,
-//! the `/` command popover, `@` context and `!` shell mode.
+//! The composer's + menu opens the file picker (⌘U), `/` commands, `@` context suggestions, or `!` shell mode.
 //!
-//! A `/name` the server knows sends its arguments to `POST …/command`; shell mode sends the
-//! composer's text to `POST …/shell` and can't wait in the queue.
+//! Recognized `/name` commands send their arguments to `POST …/command`. Shell mode sends
+//! composer text to `POST …/shell` without queuing it.
 
 use highstate_ui::focus::FocusExt;
 use std::collections::HashMap;
@@ -62,9 +60,7 @@ impl Item {
     }
 }
 
-/// The + menu, as Desktop's dropdown menu machine runs it (`ui/src/navigation/menu/machine.ts`):
-/// shut, or open with the item hovered or moved to, if any, and whether the keys opened it
-/// (`MenuOpenModality`).
+/// An open + menu tracks the item under the pointer or selected with the keyboard, and whether the keyboard opened the menu.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Menu {
     #[default]
@@ -75,8 +71,7 @@ pub enum Menu {
 /// Why the menu closed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Close {
-    /// Escape: focus goes back to the +, its ring only for a menu the keys opened
-    /// (`selectMenuRestoreTriggerWithoutRing`, `pointerFocusReturn` in `editor.tsx`).
+    /// Escape returns focus to the + button. Show its focus ring only if the keyboard opened the menu.
     Keys,
     /// A press outside: focus stays where it landed.
     Outside,
@@ -125,7 +120,7 @@ pub struct AddMenu {
     pub menu: Menu,
     /// The open draft's mode: prompts or shell commands (see [`mode`]).
     pub mode: Mode,
-    /// The other drafts' shell modes, by draft key: Desktop keeps the mode in each draft.
+    /// Composer modes for inactive drafts, keyed by draft.
     parked: HashMap<String, Mode>,
     pub slash: Slash,
 }
@@ -285,7 +280,7 @@ impl App {
         if self.composer.preedit().is_some() || self.kernel.slots.get(&crate::suggestions::SUGGEST).state.is_open() || !self.composer_mode(event) {
             return false;
         }
-        // The + button and the pickers fade back in (`editor.tsx:178-182`).
+        // The + button and the pickers fade back in.
         tx.animated();
         true
     }
@@ -359,11 +354,9 @@ impl App {
     }
 }
 
-/// The + button at the start of the toolbar: `icon-button-v2` ghost-muted at size large
-/// (`editor.tsx:977-987`, `icon-button.css:36-39,115-142`), pressed with its icon in
-/// `icon-icon-base` while the menu is open. Shell mode fades it out with the pickers
-/// ([`shell_hidden`]). The pickers start 4 after it (`ms-1`): the toolbar's 2 pt gap and its
-/// own 2.
+/// The toolbar's + button stays pressed while its menu is open. Its trailing inset and the
+/// toolbar gap leave 4 pt before the pickers. [`shell_hidden`] fades these controls in shell
+/// mode.
 pub fn trigger(s: &App, p: &Pal) -> El {
     let open = s.kernel.slots.get(&ADD_MENU).open();
     let mut b = el()
@@ -388,7 +381,7 @@ pub fn trigger(s: &App, p: &Pal) -> El {
     if open {
         b = b.fill(p.pressed);
     } else {
-        // Tooltip hides while menu is open (`editor.tsx:1011`).
+        // Tooltip hides while menu is open.
         b = b
             .help(t!("ui.promptInput.add"))
             .help_keys(crate::keymap::Bind::Attach.keycaps())
@@ -399,19 +392,16 @@ pub fn trigger(s: &App, p: &Pal) -> El {
     shell_hidden(s, b)
 }
 
-/// The + button and the pickers in shell mode: still in their places, faded out over 200 ms
-/// and out of reach of the pointer, Tab and assistive technology (`editor.tsx:178-182`,
-/// `aria-hidden` and `inert` at 426-460).
+/// Fade the + button and pickers out over 200 ms while preserving their layout space. In
+/// shell mode they accept neither pointer nor keyboard input and are hidden from assistive
+/// technology.
 pub fn shell_hidden(s: &App, el: El) -> El {
     let el = el.opacity_motion(rune::Anim::new(rune::Curve::tween(0.2, rune::Easing::EASE)));
     if s.kernel.slots.get(&ADD_MENU).shell() { el.opacity(0.0).inert().a11y_hidden() } else { el.opacity(1.0) }
 }
 
-/// "Exit Esc" before Send in shell mode (`editor.tsx:499-516`): `button-v2` ghost-faint at size
-/// small (`button.css:46-50,304-326`), 24 tall, 6 in and the word 6 from the keys, 4 pt
-/// corners, 12 before Send (`me-3`: the toolbar's 2 pt gap and 10), its ring 2 inside
-/// (`editor.css:70-73`). The keys show only in a window at least 640 wide (`hidden sm:block`).
-/// It goes back to prompts and the caret to the composer.
+/// Shell mode's Exit button appears before Send and returns focus to the composer in prompt
+/// mode. Show the Esc hint only when the window is at least 640 wide.
 pub fn exit_shell_button(p: &Pal, wide: bool) -> El {
     let word = text(t!("ui.promptInput.exitShell")).font(crate::view::UI_MED).color(p.faint);
     row()
@@ -427,7 +417,7 @@ pub fn exit_shell_button(p: &Pal, wide: bool) -> El {
         .hover(p.hover)
         .press(p.pressed)
         .focus_inset(p)
-        // It shows and goes at once with all it holds, as Desktop's `<Show>` does.
+        // Show or hide the button and its contents immediately.
         .transition(rune::Transition::none())
         .instant_changes()
         .on_press_tx(|s: &mut App, tx: &mut Tx| {
@@ -446,8 +436,7 @@ pub fn menu(s: &App, p: &Pal) -> Option<[El; 2]> {
     if !s.kernel.slots.get(&ADD_MENU).open() {
         return None;
     }
-    // `menu-v2-content` (`menu.css:6-21`): layer 1, a 2 pt inset, 6 pt corners and
-    // `--v2-elevation-floating`.
+    // Use a layer 1 background, a 2 pt inset, 6 pt corners and a floating shadow.
     let mut menu = col()
         .key("add-menu")
         .role("menu")
@@ -464,7 +453,7 @@ pub fn menu(s: &App, p: &Pal) -> Option<[El; 2]> {
         .on_press(|_: &mut App| {});
     for item in Item::ALL {
         if item == Item::Commands {
-            // `menu-v2-separator`: edge to edge, through the menu's 2 pt inset.
+            // Extend the separator through the 2 pt inset on both sides so it spans the menu.
             menu = menu.child(el().key("add-separator").h(1.0).mt(2.0).mb(2.0).ml(-2.0).mr(-2.0).fill(p.border_muted));
         }
         let active = s.kernel.slots.get(&ADD_MENU).active() == Some(item);

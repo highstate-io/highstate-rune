@@ -71,9 +71,9 @@ struct Sourced {
     state: Source,
 }
 
-/// A plugin's last complete list, as saved (`Inventories`): `{ order, servers: [{ id, name,
-/// label?, listed? }] }`, each server's source too, which Desktop's one source per plugin
-/// doesn't need.
+/// A plugin's last complete server list and its order in `Inventories`. Entries retain the
+/// server ID, name, optional label and listing status, plus the source that supplied the
+/// server.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Inventory {
     pub order: i64,
@@ -188,7 +188,7 @@ impl Registry {
     }
 }
 
-/// Parses Desktop's global `plugin.servers` JSON (`plugin/servers.tsx`).
+/// Reads the global `plugin.servers` JSON into inventories keyed by plugin.
 pub fn parse_inventory(v: Value) -> BTreeMap<String, Inventory> {
     let text = |v: &Value| v.as_str().map(str::to_owned);
     v.as_object()

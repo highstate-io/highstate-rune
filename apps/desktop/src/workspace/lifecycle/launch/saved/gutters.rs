@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use crate::App;
 
-/// Desktop's global storage name: what every window shares, all of it in the boot record.
+/// Global store shared by all windows and included in the boot record.
 const GLOBAL: &str = "opencode.global.dat";
 const KEY: &str = "rune.launch.gutters";
 /// More containers than a window shows at once; one keyed by a session (a timeline's own) is

@@ -1,10 +1,7 @@
-//! Browser cookie profile management, cross-browser/file cookie import, Choose-sites domain
-//! grouping, and startup disk-persistence verification (`UP-095` `#63002` Phase 3b).
+//! Browser cookie profiles, browser and file imports, site selection, and startup persistence checks.
 //!
-//! - Pure parsers (`format`, `sites`) and `BrowserHost` IPC hooks (`host`) compile everywhere
-//!   (including `wasm32` and `--no-default-features`).
-//! - OS database snapshots (`database`), Chromium/Firefox/Safari readers, and OS key-store
-//!   decryption (`sources`) compile strictly under `#[cfg(feature = "engine")]`.
+//! The parsers and `BrowserHost` IPC hooks are available on all targets. Database snapshots,
+//! browser-specific readers, and OS key-store access require the `engine` feature.
 
 #[cfg(feature = "engine")]
 pub mod aes128;
@@ -31,12 +28,12 @@ use serde::{Deserialize, Serialize};
 use crate::protocol::WireCookie;
 
 /// Short-lived probe cookie written at startup to verify that real OS cookie encryption can write
-/// to disk (`profile/cookie.ts`, `profile/probe.ts`). Never shown to pages or extensions.
+/// to disk. Never shown to pages or extensions.
 pub const PROBE_COOKIE_HOST: &str = "cookie-check.opencode.invalid";
 pub const PROBE_COOKIE_URL: &str = "https://cookie-check.opencode.invalid/";
 pub const PROBE_COOKIE_NAME: &str = "opencode_cookie_check";
 
-/// Maximum cookie export file size accepted by `import_cookie_file` (`profile/index.ts:496`).
+/// Maximum cookie export file size accepted by `import_cookie_file`.
 pub const MAX_COOKIE_FILE_BYTES: u64 = 32 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -84,7 +81,7 @@ pub enum SiteListOrder {
     Name,
 }
 
-/// Why reading an external browser or cookie file failed (`profile/ipc.ts`).
+/// Why reading an external browser or cookie file failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ImportFailure {

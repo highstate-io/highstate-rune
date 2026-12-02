@@ -48,8 +48,7 @@ rune_register::register!(crate::stories::STORY_LIST: Story = [
     Story { path: "Composer/New session", scene: |s| stage(s, view), knobs: &[], keys: KEYS, variants: &[] },
 ]);
 
-/// The `start-*` scenes: a session just sent from the new-session page, held in one of its
-/// start's phases, its status line under the prompt (Desktop's `PreparingSession`).
+/// The `start-*` scenes hold a newly submitted session in a startup phase to show its status line beneath the prompt.
 fn start_scene(s: &mut App, worktree: bool) {
     crate::scenes::open_scene(s);
     let directory = match &*s.route {

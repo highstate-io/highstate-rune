@@ -1,13 +1,9 @@
-//! The permission dock: Desktop's `session-permission-dock.tsx` in the composer's place. When the
-//! open page's session (or a subagent under it) waits on a permission, the composer's surface
-//! morphs into it the way it does for a question: a warning and "Permission required", what the
-//! tool does when Desktop names it (else the tool's own name, `shell` for a command), the
-//! request's message, the tool's arguments when it sends them, the patterns it asks for, then
-//! Deny, Allow always and Allow once. Several wait one at a time, the page's own first, then
-//! oldest first. With auto-accept on it never shows.
+//! Permission requests replace the composer unless auto-accept is enabled. Show one request at a
+//! time, prioritizing the current session over its subagents, then the oldest request.
 //!
-//! A press claims the request: its buttons go off until the server takes the reply, then the dock
-//! goes and the composer comes back with its draft (`permission-machine.ts`).
+//! The card shows the tool description or name, the request message, and any arguments and
+//! patterns. Choosing Deny, Allow always, or Allow once claims the request and disables its
+//! buttons while the reply is pending. The composer retains its draft.
 
 use highstate_kit::model::Pending;
 use rune::{El, TextStyle, Tx, col, el, icon, row, spacer, text};
@@ -29,8 +25,8 @@ const PATTERNS_MAX_H: f32 = 320.0;
 /// The tool's arguments scroll past this (`permission-input`'s `max-height`).
 const INPUT_MAX_H: f32 = 160.0;
 
-/// What the tool does, in Desktop's words (`settings.permissions.tool.<action>.description`).
-/// Desktop has none for `shell` (its key is still `bash`), so a command shows the tool's name.
+/// Returns the localized description for a tool action. `shell` has no matching description
+/// key (`bash` is the legacy key), so the caller falls back to the tool name.
 pub fn description(action: &str) -> Option<&'static str> {
     Some(match action {
         "read" => highstate_i18n::t!("settings.permissions.tool.read.description"),
@@ -115,14 +111,14 @@ pub fn face<S: DockHost>(s: &S, p: &Pal) -> Option<Vec<El>> {
     let message = (!message.is_empty()).then(|| text(message.clone()).key("permission-message").font(HINT).color(p.muted).wrap());
     // The arguments scroll rather than truncate: all of what's approved must be reachable.
     let input = (!input.is_empty()).then(|| {
-        // A plain `overflow-y: auto` box's bar (`message-part.css:1583-1586`).
+        // A plain `overflow-y: auto` box's bar.
         let list = col().key("permission-input-list").w_full().gap(2.0).children(input.iter().enumerate().map(|(i, line)| {
             text(line.clone()).key(format!("input-{i}")).font(CODE).color(p.v1_text_weak).wrap_anywhere()
         }));
         crate::scroller::scroller("permission-input").build::<S>(p, col().w_full().max_h(INPUT_MAX_H).mt(8.0), list)
     });
     let patterns = (!resources.is_empty()).then(|| {
-        // No bar, as Desktop hides it (`message-part.css:1604-1612`).
+        // The permission pattern list scrolls without a visible scrollbar.
         let list = col().key("permission-pattern-list").w_full().gap(6.0).pt(1.0).pb(8.0).children(resources.iter().enumerate().map(|(i, r)| {
             text(r.clone()).key(format!("pattern-{i}")).font(CODE).color(p.v1_text_base).wrap_anywhere()
         }));
@@ -157,11 +153,9 @@ pub fn face<S: DockHost>(s: &S, p: &Pal) -> Option<Vec<El>> {
                 .child(answer("perm-always", highstate_i18n::t!("ui.permission.allowAlways"), Variant::Neutral, "always"))
                 .child(answer("perm-once", highstate_i18n::t!("ui.permission.allowOnce"), Variant::Submit, "once")),
         );
-    // Its own card (`dock-prompt[data-kind="permission"]`): mask the tray edge behind the card
-    // with an opaque `bg-base` 0.5 pt ring underneath `--v2-elevation-raised` (`composer/mod.rs:473`),
-    // keeping `raised[2]` translucent so dark's lit top edge (`raised[3]`, `alpha-light-6`) composites
-    // cleanly at the top border (`theme.css:220-224`).
-    // Out of the Tab order; its buttons follow it.
+    // Place an opaque 0.5 pt base-color ring beneath the raised shadow to mask the tray edge. Keep
+    // `raised[2]` translucent so the dark theme’s top highlight remains visible.
+    // The region accepts programmatic focus; Tab navigates its buttons.
     let card = col()
         .key(PERMISSION_FOCUS)
         .role("region")

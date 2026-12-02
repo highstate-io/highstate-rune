@@ -1,11 +1,5 @@
-//! What one file's line comments are doing in a view, as Desktop's `transitionLineComment`
-//! (`session-ui/src/components/line-comment-machine.ts`) runs it: lines selected, a new
-//! comment's draft under them, a saved comment opened, or a saved comment's edit. A draft and an
-//! edit live in different variants, so one never overwrites the other; typed text is never
-//! dropped by a selection, click or focus elsewhere in the file.
-//!
-//! The draft's text and its field (`@` list, keys) are the variant's own; `draft.changed` and
-//! `edit.changed` are the field's edits landing in that text in place.
+//! Selection and editing state for one file in a view. New drafts and edits of saved
+//! comments each own their text and field state so a selection change does not replace typed text.
 
 use std::collections::HashMap;
 
@@ -14,8 +8,7 @@ use rune::machine::Effects;
 
 use crate::quote::comment::Field;
 
-/// Lines a selection or comment covers (Pierre's `SelectedLineRange`): from `start` to `end`,
-/// either way round; in a diff, the side each end is on (`end_side` only when it differs).
+/// Lines covered by a selection in either direction, including the side of each endpoint in a diff.
 pub type Range = highstate_code_view::notes::LineRange;
 
 /// A comment being written: its text and the field's own state.
@@ -25,13 +18,12 @@ pub struct Draft {
     /// What the box opened with: nothing for a new comment, the comment for an edit.
     pub original: String,
     pub field: Field,
-    /// The narrow field's height once its grip has been dragged (`resize: vertical`).
+    /// The narrow field's height once its grip has been dragged.
     pub height: Option<f32>,
     pub grip: Grip,
 }
 
-/// The narrow field's resize grip: Chromium's textarea resizer, which follows the pointer from
-/// the height the field had at the press.
+/// During a drag, measure the height change from the height at pointer-down.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Grip {
     #[default]
@@ -76,7 +68,7 @@ impl Draft {
     }
 }
 
-/// `LineCommentMode`.
+/// Selection, draft or saved comment currently active in this file.
 #[derive(Clone, Debug, Default)]
 pub enum Mode {
     #[default]
@@ -87,14 +79,14 @@ pub enum Mode {
     Editing { id: String, range: Range, draft: Draft },
 }
 
-/// `LineCommentEvent`, less the text edits, which land in the draft in place.
+/// Selection and editor actions. Text edits update the draft directly.
 #[derive(Clone, Debug)]
 pub enum Event {
-    /// The view's selection changed under a gesture (`line.selected`).
+    /// The selection changed during a gesture.
     LineSelected(Option<Range>),
-    /// The gesture ended (`line.selection-ended`).
+    /// The selection gesture ended.
     SelectionEnded(Option<Range>),
-    /// The gutter's `+` (`draft.opened`).
+    /// The gutter action opened a new draft.
     DraftOpened(Range),
     DraftCancelled,
     DraftSubmitted { send: bool },
@@ -109,30 +101,29 @@ pub enum Event {
     Reset,
 }
 
-/// `LineCommentEffect`.
+/// Effects for the host to apply after a transition.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Effect {
-    /// The view shows these lines selected (`sync-selected`).
+    /// Update the viewer’s highlighted lines.
     Sync(Option<Range>),
     SubmitDraft { comment: String, selection: Range, send: bool },
     SubmitEdit { id: String, comment: String, selection: Range, send: bool },
     Delete { id: String },
-    /// Beyond Desktop: a box closed with `comment` typed in it (the edit of `edit`, or a new
-    /// one), which an undo can open again.
+    /// Keep discarded text and its range so Undo can reopen the draft or edit.
     Discarded { comment: String, selection: Range, edit: Option<String> },
 }
 
 /// How many characters a closed box must hold to be offered back.
 const KEEP_CHARS: usize = 12;
 
-/// A transition's effects, and whether the mode changed (`step.state !== current`).
+/// Effects to apply and whether the mode changed.
 pub struct Step {
     pub effects: Effects<Effect>,
     pub changed: bool,
 }
 
 impl Mode {
-    /// The lines the view shows selected while the mode holds them (`viewLineComment.selected`).
+    /// Range highlighted by the current mode.
     pub fn selected(&self) -> Option<Range> {
         match self {
             Mode::Idle => None,
@@ -140,7 +131,7 @@ impl Mode {
         }
     }
 
-    /// Where the new comment's editor stands (`draftRange`).
+    /// Range for a new comment’s editor.
     pub fn draft_range(&self) -> Option<Range> {
         match self {
             Mode::Drafting { range, .. } => Some(*range),
@@ -148,7 +139,7 @@ impl Mode {
         }
     }
 
-    /// The selection the gutter's `+` comments on (`gutterSelected`).
+    /// Selection used by the gutter’s add-comment action.
     pub fn gutter_selected(&self) -> Option<Range> {
         match self {
             Mode::Selecting { range } | Mode::Drafting { range, .. } => Some(*range),
@@ -156,7 +147,7 @@ impl Mode {
         }
     }
 
-    /// Whether saved comment `id` is opened (`viewCommentItem.open`).
+    /// Whether this saved comment is open.
     pub fn opened(&self, id: &str) -> bool {
         matches!(self, Mode::Viewing { id: i, .. } | Mode::Editing { id: i, .. } if i == id)
     }
@@ -190,7 +181,7 @@ impl Mode {
         }
     }
 
-    /// `holdsText`: an open edit, or a draft with words in it.
+    /// An edit is always protected; a new draft is protected once it contains text.
     fn holds_text(&self) -> bool {
         match self {
             Mode::Editing { .. } => true,
@@ -204,7 +195,7 @@ impl Mode {
     }
 }
 
-/// `transitionLineComment`.
+/// Apply one event to a file’s comment mode.
 pub fn step(mode: &mut Mode, event: Event) -> Step {
     match event {
         Event::LineSelected(None) | Event::SelectionEnded(None) => clear(mode),
@@ -322,8 +313,8 @@ pub fn step(mode: &mut Mode, event: Event) -> Step {
     }
 }
 
-/// `transitionReviewCommentModes`: `event` for file `file` of a list of files. A file that
-/// becomes active drops the passive modes of the others and keeps their drafts and edits.
+/// Apply an event to one file. When it becomes active, clear other files’ passive
+/// selections while keeping their drafts and edits.
 pub fn step_files(modes: &mut HashMap<String, Mode>, file: &str, event: Event) -> Effects<Effect> {
     let mut mode = modes.remove(file).unwrap_or_default();
     let s = step(&mut mode, event);

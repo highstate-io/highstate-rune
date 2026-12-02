@@ -1,7 +1,7 @@
-//! `pin-sound.ts`'s audio graph, rendered: every sound is band-passed noise (some with a low
+//! Each sound uses band-passed noise (some with a low
 //! thud) through a gain envelope and a panner onto one bus, which goes through a 1.2 s room at
-//! 0.18 and a 0.9 master into a limiter. Random numbers are drawn in Desktop's order (the room,
-//! then the noise, then each sound's own), so with the same random source both render the same.
+//! 0.18 and a 0.9 master into a limiter. Generate the room and noise tables before
+//! drawing any per-sound random values.
 
 use super::Cue;
 use super::dsp::{self, Biquad, Compressor, Convolver, Kind, Param, QUANTUM};

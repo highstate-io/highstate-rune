@@ -1,8 +1,9 @@
-//! Per-session preferences the Recent sidebar sets (`shell/state/session-preferences.ts`):
-//! Hide takes a session out of Recent, Mute stops its notifications and its unread dot. Kept in
-//! `opencode.global.dat`'s `session.preferences` as Desktop keeps it, `{ hidden, muted }`, each a
-//! list of `${server}\u{0}${sessionID}` keys (`recentSessionKey`), so a session hidden or muted in
-//! either app is in the other. Windows share the set; a deleted session's entries go.
+//! Session visibility and notification preferences for the Recent sidebar. Hiding removes a
+//! session from Recent; muting suppresses notifications and the unread dot.
+//!
+//! Windows share these preferences with Desktop through `session.preferences` in
+//! `opencode.global.dat`. Its `hidden` and `muted` lists contain NUL-separated server and session
+//! ID pairs. Deleting a session removes its entries.
 
 use std::cell::RefCell;
 
@@ -16,7 +17,7 @@ pub const KEY: &str = "session.preferences";
 
 const SEP: char = '\u{0}';
 
-/// Encodes `(server, id)` into Desktop's `recentSessionKey` (`${server}\u{0}${sessionID}`).
+/// Builds a session preference key by joining the server and session ID with a NUL.
 pub fn session_key(server: &str, id: &str) -> String {
     format!("{server}{SEP}{id}")
 }
@@ -51,8 +52,7 @@ impl Prefs {
     }
 }
 
-/// Desktop's `persisted(...)` with its `ready` promise: nothing reads as set, and nothing
-/// changes, until the stored value is in.
+/// Until stored preferences load, reads return false and writes have no effect.
 #[derive(Default)]
 enum State {
     #[default]
@@ -145,8 +145,7 @@ pub fn scene_muted(server: &ServerKey, id: &str) {
     });
 }
 
-/// Notifications skip a session muted itself or through its root (`host-apis.tsx`'s notify,
-/// `notification.tsx`'s requests).
+/// Notifications skip a session if either the session or its root is muted.
 pub fn silenced(host: &dyn SessionMenuHost, server: &ServerKey, id: &str) -> bool {
     muted(server, id) || muted(server, host.root_of(id))
 }

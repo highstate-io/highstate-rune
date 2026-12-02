@@ -57,19 +57,16 @@ pub fn turn_tail<S: TimelineHost>(s: &S, p: &Pal, t: &Transcript, run_key: &str,
     // The Sources experiment's chip leads a finished turn's footer that searched the web: it
     // stays in view, 16 under the reply, and Copy follows it 8 on (`text-part-footer`).
     let sources = reply.filter(|_| shown).and_then(|i| sources_of(s, t, i));
-    // A finished reply's footer (`text-part-copy-wrapper`: 8 under it, 20 tall) sits inside the
-    // Working lane, where Working was: the lane is as tall while the turn runs as once it ends,
-    // so nothing above it moves when Copy takes Working's place. Only a footer that wouldn't fit
-    // (a closing code block's, `footer_top`) grows it, and it does from the moment the reply's
-    // words end with the block, not as the run ends. Official adds its footer under the lane
-    // instead (`virtualizer.tsx:152`), which lifts the conversation by its height as every
-    // turn ends: a jump not copied here.
+    // A finished reply's footer sits 8 pt below the text and is 20 pt tall. Copy replaces
+    // Working inside the same lane, so nothing above it moves when the turn ends. Only a footer
+    // that wouldn't fit after a closing code block (`footer_top`) grows the lane. The lane
+    // expands as soon as the reply ends with the block, not when the run ends.
     let copy_y = footer_top(last_text, false);
     let chip_y = footer_top(last_text, true);
     let footer = lane_footer(last_text, has_text, interrupted, sources.is_some());
     // Thinking takes the status line where thoughts group (`turns::thinking_in_slot`); where they
     // stand apart, the thought's own row stands in for it. A wait ("Waiting for approval")
-    // always shows, so the user sees what to act on (`message-timeline.tsx:491-496`).
+    // always shows, so the user sees what to act on.
     let working = tail_state.status(crate::turns::thinking_in_slot(&s.timeline_detail())).is_some();
     let words = crate::working::status(s, session, run);
     // A retry the server waits on counts down beside the status line, in the lane's room: no row
@@ -127,13 +124,12 @@ pub(super) fn lane_footer(last_text: Option<&str>, has_text: bool, interrupted: 
     if !(has_text || interrupted) { 0.0 } else { footer_top(last_text, sources && !interrupted) + COPY }
 }
 
-/// A finished turn's tail under its reply's words (`text-part-copy-wrapper`): 8 under them
-/// (lower by the prose's trimmed half-leading, and past a closing code block), 20 tall, Copy
-/// then "Model · 1s", with Interrupted at the end edge of a stopped turn's. On the latest finished
-/// turn (`keep_copy`) Copy stays in view and the meta waits for the pointer or keyboard focus;
-/// earlier turns show the whole footer only then (anomalyco/opencode#64640). It shares its hover
-/// with the words it ends (`parts::reply_hover`). `sources`: it leads with the Sources chip, as
-/// its row was spaced (`RowContent::TurnFooter`).
+/// A finished turn's footer sits 8 below the reply text, adjusted for the prose's trimmed
+/// half-leading and placed past any closing code block. It is 20 tall: Copy, then "Model · 1s",
+/// with Interrupted at the far edge of a stopped turn. On the latest finished turn (`keep_copy`),
+/// Copy stays in view and the meta appears on hover or keyboard focus; earlier turns show the
+/// whole footer only then. It shares its hover with the words it ends (`parts::reply_hover`).
+/// When present, the Sources chip comes first, as spaced by `RowContent::TurnFooter`.
 #[allow(clippy::too_many_arguments)]
 pub fn settled_tail<S: TimelineHost>(s: &S, p: &Pal, t: &Transcript, reply: Option<usize>, anchor: usize, interrupted: bool, sources: bool, keep_copy: bool) -> El {
     let last_text = reply.and_then(|i| last_reply_text(&t.messages[i]));
@@ -230,9 +226,8 @@ fn copy_press<S: TimelineHost>(s: &S, p: &Pal, button: El, session: &str, id: &s
         })
 }
 
-/// A retry's countdown beside the status line (`session-retry.tsx`): "Attempt 2 · retrying in
-/// 5s · what failed", faint, cut to the lane's width, the whole message in a tooltip above it.
-/// The countdown moves in place (`turn_errors::poll` wakes for each second).
+/// Show the attempt, retry countdown and error in the status lane. Hover for the full
+/// message when space is limited. `turn_errors::poll` updates the countdown each second.
 fn retry_note<S: TimelineHost>(s: &S, p: &Pal, r: &Retry) -> El {
     let (message, info) = crate::turn_errors::retry_copy(r, s.now_ms());
     row().key("retry").h(crate::working::H).gap(4.0).center_y().shrink().min_w(0.0).role("status")
@@ -242,13 +237,9 @@ fn retry_note<S: TimelineHost>(s: &S, p: &Pal, r: &Retry) -> El {
         .child(text(message).key("what").font(UI).color(p.faint).shrink().min_w(0.0).truncate_fade())
 }
 
-/// The lane's row, as official's `StatusLane` lays it out (`timeline-status-lane`: flex, centred,
-/// 8 apart): Working's `words`, then what the host puts beside them (the background hint),
-/// centred on the 16 pt line, which sits at `LANE_TEXT_TOP` either way. Hidden, Working takes no
-/// room, so the hint starts the lane while a thought stands in for the words. On the active
-/// session's last lane (`fades`) Working fades on its track, its sweep running until it is out,
-/// its words changing in one slot; what sits beside it shows there too, the hint fading out
-/// once the run ends. A retry's countdown (`retry`) stands where the hint would.
+/// Lay out Working beside the background hint, or the retry status in place of the hint.
+/// Hidden labels take no space. On the active lane, keep the label in place while its
+/// words change and fade the hint when the run ends.
 #[allow(clippy::too_many_arguments)]
 fn status_row<S: TimelineHost>(s: &S, p: &Pal, session: &str, turn_key: &str, words: &'static str, working: bool, hint_lane: bool, fades: Option<&crate::working::Fades>, retry: Option<El>) -> El {
     use crate::working::{H, LANE, ROW_TOP};

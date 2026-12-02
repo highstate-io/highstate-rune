@@ -1,5 +1,4 @@
-//! CSS's timing functions and transitions, for what Desktop animates with CSS and the egg draws
-//! itself (the blink, the shimmer, the paddle's colour and fade).
+//! Timing functions and transitions for the lodger and paddle animations.
 
 use rune::Easing;
 
@@ -50,9 +49,7 @@ impl Tween {
     }
 }
 
-/// A phase's time has come. Desktop measures in milliseconds (`(now - t0) / 1000`) and Rune in
-/// seconds, and Rune's clock sums frames, so at a time that falls exactly on a frame (1.2 s is 72
-/// frames) the two land a last bit apart; a nanosecond's grace puts Rune on the same frame.
+/// Allow a nanosecond of rounding error when accumulated frame times reach the deadline.
 pub fn due(elapsed: f64, at: f64) -> bool {
     elapsed >= at - 1e-9
 }

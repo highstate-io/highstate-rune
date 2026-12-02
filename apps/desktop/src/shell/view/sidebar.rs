@@ -19,34 +19,32 @@ mod sections;
 mod tab_groups;
 pub(crate) mod state;
 
-// ---------------------------------------------------------------------------------------------
-// Sidebar: Desktop's vertical tabs (`shell.tsx`, `titlebar.tsx`, `tab-strip.tsx`). Top tabs have
-// none: the aside narrows to nothing and its tabs fly to the titlebar.
+// Vertical tabs use the sidebar. With top tabs, the titlebar holds the tabs and the sidebar reserves no space.
 
-/// Default, minimum and maximum widths (`shell.tsx`'s `tabsWidth` and its ResizeHandle).
+/// Default sidebar width and resize limits, in points.
 pub const SIDEBAR_W: f32 = 240.0;
 pub const SIDEBAR_MIN: f32 = 136.0;
 pub const SIDEBAR_MAX: f32 = 640.0;
 /// The sidebar's start and end padding (`--sidebar-inset-start`, `--sidebar-inset-end`).
 pub(super) const INSET_START: f32 = 11.0;
 pub(super) const INSET_END: f32 = 3.0;
-/// The sidebars' shared spring, "smooth" (`panel-motion.ts`).
+/// The sidebars' shared spring.
 pub(super) const SIDEBAR_SPRING: Spring = Spring::new(0.3, 0.0);
 /// Under Reduce Motion a peek fades in place (`0.15s`).
 const PEEK_FADE: Spring = Spring::new(0.15, 0.0);
 /// How far a closed panel's contents dim at the end of the flight.
 pub(super) const FADE_FLOOR: f32 = 0.5;
 /// The peek's edge zone starts this far below the sidebar's top, clear of the traffic lights
-/// and the toggle (`sidebar-peek.ts`); the corridor reaches this far past the sidebar.
+/// and the toggle; the corridor reaches this far past the sidebar.
 const EDGE_TOP: f32 = 56.0;
 const CORRIDOR: f32 = 15.0;
 
-/// How far in from the window's start the pointer must be for the sidebar to peek. Desktop's
-/// 24 (its 8pt gutter and 16 more) caught passes to the panel's first column.
+/// Width of the peek trigger at the window's leading edge. A 24-point trigger also caught
+/// pointers moving toward the panel's first column.
 pub const PEEK_EDGE: Knob = Knob::new("Peek edge", 2.0, 24.0, 6.0).step(1.0).about("How close to the edge it opens");
-/// How long the pointer rests there first (Desktop's 40 ms).
+/// How long the pointer must rest at the edge before the peek opens.
 pub const PEEK_DELAY: Knob = Knob::new("Peek delay", 0.0, 0.4, 0.08).step(0.01).about("Rest at the edge before it opens");
-/// The slide in's and the slide out's springs, with no bounce (Desktop's 0.18 s both ways).
+/// The slide-in and slide-out springs, both without bounce.
 pub const PEEK_IN: Knob = Knob::new("Peek in", 0.08, 0.4, 0.18).step(0.01).about("Slide-in spring duration");
 pub const PEEK_OUT: Knob = Knob::new("Peek out", 0.06, 0.4, 0.13).step(0.01).about("Slide-out spring duration");
 /// The shadow along the peek's end edge: its strength, and the soft layer's blur.
@@ -56,12 +54,11 @@ pub const PEEK_KNOBS: Group = Group::new("Sidebar peek", "window", &[PEEK_EDGE, 
 
 rune_register::register!(crate::knobs::GROUP_LIST: Group = [PEEK_KNOBS]);
 
-/// Home, Search sessions and New session (`data-titlebar-tab-action`): 28pt rows, `px-2 gap-2`,
-/// faint until hovered or pressed, their keys as keycap chips at the row's end on hover or
-/// keyboard focus (`titlebar.tsx` SidebarAction, `recently-closed-tabs-menu.tsx`).
+/// Sidebar action row for Home, Search sessions, and New session. The label brightens on hover
+/// or press; shortcut keycaps appear on hover or keyboard focus.
 pub(super) fn action_row(p: &Pal, key: &str, glyph: &'static Icon, label: &str, keys: Vec<String>, pressed: bool) -> El {
     let ink = if pressed { p.text } else { p.faint };
-    // `text-[13px] leading-[var(--line-height-compact)]` (no negative tracking), `min-w-0 truncate`.
+    // Use compact line height with normal letter spacing; truncate long labels.
     let name = || text(label).font(TextStyle::new(13.0, 440.0).lh(16.0)).color(ink).group_color(p.text).truncate();
     let r = row()
         .key(key)
@@ -94,8 +91,7 @@ pub(super) fn action_row(p: &Pal, key: &str, glyph: &'static Icon, label: &str, 
             .h(28.0)
             .child(row().key("rest").pin(whole, whole, whole, whole).center_y().child(name()).group_opacity(1.0, 0.0))
             .child(
-                // Desktop's keys never shrink, so in a sidebar too narrow for them they run past
-                // the row's end. Here they wrap out of sight instead and the label keeps the row.
+                // Let keycaps wrap below the clipped row when space is tight so the label stays visible.
                 row().key("keyed")
                     .pin(whole, whole, whole, whole)
                     .flex_wrap()
@@ -112,8 +108,8 @@ pub(super) fn action_row(p: &Pal, key: &str, glyph: &'static Icon, label: &str, 
 /// The docked sidebar: its aside's width moves the panel's edge while its contents keep their
 /// width, pinned to that edge. Top tabs keep the aside at no width, empty.
 ///
-/// The hover peek is the same contents, slid out over the panel while the aside stays shut
-/// (`sidebar-peek.css`): one layer that mounts nothing, so no row flies on its own, and docking
+/// The hover peek is the same contents, slid out over the panel while the aside stays shut: one
+/// layer that mounts nothing, so no row flies on its own, and docking
 /// from a peek only widens the aside under it.
 pub(crate) fn sidebar(s: &App, p: &Pal) -> El {
     let switching = s.switching_layout();
@@ -185,8 +181,7 @@ pub(crate) fn sidebar(s: &App, p: &Pal) -> El {
         .box_shadow(Shadow { x: if rtl { -blur / 3.0 } else { blur / 3.0 }, blur, color: tint(p.shadow), ..Shadow::default() })
         .box_shadow(Shadow { x: if rtl { -1.0 } else { 1.0 }, blur: 4.0, color: tint(p.shadow), ..Shadow::default() })
         .box_shadow(Shadow { color: tint(p.floating[2].color), ..p.floating[2] });
-    // Out of sight it's out of reach: no Tab stops past the window's edge, nothing a reader
-    // reads as on screen (Desktop's `guardClosingFocus` hides the closed panel the same way).
+    // Exclude the closed sidebar from keyboard navigation and the accessibility tree unless the peek is visible.
     if away && !peek_shown {
         inner = inner.inert().a11y_hidden();
     }
@@ -202,8 +197,7 @@ pub(crate) fn sidebar(s: &App, p: &Pal) -> El {
 /// How far the aside reaches past the sidebar into the gap before the panel (`--shell-inline-inset`).
 const GAP_ROOM: f32 = 8.0;
 
-/// A floating mount covers the panel gutter as additional end padding
-/// (`shell/shell.tsx`, `sidebar-peek.css`, 9b57cc05cb). Rows stay docked in place.
+/// Extend the peek surface across the panel gutter with extra end padding so rows keep their docked positions.
 fn surface_width(s: &App) -> f32 {
     *s.sidebar_w + if s.peek_state().shown() { GAP_ROOM } else { 0.0 }
 }
@@ -240,8 +234,8 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool) -> El {
         .pl(INSET_START)
         .pr(if peek_shown { INSET_END + GAP_ROOM } else { INSET_END })
         .pb(10.0)
-        // Shares the session header's 48px centre line with the traffic lights; drags the window.
-        // A titlebar row above holds the toggle instead (`titlebar.tsx` on Windows).
+        // The draggable header aligns its controls with the traffic lights and the 48-pixel
+        // session header. On Windows, the titlebar holds the toggle.
         .children(chrome.sidebar_header().then(|| {
             row()
                 .key("sidebar-header")
@@ -253,9 +247,8 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool) -> El {
                 .window_drag()
                 // The lights' end, less the sidebar's start padding.
                 .child(el().key("lights").w((chrome.lights_end - INSET_START).max(0.0)).h(28.0))
-                // Linux has no titlebar row with side tabs, so its app menu leads this header
-                // (official `titlebar.tsx`'s `linux()` branch, opencode#65912): its glyph sits 2
-                // further into its slot than the sidebar's icons sit into their rows (`-ms-0.5`).
+                // Linux has no titlebar row with side tabs. Put the app menu first and offset it
+                // two points toward the leading edge to align its glyph with the row icons.
                 .children(cfg!(target_os = "linux").then(|| crate::app_menu::button(s, p).ml(-2.0)))
                 .child(spacer())
                 // The toggle floats above (see `sidebar_toggle`); its slot keeps the row's shape.
@@ -268,7 +261,7 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool) -> El {
 }
 
 /// Home, Search sessions and New session; Customize trades Home for Settings at the end;
-/// Consolidated lists New session, Sessions and Settings (`titlebar.tsx`, #64668).
+/// Consolidated lists New session, Sessions and Settings.
 fn actions(s: &App, p: &Pal, home: bool, new: impl Fn() -> El) -> Vec<El> {
     let home_row = || {
         let (label, glyph) = pinned_area::home_label(s);
@@ -328,7 +321,7 @@ fn list(s: &App, p: &Pal) -> El {
         // A switch crossfades the whole list, and the active session's tab flies into its card
         // (`shell-active-{id}`), which landing the list's changes at once would keep from flying.
         crate::layout_state::TabLayout::Inbox => super::inbox::inbox(s, p, (INSET_START, INSET_END)),
-        // Experimental › Organize vertical sidebar: side tabs alone (`titlebar.tsx:814-826`).
+        // Experimental › Organize vertical sidebar: side tabs alone.
         crate::layout_state::TabLayout::Vertical => match s.settings.sidebar_organize.effective() {
             crate::settings::Organize::Customize => customized::customized(s, p),
             crate::settings::Organize::Recent => recent::recent(s, p),
@@ -347,7 +340,7 @@ fn list(s: &App, p: &Pal) -> El {
     }
 }
 
-/// The hover peek's two zones (`sidebar-peek.ts`): resting at the window's start edge slides
+/// The hover peek's two zones: resting at the window's start edge slides
 /// the closed sidebar out over the panel (see `sidebar`), and straying past the corridor over
 /// it and the toggle sends it back. They only read where the pointer is, never taking a press,
 /// and stay mounted with the sidebar, open or closed, so neither misses an enter or a leave. The
@@ -394,8 +387,7 @@ fn can_peek(s: &App) -> bool {
         && s.kernel.slots.get(&crate::session_menu::MENUS).confirming().is_none()
 }
 
-/// `packages/ui/src/components/resize-handle-machine.ts`. Rune owns pointer capture
-/// and disposal; this fixed-width sidebar has no collapse threshold.
+/// Rune handles pointer capture and cleanup. Dragging resizes the sidebar without collapsing it.
 #[derive(Clone, Copy, Default, PartialEq)]
 pub enum Resize { #[default] Idle, Pressed(f32), Dragging(f32) }
 
@@ -415,7 +407,7 @@ fn resize_step(state: &mut Resize, event: ResizeEvent) -> Option<f32> {
     None
 }
 
-/// The full 8pt draggable edge, invisible at rest, hovered, and pressed (#64219).
+/// The full 8pt draggable edge, invisible at rest, hovered, and pressed.
 pub(super) fn resize_handle(w: f32) -> El {
     el().key("sidebar-resize")
         // Below a titlebar row, which moves the window instead.
@@ -471,7 +463,7 @@ pub(super) fn toggle_button(s: &App, p: &Pal, open: bool) -> El {
 }
 
 /// One toggle that reads as the header's and the collapsed one: it rides the sidebar's edge
-/// to the collapsed spot past the traffic lights while its glyph turns (`sidebar-toggle.tsx`).
+/// to the collapsed spot past the traffic lights while its glyph turns.
 pub(super) fn sidebar_toggle(s: &App, p: &Pal, open: bool, w: f32) -> El {
     let (x, y) = chrome().toggle_at(open, w);
     let toggle = toggle_button(s, p, open).absolute(x, y).motion(SIDEBAR_SPRING);
@@ -493,6 +485,5 @@ pub(crate) fn collapsed_slot(s: &App) -> El {
     el().key("toggle-space").w(w).h(28.0).motion(SIDEBAR_SPRING)
 }
 
-/// Desktop's activity spinner, "Soft Radar": a 5×5 dot matrix whose sweep head steps clockwise
-/// around each square ring, leaving a fading trail (`spinner-radar.ts`), 14px, icon-muted.
+/// Soft Radar activity indicator: a clockwise sweep leaves a fading trail around the square rings of a 5×5 dot grid.
 pub(crate) use session_view::style::{activity_ring, activity_ring_sized};

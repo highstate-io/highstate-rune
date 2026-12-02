@@ -1,8 +1,7 @@
 --!strict
--- What a viewer shows for each state of its file: a centred loader while it reads and opens
--- (`renderer.tsx`'s Suspense fallback), the file view's binary placeholder with why
--- (`artifact-view.tsx` `ArtifactBinary`), or the file: pages for a document or deck, a sheet and
--- its tabs for a workbook (`spreadsheet.tsx` `SpreadsheetWorkbook`).
+-- Show a centered loader while the file is being read or opened, or a binary placeholder with
+-- the reason if it fails. Documents and slides render as pages; workbooks show the active sheet
+-- and sheet tabs.
 
 local ui = require("@opencode/ui")
 local machine = require("./machine")
@@ -15,7 +14,7 @@ export type Services = {
     redraw: () -> (),
 }
 
--- A size as Desktop's file view writes one (`formatBytes`): 512 bytes, 12.3 kB, 4 MB.
+-- Format file sizes in decimal units: 512 bytes, 12.3 kB, 4 MB.
 function view.bytes(i18n: I18n, size: number): string
     local units = { "kB", "MB", "GB" }
     local index = if size > 0 then math.min(3, math.floor(math.log10(size) / 3)) else 0
@@ -33,7 +32,7 @@ end
 function view.binary(services: Services, path: string, size: number, reason: string?): UiNode
     local name = path:match("[^/\\]+$") or path
     local i18n = services.I18n
-    -- `text-13-regular` names no style, so the lines keep the 24 px they inherit.
+    -- The file size and optional reason use a 24 px line height.
     local text = { size = 13, lineHeight = 24, color = "text-weak" :: Color }
     return ui.col({ key = "office-binary", w = "full", grow = 1, minH = 0, pad = 24, gap = 12, center = true, fill = "surface-1" }, {
         ui.icon(`file:{name}`, { size = 32, color = "text-weak" }),
@@ -91,9 +90,8 @@ function view.workbook(services: Services, v: View, document: OfficeDocument, ac
             )
         end
     end
-    -- On the file view's layer-01, as Desktop's workbook sits (its rules and tabs are drawn over it).
+    -- The workbook grid and tabs share the file view’s layer-01 background.
     return ui.col({ key = "office-workbook", w = "full", grow = 1, minH = 0, fill = "surface-1" }, {
-        -- The grid's `border-t border-v2-border-border-muted`.
         ui.divider(),
         ui.officeSheet({
             key = `office-sheet-{active}`,
@@ -107,7 +105,7 @@ function view.workbook(services: Services, v: View, document: OfficeDocument, ac
                 copyFailed = services.I18n:T("sheet.copyFailed"),
             },
         }),
-        -- The tabs' `h-9 border-t`: 36 tall with its rule inside.
+        -- The tab bar is 36 tall, including its top rule.
         if #tabs > 0
             then ui.col({ key = "office-sheet-tabs-bar", w = "full", h = 36 }, {
                 ui.divider(),

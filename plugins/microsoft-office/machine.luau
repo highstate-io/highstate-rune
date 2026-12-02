@@ -1,9 +1,7 @@
 --!strict
--- Each Office file the viewers show, as Desktop's file view and its worker machine take one
--- (`artifact-view.tsx` `ArtifactViewer`, `worker-machine.ts`): its bytes are read, bytes no
--- engine can open show the binary placeholder with why (`problem`), the rest open on a thread of
--- their own, and an engine that fails shows the placeholder too. Only the files shown last stay
--- open, so their threads give their memory back.
+-- Tracks each Office file from byte loading through opening in a worker. If the bytes are
+-- unsupported or the engine fails, `problem` supplies the reason for the binary placeholder.
+-- Keep only the two most recently viewed files open to bound worker memory.
 
 local machine = {}
 

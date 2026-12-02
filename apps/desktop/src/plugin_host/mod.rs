@@ -569,9 +569,8 @@ pub fn popover_key(app: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     true
 }
 
-/// The pane's passkey notice asks the bundled browser plugin for its import dialog on the page's
-/// `site`: chosen already when `choose` (a tab of the person's), and `tab` loads again once cookies
-/// came in (official `panel.tsx:603-618`).
+/// The pane's passkey notice asks the bundled browser plugin to open its import dialog for the page's
+/// `site`. When `choose` is true, the site is already selected from the user's tab. Reload `tab` once the cookies arrive.
 pub fn browser_import_site(app: &mut App, site: Option<String>, choose: bool, tab: u64, tx: &mut Tx) {
     let payload = rune_luau::Data::Map(std::collections::BTreeMap::from([
         ("site".to_owned(), site.map_or(rune_luau::Data::Nil, rune_luau::Data::String)),

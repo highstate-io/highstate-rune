@@ -1,9 +1,8 @@
-//! The servers you add by address (Desktop's `ServerConnection.Http` list, `runtime/server/
-//! registry.tsx`): each one's address, optional password and name, saved in the app's database (Desktop's global `server.list`), and
-//! its health (`/api/info`, as Desktop's health check reads it). They join the app's registry of
-//! servers beside the plugins' sources (`plugin_host::servers::all`), keyed by address as Desktop
-//! keys them, one list every window shares: a server is added to the app, not switched to by a
-//! window. Add server and Edit server are [`dialog`], over [`machine`].
+//! HTTP servers added by address. The app persists each address, optional password, and optional display name in
+//! the global `server.list`. All windows share the address-keyed registry with plugin servers; adding a server does
+//! not switch the current window to it.
+//!
+//! [`dialog`] renders the add and edit forms driven by [`machine`]. [the health module](mod@health) tracks `/api/info` results.
 
 pub mod dialog;
 pub mod health;
@@ -96,7 +95,7 @@ pub fn health(url: &str) -> Option<Health> {
     with(|r| r.health.get(url).copied())
 }
 
-/// The saved list: Desktop's global `server.list`, each `{type: "http", http: {url, password}, displayName}`.
+/// Read HTTP entries from the global `server.list`: `http` holds the URL and password, and `displayName` is a sibling field.
 fn load() -> Vec<Server> {
     let Some(v) = crate::storage::json("opencode.global.dat", "server") else { return Vec::new() };
     v["list"]
@@ -131,9 +130,8 @@ fn save(list: &[Server]) {
     });
 }
 
-/// `checkServerHealth`: `/api/info` with the password, if any. Healthy only on OpenCode's own
-/// answer: a sign-in page a captive portal redirects to isn't a server. Blocks: off the app's
-/// thread only.
+/// Make one blocking `/api/info` request with the optional password. Valid server info means
+/// Healthy, HTTP 401 means Unauthorized, and any other failure means Unreachable.
 pub fn check(url: &str, password: Option<&str>, timeout: Duration) -> Health {
     use highstate_kit::servers::probe::{RequestError, info};
     let http = highstate_kit::servers::HttpBase { url: url.to_owned(), password: password.map(str::to_owned) };

@@ -1,11 +1,8 @@
-//! Read-only previews of Word, Excel and PowerPoint files, as Desktop's Microsoft Office plugin
-//! shows them (`gui-plugins/src/microsoft-office`). BetterOffice's engines open and lay each file
-//! out, and every page, slide or sheet frame becomes a Vello scene: the display list drawn as
-//! vectors, so a GPU paints it sharp at any scale and zoom. Each format follows BetterOffice's
-//! native viewer (`apps/native-viewer`, Apache-2.0), which translates the same display lists.
+//! Read-only Word, Excel and PowerPoint previews. BetterOffice lays out each file. The renderer translates
+//! page, slide and sheet-frame display lists into Vello vector scenes for GPU rendering at any
+//! zoom. Each translator follows BetterOffice’s native viewer (`apps/native-viewer`, Apache-2.0).
 //!
-//! A document's engines keep per-thread state (Word's measurement fonts), so open each document
-//! on a thread of its own and keep it there.
+//! Open and use each document on a dedicated thread: engines rely on thread-local state such as Word’s measurement fonts.
 
 pub mod cjk;
 mod docx;

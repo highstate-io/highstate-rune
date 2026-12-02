@@ -107,7 +107,7 @@ pub fn text_style(a: &NodeArgs, base: TextStyle) -> TextStyle {
     s
 }
 
-/// HTML's `dir` on a text input (`dir="auto"` on Desktop's name fields).
+/// Parses a text input's HTML `dir` value: `ltr`, `rtl`, or `auto`.
 pub fn dir(a: &NodeArgs) -> Option<Direction> {
     match a.string("dir")? {
         "ltr" => Some(Direction::Ltr),
@@ -153,13 +153,13 @@ fn frame<S: 'static>(a: &mut NodeArgs) -> Result<El, String> {
 }
 
 /// `ui.listbox` (contract 1.12): a [`frame`] with `role("listbox")` set directly in Rust so
-/// `rune-luau`'s prop parser never rejects the role (`site-chooser.tsx:570`).
+/// `rune-luau`'s prop parser never rejects the role.
 fn listbox<S: 'static>(a: &mut NodeArgs) -> Result<El, String> {
     Ok(frame::<S>(a)?.role("listbox"))
 }
 
-/// `ui.option` (contract 1.12): a [`frame`] with `role("option")` and optional `selected`
-/// (`aria-selected`, `site-chooser.tsx:582-591`).
+/// `ui.option` (contract 1.12): a [`frame`] with the option role. Supplying `selected`
+/// sets its accessibility state, including when the value is false.
 fn option<S: 'static>(a: &mut NodeArgs) -> Result<El, String> {
     let mut out = frame::<S>(a)?.role("option");
     if a.get("selected").is_some() {
@@ -216,8 +216,8 @@ fn key_handler<S: 'static>(a: &NodeArgs, el: El) -> El {
     })
 }
 
-/// A 1 px rule laid out as Chromium lays out a 1px CSS border: one device pixel at 1x, 1.25x and
-/// 1.5x, two at 2x (`rune::rule`), so a box that holds one ends where Desktop's does.
+/// Match Chromium's layout for a 1 px CSS border: the divider occupies one device pixel at 1×,
+/// 1.25× and 1.5× scale, and two at 2×.
 fn divider(a: &mut NodeArgs) -> Result<El, String> {
     let c = a.color("color").unwrap_or(p(a).border_muted);
     Ok(if a.flag("vertical") { el().h_full().border_sides([0.0, 0.0, 0.0, 1.0], c).border_layout() } else { rune::rule(1.0, c).w_full() })
@@ -262,7 +262,7 @@ fn keybind(a: &mut NodeArgs, catalog_chord: fn(&str) -> Option<Chord>) -> Result
             .and_then(|k| k.chords().first().copied())
             .map(keymap::caps)
             .unwrap_or_else(|| vec![keys.to_owned()]),
-        // A chord Settings bound the command shows one keycap per stroke (opencode#64395).
+        // A chord Settings bound the command shows one keycap per stroke.
         (None, Some(command)) => match keymap::sequence::first(command) {
             Some(strokes) => keymap::sequence::caps(&strokes),
             None => keymap::overrides::command(command)
@@ -294,18 +294,16 @@ fn button(a: &mut NodeArgs) -> Result<El, String> {
     let k = kit(&pal);
     let words = a.string("text").unwrap_or_default().to_owned();
     let (disabled, loading) = (a.flag("disabled"), a.flag("loading"));
-    // Desktop's button sizes (`button.css`): small 24 tall, normal 28, large 32 with 15 a side.
+    // Small, normal and large buttons are 24, 28 and 32 px tall, respectively. Large
+    // buttons have 15 px of horizontal padding on each side.
     #[allow(deprecated)]
     let size = match a.string("size") {
         Some("small") => rune_kit::ButtonSize::Small,
         Some("large") => rune_kit::ButtonSize::Large,
         _ => rune_kit::ButtonSize::Normal,
     };
-    // A busy button keeps its look and its words at every size: it is disabled, drops its icon
-    // and shows a 14 loader before the words, in their color and at the button's own 6 gap
-    // (`packages/app/src/runtime/plugin/ui.tsx:25-41`: `disabled={props.disabled || props.busy}`,
-    // `icon={props.busy ? undefined : props.icon}`, `<Loader width={14} height={14} />`;
-    // `button.css:13`). The SSH cover's and row's own buttons do the same (`ssh/cover.tsx:46-59`).
+    // A busy button stays at its configured size and keeps its label. Disable it and replace its
+    // icon with a 14 px loader in the label color, leaving the usual 6 px gap.
     let mut b = widgets::button(words.clone(), variant(a.string("variant"))).size(size).disabled(disabled || loading);
     if let Some(lead) = a.string("icon").filter(|_| !loading) {
         b = b.icon(named_icon(lead));
@@ -331,11 +329,11 @@ fn icon_button(a: &mut NodeArgs, command_chord: fn(&str) -> Option<Chord>) -> Re
     if pressed {
         b = b.fill(pal.pressed);
     }
-    // ghost-muted draws its icon in icon-muted, icon-base while pressed (`icon-button.css`).
+    // ghost-muted draws its icon in icon-muted, icon-base while pressed.
     let ink = a.color("color").unwrap_or(if a.string("variant") == Some("ghost-muted") && !pressed { pal.icon_muted } else { pal.icon });
     let mut b = b.child(rune_icon(named_icon(&name), 16.0).color(ink));
     if let Some(command) = a.string("keybind") {
-        // A chord Settings bound the command shows one keycap per stroke (opencode#64395).
+        // A chord Settings bound the command shows one keycap per stroke.
         let caps = match keymap::sequence::first(command) {
             Some(strokes) => keymap::sequence::caps(&strokes),
             None => command_chord(command).map_or_else(Vec::new, keymap::caps),
@@ -351,7 +349,7 @@ fn icon_button(a: &mut NodeArgs, command_chord: fn(&str) -> Option<Chord>) -> Re
 fn radio(a: &mut NodeArgs) -> Result<El, String> {
     let pal = p(a);
     let checked = a.flag("checked");
-    // A description's tone is Desktop's `state-fg-*` (`data-tone` on a status line).
+    // Status tones use `state-fg-*` colors for the description; `accent` uses the accent text color.
     let tone = match a.string("tone") {
         Some(t @ ("success" | "warning" | "danger")) => token(pal.dark, &format!("state-fg-{t}")),
         Some("accent") => token(pal.dark, "text-text-accent"),
@@ -372,7 +370,7 @@ fn checkbox(a: &mut NodeArgs) -> Result<El, String> {
         (false, false) => Mark::None,
     };
     if a.flag("presentation") {
-        // `Checkbox presentation` (`site-chooser.tsx:599-604`): draws only the 16x20 box visually
+        // `Checkbox presentation`: draws only the 16x20 box visually
         // inside an `option` row, with no role, focus or click handler.
         return Ok(checkbox_box(kit(&pal), mark, disabled, layer).a11y_hidden());
     }
@@ -380,8 +378,7 @@ fn checkbox(a: &mut NodeArgs) -> Result<El, String> {
     Ok(if disabled { c } else { a.on_press_with(c, "onChange", vec![("checked", Data::Bool(!checked))]) })
 }
 
-/// What a checkbox's box shows: nothing, the check, or the dash of one whose set is ticked in
-/// part (`[data-indeterminate]`, `checkbox-compact.css`).
+/// Checkbox indicators: empty when unchecked, a check when selected, and a dash when indeterminate.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Mark {
     None,
@@ -389,17 +386,16 @@ enum Mark {
     Dash,
 }
 
-/// `checkbox.tsx`'s `checkbox-v2-icon--minus`.
+/// Minus icon for an indeterminate checkbox.
 static CHECKBOX_DASH: Icon = Icon {
     name: "checkbox-dash",
     view: 16.0,
     body: r#"<path d="M12.75 8H3.25" stroke="currentColor" stroke-linejoin="round" stroke-width="1"/>"#,
 };
 
-/// Desktop's compact `Badge` (`data-display/badge/badge.css:1-23`): a 16 pt tag, 4 in, radius 2,
-/// on `bg-layer-02` with a 0.5 hairline, its label 11/530 muted with tabular figures. With no
-/// room it gives way and its label is cut short (`min-w-0 shrink` over a `truncate` label,
-/// `site-chooser.tsx:366-368`).
+/// The compact badge is 16 pt tall with 4 pt horizontal padding, a 2 pt corner radius, a
+/// `bg-layer-02` fill and a 0.5 pt hairline. Its muted 11 pt label uses weight 530 and tabular
+/// figures. When space is tight, the badge shrinks and its label truncates.
 fn badge_widget(k: &rune_kit::Kit, label: &str) -> El {
     let c = &k.c;
     row()
@@ -417,11 +413,8 @@ fn badge_widget(k: &rune_kit::Kit, label: &str) -> El {
         .child(text(label.to_owned()).font(TextStyle::new(11.0, 530.0).lh(11.0).tracking(0.05).features("\"tnum\"")).color(c.text_muted).truncate().shrink().min_w(0.0))
 }
 
-/// A `checkbox-v2` (`checkbox-compact.css`, Desktop's `Checkbox appearance="compact"`): the 16 pt
-/// box 2 down in its 16 × 20 stack, radius 4, on `bg-base` (`layer-1` on that surface) with a
-/// 0.5 hairline, ticked the accent with its 20% white sheen and the 1 pt check; the 13/440 label on
-/// a 20 line, 8 after it, and the 11/440 description 6 under it. Disabled, the row is half opacity.
-/// With a dash it is filled as a ticked one is (`:where([data-checked], [data-indeterminate])`).
+/// Renders the compact checkbox control. Checked and indeterminate controls share the accent
+/// fill; the mark distinguishes them.
 fn checkbox_box(k: &rune_kit::Kit, mark: Mark, disabled: bool, layer: bool) -> El {
     let checked = mark != Mark::None;
     let c = &k.c;
@@ -472,11 +465,8 @@ fn over(top: Color, bottom: Color) -> Color {
     Color { r: mix(top.r, bottom.r), g: mix(top.g, bottom.g), b: mix(top.b, bottom.b), a }
 }
 
-/// A `radio-v2` item (`radio.css`): the 16 pt control in its 16 × 20 stack, the 13/440 label on
-/// a 20 line and the 12/440 description under it, 8 apart; the description in `tone` when given.
-/// A control that is not selected is flat on `bg-base`; only the selected one has the top light
-/// (`packages/ui/src/forms/radio/radio.css:92`, `:125`). The dot has the depth gradient over its
-/// grey, a ring in the contrast icon colour and the small elements' drop (`radio.css:140-160`).
+/// Renders a radio item. Only the selected control has a top highlight and an inset dot. An
+/// explicit `tone` sets the description color.
 fn radio_widget(k: &rune_kit::Kit, label: &str, description: &str, checked: bool, disabled: bool, tone: Option<Color>, label_lh: f32) -> El {
     let c = &k.c;
     let mut control = el()
@@ -528,10 +518,9 @@ fn radio_widget(k: &rune_kit::Kit, label: &str, description: &str, checked: bool
         .child(words.a11y_hidden())
 }
 
-/// Desktop's `ServerHealthIndicator` (`servers/registry/row.tsx`) as a plugin row's
-/// `ServerRow.Indicator`: a lock while it waits for sign-in, a spinner while it connects, a
-/// warning when incompatible, else a 6-point dot (green once healthy, red when unreachable,
-/// faint when unknown).
+/// `ServerRow.Indicator` shows a lock while waiting for sign-in, a spinner while
+/// connecting, and a warning when incompatible. Otherwise it shows a 6-point dot: green
+/// when healthy, red when unreachable, faint when unknown.
 fn server_indicator(a: &mut NodeArgs) -> Result<El, String> {
     let pal = p(a);
     let health = a.data("health");
@@ -546,7 +535,7 @@ fn server_indicator(a: &mut NodeArgs) -> Result<El, String> {
     if field("incompatible") == Data::Bool(true) {
         return Ok(rune_icon(named_icon("warning"), 16.0).color(pal.v1_icon_warning));
     }
-    // Desktop's v1 status colours, as the host's own server rows draw them.
+    // Use the same health colors as the host's server rows.
     let color = match field("healthy") {
         Data::Bool(true) => widgets::status_ink(&pal, "connected"),
         Data::Bool(false) => widgets::status_ink(&pal, "failed"),
@@ -555,15 +544,14 @@ fn server_indicator(a: &mut NodeArgs) -> Result<El, String> {
     Ok(el().size(6.0, 6.0).my(3.5).radius(3.0).fill(color))
 }
 
-/// `ui.dialogHeader` (`dialog.css`): `dialog-header` 16 in, its `dialog-title-group`, and the
+/// `ui.dialogHeader`: `dialog-header` 16 in, its `dialog-title-group`, and the
 /// 20 pt close button wired by `attach_close`.
 pub fn dialog_header(a: &mut NodeArgs, attach_close: impl FnOnce(El) -> El) -> Result<El, String> {
     let pal = p(a);
     let title = a.string("title").unwrap_or_default().to_owned();
     let badge = a.string("badge").map(str::to_owned);
     let mut title_el = text(title).font(TextStyle::new(15.0, 530.0).lh(20.0).tracking(-0.13)).color(pal.text);
-    // With a badge the title stays on its line beside it, and each is cut short where the line
-    // has no room for both (`site-chooser.tsx:363-369`: `truncate` beside a `min-w-0 shrink` badge).
+    // Keep the title and badge on one line and let both truncate when space is tight.
     let title_el = match badge {
         Some(badge) => row()
             .key("dialog-title-line")
@@ -663,9 +651,9 @@ fn ring_icons(view: f32, stroke: f32, percent: u32) -> (u32, Option<u32>) {
     (track, arc)
 }
 
-/// `ui.segmented`: the app's segmented control (`segmented-control-v2`): a 28 pt track on
-/// `layer-01` under a 0.5 pt `border-base` ring, each item 40 × 28 with its 16 pt icon, the picked
-/// one on `bg-base` with a 0.5 pt `border-strong` ring.
+/// Renders `ui.segmented`. The 28 pt track uses `layer-01` with a 0.5 pt `border-base` ring.
+/// Each 40 × 28 pt item holds a 16 pt icon; the selected item uses `bg-base` with a 0.5 pt
+/// `border-strong` ring.
 fn segmented(a: &mut NodeArgs) -> Result<El, String> {
     let pal = p(a);
     let value = a.string("value").unwrap_or_default().to_owned();

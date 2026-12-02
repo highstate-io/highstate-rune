@@ -71,9 +71,8 @@ pub enum NoticeKind {
     Restart,
     /// A background shell or subagent came back (`Shell finished`, `Explore failed`).
     Finished(Finished),
-    /// A background tool report, linked to the initiating call by its job ID. `script`: a
-    /// finished background Code Mode script's outcome (`source == "codemode"`,
-    /// anomalyco/opencode#64741). `required`: true when the job errored (`timelineNoticeRequired`).
+    /// Background tool report linked to the initiating call by job ID. `script` holds the outcome
+    /// for a finished Code Mode script; `required` marks a job error.
     Job { id: String, description: String, script: Option<Outcome>, required: bool },
     Text(String),
     /// The run ended (an `idle` message): never shown, it closes the turn whose changed files
@@ -81,8 +80,8 @@ pub enum NoticeKind {
     Idle,
 }
 
-/// A synthetic message a background shell or subagent sends back when it ends, as Desktop's
-/// timeline shows it: who (`Shell`, or the agent's name), how it ended, and what it was.
+/// A synthetic message a background shell or subagent sends back when it ends:
+/// who (`Shell`, or the agent's name), how it ended, and what it was.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Finished {
     /// The subagent's agent (`explore`); `None` for a shell.
@@ -114,11 +113,9 @@ fn outcome_of(state: Option<&str>) -> Outcome {
     }
 }
 
-/// A shell or subagent's synthetic message as a notice, or `None` when Desktop shows none: a
-/// shell's with no description that didn't fail (`isNotice`, `timelineNoticeRequired`). A
-/// subagent's report is always one, its own row in the timeline (anomalyco/opencode#64017).
-/// Falls back to `<background-result>` / legacy `<shell>` / `<subagent>` XML attributes when
-/// metadata fields are absent (anomalyco/opencode#64971).
+/// Builds a timeline notice for every subagent report. Returns `None` for a shell report
+/// with neither a description nor a failure. Missing metadata fields fall back to
+/// background-result XML attributes, including the legacy shell and subagent forms.
 fn finished(m: &Value, description: Option<&str>, subagent: bool, bg: Option<&super::BackgroundResult>) -> Option<NoticeKind> {
     let meta = &m["metadata"];
     let state = meta["state"].as_str().or_else(|| bg.and_then(|b| b.state.as_deref()));
@@ -148,8 +145,8 @@ fn finished(m: &Value, description: Option<&str>, subagent: bool, bg: Option<&su
     }))
 }
 
-/// A synthetic inbox item (`{id, type, payload, delivery}` or `{inboxID, item}`) as the notice
-/// Desktop shows for it while it waits: a background shell or subagent that came back.
+/// Parses the waiting notice for a synthetic inbox item, accepting either the item itself
+/// (`id`, `type`, `payload`, `delivery`) or an `inboxID`/`item` wrapper.
 pub fn parse_inbox_notice(v: &Value) -> Option<Notice> {
     let (id, item) = if v["item"].is_object() { (&v["inboxID"], &v["item"]) } else { (&v["id"], v) };
     if item["type"] != "synthetic" {
@@ -204,7 +201,7 @@ fn kind(ty: &str, m: &Value) -> Option<NoticeKind> {
             if is_subagent || is_shell {
                 return finished(m, description, is_subagent, bg.as_ref());
             }
-            // Background Code Mode script notice (`timeline-next/row.tsx`, anomalyco/opencode#64741, #64971).
+            // Use the background result's kind to identify a Code Mode script only when the source is missing.
             let is_codemode = source == Some("codemode")
                 || (source.is_none() && matches!(&bg, Some(b) if b.kind == super::BackgroundResultKind::CodeMode));
             if is_codemode {

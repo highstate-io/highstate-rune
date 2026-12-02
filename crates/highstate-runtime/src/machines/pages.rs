@@ -1,13 +1,7 @@
-//! The session page's machines: opening a session (the page it leaves holds until the new one
-//! can paint), each session's history above its first page, and the "still trying" toast.
-//!
-//! - **Opening** follows OpenCode Desktop's first sync (`packages/app/src/session/timeline/
-//!   sync-machine.ts`: `syncing → ready | failed`) with Rune's hold, so a fast page never shows a
-//!   loading frame.
-//! - **History** follows `packages/app/src/session/timeline/history-machine.ts`: `idle → loading →
-//!   idle | failed (2 s cooldown) | exhausted`, a page that never settles failing after 30 s, and
-//!   a page that adds nothing stopping the paging instead of looping. Each session has its own,
-//!   keyed by (server, session).
+//! Opening a session holds the previous page briefly while its replacement loads, avoiding
+//! a loading frame when the new page is ready in time. Older history is paged separately
+//! for each (server, session). A request times out after 30 seconds; a failure has a
+//! two-second cooldown. A page that adds no messages ends paging.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -19,7 +13,7 @@ use rune::time::Instant;
 
 /// The latest page size fetched on session open.
 pub const LATEST: usize = 12;
-/// Older pages as you scroll up: Desktop's `messagePageLimit`.
+/// Number of messages requested per page when scrolling up.
 pub const OLDER: usize = 20;
 
 /// Server identifier keying per-server session histories (server base URL or empty for fixtures).
@@ -176,7 +170,7 @@ pub enum HistoryEffect {
     Repaint,
 }
 
-/// The first history page's size: the latest page and it make Desktop's first 80.
+/// The first history request complements the latest page to reach an initial total of 80 messages.
 const FIRST: usize = 80 - LATEST;
 
 impl History {
@@ -260,10 +254,9 @@ impl History {
     }
 }
 
-/// What a landed page leaves: its next cursor when the server made strict backward progress (the
-/// page's oldest raw message position moved strictly earlier than `prev`, or a fixture page with
-/// no raw stubs added UI messages) and advanced past `sent`, else `Exhausted` so a server
-/// cycling cursors or repeating messages can't loop (`history-machine.ts` `stalled`).
+/// Continues paging only if the cursor changes and the page makes backward progress. Compare the
+/// oldest raw message position with `prev`; for fixtures without raw positions, count newly
+/// added UI messages instead. Otherwise mark history exhausted to avoid a paging loop.
 fn above(sent: &str, prev: Option<&Oldest>, cursor: Option<String>, oldest: Option<Oldest>, added: usize) -> History {
     let progressed = match (&oldest, prev) {
         (Some((c, id)), Some((pc, pid))) => (*c, id.as_str()) < (*pc, pid.as_str()),
@@ -277,15 +270,14 @@ fn above(sent: &str, prev: Option<&Oldest>, cursor: Option<String>, oldest: Opti
     }
 }
 
-/// Sizes of the older pages a new read of the newest page may read to reach the loaded messages
-/// (`packages/client/src/solid/data.ts` `bridgePageLimits`). They grow: a short gap costs one
-/// small page, and the longest gap that is closed costs three requests.
+/// Older page sizes used to bridge a gap between a fresh page and already-loaded messages. Try smaller
+/// pages first; read at most three.
 pub const BRIDGE: [usize; 3] = [20, 40, 140];
 
 /// A newest page read again (every reconnect of the event stream) that does not reach the
 /// loaded messages: more than a page arrived while its events were missed. Older pages are read
 /// until they meet what is loaded; after a longer absence only the newest messages stay, as on
-/// a first read. A transcript never skips messages (`data.ts` `session.message.sync`).
+/// a first read.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Bridge {
     /// The older page number `step`, before `cursor`, is on its way.

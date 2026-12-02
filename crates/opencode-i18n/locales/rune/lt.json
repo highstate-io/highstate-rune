@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "Tai ne seanso eksportas",
   "rune.home.noServer.checking": "Ieškoma serverio",
   "rune.home.noServer.copyCommand": "Kopijuoti komandą",
-  "rune.home.noServer.description": "Paleiskite OpenCode Desktop arba vykdykite:",
+  "rune.home.noServer.description": "Vietiniam serveriui paleisti vykdykite komandą:",
   "rune.home.noServer.remoteDescription": "Adresu {{address}} niekas neatsakė.",
   "rune.home.noServer.remoteTitle": "Nepavyksta pasiekti OpenCode",
   "rune.home.noServer.retry": "Bandyti prisijungti dar kartą",

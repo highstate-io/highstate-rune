@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# Builds Highstate.app (io.highstate.rune by default) into OUT, ad-hoc signed, for the
-# Highstate release and PR workflows. highstate-rune-sign-macos.sh signs it with the
-# Developer ID afterwards. Local dev installs (io.highstate.rune.dev) use
-# apps/desktop/scripts/bundle.sh and are never touched here.
+# Builds an ad-hoc signed Highstate.app in OUT. For a local dev install, use bundle.sh.
 #
 #   apps/desktop/scripts/build-app.sh OUT
 #
+# Environment flags work locally on any branch. The GITHUB_HEAD_REF shortcuts below
+# apply when the PR workflow runs: matching same-repository PRs into dev, not main.
 # Environment:
 #   OPENCODE_RUNE_VERSION        (stamped into apps/desktop/Cargo.toml first)
 #   OPENCODE_RUNE_BUILD_CHANNEL  (compiled in; `highstate-desktop --version` prints both)
@@ -14,28 +13,16 @@
 #   OPENCODE_RUNE_ICON           (default: "$ROOT/apps/desktop/assets/icon.icns")
 #   OPENCODE_RUNE_URL_SCHEME     (default: "highstate-rune")
 #   OPENCODE_RUNE_TARGET         (optional Cargo target triple, e.g. x86_64-apple-darwin)
-#   OPENCODE_RUNE_PROFILE        (default: "release"; e.g. "release-thin" for faster dev CI; a pull request
-#                                 from a branch with "thin-build" in its name builds release-thin)
+#   OPENCODE_RUNE_PROFILE        (default: release; GITHUB_HEAD_REF containing thin-build selects release-thin)
 #   OPENCODE_RUNE_SYMBOLS        (folder for highstate-desktop.dSYM.zip; default: $RUNNER_TEMP/macos, else OUT)
-#   OPENCODE_RUNE_KEEP_SYMBOLS   (1 ships the exe with its symbol names and writes no dSYM)
-#   OPENCODE_RUNE_BUNDLE_CLI     (0 skips bundling Contents/Resources/opencode-cli + opencode-cli.version from npm;
-#                                 default 1, matching official Desktop)
-#   OPENCODE_RUNE_OFFICE_LIBRARY (1 ships the office viewer's engines as Contents/Frameworks/libhighstate_office.dylib,
-#                                 loaded at the first office file, instead of in the exe; so does a pull request
-#                                 from a branch with "office-library" in its name. 0 until the release's signing
-#                                 step signs a second Mach-O file.)
-#   OPENCODE_RUNE_LAYERS         (1 ships part of the app's code as a library in Contents/Frameworks beside a
-#                                 smaller exe (apps/desktop/layers/layers.txt), so the first launch of a new
-#                                 build waits for the largest file and not for all the code; so does a pull
-#                                 request from a branch with "code-layers" in its name. 0 until the release's
-#                                 signing step signs every Contents/Frameworks/*.dylib.)
+#   OPENCODE_RUNE_KEEP_SYMBOLS   (1 keeps symbols in the executable and skips the dSYM)
+#   OPENCODE_RUNE_BUNDLE_CLI     (default 1; set 0 to skip bundling the OpenCode CLI)
+#   OPENCODE_RUNE_OFFICE_LIBRARY (1 builds the office engines as a separate library; head-ref shortcut: office-library)
+#   OPENCODE_RUNE_LAYERS         (1 puts code libraries in Contents/Frameworks; head-ref shortcut: code-layers)
 #   OPENCODE_RUNE_COMPACT_UNWIND (0 keeps a DWARF unwind entry per function; see rustc-compact-unwind.sh)
 #   OPENCODE_RUNE_LINK_ORDER     (0 links without apps/desktop/pgo/startup-order.txt; see link-order.sh)
-#   OPENCODE_RUNE_PGO_TRAIN      (1 builds the training exe; so does a pull request from a branch
-#                                 with "order-train" in its name; see apps/desktop/pgo/README.md)
-#   OPENCODE_RUNE_PGO_USE        (0 builds the Apple silicon release without apps/desktop/pgo's profile; so does a
-#                                 pull request from a branch with "no-profile" in its name: what the profile is
-#                                 worth is that build against the usual one)
+#   OPENCODE_RUNE_PGO_TRAIN      (1 instruments the Apple silicon release; head-ref shortcut: order-train)
+#   OPENCODE_RUNE_PGO_USE        (0 builds without the profile; head-ref shortcut: no-profile)
 set -euo pipefail
 OUT=${1:?usage: build-app.sh OUT}
 : "${OPENCODE_RUNE_VERSION:?Set OPENCODE_RUNE_VERSION}"
@@ -46,8 +33,6 @@ BUNDLE_ID=${OPENCODE_RUNE_BUNDLE_ID:-io.highstate.rune}
 ICON_PATH=${OPENCODE_RUNE_ICON:-$ROOT/apps/desktop/assets/icon.icns}
 URL_SCHEME=${OPENCODE_RUNE_URL_SCHEME:-highstate-rune}
 PROFILE=${OPENCODE_RUNE_PROFILE:-release}
-# A pull request from a branch with "thin-build" in its name is built as the dev channel builds
-# (release-thin: thin LTO, no profile), so a change can be sized and timed as that channel ships it.
 case "${GITHUB_HEAD_REF:-}" in *thin-build*) PROFILE=release-thin ;; esac
 # The fonts and sounds are files in the bundle, not bytes in the exe (apps/desktop/build.rs:
 # cfg(bundle_assets); src/workspace/system/bundle.rs): macOS reads a new exe whole before its
@@ -60,24 +45,12 @@ case "$OPENCODE_RUNE_VERSION" in
   *) BUILD=$(printf '%s\n' "${OPENCODE_RUNE_VERSION%%-*}" | awk -F. '{ print ($1 * 10000) + ($2 * 100) + $3 }') ;;
 esac
 
-# The office viewer's engines (Word, Excel, PowerPoint: 24 MiB of code and fonts no launch runs)
-# as a library in the bundle. At a bundle's first run macOS reads every file in it, of any kind,
-# 8 files at a time, and the launch waits for the largest one (5.5 ms per MiB on an M4, plus 250 ms
-# once for code it has never seen): what leaves the exe for a second library is no longer waited
-# for (a build never seen: 1,225 -> 1,004 ms thin, 1,057 -> 911 ms fat). One big library in place
-# of the exe changes nothing (#958). A file that is not code is read too: it is free only while a
-# larger file is read beside it.
+# Optionally load the office viewer engines from a separate library in the bundle.
 OFFICE_LIBRARY=${OPENCODE_RUNE_OFFICE_LIBRARY:-0}
 case "${GITHUB_HEAD_REF:-}" in *office-library*) OFFICE_LIBRARY=1 ;; esac
 office_args=()
 [ "$OFFICE_LIBRARY" != 1 ] || office_args=(-p office-library --features highstate-desktop/office-library)
-# Part of the app's code as a library beside a smaller exe (apps/desktop/layers/layers.txt says
-# which crates; the office engines are then always the library above). The first launch of a new
-# build waits for the largest file, not for all the code. Measured on the Air, dev as the dev
-# channel builds it: one exe of 119.6 MiB against exe 41.1 + library 38.0 + office 25.7 MiB:
-# first launch of a new install, click -> window on screen 1,093 -> 713 ms; the everyday launch
-# 130.4 -> 133.5 ms (exp_728bd8: dyld looks up the 2,800 names the exe takes from the library at
-# every launch). More libraries cost more at every launch: 4 of them +6 ms, 8 +17 ms.
+# Layered builds also package the office engines separately. See apps/desktop/layers/layers.txt.
 LAYERS=${OPENCODE_RUNE_LAYERS:-0}
 case "${GITHUB_HEAD_REF:-}" in *code-layers*) LAYERS=1 ;; esac
 if [ "$LAYERS" = 1 ]; then
@@ -98,10 +71,8 @@ target_triple=${OPENCODE_RUNE_TARGET:-$host_triple}
 cross=0
 [ "$target_triple" = "$host_triple" ] || cross=1
 
-# Apple silicon: functions unwind by the linker's compact table instead of a DWARF entry each
-# (rustc-compact-unwind.sh): the exe loses its __eh_frame, 9.5 MiB of a thin-LTO build. Measured
-# and checked there (`--unwind-check` in smoke-app.sh); an Intel build keeps its entries.
-# OPENCODE_RUNE_COMPACT_UNWIND=0 builds as before.
+# Use compact unwind tables on Apple silicon. Disable with OPENCODE_RUNE_COMPACT_UNWIND=0.
+# smoke-app.sh --unwind-check exercises unwinding in the packaged app.
 if [ "${OPENCODE_RUNE_COMPACT_UNWIND:-1}" = 1 ] && [ "$target_triple" = aarch64-apple-darwin ]; then
   export RUSTC_WRAPPER="$ROOT/apps/desktop/scripts/rustc-compact-unwind.sh"
 fi
@@ -207,11 +178,8 @@ APP="$OUT/$APP_NAME.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/highstate-desktop"
-# The exe ships without its symbol names. macOS reads every byte of a new executable file before
-# its first run (XProtect: 5.6-5.9 ms per MiB on an M4), and the names are 27.5 MiB of a 180 MiB
-# thin-LTO exe and 9 MiB of a fat-LTO one. They go into a dSYM first (same UUID as the exe, so
-# crash reports, `atos -o`, `sample`, lldb and strobe resolve against it), zipped into SYMBOLS:
-# the CI job's artifact folder when it exists, else OUT. Unzip it beside an exe to profile it.
+# Save a matching dSYM before stripping the executable. Unzip the symbols beside
+# the executable for profiling or symbolication.
 if [ "${OPENCODE_RUNE_KEEP_SYMBOLS:-0}" != "1" ]; then
   SYMBOLS=${OPENCODE_RUNE_SYMBOLS:-${RUNNER_TEMP:+$RUNNER_TEMP/macos}}
   [ -n "$SYMBOLS" ] && [ -d "$SYMBOLS" ] || SYMBOLS=$OUT

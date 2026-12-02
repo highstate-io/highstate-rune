@@ -1,6 +1,6 @@
 //! Language names in the current locale, as Desktop's `Intl.DisplayNames(locale, { type:
 //! "language" })` gives them (`en-US` is "American English", "Englisch (Vereinigte Staaten)",
-//! "англійська (Сполучені Штати)"), rebuilt from the parts `sync.ts` read out of Chromium:
+//! "англійська (Сполучені Штати)"), rebuilt from the recorded Chromium display names:
 //! a whole name where it has one, else the language's name with its script and region in the
 //! locale's pattern, a part Chromium doesn't name keeping its code (`English (029)`).
 

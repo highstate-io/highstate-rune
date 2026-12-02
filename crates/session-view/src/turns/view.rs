@@ -1,4 +1,4 @@
-//! How a turn's blocks draw (`timeline-next/tools/context-group.tsx`, `assistant-content.tsx`):
+//! How a turn's blocks draw:
 //! an activity group, the one thought a group of thoughts alone reads as, an events row, a row
 //! of thoughts, and calls on their own row.
 
@@ -12,32 +12,26 @@ use crate::focus::FocusExt;
 use crate::palette::Pal;
 use crate::style::{HOVER_FADE, ThoughtPart, UI, arrow, reasoning_at};
 
-/// Between an open group's label and its first step, and between distinct steps: 20 from text to
-/// text (`--timeline-gap-m`, `timeline-next.css:453-458,487-494`, `opencode#66509`).
+/// Text-to-text spacing from an open group's label to its first step and between distinct steps (`--timeline-gap-m`).
 const GROUP_GAP: f32 = crate::timeline::rhythm::M;
 /// Between a script and its own file changes inside an open group: 16 (`--timeline-gap-s`).
 const SCRIPT_CHANGE_GAP: f32 = crate::timeline::rhythm::S;
-/// A 28 pt trigger's empty vertical overhang on each side of its 16 pt line
-/// (`timeline-next.css:402` uses `padding-block: 6px; margin-block: -6px`; Rune keeps the 28 pt
-/// box and subtracts each row's overhang from the gap between rows).
+/// A 28 pt trigger extends 6 pt above and below its 16 pt line. Subtract this inset when
+/// spacing visible content between rows.
 const TRIGGER_INSET: f32 = 6.0;
-/// Solid room below an open group's 28 pt trigger to where its first item's visible content (and
-/// any stuck file header) starts: `GROUP_GAP` less the trigger's 6 pt bottom overhang
-/// (`timeline-next.css:487-494`, `16 + 6 + 20 = 42` total below `sticky_top`).
+/// Space below the group trigger before the first item's visible content. A sticky file header uses the same offset.
 const HEADER_PAD: f32 = GROUP_GAP - TRIGGER_INSET;
 
-/// The folded row (`ContextGroup`): its label, and when open, every step in order, 14 in from a
-/// line 2 in from its edge (`timeline-next.css`, nested content). Plain reads in a row share a
-/// line, edits, writes and patches in a row share one card of files, named skills in a row share
-/// one "Loaded" line, and shells reporting back in a row share one nested events row.
-/// The label only records what happened: what is live is the status line's (`StatusLane`), so
-/// it never shimmers. A group of thoughts alone is one thought row, without a group around it
-/// (`context-group.tsx:166-176`), and thoughts one after another in an opened group are one too
-/// (`ThoughtRun`); one of shell reports alone is the events row it is. The row springs open and
-/// shut on the timeline's growth, the timeline holding as Desktop's does
-/// (`disclosure::toggle_group`), and while open the header sticks to the timeline's top until
-/// the group scrolls past. `live`: the turn is still running, so a step still under way
-/// shimmers.
+/// The folded row shows its label and, when open, every step in order, 14 in from a line 2 in
+/// from its edge. Plain reads in a row share a line, edits, writes and patches in a row share
+/// one card of files, named skills in a row share one "Loaded" line, and shells reporting back
+/// in a row share one nested events row.
+/// The label only records what happened and never shimmers; the status line shows what is live.
+/// A group of thoughts alone is one thought row, without a group around it, and consecutive
+/// thoughts in an opened group are one thought row too. Shell reports alone form an events row.
+/// The row springs open and shut while the timeline holds its scroll position
+/// (`disclosure::toggle_group`). While open, the header sticks to the timeline's top until
+/// the group scrolls past. `live`: the turn is still running, so a step still under way shimmers.
 #[allow(clippy::too_many_arguments)]
 pub fn group<S: TimelineHost>(
     s: &S,
@@ -73,7 +67,7 @@ pub fn group<S: TimelineHost>(
     let named = activity::activity_with_work(steps, &work, s.full_codemode(session));
     let words_text = named.as_ref().map_or_else(|| label(steps).text(), activity::Activity::text);
     // Keep the trigger bounded by the timeline width so long multi-tool group labels truncate
-    // instead of overflowing (`packages/session-ui/src/components/message-part.css:1431-1434`, `opencode#66821`).
+    // instead of overflowing.
     let mut trigger = row()
         .key("trigger")
         .role("button")
@@ -87,13 +81,12 @@ pub fn group<S: TimelineHost>(
         .radius(4.0)
         .focus_default(p)
         .hover_group_focus()
-        // The arrow fades in under the pointer (`collapsible.css:26-29`).
+        // The arrow fades in under the pointer.
         .hover_motion(HOVER_FADE, HOVER_FADE)
         // A step joining or the label changing crossfades the words while the arrow slides over.
         .animate_layout()
         .on_press_tx(crate::disclosure::toggle_group::<S>(key.to_owned()));
-    // A card of files or an expanded thought in the group holds headers that stick under this one
-    // (Desktop's `--sticky-accordion-top`, `message-part.css:1330-1332`, `opencode#65246`).
+    // File cards and expanded thoughts have sticky headers that sit below the group trigger.
     let files = steps.iter().any(|st| file_tool(st) || matches!(st, Step::Change { file, .. } if crate::tools::script::is_card(file)));
     let open_thought = (open || shutting) && has_open_thought(s, live, steps);
     if open || shutting {
@@ -190,7 +183,7 @@ pub fn group<S: TimelineHost>(
             })
             .virtual_rows_version(version);
         // Rail only collapses open groups; while `shutting` (`!open`) it stays non-interactive so
-        // clicking or double-clicking mid-fold never re-opens the group (`nested-rail.ts`).
+        // clicking or double-clicking mid-fold never re-opens the group.
         let rail = if open {
             crate::style::nested_rail(&p, rail_top, rail_bottom, crate::disclosure::collapse_group::<S>(key.to_owned()))
         } else {
@@ -504,7 +497,7 @@ fn step_item<S: TimelineHost>(
         // subtracting it aligns the stuck trigger with its resting spot `GROUP_GAP` under the group
         // header with zero jump.
         Step::Thought { .. } => thoughts_at(s, p, steps, live, false, fade, (cx.sticky - TRIGGER_INSET).max(0.0)),
-        // 28 high like the steps around it (`py-1`).
+        // 28 high like the steps around it.
         Step::Notice(n) => col().key(format!("notice-{}", n.id)).w_full().py(4.0).child(crate::turn_errors::notice(s, p, n, crate::compaction::Run::default())),
         // Commentary is keyed by its place among the group's steps, as it has no id.
         Step::Text { body } => col().w_full().child(crate::timeline::markdown_view::<S>(p, body, fade, false)),
@@ -519,7 +512,7 @@ fn step_item<S: TimelineHost>(
         }
         Step::Tool { id, name, status, input, metadata, .. } => {
             // A group shows its calls' images once under the group (`RowContent::ToolImages`),
-            // not duplicated inside each grouped step (`tool-display.tsx:42`, `context-group.tsx:350`).
+            // not duplicated inside each grouped step.
             let c = crate::tools::Call { id, name, status, input, metadata };
             let after_changes = after_ids.contains(*id);
             col().key(format!("step-{id}")).w_full().child(crate::tools::view_with(s, p, cx, &c, after_changes))
@@ -533,13 +526,12 @@ fn unfinished(steps: &[Step]) -> bool {
     steps.iter().any(|st| matches!(st, Step::Thought { secs: None, .. }))
 }
 
-/// Thoughts one after another (`ThoughtRow`, anomalyco/opencode#66349): "Thought" and how long
-/// they took together, opening to each in turn; one thought is the same row. Settled, it starts
-/// shut. It reads Thinking and streams in view where Timeline detail expands thinking
-/// (`thoughtOpens`) while the model is writing one of them (`live`, the turn runs), or while the
-/// row stands at the end of a running turn (`thinking`: `TimelineRow.Thinking`). Its first
-/// thought's key holds it open or shut (`row.tsx`: `group.refs[0].partID`), in a group and on
-/// its own row alike.
+/// Consecutive thoughts share a "Thought" row showing their combined duration. It opens to show
+/// each thought in order; one thought uses the same row. Settled, it starts shut. The label reads
+/// Thinking while the model is writing one of the thoughts (`live`, the turn runs) or while the
+/// row stands at the end of a running turn (`thinking`). Where Timeline detail expands thinking,
+/// the content streams in view. The first thought's key holds the row open or shut, in a group
+/// and on its own row alike.
 pub fn thoughts<S: TimelineHost>(s: &S, p: &Pal, steps: &[Step], live: bool, thinking: bool, fade: f32) -> El {
     thoughts_at(s, p, steps, live, thinking, fade, crate::style::sticky_top())
 }
@@ -555,7 +547,7 @@ fn thoughts_at<S: TimelineHost>(s: &S, p: &Pal, steps: &[Step], live: bool, thin
             _ => None,
         })
         .collect();
-    // What they took together, added up before it's rounded (`thought.tsx:24-31`); none until
+    // What they took together, added up before it's rounded; none until
     // every one is finished.
     let took: Option<i64> = steps
         .iter()
@@ -586,7 +578,7 @@ pub fn events<S: TimelineHost>(s: &S, p: &Pal, session: &str, key: &str, steps: 
 }
 
 /// Renders a non-text [`super::Block`] at `block` inside `blocks` with cross-block script output
-/// placement (`opencode#66509`).
+/// placement.
 #[allow(clippy::too_many_arguments)]
 pub fn block_row<S: TimelineHost>(
     s: &S,
@@ -668,10 +660,8 @@ fn file_key(st: &Step) -> String {
     }
 }
 
-/// Edits and a script's changes in one row, as runs in the order they happened
-/// (`session-ui/src/tools/file-runs.ts`'s `fileRuns`, `FileChangeRuns`): calls one after another
-/// share one card of files, and each script's changes follow as its own cards
-/// ([`crate::tools::script::changes`]).
+/// Renders file changes in transcript order. Consecutive edit calls share a card; each script's
+/// changes use its own cards (see [`crate::tools::script::changes`]).
 fn file_runs_owned<S: TimelineHost>(
     s: &S,
     p: &Pal,

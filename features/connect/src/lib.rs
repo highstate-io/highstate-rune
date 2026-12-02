@@ -1,9 +1,9 @@
-//! Connect an integration (Desktop's `DialogConnectProvider`, `providers/connect/*`): the
-//! searchable list of providers and services, then the picked one's sign-in (an API key, a
-//! browser sign-in, a device code, a command or an external login, with the method's form), its
-//! accounts once connected, and the models to start with. `+` beside the model search, `/connect`
-//! and Settings › Providers open it. The steps are [`dialog`] and [`machine`]; [`run`] executes
-//! their effects against the server through [`ConnectHost`].
+//! The integration connection dialog, opened from `+` beside model search, `/connect`, or
+//! Settings › Providers. Users can find a provider or service, complete its sign-in form, view
+//! connected accounts, and choose initial models. Sign-in methods include API keys, browser
+//! sign-in, device codes, commands, and external login.
+//!
+//! [`dialog`] handles navigation and [`machine`] handles sign-in. [`run`] executes their effects through [`ConnectHost`].
 
 #![forbid(unsafe_code)]
 
@@ -42,9 +42,9 @@ pub const USAGE_LIMIT_OVERLAY_ID: &str = "dialog.connect.usage-limit";
 /// Overlay stack identifier for the unpaid free-model picker (`highstate_kernel::OverlayStack`).
 pub const UNPAID_OVERLAY_ID: &str = "dialog.connect.unpaid";
 
-/// `providers/connect/remote.tsx::authServerName`. An HTTP connection on *any* loopback
-/// port counts as local here. A plugin's SSH tunnel remains remote even when it listens on
-/// loopback. Do not use this UI distinction to grant access to local files.
+/// Classifies the authentication host for display. An HTTP connection to any loopback port
+/// is local; a plugin's SSH tunnel is remote even if it listens on loopback. This
+/// classification must not authorize local file access.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum AuthHost {
     #[default]
@@ -73,7 +73,7 @@ pub struct Open {
     pub rename: TextEdit,
 }
 
-/// Copy-request status inside the ChatGPT Business workspace usage limit dialog (`#64926`).
+/// Copy-request status inside the ChatGPT Business workspace usage limit dialog.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CopyStatus {
     #[default]
@@ -547,7 +547,7 @@ pub fn connection_models(host: &dyn ConnectHost, id: &str) -> Vec<Model> {
     host.models().iter().filter(|m| of(&m.provider)).cloned().collect()
 }
 
-/// Whether the connection offers any models to pick from (`controller.ts:hasModels`).
+/// Whether the connection offers any models to pick from.
 pub fn has_models(host: &dyn ConnectHost, provider: &str) -> bool {
     !steps::connection_groups(host, provider).is_empty()
 }

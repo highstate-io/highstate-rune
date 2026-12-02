@@ -1,14 +1,13 @@
 --!strict
--- A WSL server's row in Settings › Servers (Desktop's `row.tsx`): its health, the distro's name
--- and the WSL badge, the OpenCode version it runs, Install or Update OpenCode when it needs it,
--- and its menu (Retry start, Remove).
+-- Renders a WSL server in Settings › Servers. The row shows distro identity, health, and
+-- OpenCode version; offers Install or Update when needed; and has Retry start and Remove in its menu.
 
 local ui = require("@opencode/ui")
 local model = require("./model")
 
 local row = {}
 
--- `.settings-servers-row`: the lead (indicator, name over meta) and the actions, 16 apart.
+-- Group the indicator with the name and metadata, then leave 16 units before the actions.
 function row.render(env: any, v: View, props: ServerRowProps): UiNode?
     local api = env.api()
     if not api then

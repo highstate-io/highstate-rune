@@ -111,8 +111,8 @@ icon_rpm_files=${icon_rpm_files#$'\n'}
 install -Dm644 "$repo_root/LICENSE" "$root/usr/$doc/LICENSE"
 install -Dm644 "$repo_root/THIRD_PARTY_NOTICES.md" "$root/usr/$doc/THIRD_PARTY_NOTICES.md"
 # Ubuntu 24.04+ restricts unprivileged user namespaces (`kernel.apparmor_restrict_unprivileged_userns=1`).
-# Ship an AppArmor 4.0 profile (loaded in postinst only when apparmor_parser supports abi/4.0,
-# matching official Electron's .deb template) so Chromium's Linux sandbox works without --no-sandbox.
+# Ship an AppArmor 4.0 profile (loaded in postinst only when apparmor_parser supports abi/4.0)
+# so Chromium's Linux sandbox works without --no-sandbox.
 apparmor_src=share/highstate-rune/apparmor-profile
 mkdir -p "$root/usr/share/highstate-rune"
 cat > "$root/usr/$apparmor_src" <<'EOF'

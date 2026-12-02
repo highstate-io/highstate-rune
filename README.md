@@ -1,6 +1,6 @@
 # Highstate
 
-A native client for creating, editing, and exploring Pulumi infrastructure architecture in Highstate Designer, built on [Rune](https://github.com/anomalyco/rune).
+Highstate Designer is being brought to a native client built on [Rune](https://github.com/anomalyco/rune). The goal is to open a Highstate project, edit its Pulumi architecture on a canvas, and inspect component state and operation history. This checkout still includes the inherited desktop shell and agent-session UI.
 
 - [Highstate documentation](https://highstate.io)
 - [Upstream desktop client](https://github.com/anomalyco/opencode-rune)
@@ -12,4 +12,4 @@ A native client for creating, editing, and exploring Pulumi infrastructure archi
 cargo run --locked --profile dev-fast -p highstate-desktop -- --live
 ```
 
-To connect to an existing server without managing its process, pass `--server <url>`.
+To use an existing OpenCode server for the agent integration, pass `--server <url>`.

@@ -62,7 +62,7 @@ pub enum ImportEvent {
     SchemaReady { pending: bool, seed_settled: bool },
     OpenOrMigrateFailed { error: String },
     FoundRuneFiles { files: usize },
-    /// None of the pending groups' files exist. resh: no legacy file of any group either, and
+    /// None of the pending groups' files exist. `fresh`: no legacy file of any group either, and
     /// the database is empty.
     NoRuneFiles { fresh: bool },
     CommittedAndCheckpointed,
@@ -104,11 +104,10 @@ fn transition(state: ImportState, event: ImportEvent) -> (ImportState, Effects<I
         (S::MigratingSchema, Ev::SchemaReady { pending: false, seed_settled: true }) => (S::Ready, Effects::none()),
         (S::MigratingSchema, Ev::SchemaReady { seed_settled, .. }) => (S::ScanningSources { seed_settled }, Effects::one(E::Scan)),
         (S::ScanningSources { .. }, Ev::FoundRuneFiles { files }) => (S::ImportingLegacyFiles { files }, Effects::one(E::Import)),
-        // Nothing of Rune's to import: seed a fresh profile from Desktop. `Seed` commits migrated
-        // rows, rebuilt boot record, and both settled flags (`groups | FLAG_SEED_SETTLED`) in ONE
-        // SQLite transaction. On a new profile the open read Desktop's rows before it made the
-        // database and built the first frame's packet from them (`seed::collect`); a profile
-        // whose seed is retried reads them here, before its packet is built.
+        // With no Rune files to import, seed the fresh profile from Desktop. `Seed` commits the
+        // migrated rows, rebuilt boot record, and settled flags (`groups | FLAG_SEED_SETTLED`) in
+        // one transaction. A new profile reuses the rows collected for its first frame; a retry
+        // collects them here before building the packet.
         (S::ScanningSources { seed_settled: false }, Ev::NoRuneFiles { fresh: true }) => (S::SeedingFromOfficial, Effects::one(E::Seed)),
         (S::ScanningSources { .. }, Ev::NoRuneFiles { .. }) => (S::Ready, Effects::two(E::MarkGroupsSettled, E::MarkSeedSettled)),
         (S::ImportingLegacyFiles { files }, Ev::CommittedAndCheckpointed) => (S::VerifyingImport { files }, Effects::one(E::Verify)),
@@ -118,7 +117,7 @@ fn transition(state: ImportState, event: ImportEvent) -> (ImportState, Effects<I
             let report = (kept > 0).then(|| E::Report(format!("{kept} legacy file(s) didn't verify and stay on disk: {mismatched:?}")));
             let mut effects = Effects::none();
             effects.extend(report);
-            // Rune had files, so the profile isn't fresh: no seed from Desktop.
+            // Existing Rune files rule out a first-run seed from Desktop.
             effects.push(E::MarkSeedSettled);
             (S::RetireDeferred { verified: VerifiedPaths(matched), kept }, effects)
         }

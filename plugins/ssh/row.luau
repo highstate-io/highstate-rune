@@ -1,6 +1,6 @@
 --!strict
--- An SSH server's row in Settings › Servers (Desktop's `row.tsx`): its health, its name and the
--- SSH badge, its version (or Authentication required), Authenticate while it waits for a
+-- An SSH server's row in Settings › Servers: its health, its name and the SSH badge,
+-- its version (or Authentication required), Authenticate while it waits for a
 -- sign-in, and its menu (Connect or Authenticate, Delete).
 
 local ui = require("@opencode/ui")

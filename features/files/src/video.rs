@@ -1,11 +1,8 @@
-//! A video file open in the Files panel: Desktop's `ArtifactVideo` (`@opencode/plugin` file
-//! `artifact-view.tsx:508-690`). The clip sits in the stage's frame (`p-6`), as wide as the frame,
-//! on black with 4 pt corners and the artifact shadow, under the controls Chromium draws for a
-//! `<video controls>`: play, the time, the mute button with its slider, the overflow menu and the
-//! timeline, over a gradient. They show while paused and while the pointer moves over a playing
-//! clip, and fade once it rests or leaves (Desktop's `VideoOverlayState`,
-//! `artifact-view-machine.ts:256-399`). Desktop's own expand button sits where Chromium's
-//! fullscreen button would.
+//! A video file open in the Files panel. The clip fills the stage frame's width on black,
+//! with 4 pt corners and the artifact shadow. The playback controls sit over a gradient:
+//! play, time, mute and volume slider, expand, overflow menu and timeline. They show while
+//! paused and while the pointer moves over a playing clip, and fade once it rests or leaves.
+//! The expand button occupies the fullscreen control's position.
 //!
 //! The clip streams through Rune's `Player`: a file on this machine's server is read where it
 //! lies, a remote one over the server's file route. Nothing of it is downloaded first.
@@ -37,7 +34,7 @@ pub fn remote_read_request(directory: &str, path: &str) -> (String, String) {
 }
 
 /// Workspace movie source shared by the file viewer and chat; never fetch the entire file, never
-/// embed credentials (`auth_token`) in URLs (`packages/app/src/runtime/server/api.ts:45-56`), and
+/// embed credentials (`auth_token`) in URLs, and
 /// verify local files stay inside `directory` without symlinks/junctions before handing a local
 /// path to `rune::Player`. On native local servers (or with no server), a rejected path returns
 /// `None` with no fallback to `/api/fs/read/...` so symlinks and junctions cannot bypass
@@ -344,7 +341,7 @@ impl FileVideo {
         Some(clip)
     }
 
-    /// It can't play (Desktop's `decode.failed`).
+    /// Returns whether the player reported a playback failure.
     pub fn failed(&self) -> bool {
         matches!(self.player.state(), PlayerState::Failed(_))
     }
@@ -353,7 +350,7 @@ impl FileVideo {
         self.overlay.get() == Overlay::Loading
     }
 
-    /// Chromium's controls show (and so does Desktop's expand button).
+    /// Playback controls, including the expand button, remain visible while the overlay is shown or scrubbing is active.
     pub fn controls_shown(&self) -> bool {
         self.overlay.get().shown() || self.scrub != Scrub::Idle
     }
@@ -536,7 +533,7 @@ pub fn poll(host: &mut dyn FilesHost, tx: &mut Tx) -> bool {
             state_changed |= v.presentation_changed();
         }
     }
-    // A clip that can't play is read as the file it is, as Desktop shows a failed decode.
+    // Read the file normally when video decoding fails so the viewer can show the fallback.
     for (sid, path) in read {
         if let Some(ws) = host.files_mut().sessions.get_mut(&sid) {
             if let Some(v) = ws.videos.get_mut(&path) {

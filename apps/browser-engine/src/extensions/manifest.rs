@@ -18,16 +18,13 @@ const MAX_MESSAGES_BYTES: u64 = 1024 * 1024;
 const MAX_LIST_ITEMS: usize = 256;
 const MAX_ITEM_CHARS: usize = 256;
 
-/// Single deny-by-default allow-list of Chromium C++ API permissions permitted to reach
-/// Chromium's `Extension::permissions_data()` (`compatibility.ts:14-33` + `policy.ts:93-95`,
-/// excluding APIs implemented or stubbed by our own Rust host and excluding `proxy`,
-/// `webRequest*` — which observes all `Default` agent-tab traffic/tabIds in CEF 156 unlike
-/// Electron 44 MV3 SW — and `declarativeNetRequestFeedback`, whose `onRuleMatchedDebug` leaks
-/// agent-tab URLs/tabIds under `Extensions.loadUnpacked`).
+/// Native API permissions Chromium may grant. Host patterns are handled separately. Other
+/// required and optional API permissions are stripped from the staged manifest, denied by
+/// `permissions.request`, and checked for absence in `ExtensionPrefs` after load.
 ///
-/// DENY BY DEFAULT: every non-host-pattern permission outside this exact 16-item list is
-/// stripped from Chromium's staged manifest (both required and optional), refused at
-/// `permissions.request`, and asserted absent in Chromium's `ExtensionPrefs` post-load.
+/// Host-implemented APIs need no native grant. `proxy` is excluded; in CEF 156, `webRequest*`
+/// can observe agent-tab traffic and IDs, and `declarativeNetRequestFeedback` can expose
+/// agent-tab URLs and IDs through `onRuleMatchedDebug`.
 pub const ALLOWED_CHROMIUM_PERMS: &[&str] = &[
     "activeTab",
     "alarms",
@@ -78,7 +75,7 @@ pub const DISALLOWED_REQUIRED_PERMS: &[&str] = &[
 
 /// Disallowed top-level manifest keys stripped from Chromium's staged `manifest.json` so an
 /// extension cannot mutate `Default/Preferences` or activate native Chrome features via
-/// `manifest_permissions` without declaring an entry in `"permissions"` (READER-7 C-S1).
+/// `manifest_permissions` without declaring an entry in `"permissions"`.
 const STRIPPED_MANIFEST_KEYS: &[&str] = &[
     "chrome_settings_overrides",
     "chrome_url_overrides",
@@ -195,7 +192,7 @@ impl ExtensionManifest {
         let default_locale = obj.get("default_locale").and_then(Value::as_str);
 
         // Fail closed on oversized, non-string, empty, or control/bidi entries — NEVER silently
-        // truncate `permissions` or `host_permissions` (`review-rd274.md` Round-2 §3).
+        // truncate `permissions` or `host_permissions`.
         let permissions = checked_string_array(obj.get("permissions"))?;
         if permissions
             .iter()
@@ -205,7 +202,7 @@ impl ExtensionManifest {
         }
 
         // MV3 host permissions come strictly from `host_permissions` (never promote MV2-style URL
-        // patterns placed inside `"permissions"`, which Chromium 156 ignores; `review-rd274.md` §6).
+        // patterns placed inside `"permissions"`, which Chromium 156 ignores).
         let hosts = checked_string_array(obj.get("host_permissions"))?;
 
         // Parse `_locales/<locale>/messages.json` at most ONCE (bounded <= 1 MiB, symlink-free).
@@ -369,7 +366,7 @@ pub fn is_valid_ext_id(id: &str) -> bool {
     id.len() == 32 && id.bytes().all(|b| (b'a'..=b'p').contains(&b))
 }
 
-/// Chromium's built-in PDF viewer component extension ID (`review-rd274.md` N4).
+/// Chromium's built-in PDF viewer component extension ID.
 pub const PDF_EXTENSION_ID: &str = "mhjfbmdgcfjbbpaeojofohoefgiehjai";
 
 /// Returns `true` when `url` targets Chromium's built-in PDF viewer component extension
@@ -580,7 +577,7 @@ fn resolve_display_name(raw: &str, messages: Option<&HashMap<String, String>>) -
 }
 
 /// Chrome match-pattern matching restricted strictly to web (`http`/`https`) targets
-/// (never matches `chrome-extension://` or `file://` URLs; `review-rd274.md` §6).
+/// (never matches `chrome-extension://` or `file://` URLs).
 pub fn matches_host(patterns: &[String], input: &str) -> bool {
     let Some((scheme, rest)) = input.split_once("://") else {
         return false;
@@ -660,7 +657,7 @@ pub(crate) fn checked_string_array(v: Option<&Value>) -> Option<Vec<String>> {
 }
 
 /// Extracts the 32-char extension ID from a `chrome-extension://<id>/...` OR wrapped
-/// `blob:chrome-extension://<id>/...` CDP target URL (`review-rd274.md` Round-2 §1a).
+/// `blob:chrome-extension://<id>/...` CDP target URL.
 pub fn extension_id_from_target_url(url: &str) -> Option<&str> {
     let mut cur = url.trim();
     while cur.len() >= 5 && cur.as_bytes()[..5].eq_ignore_ascii_case(b"blob:") {

@@ -1,5 +1,4 @@
-//! Native Luau bindings for `browser_pane::history::HistoryStore` and read-only user-explicit
-//! browser history import (`UP-106` `#65073`).
+//! Luau bindings for `browser_pane::history::HistoryStore` and user-initiated, read-only imports from other browsers.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -151,10 +150,9 @@ pub(super) fn service_methods(lua: &Lua, vmx: &Vmx, t: &Table) -> mlua::Result<(
             Ok(with_store(app, |store| store.count() as i64).unwrap_or(0))
         })
     })?;
-    // Official's list of browsers and their profiles (`profile/sources.ts:60-143,349-423`): a
-    // profile counts when it has a cookie database, named from `Local State` or `profiles.ini`.
-    // Nothing until the first listing is in, so the page can tell "not listed yet" from "none"
-    // (`jobs.ts:313` `sourcesLoaded`).
+    // List browser profiles with a cookie database, using names from `Local State` or
+    // `profiles.ini`. Return nil until discovery finishes so the settings page can distinguish
+    // a pending result from an empty list.
     method(lua, t, "HistoryImportSources", |lua, ()| {
         require_builtin_browser(lua, "Browser:HistoryImportSources")?;
         // Listed off the UI thread; the page draws again when a listing lands.
@@ -181,9 +179,9 @@ pub(super) fn service_methods(lua: &Lua, vmx: &Vmx, t: &Table) -> mlua::Result<(
             .collect();
         Data::List(list).into_lua(lua)
     })?;
-    // The browser's own icon (`settings.tsx:108-111` `Identity image`): `("rgba", pixels, w, h)`,
-    // `("png", bytes)`, `("none")` when the browser has no application this knows or the OS no icon,
-    // or nothing while it is still being read off the UI thread (`surfaces::browser::app_icons`).
+    // Return the browser application's icon as `("rgba", pixels, w, h)` or `("png", bytes)`. Return
+    // `"none"` if the application is unknown or has no OS icon. A pending background lookup returns
+    // no icon result yet.
     method(lua, t, "HistoryImportIcon", |lua, source_id: String| {
         require_builtin_browser(lua, "Browser:HistoryImportIcon")?;
         cx::read(Dep::Browser);

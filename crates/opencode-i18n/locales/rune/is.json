@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "Ekki lotuútflutningur",
   "rune.home.noServer.checking": "Leita að netþjóni",
   "rune.home.noServer.copyCommand": "Afrita skipun",
-  "rune.home.noServer.description": "Ræstu OpenCode Desktop, eða keyrðu:",
+  "rune.home.noServer.description": "Keyrðu þessa skipun til að ræsa staðbundna þjóninn:",
   "rune.home.noServer.remoteDescription": "Ekkert svaraði á {{address}}.",
   "rune.home.noServer.remoteTitle": "Næ ekki sambandi við OpenCode",
   "rune.home.noServer.retry": "Reyna tengingu aftur",

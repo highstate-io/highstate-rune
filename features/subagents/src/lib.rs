@@ -1,10 +1,9 @@
-//! Subagents as Desktop shows them: the running-work capsule above the composer
-//! (`app/src/session/composer/activity-chips.tsx`), background shell tracking and output
-//! followers (`shells`), and a subagent's own page status bar (`reply`).
+//! Running activity above the composer, background shell tracking and output (`shells`), and
+//! the status bar on a subagent's page (`reply`).
 //!
-//! A subagent runs while its child session, or any session below it, runs, or while its tree
-//! still runs a background job. A background call's tool part finishes at once, so the call's
-//! own status only counts until it names its child.
+//! A subagent remains active while its session tree has a running session or background job.
+//! Use the launching tool call's status only until it identifies the child session: a
+//! background tool call can finish while its child keeps running.
 
 #![forbid(unsafe_code)]
 
@@ -30,12 +29,12 @@ pub use shells::tail as shell_tail;
 pub use shells::view as shells_view;
 pub use shells::{JobListReply, Shell, Shells, StopTarget, SubagentJob, SubagentReply, SubagentRequest, apply_reply, execute_request};
 
-/// The subagent capsule's fill: 1 is Desktop's (the composer's surface), 0 a bare hairline.
+/// Capsule fill strength: 0 leaves only the outline; 1 matches the composer surface.
 pub const CAPSULE_FILL: Knob = Knob::new("Capsule fill", 0.0, 1.0, 1.0).about("How solid the subagent capsule fill is");
-/// Its hairline: 1 is Desktop's raised ring (the composer's), 0 the faint muted border.
+/// Capsule outline strength: 0 uses the faint muted border; 1 matches the composer's raised ring.
 pub const CAPSULE_RING: Knob = Knob::new("Capsule ring", 0.0, 1.0, 1.0).about("Strength of the subagent capsule hairline");
 
-/// A composer pill's height (`composer-lane.css:7`).
+/// A composer pill's height.
 pub const CHIP_H: f32 = session_view::jump::CHIP_H;
 
 /// One running subagent of a session, for the capsule's list.
@@ -47,8 +46,7 @@ pub struct Running {
     pub started: i64,
 }
 
-/// Display labels for a subagent's model in `SubagentBar`
-/// (`packages/app/src/session/composer/subagent-bar.tsx:16`).
+/// Display labels for a subagent's model in `SubagentBar`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SubagentModel {
     pub provider: Option<String>,
@@ -106,8 +104,7 @@ pub trait SubagentsHost: highstate_kernel::AppEnv + highstate_kernel::AppFeedbac
     fn shows_esc_keycap(&self) -> bool {
         true
     }
-    /// Resolved provider, model name, and optional variant for subagent `id`
-    /// (`packages/app/src/session/composer/region.tsx:565-583`).
+    /// Resolved provider, model name, and optional variant for subagent `id`.
     fn subagent_model(&self, _id: &str) -> Option<SubagentModel> {
         None
     }
@@ -182,8 +179,7 @@ pub(crate) fn panel_clock(host: &dyn SubagentsHost) -> i64 {
 }
 
 /// The sessions running below `id`, and idle descendants whose tree still runs a background job,
-/// oldest first, named and dated by their latest call in `id`'s transcript when there is one
-/// (`requests/background.ts`'s `subagents`, anomalyco/opencode#64790, #64951).
+/// oldest first, named and dated by their latest call in `id`'s transcript when there is one.
 pub fn running_subagents(host: &dyn SubagentsHost, id: &str) -> Vec<Running> {
     let mut below: Vec<&str> = host.running_sessions().iter().map(String::as_str).collect();
     below.extend(jobs::running(host).flat_map(|j| ancestors(host, j.owner()).take(32)));
@@ -271,11 +267,9 @@ pub fn has_capsule(host: &dyn SubagentsHost, id: &str) -> bool {
     subs + scr + sh > 0
 }
 
-/// "2 subagents · 1 script · 1 shell" over the composer while anything below the session or one
-/// of its background scripts or shells runs; it opens a list. Desktop's capsule
-/// (`activity-chips.tsx`): a 28pt hairline capsule filled like the composer (layer 1 in dark,
-/// the page in light) with its raised shadow, 10pt insets, the 16pt spinner and the counts in
-/// 13pt text, the separator faint (`session.activity.summary`).
+/// Show a capsule above the composer while subagents, background scripts, or shells are
+/// running. It displays localized counts such as “2 subagents · 1 script · 1 shell” and toggles
+/// the activity list when pressed.
 pub fn capsule<H: SubagentsHost + 'static>(host: &H, p: &Pal, id: &str) -> Option<El> {
     let (subs, scr, sh) = counts(host, id);
     if subs + scr + sh == 0 {
@@ -296,8 +290,8 @@ fn counts(host: &dyn SubagentsHost, id: &str) -> (usize, usize, usize) {
 
 fn build_capsule_shell(host: &dyn SubagentsHost, p: &Pal, id: &str, subs: usize, scr: usize, sh: usize) -> El {
     let summary = activity::summary(subs, scr, sh);
-    // Leading glyph sits 8 in and 6 from the words, which keep their own 8 apart
-    // (`composer-lane.css:62-66`, `session-activity-summary`'s `gap-2`).
+    // The activity chip uses an 8 pt leading inset and a 6 pt gap after the
+    // spinner. Summary items keep their own 8 pt spacing.
     let chip = chip(host, p, "activity-chip", summary.label, host.shells().activity.is_open()).pl(8.0).gap(6.0).child(activity_ring_sized(p, 16.0));
     let mut words = row().key("chip-summary").gap(8.0).center_y();
     let groups = [("count", summary.subagents, subs), ("scripts", summary.scripts, scr), ("shells", summary.shells, sh)];
@@ -310,12 +304,11 @@ fn build_capsule_shell(host: &dyn SubagentsHost, p: &Pal, id: &str, subs: usize,
     chip.child(words)
 }
 
-/// The capsule every pill over the composer shares (`[data-composer-pill]`,
-/// `composer-lane.css:2-56`): 32 tall, 10 in, 8 between its parts, 8 pt corners (the Capsule
-/// radius knob), filled like the composer and raised (`--v2-elevation-raised`); hover and
-/// press lay their overlays on it. While its list is `open` it steps onto the list's layer
-/// (layer 1, layer 2 in dark) with no overlay. The Capsule fill and ring knobs thin its
-/// surface and hairline.
+/// Every pill above the composer shares a raised capsule with the composer's fill: 32 pt
+/// tall, 10 pt inset, 8 pt between parts, and 8 pt corners controlled by the Capsule radius
+/// knob. Hover and press add overlays. While its list is `open`, the capsule uses the list's
+/// layer (layer 1, layer 2 in dark) with no overlay. The Capsule fill and ring knobs thin
+/// its surface and hairline.
 pub fn chip(host: &dyn SubagentsHost, p: &Pal, key: &str, label: String, open: bool) -> El {
     chip_with_knobs(host.knobs(), p, key, label, open)
 }
@@ -389,7 +382,7 @@ pub fn panel<H: SubagentsHost + 'static>(host: &H, p: &Pal, id: &str) -> Option<
     for sh in &layout.shell_items {
         list = list.child(shells_view::row_of(host, p, sh, layout.span, layout.time_w));
     }
-    // `MenuScroll` (`activity-chips.tsx:214`). What it holds comes in with the list, not on fades
+    // `MenuScroll`. What it holds comes in with the list, not on fades
     // of its own.
     let rows = session_view::scroller::scroller("activity-scroll")
         .bar(session_view::scroller::Bar::MenuScroll)
@@ -428,7 +421,7 @@ fn prepare_panel_layout(host: &dyn SubagentsHost, id: &str) -> Option<PanelLayou
     let command_w = commands.map(|c| width(&shells_view::one_line(c), shells_view::COMMAND)).fold(0.0, f32::max);
     let span = (agent_w + 6.0 + label_w).max(command_w);
     // Panel inset 4 + hairline 0.5, row inset 4, then the mark, agent and task (or command) and
-    // time, 6 apart, with 8 more before the time (`activity-chips.css:9-64`).
+    // time, 6 apart, with 8 more before the time.
     let natural = 2.0 * (PANEL_PAD + 0.5 + 4.0) + 16.0 + 6.0 + span + 14.0 + time_w + if session_view::style::hover_none() { 46.0 } else { 0.0 };
     let n = items.len() + scripts.len() + shell_items.len();
     let h = (n as f32 * panel_row() + 2.0 * PANEL_PAD).min(PANEL_MAX_H);
@@ -497,9 +490,8 @@ fn open_child_instant(host: &mut dyn SubagentsHost, parent: &str, child: &str, t
     open_child(host, parent, child, title, agent, tx);
 }
 
-/// The run-time column's width: the longest time shown, its figures tabular so ticking moves
-/// nothing until a time gains a unit, as Desktop's grid column is as wide as its longest run
-/// time (`activity-chips.css:77-91`); at least the stop button that swaps in for it.
+/// Reserve room for the widest elapsed time or its replacement stop button. With tabular
+/// figures, zero has the same width as every other digit.
 fn time_column(times: impl Iterator<Item = String>, width: &impl Fn(&str, rune::TextStyle) -> f32) -> f32 {
     let widest = |t: &str| width(&t.chars().map(|c| if c.is_ascii_digit() { '0' } else { c }).collect::<String>(), ELAPSED);
     times.map(|t| widest(&t)).fold(20.0, f32::max)
@@ -509,7 +501,7 @@ pub(crate) const PANEL_PAD: f32 = 4.0;
 pub(crate) fn panel_row() -> f32 {
     if session_view::style::hover_none() { 44.0 } else { 28.0 }
 }
-/// Desktop's `max-height: min(270px, …)`.
+/// Upper bound for the activity panel height.
 const PANEL_MAX_H: f32 = 270.0;
 
 /// The run time in the list: 11pt, tabular figures.

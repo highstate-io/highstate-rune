@@ -1,20 +1,15 @@
-//! Every server the app knows, live at once, as OpenCode Desktop keeps them
-//! (`packages/app/src/runtime/server/machine.ts`, `runtime.tsx:62-138`): the app's own server
-//! (`"sidecar"`), the servers added by address (`servers.json`) and plugins' ready servers, each
-//! listed with a controller ([`highstate_kit::servers::controllers`]) and its one shared copy of
-//! the session data and event stream ([`ServerPeer`]), held for as long as it's listed, whatever
-//! windows come and go.
+//! Maintain connections to the sidecar, saved HTTP servers, and ready plugin servers across
+//! windows. Each listed server has a controller and a shared [`ServerPeer`] holding session data
+//! and the event stream for the lifetime of the listing.
 //!
-//! A window holds a half of its own for each server ([`Half`]: its reads' and writes' channels,
-//! page loads, jobs, model catalog and used projects), and works against one server at a time,
-//! the one its page shows ([`desired`]): that server's half and copy are checked out into the
-//! window's plain fields, so the code that reads `s.sessions` or sends on `s.source` reads and
-//! sends on that server. [`with_server`] checks another server out for a moment (its stream's
-//! events, its replies, its launch), and [`switch`] changes the page's server. Every turn starts
-//! checked out on the page's server ([`enter`]).
+//! Each window also keeps a [`Half`] per server for request channels, page loads, jobs, the
+//! model catalog, and used projects. [`enter`] checks out the page’s server at the start of each
+//! turn, so fields such as `s.sessions` and `s.source` refer to that server. [`with_server`]
+//! temporarily checks out another server to handle its events or replies; [`switch`] changes the
+//! page’s server.
 //!
-//! What a window shows of the servers it isn't checked out on (its tabs' marks and titles) is
-//! read whenever each was last checked out ([`Checkout::snap`]).
+//! For other servers’ tab titles and status marks, the window uses the snapshot from their last
+//! checkout ([`Checkout::snap`]).
 
 #![forbid(unsafe_code)]
 
@@ -182,9 +177,8 @@ pub(crate) fn keep_peer(key: &ServerKey, peer: &Rc<ServerPeer>) {
     });
 }
 
-/// What panels and lists call server `key` (`servers.label`, `registry.tsx:325-331`): its name;
-/// the app's own by the machine its `/api/info` names, else "This computer"; another by its
-/// address.
+/// Return the configured name if present. Otherwise use the sidecar’s reported hostname or
+/// “This computer” for the built-in server, and the address for other servers.
 pub fn label(key: &ServerKey) -> String {
     let named = RUNTIME.with_borrow(|r| r.listed.iter().find(|l| l.key == *key).map(|l| l.name.clone())).filter(|n| !n.is_empty());
     if let Some(name) = named {
@@ -196,9 +190,7 @@ pub fn label(key: &ServerKey) -> String {
     key.as_str().trim_start_matches("https://").trim_start_matches("http://").trim_end_matches('/').to_owned()
 }
 
-/// What tells server `key` apart where tabs of several servers mix (`servers.tag`,
-/// `registry.tsx:357-359`): its name, while more than one server is listed and it isn't the
-/// app's own.
+/// Label a non-built-in server’s tabs when more than one server is listed.
 pub fn tag(key: &ServerKey) -> Option<String> {
     let all = RUNTIME.with_borrow(|r| r.listed.len());
     highstate_servers::registry::server_tag(all, key.is_sidecar(), || label(key))
@@ -660,9 +652,8 @@ fn snap(s: &mut App) {
         let read_menu = (!marks.attention && !marks.busy && (marks.unread || s.session(&id).is_some_and(|i| i.idle.is_some()))).then_some(marks.unread);
         s.checkout.snaps.insert((key.clone(), id.clone()), Snap { status, project, known, read_menu });
     }
-    // A draft's project is its folder's on its own server (official
-    // `packages/app/src/shell/titlebar/auto-tab-sections.tsx:39-42`): kept too, so its tab stays
-    // in its group while the window works against another server.
+    // Save each draft's project from its folder on its own server so its tab stays in its group
+    // while the window works against another server.
     let drafts: Vec<(String, String)> = s.tabs.iter().filter(|t| t.is_draft() && t.server == key).map(|t| (t.id.clone(), t.directory.clone())).collect();
     for (id, dir) in drafts {
         let project = s.project_at(&dir).cloned();
@@ -723,9 +714,8 @@ fn marks(s: &App) -> Vec<(Option<TabStatus>, String)> {
     s.tabs.iter().filter(|t| t.server == *key && !t.is_draft()).map(|t| (s.tab_status(&t.id), s.session(&t.id).map_or_else(|| t.title.clone(), |i| i.title.clone()))).collect()
 }
 
-/// The listing changed: halves of servers no longer listed, or listed anew, go (their tabs stay,
-/// as Desktop keeps a tab while its server is away); listed servers the window has no half of
-/// get one.
+/// When the listing changes, remove stale halves for servers no longer listed or listed anew,
+/// but keep their tabs. Create a half for each listed server the window lacks one for.
 fn refit(s: &mut App) {
     // A server signed out has no connection: windows hold an offline half of it.
     let listed: Vec<Listed> = listed().into_iter().filter(|l| !l.signed_out).collect();

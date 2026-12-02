@@ -1,7 +1,6 @@
-//! Scoped session fetch for Home's selected project (`packages/app/src/home/sessions/queries.ts:44-96`,
-//! `projectSessionsQuery`): quiet projects can be missing from the server-wide `/api/session?limit=120`
-//! index, so selecting a project on Home queries each checkout directory directly and merges the
-//! returned root sessions into the Home list.
+//! Scoped session fetch for Home's selected project: quiet projects can be missing from the server-wide
+//! `/api/session?limit=120` index, so selecting a project on Home queries each checkout directory
+//! directly and merges the returned root sessions into the Home list.
 
 use highstate_kit::client::Server;
 use highstate_kit::model::{self, SessionInfo};

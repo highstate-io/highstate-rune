@@ -1,10 +1,9 @@
-//! Every listed server's health, app-wide, as Desktop's health checks run
-//! (`runtime/server/health-machine.ts`, `health.ts`): one `/api/info` probe per server when it is
-//! listed or its endpoint changes, then every 10 s, and a `retry` that probes all of them now.
+//! Every listed server's health, app-wide: one `/api/info` probe per server when it is listed or
+//! its endpoint changes, then every 10 s, and a `retry` that probes all of them now.
 //! The machine is MS-1's [`highstate_kit::servers::health`]; this runs its effects: each probe on a
 //! worker thread, its answer back through a channel any window's poll drains, the poll's timer
 //! on the app's clock. A probe that answers 401 tells the server's controller, which stops its
-//! connection until a probe with the same credentials answers again (`machine.ts:203-242`).
+//! connection until a probe with the same credentials answers again.
 //!
 //! Home's status marks, its Authenticate button, the cross-server searches and the location
 //! dialog read it ([`get`], [`indicator`]).
@@ -84,9 +83,9 @@ pub fn hostname(key: &ServerKey) -> Option<String> {
     HEALTH.with_borrow(|h| h.hostnames.get(key).cloned())
 }
 
-/// Server `key`'s home folder, as Desktop infers it from where the server runs
-/// (`inferHomeDirectory(location.directory) || inferHomeDirectory(location.project.directory)`);
-/// None until it has answered, or when it runs outside a home.
+/// Home folder for server `key`, inferred from `location.directory` first, then
+/// `location.project.directory`. Returns `None` until the server answers or if neither directory
+/// is under a home folder.
 pub fn home(key: &ServerKey) -> Option<String> {
     HEALTH.with_borrow(|h| h.homes.get(key).cloned()).filter(|h| !h.is_empty())
 }
@@ -132,8 +131,7 @@ pub fn nudge(s: &App, key: &ServerKey, tx: &mut Tx) {
     dispatch(s, Event::Nudged(key.clone()), tx);
 }
 
-/// Server `key`'s event stream opened (`up`) or dropped: nudges an immediate probe on drop (or
-/// on open while health was not yet Healthy); the 10 s poll keeps running per official `health-machine.ts`.
+/// Probe immediately when the event stream drops, or when it opens before the server is healthy. Periodic probes continue.
 pub fn streaming(s: &App, key: &ServerKey, up: bool, tx: &mut Tx) {
     if !s.live() {
         return;
@@ -275,14 +273,14 @@ fn shown(h: &Runtime) -> Shown {
     h.state.entries.iter().map(|(k, slot)| (k.clone(), slot.health(), h.hostnames.get(k).cloned())).collect()
 }
 
-/// `checkServerHealth` (`packages/app/src/runtime/server/health.ts:26-143`): 30 s timeout, 2
-/// transport retries (100 ms, 200 ms), 401 -> Unauthorized, validated `ServerInfo` JSON.
+/// Check `/api/info`: a valid `ServerInfo` means Healthy, HTTP 401 means Unauthorized.
+/// Use the shared HTTP probe for external endpoints and the resolved server for the sidecar.
 fn probe_http(server: &highstate_kit::client::Server, conn: &ServerConn) -> ProbeResult {
     if let Some(http) = conn.http().filter(|_| !conn.builtin()) {
         return highstate_kit::servers::probe::probe(http);
     }
-    // Sidecar carries its resolved Basic auth header on `server`, so probe with the same
-    // 2-retry / 100 ms linear backoff policy on transport errors as `checkServerHealth`.
+    // Keep the sidecar's resolved authentication. Retry only Unreachable, Dropped, or TLS
+    // errors: once after 100 ms, then after 200 ms, if the wait ends before the 30 s deadline.
     let deadline = rune::time::Instant::now() + highstate_kit::servers::probe::PROBE_TIMEOUT;
     let mut count = 0u32;
     loop {
@@ -310,8 +308,8 @@ fn probe_http(server: &highstate_kit::client::Server, conn: &ServerConn) -> Prob
     }
 }
 
-/// Runs `checkServerHealth` on a worker thread and fetches `/api/location` once on first healthy
-/// answer to infer the server's home folder (`loadPathQuery`).
+/// Schedule the health probe. If the home folder is still unknown, a healthy result also
+/// triggers a read of `/api/location` to infer it.
 fn probe(s: &App, key: &ServerKey, attempt: Attempt) -> Option<ProbeResult> {
     let conn = HEALTH.with_borrow(|h| h.conns.get(key).cloned())?;
     let server = super::registry::server_for(&conn)?;

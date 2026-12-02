@@ -1,7 +1,7 @@
-//! Pure-Rust browser agent tool helpers shared between `crates/browser-pane` and desktop's
-//! `experimental.browser` v4 RPC executors: deep accessibility snapshots with sensitive-field
-//! redaction, extension-filtered frame trees, bounded console/network diagnostics with header
-//! redaction, and agent key/chord guards.
+//! Browser tool helpers shared by the browser pane and Desktop's `experimental.browser` v4
+//! RPC executors. They handle accessibility snapshots with sensitive-field redaction,
+//! extension-filtered frame trees, bounded diagnostics with header redaction, profiling, and
+//! keyboard shortcut checks.
 
 pub mod diagnostics;
 pub mod field_value;

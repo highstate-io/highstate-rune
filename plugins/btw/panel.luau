@@ -1,5 +1,5 @@
 --!strict
--- A side question's tab (`panel.tsx`): the question as a prompt with its agent, model and time,
+-- A side question's tab: the question as a prompt with its agent, model and time,
 -- then Working while it runs, the answer as a reply with Copy and its agent, model and duration,
 -- or why it failed with Retry. Its label in the strip is the question beside the comment icon.
 
@@ -69,7 +69,7 @@ function panel.label(env: Env, view: View, props: PanelTabLabelProps): ui.Node?
             ui.text(title, LABEL_TEXT),
         }
         if unread then
-            -- `size-1.5 shrink-0 rounded-full bg-v2-state-fg-info`, named for a reader.
+            -- The 6 px unread dot has a label for screen readers.
             table.insert(
                 children,
                 ui.box({ role = "img", label = env.I18n:T("tab.unread"), w = 6, h = 6, radius = 3, fill = "status-info" })
@@ -79,8 +79,7 @@ function panel.label(env: Env, view: View, props: PanelTabLabelProps): ui.Node?
     end)
 end
 
--- Desktop's `IconButton size="normal" variant="ghost-muted"` with the copy glyph (a check once
--- copied) at 14, its tooltip above.
+-- The Copy button's 14 px copy icon changes to a check after copying, with the tooltip above.
 local COPY = table.freeze({
     role = "button",
     helpSide = "top",

@@ -228,10 +228,9 @@ impl RuneMcpHub {
         suppressed.then_some(RPC_ATTACHED_BROWSER_MCP_ERROR)
     }
 
-    /// The window shows `entry`'s server now. Its entries for the other servers it still has tabs on
-    /// (`keep`) stay, routing nothing, so a tab switch between servers keeps every server's
-    /// connections open (Desktop's TUI holds its one connection until what it serves changes); an
-    /// entry for a server the window no longer has tabs on goes, and its connections with it.
+    /// Route requests to the window's active server. Keep inactive servers connected while the
+    /// window has tabs on them, so switching tabs can reuse the connection. Drop the window's entry
+    /// when its last tab on that server closes.
     fn update_window(self: &Arc<Self>, window_id: u64, entry: WindowEntry, keep: &HashSet<ServerKey>) {
         let to_drop = {
             let mut inner = lock(&self.inner);
@@ -755,9 +754,8 @@ fn sync_window(host: &mut dyn RuneMcpHost) {
     mcp.hub.update_window(mcp.window_id, entry, &keep);
 }
 
-/// Closes connections a window no longer wants on a thread of their own: a close joins the
-/// connection's thread after its WebSocket close, which took 330-820 ms on the UI thread for every
-/// tab switch to another server (the window's folders move to that server's connections).
+/// On native hosts, drop unused connections on a worker: closing a WebSocket and
+/// joining its thread must not block a tab switch.
 fn close_later(conns: Vec<ClientMcp>) {
     if conns.is_empty() {
         return;

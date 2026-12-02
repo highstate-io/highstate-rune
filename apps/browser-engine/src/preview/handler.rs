@@ -36,7 +36,7 @@ const LOCAL_READ_CHUNK_MAX: usize = 64 * 1024;
 
 // Fail-closed `CefSchemeHandlerFactory` registered for `"file"` on the global `Default`
 // `CefRequestContext` and every isolated context so raw `file://` requests are blocked engine-wide
-// across main frames, sub-frames, subresources, `fetch`, and Web Workers (`notes/review-rd281.md`).
+// across main frames, sub-frames, subresources, `fetch`, and Web Workers.
 wrap_scheme_handler_factory! {
     struct FileSchemeBanFactory;
 

@@ -1,6 +1,6 @@
-//! Customize's View options (`SidebarViewMenu`, `sidebar-view-menu.tsx`): Group by, Sort by and
-//! Show, then a menu per filter (Server only once there are two servers), then Reset filters and
-//! Mark all as read.
+//! The Customize sidebar's View options menu controls grouping, sorting, visibility and filters.
+//! The server filter appears when multiple servers are available. The menu also provides Reset
+//! filters and Mark all as read.
 
 use super::grouping::{Grouping, Ordering, Status, groupings};
 use super::*;

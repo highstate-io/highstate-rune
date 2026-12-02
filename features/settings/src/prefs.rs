@@ -1,5 +1,4 @@
-//! The choices Desktop's settings model keeps (`settings/model.tsx`) beyond a switch: each a
-//! closed set saved by its name, read back as Desktop's default when missing or unknown.
+//! Named preference values and their fallbacks when a saved value is missing or unknown.
 
 /// A closed choice saved by name.
 pub trait Choice: Copy + PartialEq + Default + 'static {
@@ -64,9 +63,8 @@ choice! {
     FollowUp { Queue => "queue", "settings.general.row.followUpBehavior.queue", Steer => "steer", "settings.general.row.followUpBehavior.steer" } default Steer
 }
 
-/// The key that moves a question dock on, or submits it on the last question
-/// (`general.questionSubmitKey`, anomalyco/opencode#66169); the other Enter selects an answer or
-/// starts a new line in the typed one. Saved by its chord, which Settings shows as its label.
+/// Shortcut to advance or submit a question (`general.questionSubmitKey`). The other
+/// Enter chord selects an answer or inserts a newline.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum QuestionSubmitKey {
     #[default]
@@ -85,13 +83,12 @@ impl QuestionSubmitKey {
         }
     }
 
-    /// Desktop's default when missing or unknown.
+    /// Fallback for a missing or unrecognized saved chord.
     pub fn parse(name: Option<&str>) -> Self {
         Self::ALL.into_iter().find(|c| Some(c.name()) == name).unwrap_or_default()
     }
 
-    /// The Enter that does the other thing, as the row's description names it
-    /// (`settings/general/general.tsx:153-155`).
+    /// The complementary Enter chord, shown in the setting description.
     pub fn other(self) -> &'static str {
         match self {
             QuestionSubmitKey::Enter => "shift+enter",
@@ -115,10 +112,7 @@ impl TimelineWidth {
     }
 }
 
-/// What a click on a file link in a reply does (Rune's own `fileLinks`; official always opens
-/// the viewer): open it in the side panel, or reveal it in the system file manager, worded as
-/// the location card's reveal (`fileManagerApp(os).actionLabel`). Never its default app
-/// (`features/files/src/links.rs`).
+/// Open a file link in the side panel or reveal its location in the system file manager.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum FileLinks {
     #[default]
@@ -152,23 +146,15 @@ choice! {
 }
 
 choice! {
-    /// How side tabs list sessions (`general.sidebarOrganize`, `settings/model.tsx:141`): one
-    /// list of tabs, Customize's grouped, sorted and filtered sections, Recent's pinned and recent
-    /// sessions in place of tabs, or Consolidated's navigation prototype (pinned sessions & groups,
-    /// and Tabs or List). `Projects` is retired (#64727) and omitted from [`Organize::options`];
-    /// keeping the variant preserves a saved `"projects"` value until the user picks a new option
-    /// (its label, never offered, is Home's `home.projects`: official dropped the old one)
-    /// while [`Organize::effective`] resolves it to Consolidated (local/dev) or Customize.
+    /// Session organization in the vertical sidebar (`general.sidebarOrganize`). Preserve
+    /// the retired Projects value on disk while [`Organize::effective`] resolves it to an
+    /// available mode. [`Organize::options`] excludes it from new selections.
     Organize { List => "list", "settings.experimental.sidebarOrganize.list", Projects => "projects", "home.projects", Customize => "customize", "settings.experimental.sidebarOrganize.customize", Recent => "recent", "settings.experimental.sidebarOrganize.recent", Consolidated => "consolidated", "settings.experimental.sidebarOrganize.consolidated" } default List
 }
 
 impl Organize {
-    /// What Settings offers (`sidebarOrganizeOptions`, `settings/model.tsx`): Recent and
-    /// Consolidated only in local and dev desktop builds (`recentSessionsAvailable`). A PR
-    /// build (channel `pr-<n>`) offers what a dev build does: it is an internal build of a
-    /// change on its way to `dev`, and it has to be able to show what that change does there.
-    /// Official has no such channel. This is Settings' own copy of the channel
-    /// (`SettingsConfig`); the updater and the app's folders read theirs and are not asked here.
+    /// List and Customize are always available. Native local, dev and PR builds also offer
+    /// Recent and Consolidated.
     pub fn options() -> &'static [Organize] {
         let channel = crate::build_channel();
         if !cfg!(target_arch = "wasm32") && (matches!(channel, "local" | "dev") || channel.starts_with("pr-")) {
@@ -178,9 +164,8 @@ impl Organize {
         }
     }
 
-    /// The effective mode (`resolveSidebarOrganize`, `settings/model.tsx`): retired `Projects`
-    /// resolves to Consolidated where offered and Customize elsewhere; any other unsupported value
-    /// falls back to One list while keeping the stored value intact on disk.
+    /// Map retired Projects to Consolidated when available or Customize otherwise. Other
+    /// unsupported values use the default mode without changing the saved preference.
     pub fn effective(self) -> Organize {
         if self == Organize::Projects {
             return if Organize::options().contains(&Organize::Consolidated) {
@@ -194,39 +179,34 @@ impl Organize {
 }
 
 choice! {
-    /// The navigation prototype's layout (`appearance.navigation`, Settings › Preferences ›
-    /// Navigation, #64668): keep active sessions as tabs, or see every session in one list.
+    /// Keep active sessions as tabs or show sessions as a list (`appearance.navigation`).
     Navigation { Tabs => "tabs", "settings.general.row.navigation.tabs", List => "list", "settings.general.row.navigation.list" } default Tabs
 }
 
 choice! {
-    /// How Consolidated's open tabs are grouped (`appearance.tabGrouping`, Settings > Preferences >
-    /// Group tabs, anomalyco/opencode#66350): not at all, by their project, or by their server.
+    /// Group open tabs by project, by server or not at all (`appearance.tabGrouping`).
     TabGrouping { None => "none", "settings.general.row.tabGrouping.none", Project => "project", "settings.general.row.tabGrouping.project", Server => "server", "settings.general.row.tabGrouping.server" } default None
 }
 
-/// Only local and dev builds (and internal `pr-*` builds) offer the composer-integrated New
-/// question UI (`settings/model.tsx:357`, `opencode#66825`).
+/// Offer composer-based questions on local, dev and internal PR channels.
 pub fn question_composer_available() -> bool {
     let channel = crate::build_channel();
     matches!(channel, "local" | "dev") || channel.starts_with("pr-")
 }
 
 impl crate::Settings {
-    /// Experimental › New question UI (`general.questionComposer`, `opencode#66825`): offered only
-    /// on local and dev builds, defaulting to `default` when unset (true live, false in fixtures).
+    /// Respect the channel gate, using the caller’s default when the preference is unset.
     pub fn question_composer_with_default(&self, default: bool) -> bool {
         question_composer_available() && self.question_composer.unwrap_or(default)
     }
 
-    /// Experimental › New question UI (`general.questionComposer`, `opencode#66825`): on by default
-    /// on local and dev builds.
+    /// Enable composer-based questions by default on supported channels.
     pub fn question_composer(&self) -> bool {
         self.question_composer_with_default(true)
     }
 }
 
-/// Desktop's sound effects (`shell/notifications/sound.ts`), by id and label key.
+/// Selectable sounds and their localized label keys.
 pub const SOUNDS: &[(&str, highstate_i18n::Key)] = &[
     ("alert-01", highstate_i18n::key!("sound.option.alert01")), ("alert-02", highstate_i18n::key!("sound.option.alert02")), ("alert-03", highstate_i18n::key!("sound.option.alert03")), ("alert-04", highstate_i18n::key!("sound.option.alert04")), ("alert-05", highstate_i18n::key!("sound.option.alert05")),
     ("alert-06", highstate_i18n::key!("sound.option.alert06")), ("alert-07", highstate_i18n::key!("sound.option.alert07")), ("alert-08", highstate_i18n::key!("sound.option.alert08")), ("alert-09", highstate_i18n::key!("sound.option.alert09")), ("alert-10", highstate_i18n::key!("sound.option.alert10")),
@@ -277,7 +257,7 @@ impl Sounds {
         })
     }
 
-    /// Desktop's shape: each event's `<kind>Enabled` and its sound id.
+    /// Persist each event’s enable flag and selected sound ID.
     pub fn from_json(v: &serde_json::Value) -> Sounds {
         let d = Sounds::default();
         let read = |kind: &str, d: &Option<String>| {

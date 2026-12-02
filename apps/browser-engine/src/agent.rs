@@ -143,8 +143,7 @@ pub fn handle_drop_files(
     let drag_data = json!({ "items": [], "files": verified, "dragOperationsMask": 1 });
     // Route all 3 `Input.dispatchDragEvent` steps through the serialized `InputGuard` atomically
     // so `DropFiles` gets the exact same hit-test, frame-owner, scroll-offset, emulation-scale,
-    // inherited-grant, and prompt-cover enforcement as `TypedCdpCall` (`chromium.ts:2025-2034`;
-    // READER-12 Blocker #3 + Round-2 Should-Fix #4).
+    // inherited-grant, and prompt-cover enforcement as `TypedCdpCall`.
     t.cdp_ledger.lock().unwrap().app_attached = true;
     let enqueued = {
         let mut g = t.input_guard.lock().unwrap();

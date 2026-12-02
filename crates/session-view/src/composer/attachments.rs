@@ -27,8 +27,7 @@ pub fn native_mime(path: &Path) -> Option<&'static str> {
     }
 }
 
-/// Like [`native_mime`], filtered to modalities the selected model reads natively
-/// (`attachments.ts:224-231`).
+/// Like [`native_mime`], filtered to modalities the selected model reads natively.
 pub fn native_mime_for(path: &Path, input: crate::pickers::AttachmentInput) -> Option<&'static str> {
     match native_mime(path)? {
         "application/pdf" if input.pdf => Some("application/pdf"),
@@ -121,7 +120,7 @@ pub fn reconcile(echoes: &mut Vec<(String, String, String)>, t: &mut Transcript,
     });
 }
 
-/// Image and loading footprint (OpenCode 26f2522e60, `packages/app/src/composer/editor/editor.tsx`).
+/// Shared footprint for image thumbnails and loading placeholders.
 const THUMB: (f32, f32) = (78.0, 52.0);
 
 /// Renders the composer's attachment chips: quote cards, image thumbnails, `160px` file
@@ -172,19 +171,19 @@ pub fn chips<S: ComposerHost>(s: &S, p: &Pal) -> Option<El> {
                 .key(format!("path-{}", f.path))
                 .hover_group_focus()
                 .hover_motion(crate::style::INSTANT, crate::style::INSTANT)
-                // Official wraps composer file cards in `<Tooltip value={file.path} placement="top">` (`editor.tsx:848`).
+                // Hovering over a composer file card shows the file path above it.
                 .child(card(p, &f.name, type_label(&f.name)).help(f.path.clone()).help_above())
                 .child(remove),
         );
     }
-    // An upload's card and its cancel (`editor.tsx:880-899`).
+    // An upload card and its cancel button.
     for (id, name, percent) in uploading {
         let gone = id.clone();
         let cancel = remove_button(p, &name, 160.0, move |s: &mut S| s.composer_cancel_upload(&gone)).label_static(highstate_i18n::t!("ui.promptInput.cancelUpload"));
         r = r.child(el().key(format!("uploading-{id}")).hover_group_focus().hover_motion(crate::style::INSTANT, crate::style::INSTANT).child(upload_card(p, &name, percent)).child(cancel));
     }
-    // One row that scrolls sideways with no bar (`editor.tsx:758-910`), and a 24 pt bg-base
-    // fade on each side that shows while chips hide under it (`attachments.css`).
+    // One row that scrolls sideways with no bar, and a 24 pt bg-base
+    // fade on each side that shows while chips hide under it.
     let fade = |key: &str, side: &'static std::thread::LocalKey<Live<f32>>, angle: f32| {
         let (left, right) = if angle > 0.0 { (Some(0.0), None) } else { (None, Some(0.0)) };
         side.with(|o| {
@@ -248,7 +247,7 @@ pub fn remove_button<S: 'static>(
         .child(icon(&ic::XMARK_SMALL, 12.0).color(p.icon_contrast))
 }
 
-/// `AttachmentCard` (`attachment-card.css`): 160 wide, 8 in, its title over its subtitle 6
+/// `AttachmentCard`: 160 wide, 8 in, its title over its subtitle 6
 /// apart (the subtitle's line at least 16 tall), on the hover overlay with a 0.5 hairline in
 /// `border-base`.
 pub fn card(p: &Pal, title: &str, subtitle: String) -> El {
@@ -264,7 +263,7 @@ pub fn card(p: &Pal, title: &str, subtitle: String) -> El {
         .child(row().key("subtitle").w_full().min_h(16.0).center_y().child(text(subtitle).font(CARD_SUBTITLE).color(p.muted).truncate_fade()))
 }
 
-/// An upload's card (`editor.tsx:880-890`): its file's name over the progress ring and the
+/// An upload's card: its file's name over the progress ring and the
 /// percent 4 apart.
 pub fn upload_card(p: &Pal, title: &str, percent: u32) -> El {
     let subtitle = row()
@@ -287,7 +286,7 @@ pub fn upload_card(p: &Pal, title: &str, percent: u32) -> El {
         .child(subtitle)
 }
 
-/// `ProgressCircle`'s compact look (`progress-circle.css`): a 14 pt ring, 1.5 wide, its track
+/// `ProgressCircle`'s compact look: a 14 pt ring, 1.5 wide, its track
 /// `bg-layer-04` and the part done `icon-base` from twelve o'clock clockwise, which moves on
 /// `stroke-dashoffset 0.35s cubic-bezier(0.65, 0, 0.35, 1)`. Each half of the ring is a
 /// half-circle turning into a clip of its own, so the arc grows as the halves turn.
@@ -319,9 +318,8 @@ pub fn progress_circle(p: &Pal, percent: u32) -> El {
         .child(half("progress-left", 0.0, 0.0, (done * 2.0 - 1.0).max(0.0)))
 }
 
-/// A file sent as context without a mention (`editor.tsx:802-830`): the card on the base
-/// surface (the hover overlay in dark, `attachment-card.css`), its subtitle the file's 12 pt
-/// icon, then its type and lines (`TypeScript:12-20`).
+/// Renders a context attachment added without a mention. Below the title, a 12 pt file icon
+/// precedes the type and line range (for example, `TypeScript:12-20`).
 pub fn context_card(p: &Pal, title: &str, icon: El, label: String) -> El {
     col()
         .key("card")
@@ -335,8 +333,9 @@ pub fn context_card(p: &Pal, title: &str, icon: El, label: String) -> El {
         .child(row().h(16.0).gap(4.0).center_y().child(icon).child(text(label).font(CARD_SUBTITLE).color(p.muted).truncate_fade().shrink().min_w(0.0)))
 }
 
-/// Desktop's `typeLabel` (`message-file.ts`): a source file's language by its extension, any
-/// other extension in capitals, and File without one (a dotfile has none).
+/// Returns the language name for a recognized source extension, the uppercase extension
+/// otherwise, or the localized “File” label for a name without an extension. A leading dot
+/// alone does not mark an extension.
 pub fn type_label(name: &str) -> String {
     let base = highstate_kit::path::basename(name);
     let ext = match base.rfind('.') {

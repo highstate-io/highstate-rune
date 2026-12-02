@@ -1,11 +1,7 @@
-//! A turn's error, a retry's lines and the session's notices, as Desktop draws them
-//! (`session-timeline-row.tsx`: `Error`, `Retry`, `Notice`; `session-error.tsx`,
-//! `session-retry.tsx`, `timeline-separator.tsx`).
-//!
-//! An error is a warning mark and its message, or for a spent allowance or budget one muted
-//! line saying when it comes back, with Switch model for a budget. While the server waits to try
-//! a step again, the turn's tail says what failed and counts down to the next attempt in place
-//! (`timeline::tail`, from [`retry_copy`]).
+//! Render turn errors, retry details, and session notices. Most errors show a warning mark and
+//! message. Allowance and budget errors show when the limit resets; budget errors also offer
+//! Switch model. While a retry is pending, the turn tail uses [`retry_copy`] to show the failure
+//! and count down in place.
 
 use std::cell::Cell;
 
@@ -16,7 +12,7 @@ use crate::TimelineHost;
 use crate::palette::Pal;
 use crate::style::{UI, UI_MED, readable};
 
-/// Desktop drops a provider's wait past a week as bogus.
+/// Ignore provider retry waits longer than a week.
 const MAX_RETRY_AFTER_MS: i64 = 7 * 86_400_000;
 
 /// A spent allowance or budget, which reads as a notice rather than an error.
@@ -133,7 +129,7 @@ pub fn limit_copy(kind: Limit, at: Option<i64>, now: i64) -> (String, Option<&'s
     }
 }
 
-/// Desktop's `unwrapErrorMessage`: a provider's JSON error envelope as `type: message`.
+/// Format a provider's JSON error envelope as `type: message`.
 pub fn unwrap_error(message: &str) -> String {
     let text = message.strip_prefix("Error:").unwrap_or(message).trim();
     let read = |v: &str| -> Option<serde_json::Value> {
@@ -185,13 +181,13 @@ pub fn error<S: TimelineHost>(s: &S, p: &Pal, a: &Assistant) -> El {
         let (words, action) = limit_copy(kind, at, s.now_ms());
         let mut line = text(words.clone()).key("words").font(UI).color(p.muted).wrap().w_full();
         if let Some(action) = action.filter(|_| s.can_switch_model()) {
-            // The action flows on in the same paragraph, as Desktop's inline button does.
+            // Keep the action in the same paragraph as the limit notice.
             let full = format!("{words} · {action}");
             let at = full.len() - action.len();
             line = text(full).key("words").font(UI).color(p.muted).wrap().w_full()
                 .spans(vec![Span::new(at, full_len(&words, action)).weight(530.0).color(p.text)])
                 .link(Link::new(at..full_len(&words, action), "switch-model").role("button").label(action).hover(LinkPaint::new().underline(p.text)))
-                // A plain `<button>` (`timeline-next/row.tsx:1536`): the arrow.
+                // Keep the default arrow over the inline Switch model action.
                 .cursor(rune::Cursor::Default)
                 .on_link(|s: &mut S, _: &str, tx: &mut Tx| {
                     // A button: a middle click on it does nothing.
@@ -224,7 +220,7 @@ pub fn retry_copy(r: &Retry, now: i64) -> (String, String) {
     (message, info)
 }
 
-/// Whole seconds to the next attempt, as Desktop rounds them.
+/// Seconds until the next attempt, rounded to the nearest second and clamped at zero.
 fn countdown(r: &Retry, now: i64) -> i64 {
     ((r.at - now) as f64 / 1000.0).round().max(0.0) as i64
 }
@@ -270,8 +266,7 @@ pub fn notice<S: TimelineHost>(s: &S, p: &Pal, n: &Notice, run: crate::compactio
     };
     use crate::activity::event_row::Mark;
     match &n.kind {
-        // Switching the agent changes who answers next, so it draws as the model's separator does
-        // (`timeline-next/row.tsx`'s `switched`).
+        // Use the model-switch divider for agent changes: both indicate who will answer next.
         NoticeKind::Agent { agent, .. } => {
             let words = text(highstate_i18n::t!("ui.timeline.notice.agentSwitched", agent = capitalize(agent))).key("label").font(UI).color(p.faint);
             crate::compaction::divider_of(s, p, words, run)
@@ -309,11 +304,8 @@ pub fn notice<S: TimelineHost>(s: &S, p: &Pal, n: &Notice, run: crate::compactio
             )
         }
         NoticeKind::Idle => col(),
-        // Finished background Code Mode script (`timeline-next/row.tsx`, anomalyco/opencode#64741):
-        // "Script finished" (or failed / cancelled) in its outcome's ink (`p.cancelled` maps to
-        // `yellow-900` in light and `state-fg-warning` in dark, matching `outcomeNoticeColor`),
-        // then the script's first line as the activity list names it. Official shows the job's
-        // `cm_…` id there, which tells a reader nothing; the id stays out of the row.
+        // Show the script outcome with its matching mark and color. Identify the script by its
+        // first line, as in the activity list, rather than by its job ID.
         NoticeKind::Job { id, script: Some(outcome), .. } => {
             use highstate_kit::model::Outcome;
             let (label, m, ink) = match outcome {
@@ -341,7 +333,7 @@ pub fn notice<S: TimelineHost>(s: &S, p: &Pal, n: &Notice, run: crate::compactio
         NoticeKind::Model { model, previous } => {
             let variant_only = previous.as_ref().is_some_and(|x| x.provider == model.provider && x.id == model.id);
             // A model's faster and slower speeds are models of their own ("gpt-5.5-fast"), so moving
-            // between them is a change of speed (`timeline-next/row.tsx`, opencode#65749).
+            // between them is a change of speed.
             let speed = previous.as_ref().and_then(|x| s.model_speed_switch(model, x));
             let (label, variant) = if let Some(speed) = speed {
                 let label = match speed {

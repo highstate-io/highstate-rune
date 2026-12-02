@@ -1,7 +1,6 @@
-//! Export Logs, as Desktop's `writeDebugArchive` (`desktop/src/main/native/logging.ts`): a zip
-//! in the Downloads folder named `opencode-debug-<UTC stamp>.zip`, holding `manifest.json`,
-//! the last day's files from this app's logs (`desktop/`) and the local server's
-//! (`server-1/`), each cut to its last 50 MB, then shown selected in the file manager.
+//! Exports `opencode-debug-<UTC stamp>.zip` to Downloads and selects it in the file manager.
+//! The archive contains `manifest.json` and the past day's app and local server logs under
+//! `desktop/` and `server-1/`, respectively. Each log contributes at most its last 50 MB.
 
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -118,7 +117,7 @@ fn dos_time(now: i64) -> [u16; 2] {
     [h << 11 | mi << 5 | (s / 2), (y - 1980) << 9 | mo << 5 | d]
 }
 
-/// Node's `process.platform` and `process.arch` names, as Desktop's manifest has them.
+/// Use Node's `process.platform` and `process.arch` names in the manifest for compatibility with Desktop.
 fn platform() -> &'static str {
     match std::env::consts::OS {
         "windows" => "win32",

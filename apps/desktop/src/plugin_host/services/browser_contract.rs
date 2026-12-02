@@ -1,6 +1,4 @@
-//! Narrow `"browser"` contract for third-party Luau plugins, matching official
-//! `packages/plugin/src/gui/browser.ts:1-60` and `packages/gui-plugins/src/browser/{renderer.tsx,model.ts,pane.ts}`
-//! at `db2d889c0e24daf7b34c8dede641fb01fcd02c00`.
+//! Narrow `"browser"` contract for third-party Luau plugins.
 //!
 //! Exposes ONLY:
 //! - `attached(session) -> boolean`
@@ -13,13 +11,11 @@
 //! Security boundary:
 //! - Never exposes raw `BrowserTab` handles, DevTools/CDP, `ReadFileAsync`, `SiteCookiesAsync`,
 //!   or raw `oc-preview://` minting.
-//! - Only window halves get it, and only while the built-in browser plugin runs in a wide window
-//!   (`browser.ts:56`, `model.ts:731-732`); every call is for the routed session on the window's
-//!   server (`model.ts:755`).
+//! - Only window halves get it, and only while the built-in browser plugin runs in a wide window;
+//!   every call is for the routed session on the window's server.
 //! - Each consumer plugin VM owns its own isolated `ExperimentalBrowserTab` handles (`btab_<uuid>`),
-//!   bound to its window's half: revoked on that half's reload/unload or window close, on tab
-//!   close, and on the first input or navigation the person sends the tab or an agent's touch
-//!   (`pane.ts:846,1076,1113,1245`, `plugin-tabs.ts:5-26`).
+//!   bound to its window's half. A handle is revoked when that half reloads or unloads, the window
+//!   or tab closes, the person first sends input or navigation to the tab, or an agent touches the tab.
 //! - Opens are bounded: `OPEN_BURST` a second per VM, `MAX_LIVE_TABS` live tabs per plugin.
 //! - Inactive (`State() == "pending"`, `Get() == nil`) on web (`wasm32`) or when the browser is off.
 
@@ -463,9 +459,9 @@ mod native {
                 if app.workspace_panes.browser.host.tab(host_id).is_some_and(|t| t.prompts.waiting_on_user()) {
                     return Ok(false);
                 }
-                // No takeover since the tab opened means the person never gave this page input, so it
-                // holds none of their work, and Chromium shows no "Leave site?" to a page without a
-                // user activation: closing now is what official's `leave()` answers for such a page.
+                // Recheck ownership and pending prompts when the deferred close runs. Without user
+                // activation Chromium won't show a leave-site prompt, but the user may take over the
+                // tab before then.
                 OWNED_TABS.with_borrow_mut(|tabs| tabs.remove(&handle));
                 app.later(Box::new(move |s, tx| {
                     let waiting = s.workspace_panes.browser.host.tab(host_id).is_some_and(|t| t.prompts.waiting_on_user());
@@ -504,8 +500,8 @@ pub fn revoke_half(half: &Rc<()>, keep_vm: Option<u64>) {
     }
 }
 
-/// Revokes this window's `ExperimentalBrowserTab` handles for `host_id` (tab close or address-bar
-/// takeover, `packages/plugin/src/gui/browser.ts:43`); other takeovers fail `close`'s own check.
+/// Revoke this window's handles for `host_id` on tab close or address-bar takeover. `close`
+/// checks for other takeovers itself.
 pub fn revoke_tab(app: &crate::App, host_id: u64) {
     #[cfg(not(target_arch = "wasm32"))]
     native::revoke_tab(app, host_id);

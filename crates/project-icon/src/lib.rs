@@ -42,8 +42,8 @@ pub use styles::{Family, Look, Style};
 #[derive(Clone, Copy, Debug)]
 pub struct Palette {
     pub dark: bool,
-    /// Background and border of Desktop's avatar colours, in its order: orange, yellow, cyan,
-    /// green, red, pink, blue, purple, gray (`avatar-bg-*`, `avatar-border-*`).
+    /// Avatar `(background, border)` colour pairs, in palette order: orange, yellow, cyan,
+    /// green, red, pink, blue, purple, gray.
     pub avatars: [(Color, Color); 9],
     /// Letters and ink on an avatar colour (`avatar-fg`).
     pub fg: Color,
@@ -59,7 +59,7 @@ pub struct Project<'a> {
     pub id: &'a str,
     pub name: &'a str,
     pub directory: &'a str,
-    /// The server's image for it, as Desktop picks it (`ProjectIcon::source`).
+    /// Server-provided image selected by `ProjectIcon::source`.
     pub image: Option<&'a str>,
     /// A chosen avatar colour (`orange`, …), or empty.
     pub color: &'a str,
@@ -219,7 +219,7 @@ enum Shown {
     Tile(Image, Arc<image::RgbaImage>),
     /// A transparent mark (a logo), drawn small on a neutral tile.
     Mark(Image, Arc<image::RgbaImage>),
-    /// An SVG, rasterized at each size it shows at, over the avatar colour as Desktop draws it.
+    /// SVG rasterized at each display size and drawn over the avatar colour.
     Vector(Arc<[u8]>, u64, Arc<image::RgbaImage>),
 }
 
@@ -257,7 +257,7 @@ impl Icons {
     }
 
     /// Whether to look for an icon file in the project's directory when the server has none
-    /// (default on). OpenCode Desktop never does: it shows the server's image or the letter.
+    /// (default on).
     pub fn set_repo_icons(&mut self, on: bool) {
         self.no_repo = !on;
     }
@@ -276,7 +276,7 @@ impl Icons {
         self.look.get()
     }
 
-    /// How images and letter tiles catch the light (default: Flat, Desktop's own).
+    /// Sets the finish for images and letter tiles. The default is `Finish::Flat`.
     pub fn set_finish(&self, finish: Finish) {
         self.finish.set(finish);
     }
@@ -363,9 +363,9 @@ impl Icons {
         self.view_with_label(pal, project, size_pt, None, false)
     }
 
-    /// [`Self::view`] with an optional stacked shortcut label (`project-avatar.tsx` `label`,
-    /// `tab-nav.css` #63089): when `show_label` is true, the initial slides up and fades out
-    /// while `label` rises in over `160 ms ease-out` (backing images with the avatar colour).
+    /// [`Self::view`] with an optional stacked shortcut label: when `show_label` is true, the
+    /// initial slides up and fades out while `label` rises in over `160 ms ease-out` (backing
+    /// images with the avatar colour).
     pub fn view_with_label<'a>(
         &self,
         pal: &Palette,
@@ -410,8 +410,7 @@ impl Icons {
         self.mark_with_label(pal, project, size_pt, self.look(), Some((lbl, show_label, anim, font)))
     }
 
-    /// What lies over a tile in the current finish: Desktop's inset ring in `ring`, or the light,
-    /// which draws its own edge.
+    /// Builds the tile overlay. Ringed finishes use an inset shadow; other finishes draw the edge as part of the lighting.
     fn top(&self, size_pt: f32, image: bool, ring_color: Color) -> El {
         let finish = self.finish();
         let radius = size_pt * styles::RADIUS;
@@ -459,10 +458,9 @@ impl Icons {
         })
     }
 
-    /// An image on Desktop's avatar surface (`project-avatar.css`): the chosen avatar colour, its
-    /// inset ring, and the `<img>` over both, so an opaque image hides the ring. With no colour
-    /// chosen the image stands alone: gray `avatar-bg-gray` and its bright ring would show
-    /// through an icon's transparent margin as a halo. A lit finish's light lies over the image.
+    /// Draws the image over the chosen avatar colour. In the flat finish, the inset ring sits
+    /// beneath the image; in a lit finish, the lighting sits above it. Without a chosen colour,
+    /// the background and ring are transparent so they don't form a halo around the artwork.
     fn picture(&self, pal: &Palette, img: &Image, variant: Option<usize>, size_pt: f32) -> El {
         let radius = size_pt * styles::RADIUS;
         let (bg, border) = variant.map_or((Color::TRANSPARENT, Color::TRANSPARENT), |v| pal.avatars[v]);
@@ -489,17 +487,17 @@ impl Icons {
         let project = project.into();
         let seed = if project.name.is_empty() { project.id } else { project.name };
         let chosen = chosen_color(project.color);
-        // Desktop shows gray unless a colour is chosen; the others pick one from the name.
+        // Without a chosen colour, `Style::Desktop` uses gray; other styles derive a colour from the project name.
         let finish = self.finish();
         let variant = match look.style {
             Style::Desktop => chosen.unwrap_or(8),
             _ => chosen.unwrap_or((styles::hash(seed) % 8) as usize),
         };
-        // Desktop's letter tile under a light that draws its own edge gets a ringless body.
+        // For `Style::Desktop`, omit the tile's inset ring when the finish draws its own edge.
         let lit_body = look.style == Style::Desktop && !finish.ringed();
         let px = (size_pt * self.scale()).ceil().clamp(1.0, 1024.0) as u32;
-        // Desktop's tile is its colour, size and finish alone (the letter is text over it): every
-        // project of a colour shares one image, so a list of projects draws one tile, not one each.
+        // `Style::Desktop` renders the initial separately, so projects with different names can share the same cached tile
+        // background.
         let named = if look.style == Style::Desktop { String::new() } else { seed.to_owned() };
         let key = (named, pal.dark, variant, px, look.key(), if look.style == Style::Desktop { finish } else { Finish::Flat });
         let cached = self.marks.borrow().get(&key).cloned();
@@ -533,7 +531,7 @@ impl Icons {
                 seed.chars().find(|c| c.is_alphanumeric())
             };
             let letter = first.map_or("?".into(), |c| c.to_uppercase().to_string());
-            // Desktop's 11 px semibold letter in a 16 px tile.
+            // Scale the semibold initial from its reference size of 11 px on a 16 px tile.
             let font = TextStyle::new(size_pt * 11.0 / 16.0, 530.0).lh(size_pt);
             if let Some((lbl, show_label, anim, lbl_font)) = overlay {
                 let initial = text(letter)
@@ -601,13 +599,11 @@ fn settle(found: &Mutex<HashMap<String, Found>>, dir: &str, done: Option<(Key, O
     matches!(f.step(FoundEvent::Settled { done, now: Instant::now() }), FoundEffect::Settled { changed: true })
 }
 
-/// Desktop's `box-shadow: inset 0 0 0 0.5px` (`project-avatar.css`): a ring just inside the tile,
-/// at its fractional width.
 fn ring(c: Color) -> rune::Shadow {
     rune::Shadow { spread: 0.5, color: c, inset: true, ..rune::Shadow::default() }
 }
 
-/// Desktop's avatar colour names, as indices into `Palette::avatars`.
+/// Maps an avatar colour name to its index in `Palette::avatars`.
 fn chosen_color(name: &str) -> Option<usize> {
     let name = match name {
         "mint" => "cyan",
@@ -638,9 +634,9 @@ fn run(cache: &ImageCache, job: &Job) -> Option<(Key, Option<Shown>)> {
                 return Some((key, Some(Shown::Vector(bytes.into(), hash, Arc::new(miniature)))));
             }
             Some(Data::Raster(bytes)) => {
-                // Desktop's `<img>` fills the tile as it is (`object-fit: cover`), never trimmed or
-                // set small on a plate as a found repo icon is. Pre-crop/downscale before `Buf`
-                // (16 B/px f32) so a 4K server icon never spikes hundreds of megabytes for a 64 px tile.
+                // A server icon scales to cover the tile, without the trimming or small plate used for a
+                // found repo icon. Pre-crop/downscale before `Buf` (16 B/px f32) so a 4K server icon
+                // never spikes hundreds of megabytes for a 64 px tile.
                 if let Ok(mut reader) = image::ImageReader::new(std::io::Cursor::new(&bytes)).with_guessed_format() {
                     let mut limits = image::Limits::default();
                     limits.max_image_width = Some(4096);

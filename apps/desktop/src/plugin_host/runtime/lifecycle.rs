@@ -118,9 +118,8 @@ fn start_loaded(app: &mut App, i: usize) {
 
 /// How long a plugin whose start ran out of time shows its error card before it starts again, in s.
 const RESTART_AFTER: f64 = 2.0;
-/// Restarts a plugin gets after its start ran out of time, per window, never reset: one. It repairs
-/// a false positive of our own watchdog (a busy machine at boot); official has no such watchdog and
-/// restarts nothing by itself. A start that times out again stays on its error card with Reload.
+/// Retry a timed-out plugin start once per window in case the machine was busy. After a second
+/// timeout, leave the error card visible so the user can reload the plugin.
 const RESTARTS: u32 = 1;
 
 /// The window's plugins whose start ran out of time: each restart still to come (the plugin, and

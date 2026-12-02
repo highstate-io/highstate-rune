@@ -1,17 +1,13 @@
-//! The one popover every menu and picker is built from: its surface, where it sits, its search
-//! row, group headers, option rows, dividers, keys and dismissal. Extend it here (and in its
-//! story) when a menu needs something new; never draw a local copy beside the feature.
+//! Shared popover surface, placement, search, rows, keyboard navigation, and dismissal. Add new
+//! menu or picker behaviour here and in the popover story so callers can reuse it.
 //!
-//! One surface for all of them: layer 1, `--v2-elevation-floating` (two drops and a 0.5 pt ring),
-//! placed at whole points as Kobalte places it, and corners of the
-//! inset plus a row's corners, so the highlight sits concentric in it. Two looks set the
-//! metrics, both Desktop's: [`MENU`] (`menu-v2`, a short list of actions or choices; 6 pt
-//! corners) and [`LIST`] (the model dialog's `search-list`, a long list with a search field;
-//! 12 pt). In each, the query, the group headers and the row labels share one left edge.
+//! [`MENU`] styles short action and choice menus; [`LIST`] styles searchable lists such as the
+//! model picker. Both use a layer 1 surface with floating elevation and whole-point
+//! placement. The surface radius equals the inset plus the row radius, keeping their corners
+//! concentric. Search text, group titles, and row labels share a left edge.
 //!
-//! The rules here are meant to outlive the module (audit 2026-10-30): the lit row, by pointer
-//! or keys, is `p.row_active` ([`lit`]); a group's title is [`group_header`]; a shortcut at a
-//! row's end is [`hint`]. App-wide rows, fields and keycaps should take them from here.
+//! Use [`lit`] for pointer and keyboard highlights (`p.row_active`), [`group_header`] for group
+//! titles, and [`hint`] for trailing shortcuts.
 
 pub mod motion;
 pub mod nav;
@@ -48,24 +44,23 @@ pub struct Look {
     pub head: f32,
 }
 
-/// Desktop's `menu-v2`: a 2 pt inset, 6 pt corners, 28 pt rows with 4 pt corners, 12 pt before
+/// Menu layout: a 2 pt inset, 6 pt corners, 28 pt rows with 4 pt corners, 12 pt before
 /// the label and the check at the end.
 pub const MENU: Look = Look { inset: 2.0, row_radius: 4.0, row_h: 28.0, row_gap: 0.0, pad_l: 12.0, pad_r: 6.0, gap: 8.0, head: 16.0 };
 
-/// Desktop's model dialog (`select-dialog.css`, #64216): a 6 pt inset, 32 pt rows 2 pt apart
-/// with 6 pt corners, 8 pt before a row's check slot and 3 after its end, and a group's title
-/// 16 pt below what's above it.
+/// Searchable model list. Each row reserves a leading check slot, and extra space above each
+/// group title separates it from the preceding rows.
 pub const LIST: Look = Look { inset: 6.0, row_radius: 6.0, row_h: 32.0, row_gap: 2.0, pad_l: 8.0, pad_r: 3.0, gap: 6.0, head: 16.0 };
 
-/// The search row's height: the field keeps Desktop's 28 pt.
+/// Search row height.
 pub const SEARCH_H: f32 = 28.0;
 
 /// A row's 16 pt check or icon.
 pub const SLOT: f32 = 16.0;
 
-/// A group's title: Desktop's list header, 12 pt on 18, faint.
+/// Text style for faint list group titles.
 pub const HEADER: TextStyle = TextStyle::new(12.0, 440.0).lh(18.0);
-/// A shortcut at a row's end: Desktop's `menu-v2` shortcut, 11 pt at 530, faint.
+/// Text style for the faint trailing shortcut in a Desktop `menu-v2` row.
 pub const HINT: TextStyle = TextStyle::new(11.0, 530.0).lh(11.0);
 const BADGE: TextStyle = TextStyle::new(11.0, 530.0).lh(11.0);
 
@@ -86,8 +81,8 @@ pub fn lit(p: &Pal, on: bool) -> Color {
     if on { p.row_active } else { Color::TRANSPARENT }
 }
 
-/// The surface: fill, Desktop's floating elevation (`menu-v2`'s `box-shadow`) and corners. It takes presses on its own
-/// empty space, so they don't reach the dismiss layer under it.
+/// Builds a menu surface with rounded corners and a shadow. The surface consumes presses on empty
+/// space so they don't dismiss the menu.
 pub fn surface<S: 'static>(p: &Pal, look: Look, key: impl Into<String>, label: impl Into<String>) -> El {
     col()
         .key(key)
@@ -147,8 +142,8 @@ pub fn scrim_with<S: 'static>(
         })
 }
 
-/// The search field's text input, bare (the row around it is [`search_row`]); add `.on_edit`
-/// and `.on_input_key` to it. It replaces the model picker's field rather than adding a style.
+/// A single-line search input with the shared UI text style and a faint placeholder.
+/// Callers attach edit and keyboard handlers and place the input in [`search_row`] or a custom row.
 pub fn search_field(p: &Pal, key: &str, edit: &TextEdit, placeholder: &str) -> El {
     crate::style::field(edit, UI)
         .key(key.to_owned())
@@ -163,11 +158,10 @@ pub fn search_field(p: &Pal, key: &str, edit: &TextEdit, placeholder: &str) -> E
         .caret(p.text, p.selection).selection_style(p.field_selection)
 }
 
-/// The model dialog's search row and the hairline under it (`select-dialog.css:49-96`): 6 pt
-/// in, a 28 pt field whose glass sits 8 pt into a 24 pt slot and whose query starts 6 pt after
-/// it, where the model names do; `trailing` ([`search_button`]s) 8 pt after the query and 4 pt
-/// apart, the last 2 pt from the field's end (`text-input.css` `text-input-v2-trailing`). The
-/// hairline runs across the whole surface, 6 pt under the field.
+/// The model dialog's 28 pt search field is inset 6 pt. The magnifying glass sits 8 pt into a
+/// 24 pt slot. The query starts 6 pt after the slot, aligned with the model names.
+/// `trailing` ([`search_button`]s) starts 8 pt after the query, with 4 pt between buttons and
+/// 2 pt after the last. The hairline runs across the whole surface, 6 pt under the field.
 pub fn search_row(p: &Pal, key: &str, field: El, trailing: Vec<El>) -> El {
     let value = row().key("search-value").grow(1.0).shrink().min_w(0.0).h_full().gap(6.0).center_y()
         .child(row().key("search-glass").w(24.0).pl(8.0).h_full().center_y().child(icon(&ic::MAGNIFYING_GLASS, SLOT).color(p.icon_muted)))
@@ -177,13 +171,10 @@ pub fn search_row(p: &Pal, key: &str, field: El, trailing: Vec<El>) -> El {
         .children((!trailing.is_empty()).then(|| row().key("search-trailing").gap(4.0).center_y().children(trailing)));
     col().key(key.to_owned()).w_full().pt(LIST.inset).gap(LIST.inset)
         .child(row().w_full().px(LIST.inset).child(field))
-        // A 1 pt box drawn at half its height (`transform: scaleY(0.5)`), `border-base`
-        // (`select-dialog.css:54-58`).
         .child(rune::hairline(p.border).key("search-rule").w_full())
 }
 
-/// A 24 pt `ghost-muted` icon button at the search row's end (`select-dialog.tsx:1102-1116`,
-/// `icon.tsx:59`): a muted 16 pt icon on the hover and pressed overlays, its name in a tooltip.
+/// A 24 pt button at the end of the search row, with a muted icon and its label as a tooltip.
 pub fn search_button<S: 'static>(p: &Pal, key: &str, glyph: &'static rune::Icon, label: &str, press: impl Fn(&mut S, &mut Tx) + 'static) -> El {
     row().key(key.to_owned()).role("button").label(label.to_owned()).help(label.to_owned())
         .size(24.0, 24.0).center().radius(6.0).hover(p.hover).press(p.pressed)
@@ -196,7 +187,7 @@ pub fn divider(p: &Pal, key: &str) -> El {
     el().key(key.to_owned()).h(0.5).w_full().fill(p.border_muted)
 }
 
-/// A small label after a row's name (Desktop's `Badge`: "Free", "Latest").
+/// A badge after the row name, such as “Free” or “Latest”.
 pub fn badge(p: &Pal, label: &str) -> El {
     row().key(format!("badge-{label}")).h(16.0).px(4.0).center().radius(2.0).fill(p.layer2).border(0.5, p.border)
         .child(text(label.to_owned()).font(BADGE).color(p.muted))
@@ -223,16 +214,16 @@ pub struct Opt {
     pub trailing: Vec<El>,
     /// In a [`List`]: its sliding highlight lights the row, not the row's own fill.
     pub slides: bool,
-    /// A destructive action (Delete): its label in Desktop's critical ink.
+    /// Use the critical text color for a destructive action such as Delete.
     pub danger: bool,
     /// Shown but not offered: a faint label that neither lights nor picks.
     pub disabled: bool,
-    /// The stretch of the label a search matched, in the accent (`search-list.css:170-173`).
+    /// The stretch of the label a search matched, in the accent.
     pub mark: Option<Range<usize>>,
-    /// Medium weight (530, `UI_MED`), as the session location card's project title uses (`session-identity-header.tsx:278`).
+    /// Medium weight (530, `UI_MED`), as the session location card's project title uses.
     pub medium: bool,
-    /// Optional byte offset in `label` where the non-shrinking tail starts (`session-identity-header.tsx:404-407`),
-    /// laying out `label[..at]` with `min-w-0 truncate` beside `label[at..]` in LTR order.
+    /// Optional byte offset in `label` where the non-shrinking tail starts. In LTR order,
+    /// `label[..at]` truncates as needed while `label[at..]` stays visible.
     pub middle_split: Option<usize>,
 }
 
@@ -260,14 +251,13 @@ pub fn option<S: 'static>(p: &Pal, look: Look, o: Opt, hover: impl Fn(&mut S) + 
     option_tx(p, look, o, move |s: &mut S, _: &mut Tx| hover(s), pick)
 }
 
-/// [`option`] whose `hover` gets the change's [`Tx`]: a menu that moves focus to the row the
-/// pointer lights, as Kobalte's menu items take focus on hover.
+/// Like [`option`], but passes the hover event's [`Tx`] to `hover` so the caller can focus the row in the same transaction.
 pub fn option_tx<S: 'static>(p: &Pal, look: Look, o: Opt, hover: impl Fn(&mut S, &mut Tx) + 'static, pick: impl Fn(&mut S, &mut Tx) + 'static) -> El {
     let slides = o.slides;
     let r = row()
         .key(o.key)
         .role(o.role)
-        // Rows come and go with a filter in the keystroke, as Desktop's list does.
+        // Update rows immediately when a keystroke changes the filter.
         .transition(Transition::none())
         .label(o.label.clone())
         .h(look.row_h)
@@ -279,7 +269,7 @@ pub fn option_tx<S: 'static>(p: &Pal, look: Look, o: Opt, hover: impl Fn(&mut S,
         .radius(look.row_radius)
         .fill(lit(p, o.active && !o.slides && !o.disabled));
     let r = if o.disabled {
-        // `[data-component="menu-v2-item"][data-disabled]` (`menu.css:157-160`): fades the whole row to 0.5.
+        // Dim the entire disabled row, including its icons.
         r.disabled(true).opacity(0.5)
     } else {
         r
@@ -297,10 +287,8 @@ pub fn option_tx<S: 'static>(p: &Pal, look: Look, o: Opt, hover: impl Fn(&mut S,
     let ink = if o.danger { p.danger } else { p.text };
     let font = if o.medium { UI_MED } else { UI };
     let words = if let Some(at) = o.middle_split.filter(|&at| at > 0 && at < o.label.len() && o.label.is_char_boundary(at)) {
-        // `session-identity-header.tsx:404-407` (`4d4a95a3239c`): `<bdi dir="ltr" class="flex min-w-0">` holding
-        // `<span class="min-w-0 truncate">{parent}</span><span class="max-w-full shrink-0 truncate">{last}</span>`.
-        // `El::truncate()` sets `flex_shrink = 1.0`, so leave `tail` un-shrunk (`flex_shrink = 0.0`, single line)
-        // inside a clipped `split` row so `head` absorbs truncation first while `tail` stays whole.
+        // Keep the suffix visible as the row narrows. `El::truncate()` enables shrinking, so apply it only to the
+        // prefix. The enclosing row clips any overflow when even the suffix won't fit.
         let (head, tail) = o.label.split_at(at);
         let split = row()
             .key("label")
@@ -377,8 +365,7 @@ impl List {
         let e = match &self.stuck {
             // Across the list's inset so rows scroll under an opaque band, its words where the
             // model names start (34 in, 6 from the end); the label fades out as the next one
-            // comes up, gone just as it would touch it (`select-dialog.css:121-175`,
-            // `select-dialog.tsx:785-818`).
+            // comes up, gone just as it would touch it.
             // Until it sticks it fills only behind its label (`background-clip: content-box`), so
             // sliding up over the stuck one its padding never covers that label as it fades.
             Some(stuck) => {
@@ -389,7 +376,7 @@ impl List {
                     .child(row().key("label").grow(1.0).shrink().min_w(0.0).h_full().center_y().fill(stuck.fill)
                         .child(text(label.to_owned()).font(HEADER).color(p.faint).shrink().truncate()))
                     // `::after`: the home page's 16 pt eased fade under the stuck header, faded in by
-                    // how far rows have scrolled beneath it, whole at 16 (`select-dialog.tsx:817`).
+                    // how far rows have scrolled beneath it, whole at 16.
                     .child(rune::el().key("shade").absolute(0.0, top + HEADER_H).w_full().h(16.0)
                         .linear_gradient(std::f32::consts::PI, crate::style::eased_fade(stuck.fill)).stuck_reveal(16.0))
             }
@@ -398,11 +385,10 @@ impl List {
         self.push(e, top + HEADER_H);
     }
 
-    /// The model dialog's list (`select-dialog.css:98-187`): no room above its first header,
-    /// every header sticking for the whole list on `bg-base`, the next sliding over it, the rows
-    /// fading in a 16 point band under the stuck one by how far they've scrolled beneath it and
-    /// over 24 points at the list's bottom, the lit row on the hover overlay in both schemes (`select-dialog.css:221-224`), and
-    /// `MenuScroll`'s thumb.
+    /// The model dialog's list has no space above its first header. Each header sticks on the base
+    /// background for the whole list as the next header slides over it. Rows fade as they scroll
+    /// beneath the stuck header over a 16 pt band, and over 24 pt at the bottom of the list.
+    /// The highlighted row uses the hover overlay in both schemes. The scrollbar uses the menu thumb.
     pub fn stuck_headers(mut self, p: &Pal) -> Self {
         self.h -= self.top;
         self.top = 0.0;
@@ -448,8 +434,7 @@ impl List {
     /// The scroll keyed `key`, at most `max_h` tall.
     pub fn build(self, key: &str, max_h: f32) -> El {
         let list = col().key(self.key).w_full().padding(self.look.inset).pt(self.top).gap(self.look.row_gap).children(self.under).children(self.rows);
-        // The list's 24 point linear mask at its bottom (`search-list.css`'s `--search-list-edge`);
-        // under a stuck header its gradient fades the rows instead.
+        // With sticky headers, the header supplies the top fade; the viewport supplies only the 24 pt linear bottom fade.
         let fade = if self.stuck.is_some() {
             rune::ScrollFade::strength(24.0).linear().end_only()
         } else {

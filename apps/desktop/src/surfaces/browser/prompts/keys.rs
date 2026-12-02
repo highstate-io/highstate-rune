@@ -1,5 +1,4 @@
-//! Keyboard ownership and modal focus-trap rules for in-pane browser JS dialogs and HTTP auth
-//! challenges (`packages/gui-plugins/src/browser/prompt-keys.ts` & `prompts.tsx`).
+//! Keyboard routing and focus trapping for in-pane JavaScript dialogs and HTTP authentication challenges.
 
 use std::sync::LazyLock;
 
@@ -18,11 +17,11 @@ static ESCAPE_HATCH_KEYS: LazyLock<Keybind> =
     LazyLock::new(|| Keybind::new("f6, shift+f6, mod+l"));
 
 fn is_escape_hatch(ev: &KeyEvent) -> bool {
-    // F6, Shift+F6, and Mod+L leave the prompt for the address bar without cancelling (`prompt-keys.ts:63-65`).
+    // F6, Shift+F6, and Mod+L leave the prompt for the address bar without cancelling.
     ESCAPE_HATCH_KEYS.matches(ev)
 }
 
-/// System/window chords that always pass through a tab-modal prompt (`prompt-keys.ts:104-120`)
+/// System/window chords that always pass through a tab-modal prompt
 /// so a page can never trap the user from quitting or closing the window.
 fn is_window_chord(ev: &KeyEvent) -> bool {
     let m = ev.mods;
@@ -60,7 +59,7 @@ fn is_text_field_focused(tx: &Tx) -> bool {
     matches!(tx.focused(), Some(PROMPT_INPUT_KEY | AUTH_USER_KEY | AUTH_PASS_KEY))
 }
 
-/// Keys that belong to a focused Rune `TextInput` inside the modal (`prompt-keys.ts:72-91`).
+/// Keys that belong to a focused Rune `TextInput` inside the modal.
 fn field_owns_key(ev: &KeyEvent) -> bool {
     let m = ev.mods;
     if matches!(ev.key, Key::Modifier { .. }) {

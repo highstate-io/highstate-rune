@@ -59,8 +59,8 @@ fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request, tx: &mut Tx
                 return;
             }
             tx.instant();
-            // Where focus goes back as it closes: its trigger, as Kobalte's popover returns it
-            // even when a shortcut opened it, else what had focus.
+            // Restore focus to the trigger on close, even if a shortcut opened the popover.
+            // Without a trigger, restore the previous focus.
             let back = trigger.or_else(|| tx.focused().map(str::to_owned));
             tx.focus(format!("plugin-popover-{plugin}.{id}"), tx.focus_visible());
             app.plugins.overlay = Overlay::Popover { plugin: plugin.clone(), id, anchor, side, align, gap, data, flyout: Box::default(), back };
@@ -71,7 +71,7 @@ fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request, tx: &mut Tx
         Request::Flyout(event) => step_flyout(app, Some(plugin), event, tx),
         Request::OpenDialog { id, data } => {
             tx.instant();
-            // A dialog takes over from a popover, as Kobalte's does as focus leaves it.
+            // Opening a dialog closes the popover.
             close_popover(app, tx);
             // Replacing an already-open plugin dialog keeps the original pre-dialog focus target
             // rather than capturing a control inside the dialog that is about to unmount.
@@ -216,7 +216,7 @@ fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request, tx: &mut Tx
         }
         Request::Reveal(path) => crate::open_in::reveal_abs(app, path),
         Request::CopyText(text) => tx.copy(text),
-        // A muted session, or one under a muted root, shows nothing (`host-apis.tsx`'s notify).
+        // Suppress session notifications when the session or its root is muted.
         Request::Notify { session: Some(id), .. } if crate::session_menu::preferences::silenced(app, crate::servers::runtime::active(app), &id) => {}
         Request::Notify { title, body, .. } => app.toast_say(title, body),
         Request::Menu { anchor, menu, done } => {
@@ -247,7 +247,7 @@ pub fn step_flyout(app: &mut App, plugin: Option<&std::rc::Rc<str>>, event: Flyo
     let (next, effect) = std::mem::take(&mut **flyout).step(event);
     **flyout = next;
     if effect.changed {
-        // Lists swap at once, as Desktop's do without the submenu motion knob.
+        // Lists swap at once.
         tx.instant();
     }
     if let Some(at) = effect.wake_at {

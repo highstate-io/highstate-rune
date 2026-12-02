@@ -1,8 +1,5 @@
-//! Read-only discovery of installed Chromium browser profiles and their extensions for explicit
-//! user import ("Add an extension -> From your browsers").
-//!
-//! Mirrors `packages/gui-plugins/src/browser/profile/sources.ts` (`chromiumProfileDirectory`,
-//! `profileExtensions`). Never reads Windows Registry and never imports without user selection.
+//! Discovers installed Chromium profiles and extensions for the browser import picker.
+//! Discovery is read-only and does not consult the Windows Registry. The user selects what to import.
 
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
@@ -73,8 +70,8 @@ pub fn list_chromium_sources(dirs: &PlatformDirs) -> Vec<ChromiumBrowserSource> 
     out
 }
 
-/// Resolves a `(browser_id, profile_id)` pair to its verified profile directory on disk
-/// (`sources.ts:301-306`). Rejects any unknown ID or path traversal.
+/// Resolves a `(browser_id, profile_id)` pair to its verified profile directory on disk.
+/// Rejects any unknown ID or path traversal.
 pub fn chromium_profile_directory(dirs: &PlatformDirs, browser_id: &str, profile_id: &str) -> Option<PathBuf> {
     let def = browser_definitions(dirs).into_iter().find(|d| d.id == browser_id)?;
     locate_profiles(&def)
@@ -83,7 +80,7 @@ pub fn chromium_profile_directory(dirs: &PlatformDirs, browser_id: &str, profile
         .map(|(_, _, path)| path)
 }
 
-/// Scans `<profile_dir>/Extensions/<id>/<newest_version>` (`sources.ts:639-655`), returning up to
+/// Scans `<profile_dir>/Extensions/<id>/<newest_version>`, returning up to
 /// `MAX_BROWSER_EXTENSIONS` valid non-theme extension directories with their newest version folder.
 pub fn profile_extension_dirs(profile_dir: &Path) -> Vec<(String, PathBuf)> {
     let ext_root = profile_dir.join("Extensions");
@@ -136,8 +133,8 @@ pub fn profile_extension_dirs(profile_dir: &Path) -> Vec<(String, PathBuf)> {
     out
 }
 
-/// Lists importable extensions in `(browser_id, profile_id)` sorted by display name
-/// (`profile/index.ts:525-550`), omitting themes and marking already-imported items.
+/// Lists importable extensions in `(browser_id, profile_id)` sorted by display name,
+/// omitting themes and marking already-imported items.
 pub fn list_browser_extensions(
     dirs: &PlatformDirs,
     browser_id: &str,

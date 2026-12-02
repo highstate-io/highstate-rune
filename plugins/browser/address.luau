@@ -1,15 +1,13 @@
 --!strict
--- Browser address bar omnibox state machine matching upstream `UP-106` (`#65073`,
--- `packages/gui-plugins/src/browser/address-machine.ts` and `address.ts`).
+-- The address bar tracks editing separately from the suggestion list. The list follows the typed
+-- text until Arrow or Tab holds a selection and copies its text into the editor.
 --
--- Explicit state machine:
--- - `Edit`: `"rest"` | `"editing"` (with explicit `List`: `"following"` | `"held"` | `"closed"`).
--- - Chrome omnibox row order: first row is what Enter opens (`page` when prefix-completed,
---   `search` for search queries, or `address` for URLs), followed by search (if not first) and
---   ranked history pages from `history.sqlite` merged with the window's recent visits.
--- - Arrow/Tab cycling holds rows and writes each row's text into the editor (`set-text` effect).
--- - Escape unwinds one layer at a time: held row -> following -> closed list -> restore URL -> blur.
--- - Shift+Delete (or clicking a row's forget button) removes a history page from SQLite + recent.
+-- The first row is what Enter opens: a prefix-completed page, a search, or a typed URL. Remaining
+-- rows include the search if needed and ranked pages from stored history and recent visits.
+--
+-- Escape releases a held selection, closes the list, restores the URL, then blurs the editor on
+-- successive presses. Shift+Delete and the forget button remove a page from both stored history and
+-- recent visits.
 
 local history = require("./history")
 
@@ -172,7 +170,7 @@ local function activeHold(state: State, tab: string, epoch: Epoch): Hold?
     return nil
 end
 
--- Chrome omnibox row ordering (`address-machine.ts::listRows`).
+-- Put the action Enter will take first, followed by the remaining suggestions.
 local function listRows(text: string, pages: { history.Suggestion }, completing: boolean): { Row }
     local typed = string.gsub(text, "^%s*(.-)%s*$", "%1")
     if typed == "" then

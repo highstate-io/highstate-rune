@@ -1,8 +1,5 @@
-//! Escape closes the topmost layer and nothing else, as Desktop's layer stacks do: its popover
-//! stack dismisses only the top entry on `escape.pressed` (`ui/src/components/popover-machine.ts`
-//! `transitionPopoverStack`) and its dialog stack only the top dialog on `dismiss`
-//! (`ui/src/context/dialog-machine.ts`). With no layer open Escape does nothing: it never
-//! leaves a session or takes focus out of the composer.
+//! Escape closes the topmost layer and nothing else. With no layer open, Escape does nothing: it
+//! never leaves a session or takes focus out of the composer.
 //!
 //! Menus, pickers, the palette and Rune modals take Escape in their own keys first; dismissible
 //! page layers register themselves into `highstate_kernel::OverlayDispatcher` with explicit

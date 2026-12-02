@@ -1,7 +1,6 @@
-//! The storybook's Permission story (Requests › Permission): on the session stage, a request
-//! arrives in the composer's place. Variants: a bash command, a long list of files, an action Desktop has no words for,
-//! and a command long enough to wrap. A allows it once (the composer comes back), R asks again.
-//! Light and dark follow the app's theme.
+//! Requests › Permission replaces the composer with a permission request in the current theme. Variants cover a
+//! shell command, a long file list, an unknown action, and a wrapping command. Press A to allow once and restore
+//! the composer; press R to replay the request.
 
 use rune::Play;
 use serde_json::json;

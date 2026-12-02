@@ -299,9 +299,8 @@ impl Transcript {
                 let id = s(&d["id"]);
                 let mut hit = false;
                 for p in &mut a.parts {
-                    // Progress counts only while the call runs, as the official reducer takes it:
-                    // a late report never rewrites a finished call (a completed script reading
-                    // as backgrounded).
+                    // Ignore late progress reports so they cannot make a finished call appear to
+                    // be running in the background.
                     if let Part::Tool { id: tid, metadata, status, .. } = p
                         && *tid == id
                         && *status == ToolStatus::Running

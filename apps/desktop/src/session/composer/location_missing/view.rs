@@ -1,4 +1,4 @@
-//! What the card draws (`location-missing.tsx`, `location-missing.css`): a raised body with the
+//! What the card draws: a raised body with the
 //! warning, the folder that is gone and what to do, over a footer tray with Choose worktree (a
 //! Git project's) and Choose directory. The button whose move runs reads "Moving session…".
 
@@ -20,7 +20,7 @@ const TITLE: TextStyle = TextStyle::new(13.0, 530.0).lh(20.0);
 const PATH: TextStyle = TextStyle::new(12.0, 400.0).mono().lh(20.0);
 /// `location-description`: 13 at 440.
 const COPY: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0);
-/// `button-v2`'s label.
+/// Text style for the `button-v2` label.
 const BUTTON: TextStyle = TextStyle::new(13.0, 530.0).lh(20.0).tracking(-0.04).features("\"tnum\"");
 /// How far the tray tucks up under the body (`margin-block-start: -9px`).
 const TUCK: f32 = 9.0;

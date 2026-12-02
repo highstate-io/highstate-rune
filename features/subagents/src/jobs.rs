@@ -1,5 +1,4 @@
-//! The open session tree's running background jobs (`packages/app/src/session/requests/model.ts`,
-//! `packages/app/src/session/requests/background.ts`, anomalyco/opencode#64790, #64966).
+//! The open session tree's running background jobs.
 //!
 //! Uses `highstate_kit::model::JobTracker` per server scope so in-flight `experimental.job.updated`
 //! events merge over late HTTP list responses (`merge_job_list`), older servers returning
@@ -98,8 +97,8 @@ pub fn owned_by<'a>(host: &'a dyn SubagentsHost, session: &'a str) -> impl Itera
     running(host).filter(move |j| ancestors(host, j.owner()).take(32).any(|a| a == session))
 }
 
-/// The open session's own Code Mode scripts running in the background, oldest first
-/// (`requests/background.ts`'s `scripts`). Each completed `execute` call carrying `metadata.jobID`
+/// The open session's own Code Mode scripts running in the background, oldest first.
+/// Each completed `execute` call carrying `metadata.jobID`
 /// names the job by the first non-blank line of `input.code`.
 pub fn scripts(host: &dyn SubagentsHost, id: &str) -> Vec<Script> {
     let running: Vec<&JobInfo> = running(host).filter(|j| j.is_codemode() && j.session_id == id).collect();
@@ -119,7 +118,7 @@ pub fn scripts(host: &dyn SubagentsHost, id: &str) -> Vec<Script> {
         }
     }
     // Every script runs as a job, so one still in the foreground only counts once its `execute`
-    // call has ended with the job's id (opencode#65303).
+    // call has ended with the job's id.
     let mut out: Vec<Script> = running
         .into_iter()
         .filter(|j| named.contains_key(j.id.as_str()))
@@ -138,8 +137,7 @@ pub fn first_line(code: Option<&str>) -> Option<String> {
     code?.lines().map(str::trim).find(|l| !l.is_empty()).map(str::to_owned)
 }
 
-/// Commands of running shells inside a foreground `execute` call's `metadata.toolCalls`
-/// (`executeShellCommands` in `requests/background.ts`).
+/// Commands of running shells inside a foreground `execute` call's `metadata.toolCalls`.
 pub fn script_shell_commands(metadata: &Value) -> Vec<&str> {
     metadata["toolCalls"]
         .as_array()

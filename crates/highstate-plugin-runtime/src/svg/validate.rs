@@ -456,8 +456,7 @@ fn validate_safe_style(tag: &str, style: &str, out: &mut Vec<(&'static str, Stri
         };
         let prop = prop.trim();
         let val = val.trim();
-        // CSS custom properties (such as `color: var(--v2-icon-icon-accent)`) are stripped safely:
-        // the host tints `currentColor` via the element's tone/color.
+        // Ignore safe `color: var(...)` declarations. The host supplies `currentColor` from the element's tone or color.
         if prop == "color" && is_safe_css_var(val) {
             continue;
         }

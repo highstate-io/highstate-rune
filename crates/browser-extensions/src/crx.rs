@@ -1,20 +1,20 @@
-//! Chrome Web Store / Edge Add-ons URL parsing, HTTPS redirect allow-list download, CRX3 protobuf
-//! & RSA/ECDSA-P256 signature verification, canonical SPKI validation, and local P-256 keygen.
+//! Parses Chrome Web Store and Edge Add-ons URLs and downloads extensions over HTTPS with
+//! an allowlist for redirects. Parses CRX3 protobuf headers, verifies RSA and ECDSA P-256
+//! signatures, validates canonical SPKI encodings and generates local P-256 keys.
 //!
-//! Mirrors `packages/gui-plugins/src/browser/profile/{extensions,install}.ts` and Chromium
-//! `components/crx_file/{crx3.proto,crx_verifier.cc}`.
+//! The signed format is defined by Chromium's components/crx_file/crx3.proto.
 
 use sha2::{Digest, Sha256};
 
 use crate::StoreKind;
 
-/// Maximum CRX3 header size (1 MiB, matching `extensions.ts:265`).
+/// Maximum CRX3 header size (1 MiB).
 #[cfg(not(target_arch = "wasm32"))]
 const MAX_CRX_HEADER_BYTES: usize = 1024 * 1024;
-/// Maximum protobuf fields parsed per message (matching `extensions.ts:322`).
+/// Maximum protobuf fields parsed per message.
 #[cfg(not(target_arch = "wasm32"))]
 const MAX_PROTO_FIELDS: usize = 32;
-/// Maximum asymmetric proofs checked per CRX3 header (matching `extensions.ts:276`).
+/// Maximum asymmetric proofs checked per CRX3 header.
 #[cfg(not(target_arch = "wasm32"))]
 const MAX_PROOFS: usize = 8;
 #[cfg(not(target_arch = "wasm32"))]
@@ -22,7 +22,7 @@ const MAX_KEY_BYTES: usize = 4096;
 #[cfg(not(target_arch = "wasm32"))]
 const MAX_SIG_BYTES: usize = 2048;
 
-/// Maximum downloadable CRX3 size (128 MiB, matching `install.ts:7`).
+/// Maximum downloadable CRX3 size (128 MiB).
 #[cfg(not(target_arch = "wasm32"))]
 pub const MAX_DOWNLOAD_BYTES: u64 = 128 * 1024 * 1024;
 #[cfg(not(target_arch = "wasm32"))]
@@ -61,8 +61,7 @@ pub fn is_valid_ext_id(id: &str) -> bool {
     id.len() == 32 && id.bytes().all(|b| (b'a'..=b'p').contains(&b))
 }
 
-/// Derives the 32-character Chromium extension ID (`a..p`) from an SPKI DER public key
-/// (`extensions.ts:219-228`).
+/// Derives the 32-character Chromium extension ID (`a..p`) from an SPKI DER public key.
 pub fn extension_id(spki_der: &[u8]) -> String {
     let digest = Sha256::digest(spki_der);
     encode_id(&digest[..16])
@@ -78,8 +77,8 @@ pub fn encode_id(bytes_16: &[u8]) -> String {
     out
 }
 
-/// Parses a bare 32-char extension ID or HTTPS Chrome Web Store / Edge Add-ons URL
-/// (`extensions.ts:231-246`). Refuses non-HTTPS, credentials, custom ports, control/whitespace,
+/// Parses a bare 32-char extension ID or HTTPS Chrome Web Store / Edge Add-ons URL.
+/// Refuses non-HTTPS, credentials, custom ports, control/whitespace,
 /// dot-dot segments, empty slashes, and other hosts.
 pub fn store_target(input: &str) -> Option<StoreTarget> {
     let value = input.trim();
@@ -111,7 +110,7 @@ pub fn store_target(input: &str) -> Option<StoreTarget> {
     None
 }
 
-/// Builds the CRX3 download URL for `target` and `chrome_version` (`extensions.ts:249-256`).
+/// Builds the CRX3 download URL for `target` and `chrome_version`.
 /// Returns `None` if `target.id` is not a valid 32-char extension ID.
 pub fn store_download_url(target: &StoreTarget, chrome_version: &str) -> Option<String> {
     if !is_valid_ext_id(&target.id) {
@@ -138,7 +137,7 @@ pub fn store_download_url(target: &StoreTarget, chrome_version: &str) -> Option<
     })
 }
 
-/// Enforces the store redirect host allow-list (`install.ts:67-85`), upgrading Microsoft's HTTP
+/// Enforces the store redirect host allow-list, upgrading Microsoft's HTTP
 /// `msedgeextensions.[fb].` delivery hosts to HTTPS `msedgeextensions.s[fb].`.
 /// On native builds, cross-validates the resolved URL with `ureq::http::Uri` so there is zero
 /// URL parser differential between allow-list checking and the HTTP client.
@@ -335,8 +334,8 @@ pub fn parse_crx<'a>(bytes: &'a [u8], expected_id: &str) -> Option<VerifiedCrx<'
     parse_crx_for_store(bytes, expected_id, None)
 }
 
-/// Parses and cryptographically verifies a CRX3 package against `expected_id`
-/// (`extensions.ts:259-304`, Chromium `components/crx_file/crx_verifier.cc`).
+/// Verify a CRX3 package against `expected_id` (Chromium's `components/crx_file/crx_verifier.cc`
+/// describes the signed format).
 ///
 /// Every RSA-SHA256 (field 2) and ECDSA-P256-SHA256 (field 3) proof in the header is verified over
 /// `"CRX3 SignedData\0" || LE32(signed_header_data.len()) || signed_header_data || zip`.
@@ -454,7 +453,7 @@ pub fn parse_crx_for_store<'a>(
 }
 
 /// Generates a fresh private ECDSA P-256 keypair and returns its canonical SPKI DER public key
-/// (`profile/index.ts:573-575`) so local folders and browser-imported copies receive a unique
+/// so local folders and browser-imported copies receive a unique
 /// profile-private extension ID that can never impersonate a store extension.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn generate_local_spki_key() -> Option<Vec<u8>> {
@@ -607,7 +606,7 @@ fn single_field<'a>(fields: &[(u32, &'a [u8])], number: u32) -> Option<&'a [u8]>
     found
 }
 
-/// Bounded length-delimited protobuf decoder (`extensions.ts:315-347`).
+/// Bounded length-delimited protobuf decoder.
 #[cfg(not(target_arch = "wasm32"))]
 fn protobuf_fields(data: &[u8]) -> Option<Vec<(u32, &[u8])>> {
     let mut out = Vec::new();

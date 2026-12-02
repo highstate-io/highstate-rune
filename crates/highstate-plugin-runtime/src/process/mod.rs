@@ -390,9 +390,9 @@ fn read(mut pipe: Box<dyn Read + Send>, stream: u8, job: &Job) {
     }
 }
 
-/// Desktop's output decoder (`runtime.ts`): a stream whose first chunk reads as UTF-16LE (a BOM,
-/// or zero high bytes, as `wsl.exe` writes) stays UTF-16LE; anything else is UTF-8. Bytes split
-/// across chunks carry over.
+/// Decodes process output incrementally. In automatic mode, a UTF-16LE BOM or zero high bytes in
+/// the first chunk select UTF-16LE for the stream (as for `wsl.exe` output). Otherwise the
+/// decoder uses UTF-8. Incomplete sequences carry over to the next chunk.
 struct Decoder {
     utf16: Option<bool>,
     carry: Vec<u8>,

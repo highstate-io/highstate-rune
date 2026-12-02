@@ -1,5 +1,5 @@
-//! Per-tab bounded console and network diagnostics with extension exclusion and sensitive-header
-//! redaction (`packages/gui-plugins/src/browser/{diagnostics,diagnostics-machine}.ts`).
+//! Per-tab console and network diagnostics. Retention is bounded, extension traffic is excluded,
+//! and sensitive headers are redacted.
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
 
@@ -98,8 +98,8 @@ impl NetworkHop {
         obj
     }
 
-    /// Official `diagnostics-machine.ts:312`:
-    /// `^(text\/|application\/(json|.*\+json|javascript|xml|.*\+xml|x-www-form-urlencoded))`, case-insensitive.
+    /// Whether the MIME type is eligible for text-body capture. Matching is case-insensitive and uses prefixes
+    /// so MIME parameters are allowed.
     pub fn is_text_response(&self) -> bool {
         let m = self.mime_type.to_ascii_lowercase();
         if m.starts_with("text/") {
@@ -113,7 +113,7 @@ impl NetworkHop {
             || app.contains("+xml")
     }
 
-    /// A hop with no response, or a WebSocket, has no body to read (`diagnostics-machine.ts:308-309`).
+    /// A hop with no response, or a WebSocket, has no body to read.
     fn response_captured(&self) -> bool {
         self.status_code.is_some() && self.resource_type != "websocket"
     }
@@ -492,7 +492,7 @@ impl TabDiagnostics {
         } else {
             json!({ "state": "empty" })
         };
-        // `include_response_body` is already `includeResponseBody ?? includeBody` (`diagnostics.ts:287`).
+        // `include_response_body` is already `includeResponseBody ?? includeBody`.
         let resp_body = if !include_response_body {
             json!({ "state": "notRequested" })
         } else if matches!(hop.phase, HopPhase::Pending { .. }) {
@@ -524,7 +524,7 @@ impl TabDiagnostics {
 }
 
 /// Redacts sensitive headers (`cookie`, `set-cookie`, `authorization`, `proxy-authorization`) to
-/// `"<redacted>"`, lowercasing names and enforcing size bounds (`diagnostics-machine.ts:496-522`).
+/// `"<redacted>"`, lowercasing names and enforcing size bounds.
 pub fn redact_headers(raw: Option<&Value>) -> (BTreeMap<String, String>, bool) {
     let Some(obj) = raw.and_then(Value::as_object) else {
         return (BTreeMap::new(), false);
@@ -556,9 +556,8 @@ pub fn redact_headers(raw: Option<&Value>) -> (BTreeMap<String, String>, bool) {
     (out, truncated)
 }
 
-/// Merges `extra` (already redacted) under the headers a hop holds, which win, and bounds the
-/// result as one set: official re-trims the merged headers (`diagnostics-machine.ts:148,165,182`
-/// `trimHeaders({ ...extra, ...latest })`). True when anything was cut.
+/// Adds missing headers from the redacted `extra` set, preserving existing values. Applies size
+/// limits to the merged set and returns whether it was truncated.
 fn merge_headers(dst: &mut BTreeMap<String, String>, extra: BTreeMap<String, String>) -> bool {
     for (k, v) in extra {
         dst.entry(k).or_insert(v);

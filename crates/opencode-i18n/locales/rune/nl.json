@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "Geen sessie-export",
   "rune.home.noServer.checking": "Server zoeken",
   "rune.home.noServer.copyCommand": "Opdracht kopiëren",
-  "rune.home.noServer.description": "Start OpenCode Desktop, of voer uit:",
+  "rune.home.noServer.description": "Start de lokale server met de volgende opdracht:",
   "rune.home.noServer.remoteDescription": "Niets antwoordde op {{address}}.",
   "rune.home.noServer.remoteTitle": "Kan OpenCode niet bereiken",
   "rune.home.noServer.retry": "Verbinding opnieuw proberen",

@@ -1,8 +1,7 @@
-//! One integration's sign-in, from loading its methods to a saved connection (Desktop's
-//! `providers/connect/machine.ts`). `attempt` names the async work a phase accepts results
-//! from, so an answer for work the dialog moved past is stale; a server attempt opened after
-//! the dialog moved on is closed again, and a credential saved meanwhile still reaches the
-//! catalogs.
+//! Tracks one integration's sign-in from method discovery through credential saving. Each
+//! phase accepts replies for its `attempt`. If a server attempt opens after the dialog moves
+//! on, it is closed; if a credential has already been saved, the catalogs still receive the
+//! update.
 
 use std::rc::Rc;
 
@@ -49,7 +48,7 @@ pub enum EntryError {
     Rejected(String),
 }
 
-/// `ProviderPaste` (`providers/connect/machine.ts`). The editor owns the transient URL; queued
+/// `ProviderPaste`. The editor owns the transient URL; queued
 /// status polls need the attempt ID but must not retain a copy of the URL the user pasted.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Paste {

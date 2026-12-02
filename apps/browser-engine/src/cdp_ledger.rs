@@ -841,9 +841,8 @@ wrap_dev_tools_message_observer! {
                 (obs, ledger.app_attached)
             };
             if let Some(child_sid) = obs.new_web_session.as_deref() {
-                // Attach the passkey wrapper (and renderer file-chooser intercept when controlled
-                // or preview) on the paused OOPIF BEFORE `Runtime.runIfWaitingForDebugger` (the
-                // last message in `obs.send`), matching `chromium.ts:619`.
+                // Keep Runtime.runIfWaitingForDebugger last so the child frame's permission gates
+                // and any file-chooser intercept are in place before its scripts run.
                 let resume = obs.send.pop();
                 obs.send.extend(self.passkeys.attach_messages(Some(child_sid)));
                 obs.send.extend(self.media_gate.attach_messages(Some(child_sid)));
@@ -856,7 +855,7 @@ wrap_dev_tools_message_observer! {
                     obs.send.push(r);
                 }
             }
-            // Only a picker the intercept cancelled is reported (official `file-choosers.ts:9-11`).
+            // Report a blocked picker only when this tab's file-chooser intercept is active.
             if method == "Page.fileChooserOpened" && (self.is_preview || self.prompts.agent_owns_dialogs()) {
                 let _ = self.out_tx.send(EngineMsg::FileChooserBlocked { tab_id: self.tab_id });
             }
@@ -950,9 +949,8 @@ wrap_dev_tools_message_observer! {
             {
                 return 1;
             }
-            // Browser-wide CDP trace isolation (official `packages/gui-plugins/src/browser/profiling.ts:221-240`):
-            // filter `Tracing.dataCollected` strictly to this tab's renderer OS PID before events
-            // ever cross IPC (zero browser/GPU/other-tab/remote/preview events).
+            // Tracing is browser-wide. Forward only events from this tab's renderer PID, filtering before IPC so
+            // other processes' events never reach the client.
             if method == "Tracing.dataCollected" {
                 let target_pid = self.prompts.trace_pid.load(std::sync::atomic::Ordering::Acquire);
                 if target_pid == 0 {
@@ -1033,12 +1031,10 @@ impl TabCdpObserver {
         self.prompts.hold_media_gate(self.tab_id, prompt, ask.allow_msg, ask.deny_msg, &self.out_tx)
     }
 
-    /// Authoritative browser-process verdict for `navigator.clipboard.write{Text}` matching
-    /// official `site-permissions.ts:152-157`, `page-prompts.ts:453,468`, and
-    /// `policy.ts:95,111,132-135` (READER-7 N5).
+    /// Decide in the browser process whether to allow navigator.clipboard.write() or writeText().
     fn answer_clipboard_ask(&self, browser: Option<&Browser>, ask: crate::clipboard_gate::ClipboardAsk) -> String {
-        // Gate on `agent_driven` itself (NOT `agent_owns_dialogs()`): official keeps clipboard
-        // writes refused even after human takeover (`control === "reclaimed"`, `policy.ts:132-135`).
+        // Clipboard writes stay blocked on agent-driven tabs even after a person takes over the
+        // dialogs.
         if self.is_preview
             || self.prompts.agent_driven.load(std::sync::atomic::Ordering::Acquire)
             || !self.context_ready.load(std::sync::atomic::Ordering::Acquire)
@@ -1200,7 +1196,7 @@ impl TabCdpObserver {
     }
 
     /// Re-checks the tab at reply time so an extension frame appearing mid-flight never leaks into
-    /// a response (`review-rd274.md` Round-5 §2): a raw call is refused on any extension frame, a
+    /// a response: a raw call is refused on any extension frame, a
     /// typed call on a whole extension tab or when the ledger's after-check fails.
     #[allow(clippy::too_many_arguments)]
     fn finish_reply(
@@ -1250,8 +1246,7 @@ impl TabCdpObserver {
     }
 }
 
-/// A preview's internal `oc-preview://` addresses reach the agent as the page's display URL, as
-/// official maps console text, sources and request URLs (`diagnostics.ts:43,47,157`).
+/// Replace internal oc-preview:// URLs with the page's display URL before sending diagnostics to the agent.
 fn scrub_preview_urls(grant: &crate::preview::PreviewGrant, value: &mut Value) {
     match value {
         Value::String(s) if s.to_ascii_lowercase().contains("oc-preview:") => *s = replace_preview_urls(grant, s),

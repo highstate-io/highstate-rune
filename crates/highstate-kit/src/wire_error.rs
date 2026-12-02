@@ -67,8 +67,7 @@ impl WireError {
         }
     }
 
-    /// Structured `SkillLoadError` returned when preparing a prompt or loading a skill fails
-    /// (`packages/protocol/src/groups/session.ts`, `opencode#66207`).
+    /// Structured `SkillLoadError` returned when preparing a prompt or loading a skill fails.
     pub fn is_skill_load_error(&self) -> bool {
         matches!(&self.kind, WireKind::Status { tag: Some(t), .. } if t == "SkillLoadError")
     }
@@ -255,7 +254,7 @@ pub(crate) fn explanation(content_type: &str, body: &[u8]) -> (Option<String>, O
             .into_iter()
             .find_map(|m| m.as_str().map(str::trim).filter(|m| !m.is_empty()))
             .map(|m| m.lines().next().unwrap_or(m).to_owned());
-        // Include the failing skill identifier for structured SkillLoadError responses (opencode#66207).
+        // Include the failing skill identifier for structured SkillLoadError responses.
         if tag.as_deref() == Some("SkillLoadError")
             && let Some(skill) = v["skill"].as_str().map(str::trim).filter(|s| !s.is_empty())
         {

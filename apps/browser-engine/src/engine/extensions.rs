@@ -665,7 +665,7 @@ impl EngineManager {
             return;
         }
         // Reject any cross-session / OOPIF sessionId so external callers can never target
-        // extension iframes or non-page targets (`review-rd274.md` §1).
+        // extension iframes or non-page targets.
         if session_id.is_some() {
             let _ = self.out_tx.send(EngineMsg::CdpResponse {
                 tab_id,
@@ -677,7 +677,7 @@ impl EngineManager {
         }
         // Fail closed on the entire tab whenever ANY frame (main OR sub-frame) is, or is about to
         // become, an extension frame — checked at dispatch time on both agent-driven tabs and
-        // unflagged 3P plugin `DevtoolsAsync` tabs (`review-rd274.md` Round-4 ruling).
+        // unflagged 3P plugin `DevtoolsAsync` tabs.
         if tab_is_extension_surface(t) {
             let _ = self.out_tx.send(EngineMsg::CdpResponse {
                 tab_id,
@@ -687,8 +687,8 @@ impl EngineManager {
             });
             return;
         }
-        // Official has no raw DOM or accessibility access at all; with extensions active, a raw
-        // caller could reach content scripts' closed shadow roots, so only typed calls may.
+        // With extensions active, only typed DOM and accessibility calls are allowed: a raw caller
+        // could reach content scripts' closed shadow roots.
         let raw_dom = self.extensions.is_some() && (method.starts_with("DOM.") || method.starts_with("Accessibility."));
         let reach = crate::cdp_ledger::grant_gated(t)
             .then(|| t.cdp_ledger.lock().unwrap().reach(&method, None, None, &params));
@@ -1094,7 +1094,7 @@ impl EngineManager {
             if agent_driven {
                 // The person's unused media-gate Allow is theirs: the agent never inherits it.
                 t.prompts.clear_media_gate_allows();
-                // Agent-driven tabs permanently refuse WebAuthn/passkeys (`chromium.ts:834-845`).
+                // Agent-driven tabs permanently refuse WebAuthn/passkeys.
                 for raw in t.passkeys.enforce_messages() {
                     t.host.send_dev_tools_message(Some(raw.as_bytes()));
                 }
@@ -1110,9 +1110,8 @@ impl EngineManager {
         }
     }
 
-    /// An agent command first makes its tab refuse passkeys in the browser process, and runs only
-    /// once Chromium answered `WebAuthn.enable` (official `afterRefusal`, `webauthn-gate.ts:121-127`,
-    /// `chromium.ts:1552-1554`): held until then, refused if it failed. `None` when held or refused.
+    /// Hold the agent command until Chromium confirms `WebAuthn.enable`. Refuse it if setup failed.
+    /// Return `None` for a held or refused command.
     pub(super) fn wait_for_passkey_refusal(&mut self, msg: HostMsg) -> Option<HostMsg> {
         let (tab_id, agent_only) = match &msg {
             HostMsg::CdpCall { tab_id, .. } => (*tab_id, true),
@@ -1148,9 +1147,8 @@ impl EngineManager {
         }
     }
 
-    /// After CEF's work: stops each Windows tab whose `WebAuthn.enable` failed (official
-    /// `end({ cause: "passkeys-unrestricted" })`, `chromium.ts:839`), then runs or refuses the
-    /// agent commands whose tab has its answer.
+    /// Stop Windows tabs where enabling passkey refusal failed, then dispatch or refuse the commands
+    /// waiting for an answer.
     pub fn release_passkey_held(&mut self) {
         for t in self.tabs.values() {
             if t.passkeys.take_end() {
@@ -1183,7 +1181,7 @@ impl EngineManager {
     }
 
     /// The refusal for an agent file upload or drop on a controlled tab where any frame's origin
-    /// holds an inherited grant: the input or drop target can be in any frame (READER-9 #411 C3).
+    /// holds an inherited grant: the input or drop target can be in any frame.
     pub(super) fn whole_tab_granted(&self, t: &ManagedTab) -> Option<&'static str> {
         let reach = crate::frame_authority::Reach::WholeTab;
         (crate::cdp_ledger::grant_gated(t) && crate::cdp_ledger::granted_origin(t, &self.permissions, &reach).is_some())
@@ -1274,7 +1272,7 @@ impl EngineManager {
 }
 
 /// Fail-closed extension guard checked at dispatch AND reply time for `HostMsg::CdpCall`,
-/// `HostMsg::Find`, `SetInspect`, and `HighlightNode` (`review-rd274.md` Round-4 & Round-5).
+/// `HostMsg::Find`, `SetInspect`, and `HighlightNode`.
 pub(crate) fn tab_is_extension_surface(t: &ManagedTab) -> bool {
     classify_surface(Some(&t.browser), t.is_popup, &t.snap, &t.prompts, &t.cdp_ledger) != Surface::Clean
 }
@@ -1324,9 +1322,8 @@ pub(crate) fn classify_surface(
     if prompts.has_pending_ext_subframes(&live_frames) { Surface::Subframes } else { Surface::Clean }
 }
 
-/// Sends `Page.setInterceptFileChooserDialog` (official `file-choosers.ts:19-27`) to the tab's root
-/// and every attached web OOPIF session: on while the agent owns the tab's dialogs or the tab is a
-/// preview, off once the person has taken it back.
+/// Sync file chooser interception on the root and all attached out-of-process web frames. Intercept
+/// for previews and while the agent owns the dialogs.
 pub(super) fn sync_file_choosers(t: &ManagedTab) {
     let enabled = t.preview.is_some() || t.prompts.agent_owns_dialogs();
     let root = t.passkeys.file_chooser_intercept_msg(enabled, None);
@@ -1338,10 +1335,8 @@ pub(super) fn sync_file_choosers(t: &ManagedTab) {
     }
 }
 
-/// Keeps `TabClipboardGate` aligned with `is_preview || agent_driven` across all live
-/// execution contexts and sessions (official `site-permissions.ts:152-157`, `policy.ts:132-135`,
-/// READER-7 N5). Deliberately ignores `user_reclaimed` so human takeover never re-enables page
-/// clipboard writes on an agent-driven tab.
+/// Block page clipboard writes in all live contexts and sessions for preview or agent-driven tabs. User takeover
+/// does not lift this restriction.
 pub(super) fn sync_clipboard_gate(t: &ManagedTab) {
     let blocked = t.preview.is_some() || t.prompts.agent_driven.load(Ordering::Acquire);
     if blocked {

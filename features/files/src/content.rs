@@ -1,9 +1,6 @@
-//! Each file's reads, as Desktop's `packages/app/src/workspaces/files/content-machine.ts`: one
-//! read at a time per file, on a worker. A change reported while a read runs (`force`) asks for
-//! one more when it lands, so a file an agent writes fifty times costs a read in flight and one
-//! waiting, never fifty. Files read side by side: two opened together both land. A file whose
-//! session is off screen isn't read when it changes, only marked stale (`Outdated`), and reads
-//! when its session shows.
+//! Load file contents on workers. Different files can load concurrently, but each file has at
+//! most one read in flight. Changes during that read queue a single follow-up read. Changes in
+//! an offscreen session mark the file `Outdated`; the read waits until the session is visible.
 
 use std::collections::HashMap;
 use std::sync::Arc;

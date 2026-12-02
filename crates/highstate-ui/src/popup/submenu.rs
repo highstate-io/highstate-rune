@@ -1,5 +1,4 @@
-//! How an open submenu outlives the pointer crossing its menu (`menu/submenu-machine.ts` and the
-//! Kobalte pointer-grace patch, anomalyco/opencode#63739).
+//! Keep the intended submenu open while the pointer moves toward it.
 //!
 //! - **Aiming:** the pointer left the submenu's row heading for it. The rows it crosses on the
 //!   way don't light while each move still points into the submenu's near edge; each such move

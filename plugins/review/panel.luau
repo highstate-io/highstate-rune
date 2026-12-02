@@ -1,9 +1,9 @@
 --!strict
--- The Review tab (panel.tsx, SessionReviewV2): the file sidebar with the change source, the
--- totals, a filter and the change tree; then the toolbar (with the sidebar shut, the source, the
--- totals and the file's place among them), the file arrows, Open in, Show all lines / Hide
--- unchanged lines and Unified / Split; and the preview of one file: the one picked, else the
--- newest change. With no changes, Desktop's empty view.
+-- The Review sidebar shows the change source, totals, filter, and file tree. When it is closed,
+-- the toolbar shows the source, totals, and current file position. Toolbar actions navigate
+-- files, open the file externally, toggle unchanged lines, and switch between unified and split
+-- diffs. Preview the selected file, defaulting to the newest change, or show the empty view if
+-- there are no changes.
 
 local ui = require("@opencode/ui")
 local kinds = require("./kinds")
@@ -43,7 +43,7 @@ export type Env = {
     filter: Editor,
     style: StoreValue<{ diffStyle: DiffStyle }>,
     expand: StoreValue<{ expandMode: ExpandMode }>,
-    -- Each session's source and the file its preview shows (Desktop's session store, `model.ts`).
+    -- Store the change source and selected preview file per session.
     source: SessionStoreValue<{ mode: DiffSource?, file: string? }>,
 }
 
@@ -119,8 +119,7 @@ function panel.cachedKinds(env: Env, sid: string): { [string]: ChangeKind }
     return panel.cachedTree(env, sid).kinds
 end
 
--- Compares `mode` in session `sid`, and remembers it.
--- Desktop's review style, kept, and the diffs drawn in it.
+-- Save the diff style and apply it to the renderer.
 function panel.setStyle(env: Env, style: DiffStyle)
     env.style:Set({ diffStyle = style })
     env.Diff:SetMode(style)
@@ -148,14 +147,13 @@ local function sourceLabel(env: Env, mode: DiffSource): string
     return env.I18n:T("ui.sessionReview.title.lastTurn")
 end
 
--- The source picker (`ReviewTitle`: select-v2 inline, 24 tall, 8 4 in, 4 round): the source in
--- 13 / 16 at 530 in select-v2's text-text-base and its 16 pt chevron, which lists the sources
--- this folder has; with one source, just its name (`ps-2 pe-1`).
+-- The inline source picker lists this folder's sources. It is 24 tall, with start/end padding
+-- of 8/4 and a corner radius of 4. The label uses 13 pt text, 16 pt line height and weight 530
+-- beside a 16 pt chevron. With one source, show just its name.
 function panel.title(env: Env, view: View, sid: string, key: string): ui.Node
     local doc = panel.doc(env, sid)
     local sources = doc:Sources()
-    -- No source to name yet (`ReviewTitle`, `parts.tsx`: nothing until `canReview` and an option):
-    -- the session isn't listed, so its saved source can't be read.
+    -- Reserve the title row until a source is available. The saved source cannot be read before the session is listed.
     if #sources == 0 then
         return ui.row({ key = `{key}-held`, h = 24 }, {})
     end
@@ -230,8 +228,8 @@ local function arrow(env: Env, view: View, key: string, icon: string, help: stri
     }, { ui.icon(icon, { size = 16, color = "icon-base" }) })
 end
 
--- Desktop's empty Review (`SessionReviewEmptyChangesV2`): the review icon, "No file changes yet"
--- and "Project changes will appear here", 160 above the foot.
+-- The empty review shows the review icon, "No file changes yet" and "Project changes will appear
+-- here", with 160 of bottom padding.
 local function emptyChanges(env: Env): ui.Node
     return ui.col({ key = "review-empty", w = "full", grow = 1, align = "center", justify = "center", gap = 8, pad = 24, pb = 160 }, {
         ui.icon("review", { size = 20, color = "icon-weak", mb = 8 }),
@@ -303,8 +301,8 @@ local function sidebar(env: Env, view: View, sid: string, doc: DiffDocument, mar
     if #headerEnd > 0 then
         table.insert(headerItems, ui.row({ gap = 8, align = "center" }, headerEnd))
     end
-    -- `session-review-v2-sidebar-header`: 48 tall, 46 in past the toggle, 16 from the end; with the
-    -- sidebar on the end edge the toggle is at its end (`data-sidebar-side="end"`: `8px 46px`).
+    -- The sidebar header is 48 tall, with 46 of start padding for the toggle and 16 of end padding.
+    -- With the sidebar on the end edge, use 8 at the start and 46 at the end for the toggle.
     local atEnd = side == "end"
     local header = ui.row({ key = "review-sidebar-header", w = "full", h = 48, pl = if atEnd then 8 else 46, pr = if atEnd then 46 else 16, gap = 8, align = "center", justify = "between" }, headerItems)
     local filter = view:Memo("review-filter-slot", `{env.filter:Version()}:{look}`, function()
@@ -314,15 +312,14 @@ local function sidebar(env: Env, view: View, sid: string, doc: DiffDocument, mar
     end)
     local listVer = if query == "" then treeVer else doc:Version()
     local list = view:Memo("review-tree-slot", `{sid}:{status}:{totals.files}:{query}:{active or ""}:{listVer}:{look}`, function()
-        -- `session-review-v2-sidebar-viewport` (`padding: 4px 8px 12px`) + `px-2 py-2 text-12-regular text-text-weak`
-        -- (`panel.tsx:448-462`; `.text-12-regular` resolves via `utilities.css:21-28` + `theme.css:8,16` to `--font-size-small: 13px`, `--line-height-large: 150%` = `19.5px`).
+        -- Combine the viewport padding (4px 8px 12px) with the message's 8px inset. Use 13px regular text with a 19.5px
+        -- line height.
         local function sidebarMessage(key: string, words: string, isStatus: boolean): ui.Node
             return ui.col({ key = key, role = if isStatus then "status" else nil, w = "full", grow = 1, px = 16, pt = 12, pb = 20 }, {
                 ui.text(words, { size = 13, weight = "regular", lineHeight = 19.5, color = "text-weak", wrap = true }),
             })
         end
-        -- Keep the loaded file tree during background refreshes and transient disconnects/errors,
-        -- matching the main pane (`panel.luau:437-444`) and official `review/machine.ts:150-153, 171-172, 220-225, 238-240`.
+        -- Keep the last loaded tree visible during refreshes, disconnects, and errors, as the main pane does.
         if totals.files == 0 then
             if status == "loading" then
                 return sidebarMessage("review-tree-loading", env.I18n:T("ui.sessionReview.image.loading"), false)
@@ -418,8 +415,8 @@ local function toolbar(env: Env, view: View, sid: string, doc: DiffDocument, ord
                 panel.setStyle(env, (event.value or "split") :: DiffStyle)
             end),
         }))
-        -- 48 tall with its rule inside (`session-review-v2-toolbar`: `h-12`, border-box). Shut, it
-        -- leaves the toggle 46: at its start, or at its end with the sidebar on the end edge.
+        -- The divider counts toward the toolbar's 48-unit height. When the sidebar is closed,
+        -- reserve 46 units on the toggle's side.
         local shutEnd = not opened and side == "end"
         return ui.col({ w = "full", h = 48 }, {
             ui.row({ key = "review-toolbar", w = "full", grow = 1, minH = 0, pl = if opened or shutEnd then 8 else 46, pr = if shutEnd then 46 else 12, gap = 8, align = "center", fill = "bg-base" }, {

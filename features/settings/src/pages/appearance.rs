@@ -1,6 +1,4 @@
-//! Settings › Appearance (`settings/appearance/appearance.tsx`): Color scheme, Theme (with Learn
-//! more), the UI, Code and Terminal fonts as 220 pt fields in their own faces, Zoom and Reduce
-//! motion, and this app's Text rendering.
+//! Appearance preferences for the colour scheme, theme, fonts, zoom, motion and text rendering.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -15,8 +13,7 @@ use crate::host::SettingsHost;
 use crate::types::{CODE_FONTS, ReduceMotion, Scheme, TERMINAL_FONTS, TextRenderer, UI_FONTS, ZOOM_LEVELS};
 use crate::{Settings, list, setting, setting_with};
 
-/// Desktop's defaults, shown as each field's placeholder (`sansDefault`, `monoDefault`,
-/// `terminalDefault`, `packages/app/src/settings/model.tsx:41-45`, `opencode#64797`).
+/// Default font families displayed as placeholders.
 const UI_DEFAULT: &str = "Inter";
 const CODE_DEFAULT: &str = "OpenMono";
 const TERMINAL_DEFAULT: &str = "OpenMono";

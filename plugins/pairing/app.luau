@@ -1,10 +1,8 @@
 --!strict
--- The Pairing plugin's app half (Desktop's `main.ts`): once per process. Remote access is a
--- setting of the background service, so it changes through `opencode service` as `opencode
--- pair --remote` changes it, one command at a time (`service.luau`). Keep screen active holds the
--- display awake (`Power:KeepAwake`) while the app runs, from launch when the remembered setting
--- is on. Windows reach it through the `pairing` contract: a request returns a call id, and its
--- outcome lands in `results` under it.
+-- Process-wide pairing controls. Serialize remote access changes through `opencode service`. Hold
+-- the display awake while Keep screen active is enabled, restoring the setting at launch. Window
+-- requests through the `pairing` contract return a call ID; `results` holds the outcome under
+-- that ID.
 
 local plugin = require("@opencode/plugin")
 local service = require("./service")
@@ -84,8 +82,7 @@ return plugin.defineApp(function(ctx)
                 for _, a in args do
                     table.insert(all, a)
                 end
-                -- The desktop host resolves bare "opencode" to the bundled/staged CLI and its service
-                -- environment, matching Desktop's `ctx.cli` (`packages/gui-plugins/src/pairing/main.ts:76-81`).
+                -- The desktop host resolves bare "opencode" to the bundled/staged CLI and its service environment.
                 local out = Process:RunAsync({ program = "opencode", args = all, timeout = effect.timeout })
                 if out.ok then
                     return dispatch({ type = "succeeded", attempt = attempt, stdout = string.match(out.stdout, "^%s*(.-)%s*$") or "" })

@@ -1,5 +1,4 @@
-//! Agent keyboard chord parser and clipboard/context-menu accelerator guard
-//! (`packages/gui-plugins/src/browser/keys.ts:11-20`, `chromium.ts:2510-2560`).
+//! Agent keyboard chord parser and clipboard/context-menu accelerator guard.
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CdpKeySpec {
@@ -10,8 +9,7 @@ pub struct CdpKeySpec {
     pub windows_virtual_key_code: u32,
 }
 
-/// Refuses clipboard and native context-menu shortcuts before a CDP key event reaches Blink
-/// (`keys.ts:11-20`, matching `browser_policy::check_cdp`).
+/// Refuse clipboard and native context-menu shortcuts before sending the CDP key event.
 pub fn agent_key_refusal(key: &str, modifiers: u32, virtual_code: u32) -> Option<&'static str> {
     let shortcuts = (modifiers & 6) != 0; // Control (2) | Meta (4)
     let ctrl = (modifiers & 2) != 0;

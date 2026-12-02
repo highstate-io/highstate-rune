@@ -1,6 +1,5 @@
-//! `ui.openInButton`: the app's Open in split button (`split-button-v2`, Desktop's
-//! `OpenInAppButton`), from `crate::open_in`: the remembered app's mark opens the path in it, the
-//! chevron lists the installed apps and Copy path. Nothing where opening isn't possible.
+//! `ui.openInButton` opens the path in the remembered app. Its chevron lists installed apps and
+//! Copy path. The button is hidden when opening the path is unavailable.
 
 use rune::El;
 use rune_luau::NodeArgs;

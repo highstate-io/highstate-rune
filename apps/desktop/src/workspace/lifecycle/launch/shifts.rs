@@ -1,17 +1,14 @@
-//! `--launch-trace-shifts`: the layout shifts of a launch, for `perf/content.bench.ts`. From the
-//! first frame on, an element a person could see in one frame that stands somewhere else in the
-//! next has shifted: its place or size changed while it stayed on screen. Elements that appear
-//! or leave are not shifts; the ones they push are. The trace's line gets `shifts` (frames with
-//! one, elements moved, and of those the ones whose parent didn't move the same way: the roots
-//! of each shift, with the first of them named), and stderr a `launch-shift` line per such frame.
+//! `--launch-trace-shifts` compares consecutive frames starting with the first. A shift is a
+//! change in position or size of an element visible in both frames. Appearing and disappearing
+//! elements count only through their effect on elements that remain visible.
 //!
-//! `seen` counts the roots a person saw move: the ones that draw something (words, a fill, an
-//! icon), or carry something that does. A box that draws nothing and only grew around children
-//! that stayed where they were (a list getting rows above the ones on screen, a row's padding
-//! closing over a bubble that held its place) is a root and not a seen one. A border alone isn't
-//! known to the walk, so a box with nothing but a border counts as drawing nothing.
+//! The `shifts` trace records affected frames, shifted elements, and shift roots (elements whose
+//! parents did not move the same way), naming the first root. Each affected frame also emits a
+//! `launch-shift` line on stderr. `seen` counts roots that draw content or move visible content
+//! with them. A box resizing around stationary children does not qualify; the walk cannot detect
+//! a border as its only content.
 //!
-//! Every frame's elements are walked for it, so a run that times the launch leaves it off.
+//! `perf/content.bench.ts` uses this trace. Leave it disabled for launch timing because it walks every frame's elements.
 
 use std::collections::HashMap;
 use std::sync::Mutex;

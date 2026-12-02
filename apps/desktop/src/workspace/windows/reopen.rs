@@ -1,5 +1,5 @@
-//! A window closed while others stay, kept so it can open again: Desktop forgets it, tabs,
-//! panes and drafts (`registry.closed`). Its rows and frame are copied into one value of the
+//! A window closed while others stay keeps its tabs, panes and drafts so it can open again.
+//! Its rows and frame are copied into one value of the
 //! lazy namespace `rune.closedWindows` (out of the boot record) and its drafts into documents of
 //! their own (`rune.closedWindows:<id>:draft:<tab>`) before the window's own rows go; Undo on the
 //! toast another window shows, or Reopen closed window, writes them back and opens it again where

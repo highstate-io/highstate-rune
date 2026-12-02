@@ -9,11 +9,9 @@ use super::{Dragged, draggable};
 use crate::TimelineHost;
 use crate::palette::Pal;
 
-// The viewer: Desktop's image preview (`@opencode/ui` `image-preview.tsx`). A click on any
-// timeline image (an attachment, a tool's picture, a reply's markdown image) grows it out of its
-// place into the image, fitted to the window over a scrim with the zoom bar under it
-// (rune-kit's `Preview`: zoom, pan, keys); Escape, the close button or a click on the backdrop
-// shrinks it back into its thumbnail.
+// Image viewer for attachments, tool results, and Markdown images. The thumbnail expands to fit
+// the window over a scrim. Rune's `Preview` handles zoom, pan, and keyboard controls. Escape,
+// the close button, or a backdrop click returns the image to its thumbnail.
 
 /// Explicit promotion state from the already-ready thumbnail to the on-demand full-res image.
 pub(crate) enum Resolution {
@@ -85,13 +83,12 @@ impl Strip {
 /// The key of the empty box that holds the viewed image's place: one shows at a time.
 pub(crate) const HELD: &str = "image-viewer-held";
 
-/// Desktop flies on a 0.3 s spring launched with a push, as a spring from rest starts slowly;
-/// from rest, 0.25 s lands on the same shape (the Timeline knob's default).
+/// The image flight spring starts from rest and uses the Timeline knob's duration (0.25 s by default).
 pub(crate) fn flight<S: TimelineHost>(s: &S) -> Spring {
     Spring::new(s.knobs().get(&crate::knobs::IMAGE_FLIGHT), 0.0)
 }
 
-/// Opens the viewer on `v`, fitted, with focus on its close button (`image-preview.tsx:710-714`).
+/// Opens the viewer on `v`, fitted, with focus on its close button.
 pub(crate) fn open<S: TimelineHost>(s: &mut S, v: Viewing, tx: &mut Tx) {
     show(s, v);
     tx.focus(rune_kit::image_zoom::CLOSE_KEY, false);
@@ -156,9 +153,8 @@ fn viewing<S: TimelineHost>(s: &S, strip: Strip) -> Option<Viewing> {
     Some(Viewing { id: strip.id(), name: f.name.clone(), resolution: Resolution::new(full, fallback), natural, dragged: Dragged::File(f.clone()), strip: Some(strip) })
 }
 
-/// ← and →: the gallery's previous or next picture, fitted, stopping at either end (Desktop's
-/// preview shows one image and has no stepping, `image-preview.tsx`). The viewer takes every
-/// bare arrow, so none moves the timeline's focus behind it.
+/// ← and →: the gallery's previous or next picture, fitted, stopping at either end.
+/// The viewer takes both bare arrows, so neither moves the timeline's focus behind it.
 fn arrow<S: TimelineHost>(s: &mut S, ev: &KeyEvent, _: &mut Tx) -> bool {
     let m = ev.mods;
     if m.cmd || m.ctrl || m.alt || m.logo || !matches!(ev.key, Key::Left | Key::Right) {
@@ -252,9 +248,7 @@ pub fn viewer<S: TimelineHost>(s: &S, p: &Pal, cx: &Cx<S>) -> Vec<El> {
         )
         .format_level(|n| highstate_i18n::percent(f64::from(n) / 100.0))
         .controls_transition(Transition::opacity().springs(fade))
-        // A zoomed image keeps the arrow: official's grab and grabbing there
-        // (`packages/ui/src/components/image-preview.css:134,139`) are reset to the default
-        // cursor (`packages/desktop/src/renderer/styles.css:7-8`). Dragging still pans.
+        // A zoomed image keeps the arrow cursor. Dragging still pans.
         .pan_cursors(false)
         .on_close(move |s: &mut S, tx: &mut Tx| {
             if unclipped {

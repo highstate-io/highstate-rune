@@ -20,13 +20,13 @@ pub(crate) fn busy_scene(s: &mut App) {
     }
 }
 
-/// Shows the scene in side tabs rather than Desktop's default top tabs.
+/// Shows the scene with side tabs.
 pub(crate) fn side_tabs(s: &mut App) {
     s.settings.tab_layout = crate::layout_state::TabLayout::Vertical;
     *s.layout = crate::layout_state::Shell::at_rest(s.settings.tab_layout);
 }
 
-/// A named scene: `--snap SCENE` and `--list-scenes`.
+/// A scene selected by `--scene NAME` and listed by `--list-scenes`.
 pub(crate) type Scene = (&'static str, fn(&mut App));
 
 /// The app's scenes in the order `--list-scenes` shows them. One not named here goes after these, by

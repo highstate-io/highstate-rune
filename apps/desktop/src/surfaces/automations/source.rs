@@ -1,5 +1,5 @@
 //! Multi-server Automations polling, /automation capability check, and pause/resume/delete
-//! mutations (packages/app/src/automations/source.ts, model.ts, opencode#66393).
+//! mutations.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
@@ -109,8 +109,7 @@ pub fn entries(s: &App) -> Vec<Entry> {
             } else {
                 None
             }
-            // An unknown project's ID is a hash; its folder name reads better
-            // (packages/app/src/automations/model.ts:projectName).
+            // An unknown project's ID is a hash; its folder name reads better.
             .unwrap_or_else(|| {
                 row.directory
                     .rsplit(['/', '\\'])

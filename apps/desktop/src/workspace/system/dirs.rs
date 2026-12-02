@@ -1,27 +1,20 @@
-//! Where this app keeps its files, resolved once from the environment through `rune::dirs`.
+//! Resolves application directories once from the environment through `rune::dirs`.
 //!
-//! | What | macOS | Windows |
+//! | Contents | macOS | Windows |
 //! | --- | --- | --- |
-//! | The app's database (`opencode.sqlite`: settings, windows, tabs, drafts, prompt history) | `~/Library/Application Support/highstate-rune` | `%APPDATA%\highstate-rune` |
-//! | Caches (Office fonts, updates) | `~/Library/Caches/highstate-rune` | `%LOCALAPPDATA%\highstate-rune\Cache` |
-//! | Motion log, frame diagnostics (`perf/`) | `~/Library/Logs/highstate-rune` | `%LOCALAPPDATA%\highstate-rune\Logs` |
+//! | Settings, windows, tabs, drafts, and prompt history (`opencode.sqlite`) | `~/Library/Application Support/highstate-rune` | `%APPDATA%\highstate-rune` |
+//! | Cached fonts and updates | `~/Library/Caches/highstate-rune` | `%LOCALAPPDATA%\highstate-rune\Cache` |
+//! | Motion logs and frame diagnostics (`perf/`) | `~/Library/Logs/highstate-rune` | `%LOCALAPPDATA%\highstate-rune\Logs` |
 //! | Update downloads and records | `~/Library/Caches/<team bundle id>/Updates` | `%LOCALAPPDATA%\highstate-rune\Cache\Updates` |
-//! | Browser engine: installed versions, browser profiles (shared with every app with a browser pane) | `~/Library/Application Support/co.anomaly.opencode` | `%LOCALAPPDATA%\co.anomaly.opencode` |
+//! | Shared browser engine versions and profiles | `~/Library/Application Support/co.anomaly.opencode` | `%LOCALAPPDATA%\co.anomaly.opencode` |
 //!
-//! Linux follows XDG. The folder names differ from OpenCode Desktop's (`ai.opencode.desktop*`),
-//! so the two apps never share files. `RUNE_DIRS_ROOT=<root>` moves every folder this app writes
-//! under `<root>` for an isolated run.
+//! Linux uses XDG directories. Highstate keeps its profile separate from OpenCode Desktop's `ai.opencode.desktop*`
+//! profiles. Dev uses `highstate-rune`; stable, beta, debug, and pull-request builds use `.stable`, `.beta`,
+//! `.debug`, and `.pr-<N>` suffixes respectively. The browser engine directory is shared across apps with a browser
+//! pane.
 //!
-//! A debug build keeps its own folders, `highstate-rune.debug` in place of `highstate-rune`, unless
-//! `RUNE_DIRS_ROOT` places them: a development or harness run never reads or writes the profile a
-//! release build keeps, as OpenCode Desktop's unpackaged runs keep `ai.opencode.desktop.dev`
-//! apart from the release's (`packages/desktop/src/main/constants.ts`, `APP_ID`). A pull
-//! request's build (`io.highstate.rune.pr.<N>`) keeps `highstate-rune.pr-<N>`, as each of
-//! OpenCode Desktop's channels has its own `userData`: installing, running or uninstalling one
-//! never touches another's profile (a `RUNE_DIRS_ROOT` run, apart already, keeps `highstate-rune`
-//! under its root). Stable and beta builds keep `highstate-rune.stable` and `highstate-rune.beta`
-//! (apps of their own beside dev's, as OpenCode Desktop's Dev, Beta and production apps are);
-//! dev keeps `highstate-rune`. The browser engine's folder stays shared.
+//! `RUNE_DIRS_ROOT=<root>` places all writable directories, including the browser engine's, under `<root>` and uses
+//! the unsuffixed `highstate-rune` profile there.
 
 use std::path::PathBuf;
 use std::sync::OnceLock;
@@ -57,8 +50,7 @@ fn release_id() -> &'static str {
 fn pr_id() -> String {
     match option_env!("OPENCODE_RUNE_BUNDLE_ID").and_then(|id| id.strip_prefix("io.highstate.rune.pr.")) {
         Some(n) if !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()) => format!("{APP_ID}.pr-{n}"),
-        // Stable and beta are apps of their own beside dev's (`win_install::side_by_side`), each
-        // with its own `userData` as OpenCode Desktop's channels have; dev keeps `highstate-rune`.
+        // Stable and beta use separate profiles so they can be installed alongside dev, which keeps the unsuffixed name.
         _ => match option_env!("OPENCODE_RUNE_BUILD_CHANNEL") {
             Some(c @ ("stable" | "beta")) => format!("{APP_ID}.{c}"),
             _ => APP_ID.to_owned(),
@@ -111,8 +103,8 @@ pub fn updates() -> Option<PathBuf> {
     Some(cache.join("Updates"))
 }
 
-/// OpenCode Desktop's Electron `userData` folders (production, Beta, Dev), whose `drafts.sqlite`
-/// seeds a fresh profile, read-only, after the first frame.
+/// Returns OpenCode Desktop's production, beta, and dev profile paths. After the first frame, a
+/// fresh Rune profile can import drafts from their `drafts.sqlite` files without modifying them.
 pub fn official() -> Vec<PathBuf> {
     let Some(app) = app() else { return Vec::new() };
     ["ai.opencode.desktop", "ai.opencode.desktop.beta", "ai.opencode.desktop.dev"].iter().map(|n| app.sibling(n).config().to_owned()).collect()
@@ -142,9 +134,9 @@ pub fn home() -> String {
 }
 
 impl App {
-    /// `dir` on `server` with that server's home folder shown as `~`: this machine's (the
-    /// fixture's, in a fixture run) for the app's own server, another's as it reported it
-    /// (`servers::health::home`), else the folder as it is (`previewPath`, `tab-nav.tsx:146-155`).
+    /// Displays the server's home directory as `~`. The sidecar uses the local home (the fixture
+    /// home in tests); other servers use their reported home, if known. Otherwise `dir` is
+    /// returned unchanged.
     pub(crate) fn tilde(&self, server: &highstate_kit::servers::ServerKey, dir: &str) -> String {
         if server.is_sidecar() {
             return highstate_kit::path::tilde(dir, &self.home);

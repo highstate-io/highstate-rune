@@ -1,16 +1,13 @@
-//! The app's own state in one SQLite database, as Desktop keeps its (`packages/desktop/AGENTS.md:22`,
-//! `src/main/storage/index.ts`): `highstate_storage` opens `opencode.sqlite` on its own thread as
-//! the first thing `main` does, hands the first frame its state in one read (the boot packet),
-//! and from then on every read comes from memory and every write goes behind, coalesced on the
-//! storage thread, at its next turn: every state, document and window row set here asks for a
-//! kill-safe commit (`Storage::commit_soon`), so a kill loses at most the change in flight, and
-//! the writes of one turn share one commit. Nothing here names a file: the web build backs the
-//! same calls with browser storage.
+//! Desktop stores app state in `opencode.sqlite`. At startup, `highstate_storage` opens storage on a
+//! dedicated thread and supplies the first frame with a single read (the boot packet). Reads then use
+//! memory. State, document, and window writes request `Storage::commit_soon`, sharing a commit on the
+//! next storage-thread turn so a process exit can lose at most the pending change. The web build uses
+//! the same calls with browser storage.
 //!
-//! The open's two stages meet the windows in [`Phase`]: the first frame is built from the boot
-//! packet; once the first window has presented, stage B (SQLite itself, the cache of everything
-//! else) is joined off the UI thread, writes made meanwhile are handed to it, and every window is
-//! woken to take what the packet didn't hold (closed tabs, the other drafts, prompt history).
+//! [`Phase`] coordinates the two startup stages. After the first window presents, stage B finishes
+//! opening SQLite and loading the remaining cache off the UI thread. It adopts queued writes and
+//! wakes each window to load data outside the boot packet, including closed tabs, other drafts, and
+//! prompt history.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -487,8 +484,8 @@ fn with<R>(ready: impl FnOnce(&Storage) -> R, booting: impl FnOnce(&BootPacket, 
     }
 }
 
-/// A `state` value (JSON text): `name` is Desktop's storage name (`opencode.global.dat`, a
-/// window's `opencode.window.<id>.dat`, `plugin.file`), `key` its key.
+/// Reads JSON text by storage name and key. Names include `opencode.global.dat`,
+/// `opencode.window.<id>.dat`, and `plugin.file`.
 pub fn text(name: &str, key: &str) -> Option<Arc<str>> {
     with(|s| s.state().text(name, key), |boot, queued| queued.state(name, key).unwrap_or_else(|| boot.state(name, key).map(Arc::from)))
 }
@@ -722,7 +719,7 @@ pub fn with_storage(f: impl FnOnce(&Storage) + Send + 'static) {
     );
 }
 
-/// Window `id` closed for good: its frame, tabs, panes and drafts go (Desktop's `registry.closed`).
+/// Remove a permanently closed window's saved frame, tabs, panes, and drafts.
 pub fn forget_window(id: &str) {
     with(
         |s| {

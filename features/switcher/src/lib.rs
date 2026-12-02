@@ -1,6 +1,5 @@
-//! ⌘K, ⇧⌘P, ⌘P, ⇧⌘F, ⌘O and ⇧⌘O — Desktop's "Search everything" command/file/session palette
-//! (`shell/commands/{dialog,palette,search}.ts(x)`), shared root-session search index, and
-//! project/worktree/branch location switcher (`new-session/location/dialog.tsx`).
+//! ⌘K, ⇧⌘P, ⌘P, ⇧⌘F, ⌘O and ⇧⌘O — the "Search everything" command/file/session palette,
+//! shared root-session search index, and project/worktree/branch location switcher.
 //!
 //! All crate entrypoints operate on non-generic `&dyn SwitcherHost` / `&mut dyn SwitcherHost`
 //! (and `&dyn ProjectSwitcherHost` / `&mut dyn ProjectSwitcherHost` in [`project`]), keeping
@@ -61,7 +60,7 @@ pub enum SwitcherMode {
     #[default]
     All,
     /// Search sessions (`DialogSessionSearch`): every server's sessions, and once something is
-    /// typed its archived ones too, dimmed (`shell/commands/session-search.tsx:28-42`).
+    /// typed its archived ones too, dimmed.
     Sessions,
     /// Search commands: commands only.
     Commands,
@@ -286,9 +285,7 @@ pub enum SwitcherPhase {
     },
     /// Closed while synchronously dispatching a picked command (`Action::Command`), carrying
     /// whether the composer had focus before the palette opened so dialogs or palette modes
-    /// launched by that command hand focus back on dismiss (`packages/app/src/shell/commands/palette.ts:210-219`,
-    /// `packages/ui/src/context/dialog-machine.ts:20-27,167-181,229-253`,
-    /// `packages/ui/src/context/dialog.tsx:126-133,246-247,258-287`).
+    /// launched by that command hand focus back on dismiss.
     Dispatching {
         restore_composer: bool,
     },
@@ -425,7 +422,7 @@ pub fn open_command_search(host: &mut dyn SwitcherHost, tx: &mut Tx) {
     open_with_tx(host, SwitcherMode::Commands, tx);
 }
 
-/// ⌘P, `file.open`: the same palette ⌘K opens over a session (`use-session-commands.tsx`).
+/// ⌘P, `file.open`: the same palette ⌘K opens over a session.
 pub fn open_file_search(host: &mut dyn SwitcherHost, tx: &mut Tx) {
     tx.instant();
     if let Some(sid) = host.active_session_id().map(str::to_owned) {
@@ -450,8 +447,7 @@ pub fn open_mode(host: &mut dyn SwitcherHost, mode: SwitcherMode, return_focus: 
             (true, Some(restore_composer))
         }
         // Palette commands opening another palette mode (`sessions.search`, `commands.search`,
-        // `file.open`) inherit the closing palette's focus origin (`dialog-machine.ts:20,167-176`,
-        // `palette.ts:210-219`, `titlebar.tsx:512-527`, `shell.tsx:197-207`).
+        // `file.open`) inherit the closing palette's focus origin.
         SwitcherPhase::Dispatching { restore_composer } => (false, Some(restore_composer)),
         SwitcherPhase::Closed => (false, None),
     };
@@ -531,8 +527,7 @@ pub fn run_action(host: &mut dyn SwitcherHost, action: Action, tx: &mut Tx) {
     }
     let restore = host.switcher().mode == SwitcherMode::Archived;
     let line = parse_path_and_line(host.switcher().query()).1;
-    // An archived session is restored first, and opens once the server has
-    // (`session-search-machine.ts`): the dialog waits for it.
+    // An archived session is restored first, and opens once the server has: the dialog waits for it.
     if let (true, Action::Session(id)) = (restore, &action) {
         let due = tx.clock() + RESTORE_TIMEOUT;
         host.switcher_mut().restore = Restore::Restoring { session: id.clone(), due };

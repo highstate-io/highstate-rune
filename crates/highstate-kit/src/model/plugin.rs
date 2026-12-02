@@ -1,8 +1,5 @@
-//! Server plugin inventory and skill descriptors (`packages/schema/src/plugin.ts`,
-//! `packages/schema/src/skill.ts`, `packages/app/src/providers/catalog/plugin.ts`).
-//!
-//! Intentionally never reads the temporary `ready` field removed in `anomalyco/opencode#64524`
-//! / `#64527`, and tolerates legacy flat plugin objects from older servers without dropping rows.
+//! Parses the server plugin inventory and skill descriptors. Ignores the removed `ready` field
+//! and accepts legacy flat plugin objects so older servers' entries remain visible.
 
 use serde_json::Value;
 
@@ -54,7 +51,7 @@ pub struct PluginInfo {
 }
 
 impl PluginInfo {
-    /// Display label matching `packages/app/src/providers/catalog/plugin.ts` (`pluginLabel`).
+    /// Use the plugin ID as its label when present; otherwise derive a label from its source.
     pub fn label(&self) -> String {
         if let Some(id) = self.id.as_deref().filter(|s| !s.is_empty()) {
             return id.to_owned();
@@ -81,7 +78,7 @@ impl PluginInfo {
     }
 }
 
-/// Labels for non-builtin plugins (`packages/app/src/providers/catalog/plugin.ts` `pluginLabels`).
+/// Labels for non-builtin plugins.
 pub fn plugin_labels(plugins: &[PluginInfo]) -> Vec<String> {
     plugins.iter().filter(|p| !p.is_builtin()).map(PluginInfo::label).collect()
 }

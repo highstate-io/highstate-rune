@@ -8,10 +8,8 @@ fn main() -> std::io::Result<()> {
     if !bundled {
         return rune_i18n::codegen::generate(Path::new("locales"), &out);
     }
-    // The packaged macOS app (`apps/desktop/scripts/build-app.sh`) keeps English in the exe and
-    // every other language as two files in `Contents/Resources/i18n` (`src/bundle.rs`): macOS
-    // reads every byte of a new exe before its first run, and 40 languages are 7.5 MiB of it.
-    // The files go beside the exe (`target/[<triple>/]<profile>/i18n`), where the script takes them.
+    // The macOS bundle embeds English and copies other catalogs beside the executable
+    // for build-app.sh to package in Contents/Resources/i18n.
     println!("cargo:rustc-cfg=bundle_assets");
     rune_i18n::codegen::generate_later(Path::new("locales"), &out)?;
     let Some(profile) = out.ancestors().nth(3) else { return Ok(()) };

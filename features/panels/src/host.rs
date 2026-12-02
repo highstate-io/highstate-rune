@@ -49,7 +49,7 @@ pub trait PanelsHost: highstate_kernel::AppEnv {
     fn settings_open(&self) -> bool {
         false
     }
-    /// Whether the window is below Desktop's narrow (768 px) breakpoint.
+    /// Whether the window is narrower than 768 px.
     fn narrow(&self) -> bool {
         false
     }
@@ -65,7 +65,7 @@ pub trait PanelsHost: highstate_kernel::AppEnv {
     fn dock_placement(&self) -> DockPlacement {
         DockPlacement::Side
     }
-    /// Whether the side panel open state is shared across every session tab (`general.sharedSidePanel`, #64950).
+    /// Whether all session tabs share the side panel's open state (`general.sharedSidePanel`, #64950).
     fn shared_side_panel(&self) -> bool {
         false
     }
@@ -107,8 +107,7 @@ pub trait PanelsHost: highstate_kernel::AppEnv {
         None
     }
 
-    /// The strokes published command `id`'s labels show: more than one for a chord
-    /// (opencode#64395), none when unbound.
+    /// The strokes published command `id`'s labels show: more than one for a chord, none when unbound.
     fn command_strokes(&self, id: &str) -> Vec<Chord> {
         self.command_chord(id).into_iter().collect()
     }

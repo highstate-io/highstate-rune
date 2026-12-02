@@ -9,9 +9,9 @@ use serde_json::{Map, Value};
 
 use crate::RestoreHost;
 
-/// What window `host` saved, in Desktop's mixed-server shape (`WindowDoc`): every row of its
-/// namespace, and the shown draft if it is already in memory (before storage is ready, only the
-/// shown one; [`window_drafts`] brings the rest).
+/// Builds a mixed-server window document from the window's storage rows and its current
+/// in-memory draft, if present. Before storage is ready, only that draft is available;
+/// [`window_drafts`] loads the others later.
 pub fn load_window_raw(host: &dyn RestoreHost) -> Value {
     let window_id = host.window_id();
     if window_id.is_empty() {

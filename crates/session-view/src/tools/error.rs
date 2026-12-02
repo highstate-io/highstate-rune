@@ -1,6 +1,5 @@
-//! A failed call: Desktop's `ToolErrorCard`. Shut, a 24 pt trigger of the warning mark, the
-//! tool's name, what it was working on, the error's gist in red and an arrow; open, the whole
-//! error and a Copy error button, with a subtitle the trigger had to cut moved above it.
+//! A collapsed error card identifies the tool, subject and failure. Expand it to read
+//! and copy the full error, including any subtitle that did not fit.
 
 use rune::{El, Tx, col, el, row, text};
 
@@ -10,15 +9,12 @@ use crate::focus::FocusExt;
 use crate::palette::Pal;
 use crate::style::{INSTANT, TOOL_CODE, UI, UI_MED, arrow, readable};
 
-/// The card of failed call `c` in session `session`, among a turn's rows: its 24 pt trigger
-/// (`tool-error-card.css`) in a 28 pt line, the rest of the 12 pt between Desktop's tool rows
-/// over the 8 these rows keep.
+/// Render a failed call among the tool rows of a turn.
 pub fn card<S: TimelineHost>(s: &S, p: &Pal, session: &str, c: &Call) -> El {
     card_with(s, p, session, c, super::default_open(s, c), 28.0)
 }
 
-/// The card of failed call `c`, open until pressed when `default_open`, its trigger's line
-/// `line_h` tall: 24 under a shell command, as Desktop's card sits right under its console.
+/// Render the error with the requested trigger height and initial disclosure state.
 pub fn card_with<S: TimelineHost>(s: &S, p: &Pal, session: &str, c: &Call, default_open: bool, line_h: f32) -> El {
     let k = super::key(c.id);
     let open = crate::disclosure::is_open(s, &k, default_open);
@@ -36,8 +32,7 @@ pub fn card_with<S: TimelineHost>(s: &S, p: &Pal, session: &str, c: &Call, defau
         let room = super::lists::column(session) - 14.0 - 16.0 - rune::text::measure(&title, &[], UI, None).0 - 16.0 - 20.0;
         t.contains('\n') || rune::text::measure(t, &[], sub_font, None).0 + tag > room
     });
-    // A failed call reads like the other rows (`timeline-next/tools/error-card.tsx`,
-    // `basic-tool.css:229`): the tool muted, its subject bright, then a Failed tag, 6 apart.
+    // Group the muted tool name, subject and failure tag on one line.
     let mut words = row().key("words").gap(6.0).center_y().shrink().min_w(0.0).child(text(title.clone()).key("title").font(UI).color(p.muted));
     if let Some(t) = sub.as_deref().filter(|_| !(open && clipped)) {
         let first = t.lines().next().unwrap_or("").to_owned();
@@ -64,7 +59,7 @@ pub fn card_with<S: TimelineHost>(s: &S, p: &Pal, session: &str, c: &Call, defau
     if let Some(action) = s.tool_row_action(p, session, c) {
         line = line.child(row().key("actions").child(action));
     }
-    // Its Copy fades in and out over 0.15 s ease (`tool-error-card.css:132-140`).
+    // Fade the copy control on hover.
     let card = col().key("error-card").w_full().hover_group_focus().hover_motion(crate::style::HOVER_FADE, crate::style::HOVER_FADE).child(line);
     if !open {
         return card;
@@ -95,14 +90,12 @@ pub fn card_with<S: TimelineHost>(s: &S, p: &Pal, session: &str, c: &Call, defau
         })
         .child(crate::copied::glyph_of(s, &copy_key, 16.0, p.text, &rune_theme_opencode::icons::COPY));
     let copy = crate::style::hover_reveal(copy);
-    // `tool-error-card.css:151-172`: a selection in the content is state-bg-danger under text-base,
-    // the window active or not.
+    // Keep the selection legible against the error background in active and inactive windows.
     let picked = rune::SelectionStyle::new(p.danger_bg).ink(p.text).inactive(p.danger_bg, Some(p.text));
-    // `error-details-text` (`packages/ui/src/components/error-details.tsx:7`, `error-details.css:26`,
-    // `opencode#65785`): click-focusable for keyboard scrolling (`tab_index(-1)`), no focus ring.
+    // Allow click focus for keyboard scrolling without a Tab stop or focus ring.
     let mut content = col().key("error").w_full().pr(40.0).focusable(true).tab_index(-1).no_focus_ring();
     if let Some(t) = sub.filter(|_| clipped) {
-        // `tool-error-card-subtitle`: a plain `overflow-y: auto` box's bar (`tool-error-card.css:117-122`).
+        // Show the full clipped subtitle in its own bounded scroll area.
         let full = col().w_full().max_h(super::console::MAX_H).mb(4.0);
         let words = readable(p, text(t).font(if shell { TOOL_CODE } else { UI.lh(20.0) }).color(p.muted).wrap_anywhere()).selection_style(picked).w_full();
         content = content.child(crate::scroller::scroller("subtitle-full").build::<S>(p, full, words));
@@ -127,7 +120,7 @@ pub fn shut_width<S: TimelineHost>(s: &S, session: &str, c: &Call) -> f32 {
 /// The tool's name, as its trigger says it.
 fn name(c: &Call) -> String {
     match c.name {
-        // Named by what they did rather than the provider (`error-card.tsx`'s `titles`).
+        // Use action names for provider-specific tools.
         "websearch" => highstate_i18n::t!("ui.tool.searchWeb").to_owned(),
         "webfetch" => highstate_i18n::t!("ui.tool.fetch").to_owned(),
         "multiedit" => crate::turns::tool_title("edit").to_owned(),
@@ -135,8 +128,7 @@ fn name(c: &Call) -> String {
     }
 }
 
-/// What the call was working on, as its own trigger's subtitle says it (`toolErrorSubtitle`),
-/// whole: the trigger shows its first line.
+/// Full subtitle identifying the failed call’s subject; the trigger shows its first line.
 fn subtitle<S: TimelineHost>(s: &S, session: &str, c: &Call) -> Option<String> {
     let text = match c.name {
         "shell" | "bash" => field(c.input, "command").or_else(|| field(c.metadata, "command"))?.to_owned(),
@@ -162,9 +154,8 @@ fn subtitle<S: TimelineHost>(s: &S, session: &str, c: &Call) -> Option<String> {
     Some(text).filter(|t| !t.is_empty())
 }
 
-/// The error's gist: what comes before its first ": ", capitalised, without the tool's own name
-/// in front, its lines joined as the summary's `white-space: nowrap` joins them
-/// (`tool-error-card.tsx:107`, `tool-error-card.css:37`); "Failed" when there's nothing.
+/// Remove the leading tool name, collapse whitespace before the first ": " and
+/// capitalize the summary. Use the localized failure label if no text remains.
 pub fn summary(tool: &str, cleaned: &str) -> String {
     let tool = if tool == "bash" { "shell" } else { tool };
     let tail = cleaned.strip_prefix(&format!("{tool} ")).unwrap_or(cleaned);

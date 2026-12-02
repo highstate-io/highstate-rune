@@ -134,8 +134,8 @@ pub enum Request {
     /// The branches at `directory` matching `search` (`GET /api/vcs/branch`, 50 at most). The
     /// reply is `Incoming::Branches`.
     Branches { directory: String, search: String },
-    /// Every direct subagent session of a session, page after page (`GET /api/session?parentID=`,
-    /// as Desktop's `listChildren`), replied as `Incoming::Children`: a root's cost counts them.
+    /// Fetches all pages of direct subagent sessions (`GET /api/session?parentID=…`).
+    /// `Incoming::Children` supplies the children used to calculate the root session's cost.
     Children(String),
 }
 
@@ -168,7 +168,7 @@ pub enum Write {
     Deliver { session: String, item: String, delivery: Delivery },
     /// Runs one shell command in the session's directory (`POST …/shell`).
     Shell { session: String, id: Option<String>, command: String },
-    /// Renames a session (`PATCH /api/session/:id`, as Desktop's `session.update`).
+    /// Updates the session title (`PATCH /api/session/:id`).
     Rename { session: String, title: String },
     /// Deletes a session and its subagents (`DELETE /api/session/:id`).
     Delete(String),
@@ -183,26 +183,25 @@ pub enum Write {
     /// Moves the session's blocking shells and subagents to the background (`POST …/background`).
     /// `quiet` drops a failure rather than reporting it, as a steer's move does.
     Background { session: String, quiet: bool },
-    /// Summarizes the session to shrink its context (`POST …/compact`, Desktop's Compact session).
+    /// Summarizes the session to reduce its context (`POST /api/session/:id/compact`).
     Compact(String),
-    /// Rebuilds every location from its config (`POST /api/location/reload`, Desktop's `/reload`).
+    /// Rebuilds every location from its configuration (`POST /api/location/reload`).
     Reload,
     /// Resolves `directory` (`/api/location`, registering its project on the server), reloads
     /// `/api/project`, and when `start_session` is set creates a session in `directory`.
     OpenProject { directory: String, start_session: bool },
-    /// Stages a revert to `message` (`POST /api/session/:id/revert/stage`), settling active work
-    /// first (`interrupt` + `wait`) when `settle` is true, as Desktop's `revert.stage` does.
+    /// Stages a revert to `message` (`POST /api/session/:id/revert/stage`). If `settle` is true,
+    /// interrupts active work and waits for it to finish before staging.
     RevertStage { session: String, message: String, settle: bool },
-    /// Clears a staged revert (`DELETE /api/session/:id/revert`), as Desktop's `revert.redo` and
-    /// toast `Undo` do.
+    /// Clears the session's staged revert (`DELETE /api/session/:id/revert`).
     RevertClear(String),
     /// Commits a staged revert (`POST /api/session/:id/revert/commit`).
     RevertCommit(String),
-    /// Takes the unanswered prompt `message` back after a Stop, as Desktop's `revert.takeBack`
-    /// does: waits for the run to settle, stages the revert without its files, commits it.
+    /// Takes back an unanswered prompt after Stop. Waits for the run to settle, stages a
+    /// revert to `message` without reverting files, then commits the revert.
     TakeBack { session: String, message: String },
-    /// Sends `prompt` while `session` has a staged revert, committing the revert after the agent
-    /// switch and before the model switch and admission, as Desktop's `composer/submit.ts` does.
+    /// Sends `prompt` in a session with a staged revert. Commits the revert after switching
+    /// agents and before switching models or admitting the prompt.
     SendFromRevert { session: String, prompt: Prompt },
     /// Forks `session` before `before` (`POST /api/session/:id/fork`); tracked, it settles with
     /// the session it made.
@@ -215,10 +214,10 @@ pub enum Write {
     /// server), sends it on `true` and drops it on `false` (the app hears why from its storage).
     #[cfg(not(target_arch = "wasm32"))]
     Gated { gate: std::sync::mpsc::Receiver<bool>, write: Box<Write> },
-    /// `StartAs` in a new worktree of `project` (Desktop's `createWorktree`): `POST /api/worktree`
-    /// from the checkout `from`, on `branch` or its current one, then the session in the
-    /// worktree it made. `Incoming::WorktreeCreated` follows the worktree, then
-    /// `Incoming::Created`; a failure reports `Incoming::SendFailed` with the prompt's id.
+    /// Creates a worktree for `project` from checkout `from` (`POST /api/worktree`), then runs
+    /// `StartAs` in it. Defaults to the checkout's current branch. Emits
+    /// `Incoming::WorktreeCreated` before `Incoming::Created`; failures emit
+    /// `Incoming::SendFailed` with the prompt ID.
     StartInNewWorktree { session: String, project: String, from: String, branch: Option<String>, prompt: Prompt },
 }
 

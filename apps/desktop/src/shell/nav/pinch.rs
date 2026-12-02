@@ -1,10 +1,8 @@
-//! Pinch to zoom (Settings › Preferences, Desktop's `pinchZoom` and `window/zoom-machine.ts`).
-//! With it on, a trackpad pinch or Ctrl + mouse wheel zooms the window: a gesture's deltas
-//! gather until they pass 20 px, then the zoom follows from where it stood by 0.2 for each
-//! 20 px, between 20% and 1000%, and 160 ms without a delta ends the gesture. A pinch zooms the
-//! window without saving the level; the zoom keys and Appearance › Zoom step on from wherever it
-//! left the zoom, and turning the setting off puts the saved level back. With it off, a pinch or
-//! Ctrl + wheel does nothing, as Desktop's window takes back Chromium's zoom.
+//! The `pinchZoom` preference enables trackpad pinch and Ctrl+wheel zoom. Each gesture
+//! accumulates wheel deltas and adjusts zoom from its starting level by 0.2 per 20 px, within
+//! 20%–1000%. A 160 ms pause ends the gesture. Gesture zoom is temporary: zoom keys and
+//! Appearance › Zoom continue from the displayed level, while disabling the preference restores
+//! the saved level and ignores further gestures.
 
 use rune::{MagnifyEvent, Tx};
 
@@ -38,8 +36,8 @@ pub struct Pinch {
 }
 
 impl Pinch {
-    /// A wheel delta in Chromium's pixels (positive zooms out) at clock `now`, with the window
-    /// at `zoom`: the zoom it moves the window to, if any (`zoom-machine.ts` `wheel`).
+    /// Applies a wheel delta in Chromium pixels at `now`, given the current `zoom`. Positive
+    /// deltas zoom out. Returns the new zoom when the gesture produces a change.
     pub fn wheel(&mut self, zoom: f32, delta: f32, now: f64) -> Option<f32> {
         if now - self.last > END_S {
             self.gesture = Gesture::Idle;
@@ -73,11 +71,8 @@ impl Pinch {
     }
 }
 
-/// A pinch as the wheel pixels Desktop's window sees for it, which Chromium divides by the
-/// page's zoom. Ctrl + wheel (and so a pinch off macOS) reaches Rune as `dy / 200` a point,
-/// and Rune's wheel points are Chromium's wheel pixels on every platform (100 a notch on
-/// Windows, rune#856). macOS reports a pinch itself, which Chromium turns into a Ctrl + wheel
-/// of `-100 ln(1 + delta)` (measured on a Mac: Desktop's pinch zooms less the further in it is).
+/// Normalize wheel and native pinch events to the same units. macOS reports a
+/// magnification factor, so convert it to a logarithmic delta before scaling by zoom.
 fn wheel_pixels(ev: &MagnifyEvent, zoom: f32) -> f32 {
     let pixels = if cfg!(target_os = "macos") && !ev.wheel { -100.0 * (1.0 + ev.delta).max(0.01).ln() } else { -ev.delta * 200.0 };
     pixels / zoom

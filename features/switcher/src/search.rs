@@ -1,9 +1,6 @@
-//! One remote source of the palette, as Desktop's search machines run them
-//! (`shell/commands/search-machine.ts`): the server's sessions and the folder's files each settle
-//! on their own, so a slow or failing one never holds back or hides the other. A typed session
-//! search first waits for a pause (`SessionSourceState`'s `debouncing`, 150 ms); every request
-//! names its attempt, an answer for another attempt changes nothing, and one that takes longer
-//! than 10 s fails (`PALETTE_SEARCH_TIMEOUT_MS`), so the palette never says Loading forever.
+//! Sessions and files load independently so one source can show results while the other is
+//! pending or unavailable. Typed session queries are debounced. Attempt IDs prevent stale
+//! responses from replacing current results, and a timeout ends requests that never respond.
 
 use rune::machine::{Attempt, Effects, Seq};
 

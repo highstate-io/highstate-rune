@@ -1,7 +1,5 @@
 //! Bounded, symlink-free ZIP validator and unpacker for verified CRX3 payloads.
 //!
-//! Mirrors `packages/gui-plugins/src/browser/profile/extensions.ts:353-475` with stricter
-//! hardening:
 //! - Validates EVERY central directory entry and local file header before touching disk.
 //! - Hard caps: `<= 10,000` entries, `<= 64 MiB` per entry, `<= 256 MiB` total uncompressed,
 //!   path `<= 1024` bytes, segment `<= 255` bytes, nesting depth `<= 64`.
@@ -49,7 +47,7 @@ pub struct ZipEntry {
     pub size: u64,
 }
 
-/// Validates and splits a ZIP entry name into OS-safe path segments (`extensions.ts:372-387`).
+/// Validates and splits a ZIP entry name into OS-safe path segments.
 /// Enforces `<= 1024` path bytes, `<= 255` segment bytes, `<= 64` depth, no control chars (C0/DEL/C1),
 /// no Windows reserved device names (incl. `COM0`/`LPT0`/superscripts), and no Windows 8.3 aliases.
 pub fn entry_path(name: &str) -> Option<Vec<String>> {
@@ -244,7 +242,7 @@ fn read_u64_le(data: &[u8], off: usize) -> Option<u64> {
     Some(u64::from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]))
 }
 
-/// Parses and validates all entries of `zip` before touching disk (`extensions.ts:394-445`).
+/// Parses and validates all entries of `zip` before touching disk.
 pub fn read_zip(zip: &[u8]) -> Option<Vec<ZipEntry>> {
     let eocd = find_eocd(zip)?;
     if eocd.checked_add(22)? > zip.len() {

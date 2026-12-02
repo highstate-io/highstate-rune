@@ -1,5 +1,4 @@
-//! The connection to the app's own local service that every window shares
-//! (`desktop/src/main/service/background-service-machine.ts`, ported transition for transition).
+//! The connection to the local service shared by all windows.
 //! Each attempt to reach it has an id, and a result of any other attempt is stale. Callers that
 //! arrive while an attempt runs wait for that attempt, so windows that start or reconnect
 //! together run one `ensure`.
@@ -7,17 +6,17 @@
 use highstate_kit::servers::HttpBase;
 use rune::machine::{Attempt, Effects};
 
-/// `initial` may adopt a service a probe found; `reconnect` always ensures one (`ConnectMode`, `:8-9`).
+/// `initial` may adopt a service a probe found; `reconnect` always ensures one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ConnectMode {
     Initial,
     Reconnect,
 }
 
-/// One caller waiting on `connection` or `reconnect`, named by the caller (`Reply`, `:11-15`).
+/// One caller waiting on `connection` or `reconnect`, named by the caller.
 pub type ReplyId = u64;
 
-/// `State` (`background-service-machine.ts:17-43`).
+/// `State`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum State {
     /// No service has been reached yet.
@@ -47,7 +46,6 @@ pub enum Event {
     Disposed,
 }
 
-/// `Command` (`:56-61`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Effect {
     Connect { attempt: Attempt, mode: ConnectMode },
@@ -58,11 +56,10 @@ pub enum Effect {
     Reject { replies: Vec<ReplyId>, error: String },
 }
 
-/// `DISPOSED_ERROR` (`:68`).
 pub const DISPOSED_ERROR: &str = "Background service is disposed";
 
 impl State {
-    /// `initialTransition` (`:70-75`): the first connect starts at once.
+    /// The first connect starts at once.
     pub fn new() -> (State, Effects<Effect>) {
         (State::Connecting { attempt: Attempt(1), waiters: Vec::new() }, Effects::one(Effect::Connect { attempt: Attempt(1), mode: ConnectMode::Initial }))
     }
@@ -76,7 +73,7 @@ impl State {
     }
 }
 
-/// `transition` (`background-service-machine.ts:77-119`).
+/// `transition`.
 pub fn step(state: &mut State, event: Event) -> Effects<Effect> {
     if *state == State::Disposed {
         return match event {
@@ -101,7 +98,7 @@ pub fn step(state: &mut State, event: Event) -> Effects<Effect> {
             let attempt = Attempt(attempt.0 + 1);
             let reconnect = matches!(event, Event::ReconnectRequested(_));
             // A service reached before is replaced the way a reconnect replaces it; otherwise this
-            // is a new first connect, so a since-fixed failure isn't replayed (`:101-118`).
+            // is a new first connect, so a since-fixed failure isn't replayed.
             *state = match last.take() {
                 Some(data) => State::Reconnecting {
                     attempt,
@@ -118,7 +115,7 @@ pub fn step(state: &mut State, event: Event) -> Effects<Effect> {
     }
 }
 
-/// No service was reached yet, so every caller shares the attempt's outcome (`:121-158`).
+/// No service was reached yet, so every caller shares the attempt's outcome.
 fn connecting(state: &mut State, event: Event) -> Effects<Effect> {
     let State::Connecting { attempt, waiters } = state else { return Effects::none() };
     let attempt = *attempt;
@@ -155,7 +152,6 @@ fn connecting(state: &mut State, event: Event) -> Effects<Effect> {
     }
 }
 
-/// `reconnecting` (`:160-196`).
 fn reconnecting(state: &mut State, event: Event) -> Effects<Effect> {
     let State::Reconnecting { attempt, data, waiters, joiners } = state else { return Effects::none() };
     let attempt = *attempt;
@@ -184,7 +180,7 @@ fn reconnecting(state: &mut State, event: Event) -> Effects<Effect> {
             fx
         }
         // A window that only asked for the connection still gets the last service; only the
-        // windows that asked to reconnect see the failure (`:190-195`).
+        // windows that asked to reconnect see the failure.
         Event::ConnectFailed { attempt: a, error } if a == attempt => {
             let (data, waiters, joiners) = (data.clone(), std::mem::take(waiters), std::mem::take(joiners));
             let mut fx = resolve(joiners, &data);
@@ -196,7 +192,6 @@ fn reconnecting(state: &mut State, event: Event) -> Effects<Effect> {
     }
 }
 
-/// `ready` (`:198-221`).
 fn ready(state: &mut State, event: Event) -> Effects<Effect> {
     let State::Ready { attempt, data } = state else { return Effects::none() };
     match event {

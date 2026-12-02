@@ -97,7 +97,7 @@ pub struct TabSnapshot {
     /// `page_crashed` when its renderer went away. An engine from before it sends none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub load_error: Option<String>,
-    /// Site favicon as a bounded `data:image/png;base64,...` data URL (`UP-109` `#65094`).
+    /// Site favicon encoded as a size-limited `data:image/png;base64,...` URL.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub favicon: Option<String>,
     /// Isolation scope of this tab (with proxy credentials stripped), preserved across reconnects.
@@ -265,8 +265,8 @@ pub enum HostMsg {
         tab_id: u64,
         factor: f64,
     },
-    /// Pages draw in the app's scheme (their `prefers-color-scheme`, scrollbars, blank page), as
-    /// Desktop's follow `nativeTheme.themeSource`. An engine from before it ignores the line.
+    /// Sets the page color scheme to match the app, including `prefers-color-scheme`,
+    /// scrollbars, and blank pages. Older engines ignore this command.
     SetColorScheme {
         dark: bool,
     },
@@ -318,7 +318,7 @@ pub enum HostMsg {
         cmd: String,
     },
     /// Reads the focused frame's selected text (and deletes it when `cut` and editable) without
-    /// touching CEF's OS clipboard; emits `EngineMsg::CopiedText` (#1308).
+    /// touching CEF's OS clipboard; emits `EngineMsg::CopiedText`.
     CopySelection {
         tab_id: u64,
         cut: bool,
@@ -702,7 +702,7 @@ pub enum EngineMsg {
         url: String,
     },
     /// A site asked for a passkey or security key (`navigator.credentials.{get,create}` with
-    /// `publicKey`) and the tab's passkey gate refused it (`webauthn-gate.ts`).
+    /// `publicKey`) and the tab's passkey gate refused it.
     PasskeyRefused {
         tab_id: u64,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -920,8 +920,7 @@ pub struct DownloadSaveRequest {
     pub executable: bool,
 }
 
-/// A file a page downloaded, kept in the engine's private downloads folder for the agent's tools
-/// (Desktop's browser keeps them the same way: `gui-plugins/src/browser/files.ts`).
+/// A page download stored in the engine's private downloads folder for use by agent tools.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DownloadFile {
     /// `file_<n>`, unique in the engine's run.
@@ -934,8 +933,8 @@ pub struct DownloadFile {
     pub state: DownloadState,
     /// Where it is on this computer.
     pub path: String,
-    /// Why it failed: `too_large` (over 5 MiB, Desktop's limit), `canceled`, or Chromium's
-    /// interrupt reason (`network_failed`, `file_no_space`, ...).
+    /// Download failure reason: `too_large` for files over 5 MiB, `canceled`, or a
+    /// Chromium interrupt reason such as `network_failed` or `file_no_space`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
     /// Source URL captured by the engine in `on_before_download` before any post-download redirect.
@@ -1108,7 +1107,7 @@ pub struct PageContextMenu {
     /// Enabled spellcheck BCP-47 dictionary tags (populated when `is_editable && Ready.menu_extras`).
     #[serde(default)]
     pub languages: Vec<String>,
-    /// Offerable spellcheck BCP-47 dictionary tags (empty on macOS, as official).
+    /// BCP-47 language tags for available spellcheck dictionaries. Empty on macOS.
     #[serde(default)]
     pub dictionaries: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

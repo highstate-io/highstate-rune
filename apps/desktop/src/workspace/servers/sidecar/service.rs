@@ -1,6 +1,4 @@
-//! Local OpenCode background service discovery, ensuring, contender management, and termination
-//! (packages/client/src/promise/service.ts, service-probe.ts, service-contender.ts,
-//! service-timing.ts, service-version.ts).
+//! Discover, start, replace, and stop the registered local OpenCode service.
 
 #![forbid(unsafe_code)]
 
@@ -19,7 +17,7 @@ use serde_json::Value;
 
 use super::{process, pty_handoff};
 
-/// Info (packages/client/src/service.ts:47-58).
+/// Registration read from the service.json file.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub(super) struct Info {
     #[serde(default)]
@@ -32,14 +30,14 @@ pub(super) struct Info {
     pub(super) password: Option<String>,
 }
 
-/// Endpoint (packages/client/src/service.ts:2-13).
+/// Address and optional password used to reach the service.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Endpoint {
     pub(super) url: String,
     pub(super) password: Option<String>,
 }
 
-/// LocalService.state (packages/client/src/service-probe.ts:14).
+/// Readiness reported by the registered process.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum ServiceState {
     Ready,
@@ -47,7 +45,7 @@ pub(super) enum ServiceState {
     Failed,
 }
 
-/// LocalService (packages/client/src/service-probe.ts:10-16).
+/// Registration and health information used to decide whether to reuse the service.
 #[derive(Clone, Debug)]
 pub(super) struct LocalService {
     pub(super) info: Info,
@@ -63,7 +61,7 @@ pub(super) enum PtyMode {
     Handoff,
 }
 
-/// decide outcome (packages/client/src/service-probe.ts:22-32).
+/// How to proceed after probing an existing service.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Decision {
     Reuse,
@@ -72,7 +70,7 @@ pub(super) enum Decision {
     Fail(String),
 }
 
-/// EnsureTiming (packages/client/src/service-timing.ts:1-25).
+/// Timeouts and polling intervals for starting and stopping the service.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct EnsureTiming {
     pub(super) poll_interval: Duration,
@@ -102,8 +100,7 @@ pub(super) struct EnsureOptions<'a> {
     pub(super) timing: EnsureTiming,
 }
 
-/// fallback() (packages/client/src/service-probe.ts:39-41):
-/// <XDG_STATE_HOME || <home>/.local/state>/opencode/service.json.
+/// Use `opencode/service.json` under XDG_STATE_HOME, falling back to ~/.local/state.
 pub(super) fn fallback_file() -> Option<PathBuf> {
     state_dir().map(|d| d.join("opencode").join("service.json"))
 }
@@ -117,7 +114,7 @@ pub(super) fn state_dir() -> Option<PathBuf> {
 }
 
 /// Normalizes a local service URL to <scheme>://<host>[:<port>], mapping 0.0.0.0 to
-/// 127.0.0.1 (packages/desktop/src/main/service/background-service.ts:133-135).
+/// 127.0.0.1.
 pub(super) fn normalize_origin(raw: &str) -> Option<String> {
     let mut parsed = url::Url::parse(raw.trim()).ok()?;
     if parsed.host_str() == Some("0.0.0.0") {
@@ -131,25 +128,25 @@ pub(super) fn normalize_origin(raw: &str) -> Option<String> {
     }
 }
 
-/// headers() (packages/client/src/service-probe.ts:90-95).
+/// Build the Basic authorization header when the registration has a nonempty password.
 pub(super) fn auth_header(password: Option<&str>) -> Option<String> {
     let pw = password.filter(|p| !p.is_empty())?;
     let encoded = base64::engine::general_purpose::STANDARD.encode(format!("opencode:{pw}"));
     Some(format!("Basic {encoded}"))
 }
 
-/// same() (packages/client/src/service-probe.ts:44-46).
+/// Compare the ID, version, URL and PID before acting on a registration.
 fn same_info(left: &Info, right: &Info) -> bool {
     left.id == right.id && left.version == right.version && left.url == right.url && left.pid == right.pid
 }
 
-/// matchesVersion() (packages/client/src/service-version.ts:3-8).
+/// An unspecified version accepts any service; otherwise require an exact match.
 pub(super) fn matches_version(version: Option<&str>, required: Option<&str>) -> bool {
     let Some(req) = required else { return true };
     version == Some(req)
 }
 
-/// decide() (packages/client/src/service-probe.ts:22-32).
+/// Choose whether to reuse, wait for, replace, or report an error for the probed service.
 pub(super) fn decide(service: &LocalService, required_version: Option<&str>) -> Decision {
     if !matches_version(service.version.as_deref(), required_version) {
         let pty = if service.state == ServiceState::Ready { PtyMode::Handoff } else { PtyMode::Clear };
@@ -174,7 +171,7 @@ pub(super) fn read_info(file: &Path) -> Option<Info> {
     serde_json::from_str::<Info>(&text).ok()
 }
 
-/// probeResult() (packages/client/src/service-probe.ts:48-87).
+/// Probe /api/info for the registered process. The second result flags a request timeout.
 pub(super) fn probe_result(info: &Info, timeout: Duration) -> (Option<LocalService>, bool) {
     let Some(origin) = normalize_origin(&info.url) else {
         return (None, false);
@@ -250,7 +247,7 @@ fn registered(file: &Path, timeout: Duration) -> Registered {
     Registered { info: Some(info), service, timed_out }
 }
 
-/// Service.discover() (packages/client/src/promise/service.ts:16-22).
+/// Return the endpoint of a ready, compatible service matching the requested version.
 pub(super) fn discover(file: &Path, required_version: Option<&str>) -> Option<Endpoint> {
     let found = registered(file, DEFAULT_TIMING.request_timeout).service?;
     if found.state != ServiceState::Ready || !found.compatible {
@@ -264,7 +261,7 @@ pub(super) fn discover(file: &Path, required_version: Option<&str>) -> Option<En
 
 const STDERR_LIMIT: usize = 8 * 1024;
 
-/// A spawned opencode serve --service contender (packages/client/src/service-contender.ts:4-55).
+/// A spawned opencode serve --service contender.
 struct Contender {
     child: Child,
     pid: u32,
@@ -343,7 +340,7 @@ impl Contender {
     }
 }
 
-/// Explicit spawn pacing clock for ContenderPool (packages/client/src/service-contender.ts:62-117).
+/// Explicit spawn pacing clock for ContenderPool.
 enum SpawnClock {
     /// No contender spawned yet: a live existing registration gets one spawn_delay grace first;
     /// otherwise spawn immediately.
@@ -354,7 +351,7 @@ enum SpawnClock {
     ReadyNow,
 }
 
-/// contenderPool() (packages/client/src/service-contender.ts:61-118).
+/// Tracks competing service processes during startup.
 struct ContenderPool {
     contenders: Vec<Contender>,
     failure: Option<String>,
@@ -475,7 +472,7 @@ fn contender_failure(status: ExitStatus, stderr: &str) -> String {
     if stderr.is_empty() { base } else { format!("{base}\n{stderr}") }
 }
 
-/// Service.ensure() (packages/client/src/promise/service.ts:24-95).
+/// Return a usable service endpoint, starting or replacing the service when needed.
 pub(super) fn ensure(opts: &EnsureOptions<'_>, disposed: &AtomicBool) -> Result<Endpoint, String> {
     let deadline = Instant::now() + opts.timing.promise_timeout;
     let mut pool = ContenderPool::new(opts.timing);
@@ -542,8 +539,8 @@ pub(super) fn ensure(opts: &EnsureOptions<'_>, disposed: &AtomicBool) -> Result<
             if let Some(failed) = pool.reap() {
                 return Err(failed);
             }
-            // Match service-contender.ts:100-108: give a live booting registration one spawn
-            // delay before competing, while a stale registration from a dead PID recruits at once.
+            // Give a live booting registration one spawn delay before competing. A registration with a
+            // dead PID need not wait.
             let live_reg = reg.info.as_ref().is_some_and(|i| process::is_alive(i.pid));
             if pool.should_recruit(live_reg) {
                 if !announced {
@@ -559,7 +556,7 @@ pub(super) fn ensure(opts: &EnsureOptions<'_>, disposed: &AtomicBool) -> Result<
     }
 }
 
-/// Service.stop() (packages/client/src/promise/service.ts:98-107).
+/// Prepare or clear the PTY handoff before terminating the registered process.
 pub(super) fn stop(file: &Path, pty: PtyMode, timing: EnsureTiming) -> Result<(), String> {
     let info = read_info(file);
     match (pty, &info) {
@@ -584,7 +581,7 @@ fn wait_until_stopped(pid: u32, timing: EnsureTiming) -> bool {
     false
 }
 
-/// terminate() (packages/client/src/promise/service.ts:145-158).
+/// Recheck the registration before terminating its PID. Escalate if graceful shutdown times out.
 fn terminate(file: &Path, info: &Info, timing: EnsureTiming) -> Result<(), String> {
     let Some(current) = read_info(file) else { return Ok(()) };
     if !same_info(&current, info) {

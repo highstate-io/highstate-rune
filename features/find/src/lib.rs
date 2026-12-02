@@ -1,13 +1,8 @@
-//! Find in a session (⌘F): Desktop's `TimelineSearchBar` and `createTimelineSearchController`
-//! (`session/timeline/search-bar.tsx`, `search-controller.ts`).
+//! Search the active session’s transcript (⌘F), including unmounted rows. Per-message caching
+//! limits rescans during streaming, and per-row hashes let mounted rows reuse their views while
+//! their highlights and active match stay the same.
 //!
-//! Matches are indexed across the whole visible transcript (mounted or not), cached per message
-//! so streaming replies only re-scan the changed part, and hashed per row so `rune::memo` only
-//! rebuilds mounted rows whose highlights or active match actually changed.
-//!
-//! All crate entrypoints operate on non-generic `&dyn FindHost` / `&mut dyn FindHost`, keeping
-//! thin `H: FindHost + 'static` wrappers strictly at `rune::El` / `MenuItem` callback boundaries
-//! in [`view`].
+//! Entry points take `dyn FindHost`; [`view`] uses generic wrappers for Rune element and menu callbacks.
 
 #![forbid(unsafe_code)]
 
@@ -208,8 +203,7 @@ fn apply_event(s: &mut dyn FindHost, event: Event<'_>, tx: &mut Tx) {
                 let len = input.text.len();
                 input.set_selection(0, len);
             }
-            // Desktop leaves nothing focused once the bar closes, by Escape or its button
-            // (`blur-input`; `esc-find`).
+            // Closing the find bar with Escape or its close button leaves nothing focused.
             Effect::BlurInput => {
                 let input = &mut s.find_mut().input;
                 input.focused = false;
@@ -373,7 +367,7 @@ pub fn shortcut(s: &mut dyn FindHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
 /// Escape when Find is open (outside a busy composer's stop).
 pub fn dismiss_key(s: &mut dyn FindHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
     let take = ev.key == Key::Escape && s.find().is_open() && s.active_session_id().is_some();
-    // Desktop leaves nothing focused once Escape closes the bar (`esc-find`).
+    // Closing the find bar with Escape leaves nothing focused.
     if take {
         close(s, tx);
     }

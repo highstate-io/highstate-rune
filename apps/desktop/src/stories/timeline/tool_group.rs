@@ -1,7 +1,6 @@
-//! The storybook's Long tool group story (Timeline › Long tool group): a turn that used 40
-//! tools, its group near the timeline's end as in Kit's capture (t988). O opens or shuts it, the
-//! end held as Desktop's pinned timeline keeps it; S scrolls into the open group so its header sticks to the top;
-//! R replays open, scroll, then shut from the stuck header.
+//! Timeline › Long tool group (t988) places a 40-tool turn near the end of a pinned timeline. O toggles the group
+//! while keeping the end pinned. S scrolls into the open group until its header sticks to the top. R replays
+//! opening the group, scrolling, and closing it from the sticky header.
 
 use highstate_kit::model::{Assistant, Message, Part, ToolStatus};
 use rune::{Play, Tx};
@@ -177,7 +176,7 @@ fn shell_link(s: &mut App) {
     s.timeline_fx.expanded.extend(["c-call_link_shell".to_owned(), "tool:call_link_shell".to_owned()]);
 }
 
-/// Headless verification scene for `full_codemode` (`opencode#66509`): an `execute` call with
+/// Headless verification scene for `full_codemode`: an `execute` call with
 /// nested calls (one failed), a script file diff in `metadata.files`, and multi-line output.
 fn codemode_scene(s: &mut App, full_codemode: bool, separate: bool) {
     crate::stories::scenes::open_scene(s);
@@ -223,8 +222,7 @@ fn codemode_scene(s: &mut App, full_codemode: bool, separate: bool) {
     }
 }
 
-/// Headless verification scene for `opencode#66650`: a `full_codemode` script with `Bun.file`,
-/// `grep`, and an ignored `Bun.sleep` step renders its group header as "Explored 1 file, 1 search".
+/// In `full_codemode`, `Bun.file` and `grep` count toward “Explored 1 file, 1 search”; `Bun.sleep` does not.
 fn codemode_bun_scene(s: &mut App) {
     crate::stories::scenes::open_scene(s);
     s.finish_stream();

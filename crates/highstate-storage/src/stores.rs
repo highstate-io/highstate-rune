@@ -8,8 +8,7 @@ use serde::de::DeserializeOwned;
 use crate::cache::{Doc, Lookup};
 use crate::{Cmd, Loaded, Storage, WindowFrame};
 
-/// Namespaced key-value state (`state(name, key, value)`), as Desktop's `platform.storage(name)`.
-/// Values are JSON text.
+/// Namespaced key-value storage for JSON text, backed by `state(name, key, value)`.
 pub struct StateStore<'a> {
     pub(crate) storage: &'a Storage,
 }
@@ -230,8 +229,7 @@ impl WindowStore<'_> {
         ids
     }
 
-    /// Window `id` closed for good while others stay: its frame, state and drafts go
-    /// (Desktop's `registry.closed`).
+    /// Removes a permanently closed window's frame, state, and drafts while other windows remain open.
     pub fn forget(&self, id: &str) {
         let name = crate::window_namespace(id);
         let drafts = self.storage.documents().keys(&format!("{name}:"));

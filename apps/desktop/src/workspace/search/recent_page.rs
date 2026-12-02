@@ -1,6 +1,5 @@
 //! Recent ranks the shared session records by the last list response. Projects and Customize
-//! use the records' live server times (`shell/titlebar/recent-sessions-model.ts:397-417`,
-//! `sidebar-organized.tsx:238-251`, `sidebar-customized.tsx:190-275`).
+//! use the records' live server times.
 
 use std::collections::{HashMap, VecDeque};
 use std::time::Duration;
@@ -19,8 +18,7 @@ pub struct Page {
     receipts: VecDeque<(String, String)>,
 }
 
-/// `createSessionRecency` (packages/app/src/runtime/server/data.ts:95-98,139-188).
-/// After catch-up, keep the server's time as a floor for a stale page.
+/// After catch-up, keep the server timestamp as a lower bound when a stale page arrives.
 #[derive(Clone, Copy)]
 enum SendTime {
     Accepted { sent_at: i64, server_updated_at: i64 },
@@ -48,7 +46,7 @@ impl Page {
         info.idle.unwrap_or(0) > indexed_idle
     }
 
-    /// Ports `mergeRootSessionIndex` (`packages/app/src/runtime/server/session-index.ts:4-20`)
+    /// Ports `mergeRootSessionIndex`
     /// without mutating `SessionInfo` in `app.sessions`: records a newer completed-run `idle`
     /// timestamp when `info.idle > indexed_idle`, keeping raw `info.updated` intact for transcript
     /// cache invalidation (`pages/mod.rs:519,589`) and plugin `Sessions:Get`.
@@ -126,13 +124,13 @@ impl Page {
     }
 }
 
-/// `recentReloadsOn`, recent-sessions-model.ts (#64503): reload page one only when a new root
-/// session is created. Other changes (run ends, renames, archive) reach rows through live events.
+/// Reload the first page when a new root session appears. Live events update existing rows on
+/// completion, rename or archive.
 pub fn reloads_on(ty: &str, data: &Value) -> bool {
     ty == "session.created" && data["parentID"].is_null()
 }
 
-/// One trailing-edge reload per server (`recent-sessions.tsx:133-146,319-322,334-344`).
+/// One trailing-edge reload per server.
 #[derive(Default)]
 pub enum Reload { #[default] BeforeFirstPage, Idle, Scheduled(Instant) }
 enum Event { Invalidate, Poll, Refresh, Listed }

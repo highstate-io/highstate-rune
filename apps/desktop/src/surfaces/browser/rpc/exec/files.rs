@@ -1,12 +1,12 @@
-//! Confined `files.upload` and `files.drop` executors for `experimental.browser` v4.
+//! Implements `files.upload` and `files.drop` for `experimental.browser` v4.
 //!
-//! Security boundary:
-//! - Accepts ONLY server-supplied `command.files` bytes (`<= 8` files, `<= 5 MiB` total). Never
-//!   reads arbitrary host filesystem paths named in tool arguments.
-//! - Writes staged bytes strictly under `<profile>/opencode-page-uploads/<host_tab_id>/<file_id>/`
-//!   with an ownership marker (`.opencode-page-uploads`) and Windows reserved-name sanitization.
-//! - Engine re-verifies every path canonically before calling `DOM.setFileInputFiles` or
-//!   `Input.dispatchDragEvent`.
+//! Only server-supplied `command.files` bytes can be uploaded: at most 8 files and 5 MiB total.
+//! Tool arguments cannot name host paths to read.
+//!
+//! Staging is confined to `<profile>/opencode-page-uploads/<host_tab_id>/<file_id>/`, with a
+//! `.opencode-page-uploads` ownership marker and sanitization for Windows reserved names. The
+//! engine rechecks each canonical path before calling `DOM.setFileInputFiles` or
+//! `Input.dispatchDragEvent`.
 
 use std::path::{Path, PathBuf};
 

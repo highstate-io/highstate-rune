@@ -1,11 +1,7 @@
-//! CEF `ContextMenuHandler` replacing Chromium's default popup menu with a policy-checked
-//! descriptor sent to the host (`packages/gui-plugins/src/browser/{page-menu,native-page-menu}.ts`).
-//!
-//! Security invariants:
-//! - Chromium's built-in `MenuModel` is cleared (`model.clear()`) and `run_context_menu` always
-//!   returns `1`, so unmanaged DevTools / View Source / Print / Save-as entries never appear.
-//! - Link and image URLs are checked against `browser_policy` before reaching the menu or
-//!   executing `SaveImage`.
+//! Replaces Chromium's context menu with a descriptor the host renders. Clearing the CEF menu model
+//! and returning `1` from `run_context_menu` suppress built-in actions such as DevTools and Print.
+//! Link and image URLs must pass `browser_policy` checks before display, and `SaveImage` checks the
+//! URL again before use.
 
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
@@ -262,7 +258,7 @@ wrap_context_menu_handler! {
         ) -> ::std::os::raw::c_int {
             let Some(callback) = callback else { return 1 };
             // The agent's right-click (or a page's menu off the agent's input) never opens the app's
-            // menu over the person's window: only after their own press or key (`chromium.ts:2500-2501`).
+            // menu over the person's window: only after their own press or key.
             if !self.shared.enabled.load(Ordering::Relaxed) || self.prompts.menu_suppressed.load(Ordering::Acquire) {
                 callback.cancel();
                 return 1;
@@ -351,7 +347,7 @@ wrap_context_menu_handler! {
                 page_url: clean_page_url,
                 frame_url: clean_frame_url,
                 link_url,
-                // Never expose `src_url` / `SaveImage` on preview tabs (`notes/review-rd281.md` #5).
+                // Never expose `src_url` / `SaveImage` on preview tabs.
                 src_url,
                 is_image,
                 has_image_contents: params.has_image_contents() != 0,

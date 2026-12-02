@@ -16,7 +16,7 @@ pub mod question;
 
 pub use question::Dock;
 
-// `button.css:21` sets `font-variant-numeric: tabular-nums` on `button-v2` labels.
+// Dock button labels use tabular figures.
 pub(crate) const BUTTON: TextStyle = TextStyle::new(13.0, 530.0).lh(20.0).tracking(-0.04).features("\"tnum\"");
 
 /// A host that shows the dock: its open requests and where their replies go.
@@ -31,13 +31,11 @@ pub trait DockHost: ComposerHost {
     fn dock_auto_accept(&self) -> bool {
         false
     }
-    /// Whether questions answer from the composer (Desktop's Settings › Experimental ›
-    /// New question UI, `general.questionComposer`, `opencode#66825`) instead of Classic.
+    /// Whether to answer questions in the composer. Defaults to the Classic dock.
     fn dock_question_composer(&self) -> bool {
         false
     }
-    /// The key that moves the question dock on, or submits it on the last question (Desktop's
-    /// Settings › General › Submit question answers with, `general.questionSubmitKey`).
+    /// The key that advances the question dock or submits the answers on the last question.
     fn dock_question_submit(&self) -> question::SubmitKey {
         question::SubmitKey::Enter
     }
@@ -48,8 +46,7 @@ pub trait DockHost: ComposerHost {
     fn dock_dismiss_form(&mut self, id: &str);
     /// Whether request `id` still waits.
     fn dock_waiting(&self, id: &str) -> bool;
-    /// Whether request `id`'s reply is on its way or taken (Desktop's `isPermissionResponding`,
-    /// `isQuestionBusy`): the dock shows it with its buttons off and takes no answers.
+    /// Whether a reply for `id` is pending or already claimed. The dock stays visible with its controls disabled.
     fn dock_busy(&self, _id: &str) -> bool {
         false
     }
@@ -73,7 +70,7 @@ pub fn face<S: DockHost>(s: &S, p: &Pal) -> Option<Vec<El>> {
 }
 
 /// Whether the face draws its own surfaces instead of the composer's card: both the Classic and
-/// composer-integrated question docks (`opencode#66825`) and the permission dock draw their own cards.
+/// composer-integrated question docks and the permission dock draw their own cards.
 pub fn bare<S: DockHost>(s: &S) -> bool {
     question::id(s).is_some() || permission::asked(s).is_some()
 }
@@ -95,8 +92,7 @@ pub fn morph<S: DockHost>(s: &mut S, tx: &mut Tx) {
             s.composer_edit_mut().focused = true;
         }
     } else {
-        // The dock replaces the composer (`session-composer-region.tsx` unmounts the composer while
-        // `blocked()`), so the hidden editor must not retain focus and intercept Escape/Stop.
+        // Clear focus so the hidden composer cannot intercept Escape or Stop while the dock is open.
         s.composer_edit_mut().focused = false;
     }
 }
@@ -121,13 +117,13 @@ pub enum Variant {
     Contrast,
 }
 
-/// `button-v2` at size large.
+/// Renders a large `button-v2`.
 pub fn button(p: &Pal, key: &str, label: &str, variant: Variant, hint: Option<&str>, live: bool) -> El {
     let (fill, fg) = match variant {
         Variant::Ghost => (Color::TRANSPARENT, p.text),
         Variant::GhostMuted => (Color::TRANSPARENT, p.muted),
-        // Dark's neutral fill is translucent (`alpha-light-6`), and the theme flattens it over
-        // `bg-base`; the docks it sits on are `layer-01`, so it's laid over that instead.
+        // In the default dark theme, blend the neutral button's 6% white fill over the dock
+        // surface rather than the base background.
         Variant::Neutral if p.dark && p.theme == 0 => (flat(Color::WHITE.alpha(0.06), p.layer1), p.text),
         Variant::Neutral => (p.q.neutral, p.text),
         Variant::Submit => (p.q.submit, p.q.submit_text),
@@ -146,10 +142,9 @@ pub fn button(p: &Pal, key: &str, label: &str, variant: Variant, hint: Option<&s
         .hover_motion(Anim::INSTANT, Anim::INSTANT)
         .child(text(label.to_owned()).font(BUTTON).color(fg))
         .children(hint.map(|h| text(h.to_owned()).key("hint").font(BUTTON).color(fg).opacity(0.6)));
-    // Disabled, as `button-v2` dims it: 0.4 for Submit and Contrast (`submit.css`), else 0.5.
+    // Dim disabled controls according to their contrast variant.
     let dim = if matches!(variant, Variant::Submit | Variant::Contrast) { 0.4 } else { 0.5 };
-    // Submit and Contrast lay the contrast overlays over their dark fill (`submit.css`: dark's
-    // Submit `--submit-hover` is `alpha-dark-8`; button.css's `contrast`); the rest the simple ones.
+    // Use contrast overlays for Submit and Contrast; other buttons use the panel hover and press colours.
     let (hover, pressed) = match variant {
         Variant::Submit if p.dark => (Color::BLACK.alpha(0x14 as f32 / 255.0), p.v2.contrast_pressed),
         Variant::Submit | Variant::Contrast => (p.v2.contrast_hover, p.v2.contrast_pressed),
@@ -159,14 +154,12 @@ pub fn button(p: &Pal, key: &str, label: &str, variant: Variant, hint: Option<&s
     match variant {
         Variant::Ghost | Variant::GhostMuted => {}
         Variant::Neutral => b = b.elevate(highstate_ui::toast::neutral_lift(p)),
-        // `--v2-elevation-button-contrast` under the top-lit highlight (`--submit-highlight`,
-        // brighter on dark's light Submit fill).
+        // Draw the edge highlight above the shadow on filled action buttons.
         Variant::Submit | Variant::Contrast => {
             let lit = if variant == Variant::Submit && p.dark { 0.6 } else { 0.2 };
             let (y, blur, drop) = if p.dark { (1.0, 2.0, 0.4) } else { (1.0, 1.5, 0.2) };
             b = b.gradient(Color::WHITE.alpha(lit), Color::WHITE.alpha(0.0)).box_shadow(Pal::ring_out(p.q.submit_ring)).shadow(y, blur, Color::BLACK.alpha(drop));
-            // The rest of the elevation (`theme.css`): light's inner lit top and shaded bottom
-            // (`alpha-light-14`, `alpha-dark-6`), dark's lit top edge 0.5 pt up (`alpha-light-30`).
+            // Use an outer highlight in dark mode and inset highlights in light mode.
             let inset = |y: f32, color: Color| Shadow { y, blur: 2.0, color, inset: true, ..Shadow::default() };
             b = if p.dark {
                 b.box_shadow(Shadow { y: -0.5, color: Color::WHITE.alpha(0x4d as f32 / 255.0), ..Shadow::default() })

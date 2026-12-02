@@ -231,9 +231,9 @@ fn contracts(lua: &Lua, vmx: &Rc<Vmx>, t: &Table) -> mlua::Result<()> {
             trace_call: |plugin, name, args, us| crate::files::trace::luau(plugin, "contract", name, args, us),
         },
     )?;
-    // Reserve `"browser"` for the host-provided narrow contract (`UP-095-3P-CONTRACT`, official
-    // `packages/plugin/src/gui/browser.ts`): third-party plugins cannot squat it and each consumer
-    // gets isolated per-VM `ExperimentalBrowserTab` handles.
+    // Only the built-in browser may provide `"browser"`. Each consumer VM gets its own
+    // `ExperimentalBrowserTab` handles (`UP-095-3P-CONTRACT`;
+    // `packages/plugin/src/gui/browser.ts`).
     let base_provide: mlua::Function = t.raw_get("Provide")?;
     let is_builtin_browser = vmx.half.is_builtin("browser");
     t.raw_set(

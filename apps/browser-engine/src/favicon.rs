@@ -1,10 +1,6 @@
-//! Per-tab favicon fetching via CEF's `BrowserHost::download_image` (`UP-109` `#65094`,
-//! `packages/gui-plugins/src/browser/{icon,icon-image}.ts`).
-//!
-//! Fetches candidate favicon URLs through Chromium's own network/partition stack (auto-decoding
-//! `.ico`, `.png`, `.jpg`, `.webp`, `.gif` to a <= 32 px `cef::Image`), encodes as a bounded
-//! `data:image/png;base64,...` data URL (<= 64 KiB), and guards against stale navigations using
-//! a per-tab document generation counter.
+//! Fetches per-tab favicons through CEF’s `BrowserHost::download_image`, using the tab’s
+//! network partition. Encodes the result as a PNG data URL capped at 64 KiB and ignores
+//! callbacks from earlier documents.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -20,9 +16,9 @@ use cef::{
 use crate::output::Output;
 use crate::wire::{EngineMsg, TabSnapshot};
 
-/// Twice the 16 px drawn size so tab icons stay crisp on 2x displays (`icon-image.ts`).
+/// Twice the 16 px drawn size so tab icons stay crisp on 2x displays.
 const ICON_SIZE: u32 = 32;
-/// Maximum encoded `data:image/png;base64,...` length carried over IPC (`ipc.ts` `MAX_ICON_URL`).
+/// Maximum length of an encoded PNG data URL sent over IPC.
 const MAX_ICON_URL: usize = 65_536;
 const PNG_MAGIC: [u8; 8] = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
@@ -43,7 +39,7 @@ impl TabFavicon {
     }
 
     /// Starts fetching the first allowed candidate favicon URL for the current document generation.
-    /// Preview tabs enforce strict isolation: artifacts fetch zero favicons (`chromium.ts:644-645`),
+    /// Preview tabs enforce strict isolation: artifacts fetch zero favicons,
     /// and local/remote workspace previews permit ONLY `data:image/*` or their own `oc-preview://`
     /// grant (never `http://` or `https://`).
     pub fn fetch_candidates(

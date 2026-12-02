@@ -1,4 +1,4 @@
-//! The engine-agnostic OpenCode plugin contract.
+//! The engine-agnostic Highstate plugin contract.
 //!
 //! `contract.json` is the single source of truth. `cargo run -p highstate-plugin-spec -- --write`
 //! generates from it:

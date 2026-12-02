@@ -1,17 +1,11 @@
-//! OpenCode's UI strings in every language Desktop ships.
+//! Highstate's checked-in UI catalogs. `sync.ts` imports the OpenCode Desktop catalogs and
+//! regenerates locale formatting data. Review imports before applying them: the inherited
+//! catalogs also contain Highstate wording.
 //!
-//! `locales/official/<id>.json` are Desktop's own catalogs, its app and UI messages merged per
-//! locale, copied by `sync.ts` from the opencode repository; keys keep Desktop's names
-//! (`settings.general.row.language.title`, `ui.sessionReview.title`), with the catalogs of the GUI
-//! plugins this app builds in under `plugin.<id>.`. `locales/intl/<id>.json` holds the number
-//! and date patterns ICU gives each locale (`intl.percent`, `intl.date.*`, `intl.relative.*`),
-//! also written by `sync.ts`.
-//! `locales/rune/<id>.json` holds this app's strings Desktop doesn't have, under `rune.` keys,
-//! and wins over the other layers. `locales/fill/<id>.json` fills keys Desktop's own catalog for a
-//! locale lacks (`ja`, `zh`, `zht`, `ko`, `de`, `es`, `ar`, `he`): machine translations in official's
-//! terms, not yet reviewed, under every other layer, so an official translation of the same key
-//! wins as soon as `sync.ts` copies it. The build turns them all into one static catalog (`rune_i18n::codegen`), so lookups are a
-//! slice of an embedded blob and a key Desktop renames fails the build where it's used.
+//! The build combines the layers in `locales/locales.json`, last one winning:
+//! `fill` supplies translation fallbacks, `official` holds the inherited app, UI and plugin
+//! messages with Highstate edits, `intl` holds locale formatting data, and `rune` contains
+//! additional client messages. Message keys stay stable across these layers.
 //!
 //! - [`t!`]: a message, `t!("key")` as `&'static str` or `t!("key", name = value)` filled in.
 //! - [`plural!`]: the message for a count's CLDR category, `{{count}}` filled in.
@@ -83,8 +77,7 @@ macro_rules! plural {
     }};
 }
 
-/// The message of plural base `key` for `count`'s category in the current locale (its
-/// placeholders left), as Desktop picks `key.<category>` by `Intl.PluralRules`.
+/// Returns `key.<category>` for `count`'s plural category in the current locale, leaving the message's placeholders intact.
 pub fn plural_text(key: PluralKey, count: u64) -> &'static str {
     I18N.plural_form(key, plural_category(count))
 }
@@ -116,7 +109,7 @@ pub fn locale() -> LocaleInfo {
     I18N.info()
 }
 
-/// Every locale, in the order Desktop's Language setting lists them.
+/// Returns all supported locales in language selection order.
 pub fn locales() -> &'static [LocaleInfo] {
     I18N.locales()
 }
@@ -141,9 +134,9 @@ pub fn detect() -> &'static str {
     locales()[system_locale()].id()
 }
 
-/// The index of the locale that best matches the system's preferred languages, else `en`'s:
-/// what Desktop's `Intl` calls without a locale (`toLocaleTimeString(undefined)`) format in,
-/// whatever language is chosen.
+/// Returns the index of the supported locale that best matches the system's preferred
+/// languages, falling back to English. Use it for formatting that follows the system
+/// language regardless of the selected UI language.
 pub fn system_locale() -> usize {
     let languages = rune_i18n::system_languages();
     I18N.negotiate(languages.iter().map(String::as_str))
@@ -156,10 +149,9 @@ pub enum Direction {
     Rtl,
 }
 
-/// The current locale's direction, as Desktop's `language.direction()`: right to left for its
-/// `RTL_LOCALES` (Arabic, Hebrew, Urdu, Punjabi, Persian, Dhivehi), whose direction goes on the
-/// document root (`language.tsx:42`, `:397`). The locale switch commits the language and its
-/// direction together, as `runtime/i18n/machine.ts` does.
+/// Returns the window's current text direction, including any override from [`set_direction`].
+/// By default it follows the selected language: Arabic, Hebrew, Urdu, Punjabi, Persian and
+/// Dhivehi use right-to-left layout.
 pub fn direction() -> Direction {
     match DIRECTION.load(std::sync::atomic::Ordering::Relaxed) {
         1 => Direction::Ltr,
@@ -180,8 +172,8 @@ pub fn locale_direction() -> Direction {
 /// locale, 1 is left to right, 2 right to left.
 static DIRECTION: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
-/// Lays the window out in `dir` without changing the language, for this launch, as Desktop's
-/// `language.setDirection` does; the language's own direction drops the override.
+/// Sets the window's layout direction for this launch without changing the language. Passing
+/// the language's default direction clears the override.
 pub fn set_direction(dir: Direction) {
     let forced = match dir {
         _ if dir == locale_direction() => 0,
@@ -191,13 +183,12 @@ pub fn set_direction(dir: Direction) {
     DIRECTION.store(forced, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// Whether the current locale is an English one (Desktop compares the tag's language).
+/// Returns whether the locale tag's language subtag is `en`, ignoring case.
 pub fn is_english() -> bool {
     locale().tag().split('-').next().is_some_and(|language| language.eq_ignore_ascii_case("en"))
 }
 
-/// `source` in English, else `key`'s message: Desktop's `tDynamic`, which keeps copy generated at
-/// runtime in English and uses the catalog for other locales.
+/// For text generated at runtime, returns `source` in English and the catalog message for `key` in other locales.
 pub fn t_dynamic(key: Key, source: &str) -> Cow<'_, str> {
     if is_english() {
         return Cow::Borrowed(source);
@@ -205,13 +196,12 @@ pub fn t_dynamic(key: Key, source: &str) -> Cow<'_, str> {
     Cow::Borrowed(I18N.text(key))
 }
 
-/// `items` as the locale's long conjunction (`a, b, and c`, `a, b und c`), as Desktop's `list`.
+/// Formats `items` as a long conjunction list in the current locale (English: `a, b, and c`; German: `a, b und c`).
 pub fn list<S: AsRef<str>>(items: &[S]) -> String {
     intl::list(items)
 }
 
-/// `items` joined for the UI package's labels: commas only in English, the locale's conjunction
-/// otherwise, as `@opencode/ui`'s `list` does.
+/// Join label items with commas in English and the locale’s conjunction in other languages.
 pub fn ui_list<S: AsRef<str>>(items: &[S]) -> String {
     if is_english() {
         return items.iter().map(AsRef::as_ref).collect::<Vec<_>>().join(", ");
@@ -246,10 +236,10 @@ pub fn usd(n: f64, min_fraction: u8) -> String {
     t!("intl.currency.usd", value = fraction_digits(n, min_fraction, 2))
 }
 
-/// `n` bytes as Desktop's file viewer writes a file's size (`formatBytes`, artifact-view.tsx):
-/// in bytes, kB, MB or GB by the thousands it reaches, as `Intl.NumberFormat`'s unit style writes
-/// them, bytes spelled out and the rest short, with a tenth under 100 (`512 bytes`, `23 kB`,
-/// `1.4 MB`). A whole number takes its plural category, a fraction `other`.
+/// Formats a file size. Units advance by factors of 1,000 through kB, MB and GB. Bytes use the
+/// long unit name; larger units use the short form and show at most one decimal place below 100
+/// (`512 bytes`, `23 kB`, `1.4 MB`). The rounded value selects the plural form: whole numbers
+/// use the locale's plural rules and fractions use `other`.
 pub fn bytes(n: u64) -> String {
     let units = [plural_key!("intl.unit.byte"), plural_key!("intl.unit.kilobyte"), plural_key!("intl.unit.megabyte"), plural_key!("intl.unit.gigabyte")];
     let index = (1..units.len() as u32).take_while(|&i| n >= 1000u64.pow(i)).count();

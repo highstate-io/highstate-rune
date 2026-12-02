@@ -108,9 +108,7 @@ pub fn parse_worktrees(v: &Value, root: &str) -> Vec<String> {
     dirs
 }
 
-/// The worktrees of a `GET /api/worktree` reply that OpenCode made (those with a `strategy`), the
-/// project's own checkout left out: what Settings > Worktrees lists (`managedWorkspaceDirectories`,
-/// `app/src/workspaces/paths.ts`).
+/// List managed worktrees from GET /api/worktree for Settings, excluding the project's own checkout.
 pub fn parse_managed_worktrees(v: &Value, root: &str) -> Vec<String> {
     let items = v.get("data").unwrap_or(v).as_array().cloned().unwrap_or_default();
     let mut dirs: Vec<String> = Vec::new();
@@ -170,11 +168,9 @@ fn vcs_store() -> &'static Mutex<HashMap<String, bool>> {
     STORE.get_or_init(Default::default)
 }
 
-/// Whether the project the server lists at `directory`, or the nearest one holding it, is under
-/// version control (`vcs` set, any provider): how Desktop's Review decides "no-vcs"
-/// (`gui-plugins/src/review/model.ts:231`). `/api/vcs` can't tell: until the server's first read
-/// of the repository it answers `{ branch: {} }`, no provider and no branch. `None` when no listed
-/// project holds `directory`.
+/// Returns whether the nearest listed project containing `directory` has a VCS provider, or `None`
+/// if no project contains it. Review uses the project listing because `/api/vcs` can
+/// return `{ branch: {} }` before the server first reads the repository.
 pub fn directory_vcs(directory: &str) -> Option<bool> {
     vcs_store()
         .lock()

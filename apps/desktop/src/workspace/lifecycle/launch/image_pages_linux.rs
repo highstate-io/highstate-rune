@@ -9,22 +9,10 @@
 //! - the pages the earlier launches of this very exe used, from `<cache>/launch-pages.bin`;
 //! - with no list for this exe yet (its first start), its code and constants in address order.
 //!
-//! It asks only when the pages are away, and learns that as Windows does: it reads one byte of
-//! sixteen of them and times each read (a page in the cache answers in a microsecond or two, one
-//! on the disk in fifty or more). `mincore` and `cachestat` would say it without a read, but they
-//! answer "in memory" for a file the user may not write, which is every installed exe.
-//!
-//! The asking is `madvise(MADV_WILLNEED)`. One call reads no more than the device's read-ahead
-//! window or its largest read, whichever is larger (`force_page_cache_ra`): of this exe's
-//! 188 MiB one call over all of it brought in 8 MiB on a device with an 8 MiB window, and a
-//! device with the default window would give 128 KiB. So a run is asked for in pieces of
-//! [`ASK`] bytes, which brought in all of it in 43 ms.
-//!
-//! Windows' second step, mapping the listed pages into the process ahead of the launch's own
-//! threads, is not here: on Linux (`MADV_POPULATE_READ`) it made a launch with the exe in memory
-//! 1,100 us slower to its first frame, twice in two blocks of nine launches, and one without it
-//! no faster or slower than with nothing at all. A fault on a page in the cache maps its
-//! neighbours too, so there is little to save.
+//! Probe sixteen pages to estimate cache residency: the kernel’s residency queries
+//! can mask this information for read-only executables. Request each run in chunks of
+//! [`ASK`] bytes because the kernel bounds readahead per advice call. Cached pages
+//! are left for normal demand paging.
 //!
 //! Once the launch has settled the same thread reads which of the exe's pages the process has
 //! mapped (`/proc/self/pagemap`) and, when the list lacks enough of them, writes the two joined.

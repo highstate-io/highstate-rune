@@ -1,26 +1,16 @@
-//! Authenticated local loopback HTTP/1.1 + CONNECT + WebSocket proxy forwarding remote-server
-//! browser traffic strictly through `experimental.browser/tunnel.{open,read,write,close}`
-//! (`packages/plugin-browser/src/proxy.ts`, `packages/gui-plugins/src/browser/network.ts`).
+//! Loopback proxy for HTTP/1.1, CONNECT, and WebSocket traffic. The remote server opens every
+//! destination connection through the negotiated tunnel transport, so even `localhost` refers to
+//! the remote server.
 //!
-//! Security invariants:
-//! - **Remote-only egress:** Never dials any destination on the user's machine (zero local sockets
-//!   for user loopback `127.0.0.1`/`localhost`/`[::1]`, RFC 1918 private ranges, link-local
-//!   `169.254.0.0/16`/`fe80::/10`, ULA `fc00::/7`, or the app's own OpenCode ports). Every
-//!   accepted HTTP request and `CONNECT` tunnel dials exclusively via the remote server's
-//!   `experimental.browser/tunnel.open` RPC so loopback targets resolve on the remote server.
-//! - **Loopback IP literal bind & fresh 384-bit credentials:** Binds strictly to `127.0.0.1:0`
-//!   (with `SO_EXCLUSIVEADDRUSE` on Windows) and OS-CSPRNG (`getrandom::fill`, fail-closed) 16 B
-//!   username + 32 B password per proxy instance (never reused across recycled ports).
-//! - **Mandatory auth & header stripping:** Constant-time `Proxy-Authorization` check on every
-//!   request and every `CONNECT` (`407 Proxy Authentication Required` otherwise); strips
-//!   `Proxy-Authorization`, `Transfer-Encoding`, and hop-by-hop headers before forwarding.
-//! - **Pool isolation & active watchdog deadlines:** Unauthenticated sockets use a separate 64-slot
-//!   pool (`MAX_UNAUTH_CONNS = 64`) with a short 3 s total-head deadline so unauthenticated floods
-//!   cannot starve the 64 authenticated tunnel slots and recover quickly. Established authenticated
-//!   tunnels and response streams have NO idle kill (matching Official `proxy.ts`), while a
-//!   `Condvar` deadline watchdog actively shuts down (`Shutdown::Both`) and aborts expired pre-auth
-//!   heads (after a 1 s margin for writing `408`) and post-EOF sockets (~2 s after remote EOF for
-//!   stalled POST bodies and half-open CONNECT/WS clients).
+//! Each proxy binds to `127.0.0.1:0` (exclusively on Windows) and requires fresh OS-generated
+//! credentials: a 16-byte username and a 32-byte password. Every request, including CONNECT, must
+//! pass a constant-time credential check or receive `407 Proxy Authentication Required`. The proxy
+//! strips proxy credentials, transfer encoding, and hop-by-hop headers before forwarding.
+//!
+//! Unauthenticated clients have 64 slots separate from the 64 authenticated tunnel slots and three
+//! seconds to send a request head. The watchdog allows time to write a `408` before shutting down a
+//! stalled client. Established streams have no idle deadline; after remote EOF, a short deadline
+//! bounds how long a half-open client can linger.
 
 use std::collections::BTreeMap;
 use std::io::{BufReader, Write};
@@ -379,8 +369,7 @@ impl ConnGuard {
         if g.auth_clients.len() >= MAX_CONCURRENT_CONNS {
             return Err(AdmitError::AtCapacity);
         }
-        // Established authenticated tunnels and response streams have NO idle kill (matching
-        // Official `proxy.ts`); watchdog only arms again on remote EOF (`arm_post_eof`).
+        // Clear the request-head deadline so an authenticated stream can stay idle. Remote EOF arms the next deadline.
         entry.deadline = None;
         g.auth_clients.insert(self.client_id, entry);
         self.authenticated = true;

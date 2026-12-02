@@ -1,9 +1,7 @@
-//! A question form's reply: the request part of Desktop's `QuestionDockState` and
-//! `transitionQuestionDock` (`session/requests/question-machine.ts:31-246`). Submitting or
-//! dismissing sends once; the dock stays, its answers and buttons off, until the server settles
-//! the form (`form.replied`, `form.cancelled`), which drops it with its answers. A failure or the
-//! 30 s timeout gives the dock back as it was, with a toast. The answers themselves stay in
-//! `session_view::dock::question::Dock`, which outlives the dock as Desktop's `questionCache` does.
+//! Submitting or dismissing a form sends one request and disables its inputs until `form.replied`
+//! or `form.cancelled` clears the form and its answers. Failure or a 30-second timeout restores the
+//! dock and shows a toast. Answers live in `session_view::dock::question::Dock` so they survive
+//! remounting.
 
 use rune::machine::{Attempt, Effects};
 use serde_json::Value;

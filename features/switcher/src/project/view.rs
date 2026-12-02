@@ -1,5 +1,4 @@
-//! The project/worktree/branch switcher dialog view (`new-session/location/dialog.tsx`):
-//! `<Dialog size="large" fit>` on `bg-base` with `--v2-elevation-overlay` and 12 pt corners.
+//! Dialog for choosing a project, worktree, or branch.
 
 use highstate_i18n::t;
 use highstate_ui::focus::FocusExt as _;
@@ -24,10 +23,7 @@ fn highlighted(s: &str, q: &str, style: TextStyle, color: Color, accent: Color) 
     }
 }
 
-/// The dialog (`<Dialog size="large" fit>`, `new-session/location/dialog.tsx`): large, on bg-base
-/// with `--v2-elevation-overlay` and 12 pt corners, as tall as it needs up to the size's height,
-/// growing down from the size's top edge. The search field (28 tall, transparent, the placeholder
-/// in the base ink at half strength), a hairline 8 below it, and the rows 4 apart under it.
+/// Anchor the dialog at the large dialog's top edge so it grows downward as results appear.
 pub fn view<H: ProjectSwitcherHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> [El; 2] {
     let host: &dyn ProjectSwitcherHost = s;
     let [win_w, win_h] = cx
@@ -45,10 +41,8 @@ pub fn view<H: ProjectSwitcherHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> [El
     let lit = active(host, &list_rows);
     let (placeholder, step_title) = step_meta(&open.mode);
 
-    // Every step past the first steps back from the search field's arrow (`dialog.tsx`:
-    // `view().ownsEscape`), the worktree step too (opencode#66090). A dialog opened on one
-    // project's worktrees alone has no step to go back to (`step().history.length > 0`,
-    // opencode#66096).
+    // Show a back arrow only when there is a previous step. Opening directly on a
+    // project's worktrees leaves the history empty.
     let leading = if !matches!(open.mode, StepMode::Projects) && !open.history.is_empty() {
         search_back_shell(p).on_press_tx(|s: &mut H, tx: &mut Tx| super::back(s, tx))
     } else {
@@ -60,7 +54,7 @@ pub fn view<H: ProjectSwitcherHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> [El
         .on_input_key(|s: &mut H, ev, tx| super::key_or_shortcut(s, ev, tx));
     let search = search_row_shell(leading, input);
 
-    // `command-palette-results` (`location/dialog.css:51-62`): 6 in at the sides and foot, rows 2
+    // `command-palette-results`: 6 in at the sides and foot, rows 2
     // apart, 4 above the first row unless a group title starts the group.
     let mut list = col().key("project-switcher-results").w_full().px(6.0).pb(6.0).gap(2.0).pt(if step_title.is_some() { 0.0 } else { 4.0 });
     let mut content_h = if step_title.is_some() { 6.0_f32 } else { 10.0 };
@@ -70,7 +64,7 @@ pub fn view<H: ProjectSwitcherHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> [El
         _ => None,
     };
     if let Some(title) = step_title {
-        // The list's heading, not a control or a Tab stop (opencode#66090): it was the step's
+        // The list's heading, not a control or a Tab stop: it was the step's
         // back button.
         list = list.role("group").label_static(title).child(step_title_shell(p, title));
         content_h += 32.0;
@@ -88,7 +82,7 @@ pub fn view<H: ProjectSwitcherHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> [El
             content_h += 32.0;
         }
         // A hairline across the dialog before Add project, and between New worktree and the
-        // worktrees (`dialog.tsx:371-382`).
+        // worktrees.
         let after_actions = idx > 0 && matches!(r.kind, RowKind::Worktree { main: false, .. }) && !matches!(list_rows[idx - 1].kind, RowKind::Worktree { main: false, .. });
         if idx > 0 && (r.kind == RowKind::Add || after_actions) {
             // `new-session-location-action-divider`: a 1 pt rule at half its height, 2 above and below (`5 pt` + `2 pt` flex gap = `7 pt`).
@@ -104,7 +98,7 @@ pub fn view<H: ProjectSwitcherHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> [El
     // The search block (6 above, the field) and `new-session-location-divider` (1 pt, 6 above, 2 below).
     let head_h = 6.0 + 28.0 + 6.0 + 1.0 + 2.0;
     let scroll_h = content_h.min(max_h - head_h).max(0.0);
-    // `MenuScroll` (`new-session/location/dialog.tsx:335`): its thumb shows while the list scrolls.
+    // `MenuScroll`: its thumb shows while the list scrolls.
     let scroll = highstate_ui::scroller::scroller("project-switcher-scroll")
         .bar(highstate_ui::scroller::Bar::MenuScroll)
         .build::<H>(p, col().role("listbox").w_full().h(scroll_h), list);
@@ -162,7 +156,7 @@ fn search_row_shell(leading: El, input: El) -> El {
         .child(input)
 }
 
-/// `command-palette-group-title` in the location dialog (`location/dialog.css:70-80`): 10 above
+/// `command-palette-group-title` in the location dialog: 10 above
 /// and 2 below an 18 pt line, 8 in, 12 pt `text-faint`.
 const GROUP_TITLE: TextStyle = TextStyle::new(12.0, 440.0).lh(18.0).tracking(0.05);
 
@@ -212,9 +206,9 @@ fn build_dialog_card(p: &Pal, placeholder: &'static str, w: f32, total_h: f32, s
         .child(scroll)
 }
 
-/// A row (`palette-menu-row` at `data-size="compact"`, `dialog.css:97-121`): 28 tall, 6 in, 6 pt
-/// corners, the hover overlay while lit; its glyph, then its title (13 at 530) and its folder
-/// or description in faint, both cut with an ellipsis, and a chevron where it steps in.
+/// A row is 28 pt tall with a 6 pt inset, 6 pt corners, and a hover overlay when highlighted.
+/// Its glyph precedes the title (13 pt at weight 530) and the faint folder or description. Both
+/// text fields truncate with an ellipsis. A chevron marks rows that open another level.
 fn draw_row<H: ProjectSwitcherHost + 'static>(s: &H, p: &Pal, r: &SwitcherRow, active: bool, q: &str, w: f32) -> El {
     let host: &dyn ProjectSwitcherHost = s;
     let key = r.key.clone();
@@ -222,7 +216,7 @@ fn draw_row<H: ProjectSwitcherHost + 'static>(s: &H, p: &Pal, r: &SwitcherRow, a
     let multi = !host.project_switcher().servers().is_empty();
     let main = row_main(host, p, r, q, w);
     let line = row_shell(p, r, active, main)
-        // Only a moving pointer takes the row (`dialog.tsx:395-399`), so rows the keys scroll
+        // Only a moving pointer takes the row, so rows the keys scroll
         // under a still one leave the highlight alone.
         .on_pointer_move_local(move |s: &mut H, ev: PointerEvent, tx: &mut Tx| super::row_pointer_move(s, &hover, ev, tx))
         .on_press_tx(move |s: &mut H, tx: &mut Tx| super::choose(s, &key, tx));

@@ -1,12 +1,7 @@
-//! The `@` popover's rows for a query, as Desktop's `contextList` builds them
-//! (`composer/editor/interaction.ts:290-334`) over `composer/model.ts`'s sources: references, skills
-//! and subagents (`context`, `:226-259`), sessions (`searchSessions`, `:360-407`), the files open in
-//! the session's side tabs (`recent`, `:87-92`) and the server's file search (`searchContextFiles`,
-//! `:408-415`). fuzzysort filters the first three and the open files by their label; sessions and
-//! searched files are already matched and keep their order after them (`skipFilter`); then the rows
-//! group as skills, agents, sessions, references, resources, open files and files
-//! (`sortGroupsBy`). A query with a space lists only sessions. A frame asking for the same rows
-//! again gets the list it built.
+//! Builds and caches the rows for the composer's `@` popover. References, skills, subagents, and
+//! open files are fuzzy-matched by label. Session and file search results keep their search order
+//! within each group. Groups appear in this order: skills, agents, sessions, references, resources,
+//! open files, then files. A query containing a space shows only sessions.
 
 use std::collections::HashMap;
 
@@ -70,7 +65,7 @@ struct ItemsKey {
     recent: Vec<String>,
 }
 
-/// `sortGroupsBy`'s order (`interaction.ts:329-333`).
+/// `sortGroupsBy`'s order.
 fn group(item: &Item) -> u8 {
     match item.kind {
         Kind::Skill => 0,
@@ -91,7 +86,7 @@ pub fn merged_roots<'a>(sessions: &'a [SessionInfo], extra: &'a [SessionInfo]) -
         }
     }
     let mut all: Vec<&SessionInfo> = by_id.into_values().collect();
-    // `compareSessionTime` (`shell/layout/helpers.ts`): newest `updated ?? created` first,
+    // `compareSessionTime`: newest `updated ?? created` first,
     // then by id, a code unit at a time.
     all.sort_by(|a, b| b.active_ms().cmp(&a.active_ms()).then_with(|| a.id.encode_utf16().cmp(b.id.encode_utf16())));
     all
@@ -113,8 +108,7 @@ pub fn mention_sessions(host: &dyn MentionsHost) -> Vec<&SessionInfo> {
     all
 }
 
-/// Extracts open file paths from side-region tab keys, deduplicated in strip order with the
-/// active file first (`plugins.files.opened()`, `host-apis.tsx:928-932, 1228-1231`).
+/// Returns unique file paths from side-tab keys in tab order, with the active file first.
 pub fn recent_files_from_tabs(strip: &[String], active: Option<&str>) -> Vec<String> {
     let file = |key: &str| key.strip_prefix("file:").and_then(file_tab_path);
     let mut all: Vec<String> = Vec::new();
@@ -156,8 +150,7 @@ fn build_sessions(host: &dyn MentionsHost, key: SessionsKey) -> Sessions {
     Sessions { key, rows }
 }
 
-/// `plugins.files.opened()` with the selected one first: the files the routed session's side
-/// tabs show, in strip order (`host-apis.tsx:928-932, 1228-1231`).
+/// Files shown in the routed session's side tabs, with the selected file first and the rest in strip order.
 fn recent_files(host: &dyn MentionsHost) -> Vec<String> {
     let Some((strip, active)) = host.side_tab_keys() else { return Vec::new() };
     recent_files_from_tabs(&strip, active.as_deref())

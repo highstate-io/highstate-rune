@@ -1,12 +1,11 @@
-//! The page a window shows (Desktop's `LayoutRoute`, `shell/state/layout.tsx:72-78`): Home, a
-//! draft tab's new-session page, or a session on one of the servers the app keeps live at once
-//! (`/server/<base64 server>/session/<id>`).
+//! A window’s current page: Home, Automations, a new-session draft, or a session identified by
+//! both server and session ID (`/server/<base64 server>/session/<id>`).
 
 use highstate_kit::servers::ServerKey;
 
 impl crate::App {
-    /// Desktop's `shell/project-navigation.ts` (#64727): Customize's side tabs, with retired
-    /// Projects gone and Consolidated keeping Home. All navigation entry points use the same
+    /// Customize uses side tabs in the desktop vertical layout when the width is unknown or
+    /// at least 768. Consolidated keeps Home. All navigation entry points use the same
     /// predicate, including when the vertical sidebar is collapsed.
     pub(crate) fn project_navigation(&self) -> bool {
         let width = self.layout.narrow.width();
@@ -26,7 +25,7 @@ impl crate::App {
 pub enum Route {
     #[default]
     Home,
-    /// Automations screen (`/automations`, opencode#66393).
+    /// Automations screen (`/automations`).
     Automations,
     /// Session `id` on `server`. The window works against `server` while it shows it
     /// (`servers::runtime`'s checkout).

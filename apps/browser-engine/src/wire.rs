@@ -50,7 +50,7 @@ pub struct TabSnapshot {
     /// `page_crashed` when its renderer went away. Cleared by the next document.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub load_error: Option<String>,
-    /// Site favicon as a bounded `data:image/png;base64,...` data URL (`UP-109` `#65094`).
+    /// Site favicon encoded as a size-limited `data:image/png;base64,...` URL.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub favicon: Option<String>,
     /// Isolation scope of this tab (with proxy credentials stripped), preserved across reconnects.
@@ -191,7 +191,7 @@ pub enum HostMsg {
     Key { tab_id: u64, down: bool, text: Option<String>, named: Option<String>, mods: u8 },
     EditCmd { tab_id: u64, cmd: String },
     /// Reads the focused frame's selected text (and deletes it when `cut` and editable) without
-    /// touching CEF's OS clipboard; emits `EngineMsg::CopiedText` (#1308).
+    /// touching CEF's OS clipboard; emits `EngineMsg::CopiedText`.
     CopySelection { tab_id: u64, cut: bool },
     /// Inserts plain text from the host clipboard into the focused frame without reading CEF's
     /// OS clipboard (#1308).
@@ -428,8 +428,8 @@ pub enum EngineMsg {
     CopiedImage { tab_id: u64, png_b64: String },
     /// Selected text copied or cut by the user for the host app's clipboard (#1308).
     CopiedText { tab_id: u64, text: String },
-    /// A tab whose first navigation became the person's download, now placed (or cancelled):
-    /// nothing to show (official `chromium.ts:1076-1083`).
+    /// The tab's first navigation became a user download. Once the download is placed or
+    /// canceled, the tab has no page to display.
     DownloadOnlyTab { tab_id: u64 },
     ProfileCookies { request_id: u64, cookies: Vec<WireCookie> },
     ProfileCookiesImported { request_id: u64, imported: u32, failed: u32 },
@@ -470,7 +470,7 @@ pub enum EngineMsg {
     /// `mailto:`, etc.) was cancelled in CEF and forwarded to the desktop review bar.
     AppLinkBlocked { tab_id: u64, url: String },
     /// A site asked for a passkey or security key (`navigator.credentials.{get,create}` with
-    /// `publicKey`) and the tab's passkey gate refused it (`webauthn-gate.ts`).
+    /// `publicKey`) and the tab's passkey gate refused it.
     PasskeyRefused {
         tab_id: u64,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -587,8 +587,7 @@ pub enum EngineMsg {
     },
 }
 
-/// A file a page downloaded, kept in the engine's private downloads folder for the agent's tools
-/// (Desktop's browser keeps them the same way: `gui-plugins/src/browser/files.ts`).
+/// A page download stored in the engine's private downloads folder for use by agent tools.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DownloadFile {
     /// `file_<n>`, unique in the engine's run.
@@ -601,8 +600,8 @@ pub struct DownloadFile {
     pub state: DownloadState,
     /// Where it is on this computer.
     pub path: String,
-    /// Why it failed: `too_large` (over 5 MiB, Desktop's limit), `canceled`, or Chromium's
-    /// interrupt reason (`network_failed`, `file_no_space`, ...).
+    /// Failure reason: `too_large` for files over 5 MiB, `canceled`, or a Chromium
+    /// interrupt reason such as `network_failed` or `file_no_space`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
     /// Source URL captured by the engine in `on_before_download` before any post-download redirect.

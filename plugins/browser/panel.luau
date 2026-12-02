@@ -1,9 +1,8 @@
 --!strict
--- The browser pane matching upstream `packages/gui-plugins/src/browser/panel.tsx` and `bar.css`:
--- toolbar (Back, Forward, Reload/Stop, left-elided punycode address bar with Site info & zoom
--- badge, Device toolbar toggle, '...' options menu), stacked bars (refusal notice with 500 ms
--- activation delay, failure notice, Find in page bar, Device toolbar), and page / home /
--- plain-language failure page.
+-- The browser pane has a toolbar (Back, Forward, Reload/Stop, left-elided punycode address bar
+-- with Site info & zoom badge, Device toolbar toggle, '...' options menu), stacked bars (refusal
+-- notice with 500 ms activation delay, failure notice, Find in page bar, Device toolbar), and a
+-- page area showing the live page, home, or a plain-language failure page.
 
 local ui = require("@opencode/ui")
 local address = require("./address")
@@ -53,7 +52,6 @@ export type Env = {
     signIns: ((view: View, tab: BrowserTab, variant: string) -> ui.Node?)?,
 }
 
--- `text-13-regular` at `--line-height-compact`, as bar.css sets the field and its rows.
 local TEXT = table.freeze({ size = 13, weight = "regular", lineHeight = 16, tracking = -0.04, noWrap = true })
 
 local function text(content: string, color: string, extra: { [string]: any }?): ui.Node
@@ -67,7 +65,6 @@ local function text(content: string, color: string, extra: { [string]: any }?): 
     return ui.text(content, props :: any)
 end
 
--- Desktop's `IconButton variant="ghost-muted" size="large"`: 28 square, 16 pt icon.
 local function large(view: View, key: string, icon: string, tip: string, enabled: boolean, press: (ev: any?) -> (), extra: { [string]: any }?): ui.Node
     local props: { [string]: any } = {
         key = key,
@@ -145,11 +142,8 @@ local function siteButton(view: View, iconName: IconName, tip: string, expanded:
     }, { glyph })
 end
 
--- The URL at rest (`host-display.ts` + `bar.css:110-118`):
--- - Canonical ASCII/punycode authority for HTTP(S) without credentials.
--- - Path drops first (`truncate = true, shrink = true`).
--- - When the host itself is wider than the field, elide from the LEFT (`…registrable.example`)
---   so the registrable right edge is never hidden behind a spoofed subdomain prefix.
+-- Show the HTTP(S) authority in ASCII without credentials. Truncate the path first, then elide
+-- the host from the left so a long subdomain cannot hide the domain suffix.
 local function display(url: string, availWidth: number): ui.Node
     local web = hostDisplay.parts(url)
     if web ~= nil then
@@ -174,7 +168,7 @@ local function display(url: string, availWidth: number): ui.Node
     local scheme, host, rest = address.parts(url)
     if host == "" then
         if scheme ~= "" then
-            -- Official `bar.css:89-105`: `file:///` in faint color, file path in strong chrome color.
+            -- Keep the third slash in file:/// with the dimmed scheme prefix.
             local prefix = scheme
             local tail = rest
             if string.lower(scheme) == "file://" and string.sub(tail, 1, 1) == "/" then
@@ -199,7 +193,7 @@ local function display(url: string, availWidth: number): ui.Node
     return ui.row({ key = "browser-address-url", dir = "ltr", grow = 1, shrink = true, minW = 0, align = "center" }, items)
 end
 
--- `browser-address` (`panel.tsx:969-1097`, `live-browser-loaded-dark.png`):
+-- Address field:
 -- 28 tall, 6 corners, surface-1 (surface-2 on hover at rest), focus outline while editing.
 -- Contains Site info button / globe, address text/input, and Zoom badge when zoom != 100%.
 local function field(env: Env, view: View, tab: BrowserTab, bar: address.View, zoom: number, fieldWidth: number): ui.Node
@@ -222,7 +216,7 @@ local function field(env: Env, view: View, tab: BrowserTab, bar: address.View, z
         local tAny = tab :: any
         local liveFav: string? = if type(tAny.Favicon) == "function" then tAny:Favicon() else nil
         local chosen = bar.chosen
-        -- Editing leading icon (`panel.tsx:277-285,987`): search glass for search rows,
+        -- Editing leading icon: search glass for search rows,
         -- chosen page's favicon, or current page's favicon before typing.
         if bar.editing and chosen ~= nil and chosen.type == "search" then
             table.insert(items, ui.icon("magnifying-glass", { size = 16, color = "icon-weak" }))
@@ -262,7 +256,6 @@ local function field(env: Env, view: View, tab: BrowserTab, bar: address.View, z
         table.insert(items, ui.row({
             key = "browser-address-zoom",
             role = "button",
-            -- `bar.css:137`: `cursor: default` inside the field.
             cursor = "default",
             label = env.I18n:T("zoom.reset"),
             help = env.I18n:T("zoom.reset"),
@@ -283,8 +276,7 @@ local function field(env: Env, view: View, tab: BrowserTab, bar: address.View, z
     local editingPage = bar.editing and not bar.typed and bar.field ~= ""
     return ui.row({
         key = "browser-address",
-        -- `bar.css:22`: the whole field shows the I-beam, at rest and while it is edited (the field keeps a
-        -- press handler then, so its own box, not only the input in it, is under the pointer).
+        -- Use the text cursor across the entire field, including its padding.
         cursor = "text",
         dir = "ltr",
         grow = 1,
@@ -301,16 +293,16 @@ local function field(env: Env, view: View, tab: BrowserTab, bar: address.View, z
         hoverTransition = "instant",
         border = if bar.editing then "border-focus" else nil,
         borderWidth = if bar.editing then 1 else nil,
-        -- A press on the edited field's own box (its padding, its icon) keeps the keyboard in the input
-        -- (`panel.tsx:1000-1006`); at rest a press starts the edit.
+        -- A press on the edited field's own box (its padding, its icon) keeps the keyboard in the
+        -- input; at rest a press starts the edit.
         onPress = view:Handler(function()
             env.act(if bar.editing then "focus" else "edit", tab)
         end),
     }, items)
 end
 
--- The bar (`panel.tsx:910-1325`): 44 tall, 12 in, 8 between groups, hairline under it.
--- Right controls: [Extensions slot for WS-9] -> Comment on part of the page (pressed while picking, accented while
+-- The bar: 44 tall, 12 in, 8 between groups, hairline under it.
+-- Right controls: [Extensions slot] -> Comment on part of the page (pressed while picking, accented while
 -- the picker or its comment is up) -> '...' Options trigger. The device toolbar's toggle is in Options > More tools.
 local function bar(env: Env, view: View, tab: BrowserTab, state: address.View, width: number): ui.Node
     local loading = tab:Loading()
@@ -407,7 +399,7 @@ local function bar(env: Env, view: View, tab: BrowserTab, state: address.View, w
             field(env, view, tab, state, tab:Zoom(), fieldW),
             ui.row({ align = "center", gap = 4 }, rightControls),
         }),
-        -- `border-b-[0.5px] border-v2-border-border-muted` (`panel.tsx:938`): Chromium clamps 0.5px to 1 device px at full colour.
+        -- Use a one-pixel divider to match Chromium’s rendering of the toolbar hairline.
         ui.col({ w = "full", h = 1, fill = "border-weak" }),
     })
 end
@@ -467,8 +459,7 @@ end
 -- The new tab page: Open a page and what it's for, top-aligned; or the newest visits.
 local function home(env: Env, view: View, tab: BrowserTab, width: number): ui.Node
     local visits = env.visits()
-    -- `panel.tsx:1474-1477`: the sign-in offer heads the new tab page while it offers. With no offer the page holds
-    -- nothing above the prompt: a `ui.spacer` stand-in is flexible space and pushed the prompt to the pane's bottom.
+    -- Omit the sign-in card when there is no offer. A flexible spacer here would push the prompt to the bottom.
     local offer = if env.signIns then env.signIns(view, tab, "card") else nil
     local items: { ui.Node } = if offer then { offer } else {}
     if #visits == 0 then
@@ -498,7 +489,7 @@ local function home(env: Env, view: View, tab: BrowserTab, width: number): ui.No
     return ui.col({ key = "browser-home", dir = "auto", w = "full", grow = 1, minH = 0, scrollY = true, align = "center" }, items)
 end
 
--- Plain-language failed-load error page (`failure.ts`, `failure-view.tsx`, `story-browser-load-failed-dark.png`).
+-- Show the load failure and the recovery actions available for this error.
 local function failed(env: Env, view: View, tab: BrowserTab, loadError: string): ui.Node
     local info = failure.load(loadError)
     local actions: { failure.Action } = {}
@@ -710,16 +701,15 @@ function panel.render(env: Env, view: View, props: PanelProps): ui.Node
     local isServerPreview = string.sub(lowerUrl, 1, 12) == "workspace://" or string.sub(lowerUrl, 1, 11) == "artifact://"
     local offline = isServerPreview and env.serverConnected ~= nil and not env.serverConnected()
     local suspended = offline or tab:Refusal() == "browser.proxy.required"
-    -- A new tab loads about:blank while the engine starts (seconds on Windows): its page shows at once, as
-    -- official's does. A tab opened on an address has that address from the start, so it never reads as blank.
+    -- Show the new tab page while about:blank loads at startup. Tabs opened with an address already have their target URL.
     local blank = (url == "" or url == "about:blank")
         and (not tab:Loading() or url == "about:blank")
         and not state.navigating
         and tab:Refusal() ~= "browser.controlled.inherited_permission"
 
-    -- Stacked bars in exact upstream order (`panel.tsx:1326-1417`):
-    -- 0. The sign-in offer over a page (`panel.tsx:1357-1360`), never over the new tab page.
-    -- `empty()` is a tab with no address, loading or not: the new tab page shows the card instead.
+    -- Stacked bars in display order:
+    -- 0. The sign-in offer appears over a page, never over the new tab page.
+    -- A tab with no address shows the new tab card instead, whether loading or not.
     local hasAddress = url ~= "" and url ~= "about:blank"
     if env.signIns and hasAddress and not suspended and engine ~= "unsupported" then
         local offer = env.signIns(view, tab, "bar")
@@ -766,7 +756,7 @@ function panel.render(env: Env, view: View, props: PanelProps): ui.Node
         end
     end
 
-    -- 3. Find in page bar (`live-browser-find-dark.png`)
+    -- 3. Find-in-page bar
     local findView = if engine ~= "unsupported" and loadErr == nil then env.findView(tab) else nil
     if findView ~= nil then
         table.insert(items, find.render(
@@ -787,7 +777,7 @@ function panel.render(env: Env, view: View, props: PanelProps): ui.Node
         chromeH += 36
     end
 
-    -- 4. Device emulation toolbar (`UP-039`, `#63819`)
+    -- 4. Device emulation toolbar
     local toolbar = if env.device and engine ~= "unsupported" then env.device(view, tab, props) else nil
     if toolbar then
         table.insert(items, toolbar)
@@ -840,7 +830,7 @@ function panel.render(env: Env, view: View, props: PanelProps): ui.Node
     return ui.col({ key = "browser-pane", w = "full", h = "full", minW = 0, fill = "bg-base", clip = true }, items)
 end
 
--- Browser address bar at the top of the side panel's New tab view (`packages/gui-plugins/src/browser/new-tab.tsx`, opencode#66818).
+-- Browser address bar at the top of the side panel's New tab view.
 function panel.newTabBar(
     env: Env,
     view: View,
@@ -954,7 +944,7 @@ function panel.newTabBar(
     return ui.col({ key = "browser-bar-frame", w = "full" }, children)
 end
 
--- Recent browser pages below the side panel's New tab launchers (`new-tab.tsx:66-85`, opencode#66818).
+-- Recent browser pages below the side panel's New tab launchers.
 function panel.newTabRecent(env: Env, view: View, width: number, onOpen: (url: string) -> ()): ui.Node?
     local list = env.visits()
     if #list == 0 then

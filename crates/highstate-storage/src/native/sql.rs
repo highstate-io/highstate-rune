@@ -183,8 +183,8 @@ pub fn read_outbox(conn: &Connection) -> rusqlite::Result<BTreeMap<String, Vec<O
     Ok(out)
 }
 
-/// Every blob id something stored references: document image parts and text chunk lists
-/// (Desktop's `drafts.ts:169-179`), outbox attachments and the `blob:` files of outbox prompts.
+/// Blob IDs to retain: image IDs and text chunk IDs in documents, attachment IDs in the outbox,
+/// and `blob:` file references in queued prompts.
 const REFERENCED: &str = "
     SELECT json_extract(node.value, '$.id') FROM document, json_tree(document.value) AS node
     WHERE json_valid(document.value) AND node.key = 'blob' AND node.type = 'object' AND json_type(node.value, '$.id') = 'text'
@@ -199,7 +199,7 @@ const REFERENCED: &str = "
 const COLLECT_BATCH: i64 = 64;
 
 /// Drops blobs nothing references and nothing touched since `before_ms`, oldest first, at most
-/// [`COLLECT_BATCH`]; returns `(oldest_orphan_ms, deleted_count)` (`collectBlobs`, `drafts.ts:183-195`).
+/// [`COLLECT_BATCH`]; returns `(oldest_orphan_ms, deleted_count)`.
 pub fn collect_blobs(conn: &Connection, before_ms: i64) -> rusqlite::Result<(Option<i64>, usize)> {
     let tx = conn.unchecked_transaction()?;
     if !tx.query_row("SELECT EXISTS (SELECT 1 FROM blob)", [], |r| r.get::<_, bool>(0))? {

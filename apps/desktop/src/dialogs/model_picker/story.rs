@@ -1,10 +1,12 @@
-//! The storybook's `Pickers/Model picker`: Desktop's model dialog with several providers, one
-//! model under three of them, and three recent models under Recent. Its group headers say the
-//! providers' names ("Anomaly / RITB"), as the live list's do. Its Efforts variant opens the lit
-//! model's flyout beside it; its Favorite variant stars one model, so Favorites leads the list.
-//! Its Starred variants add Nimbus 3 under three providers with the free one starred: under
-//! Favorites with no search, by provider with a search, and with ⌘F starring a second as it
-//! searches. R replays; O opens or closes the flyout; F presses ⌘F on the lit model.
+//! Storybook's `Pickers/Model picker` uses provider names for group headers and shows three
+//! recent models. Efforts opens the highlighted model's flyout; Favorite puts a starred model at
+//! the top under Favorites.
+//!
+//! The Starred variants offer Nimbus 3 from three providers and star the free version. It
+//! appears under Favorites before a search and under its provider during a search. One variant
+//! stars a second result during the search.
+//!
+//! R replays the story, O toggles the flyout, and F sends ⌘F to the highlighted model.
 
 use crate::pickers::{EffortFlyout as _, PickerHost as _};
 use rune::Play;

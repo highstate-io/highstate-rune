@@ -1,7 +1,6 @@
-//! ⌘O, Quick Open (`DialogSessionSearch projects`, `shell/commands/session-search.tsx`): the
-//! session search with projects ahead of its sessions. Without a query it lists the projects
-//! this client used last; with one, every project the servers know whose name or folder holds
-//! it. Choosing a project starts a new session there.
+//! Quick Open (⌘O) lists projects before sessions. An empty query shows recently used
+//! projects; typing matches project names and directories across servers. Choosing a project
+//! starts a session there.
 
 use highstate_i18n::t;
 use highstate_kit::model::Project;

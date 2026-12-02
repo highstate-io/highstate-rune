@@ -1,9 +1,8 @@
-//! A session's background shells, as Desktop's running-work capsule lists them
-//! (`activity-chips.tsx`, `requests/background.ts`): the server's running shells whose
-//! `metadata.sessionID` is the session and that no running call of the session's current turn
-//! holds, from `GET /api/shell` and the `shell.*` events. The list itself is the machine in
-//! `activity.rs`; this runs its effects via [`SubagentJob`] requests on the host and timers on
-//! the host clock.
+//! A session's background shells are the server's running shells whose `metadata.sessionID`
+//! matches the session and that no running call in the session's current turn holds. The list
+//! comes from `GET /api/shell` and the `shell.*` events. The state machine lives in
+//! `activity.rs`; this module runs its effects via [`SubagentJob`] requests on the host and
+//! timers on the host clock.
 
 pub mod follow;
 pub mod tail;
@@ -67,8 +66,7 @@ pub enum SubagentRequest {
 #[derive(Clone, Debug)]
 pub enum StopTarget {
     Shell { id: String, directory: String },
-    /// A subagent stops with everything its tree still runs: its own run while running, plus
-    /// every running job in its tree (`packages/app/src/session/composer/region.tsx`'s `stop`).
+    /// Stopping a subagent interrupts its session if still running and stops all running jobs in its session tree.
     Subagent { session: String, interrupt: bool, jobs: Vec<String> },
     Script { job: String },
 }
@@ -142,7 +140,7 @@ impl Shells {
 
 /// The running shells of session `id` in the capsule, oldest first: those no running call of its
 /// current turn holds (by shell id, or by command before the call names one). A foreground
-/// running `execute` script also covers the running shells it started (`requests/background.ts`).
+/// running `execute` script also covers the running shells it started.
 pub fn running_for<'a>(host: &'a dyn SubagentsHost, id: &str) -> Vec<&'a Shell> {
     let reply = host.transcript(id).and_then(|t| t.open_reply());
     let running = || {
@@ -159,8 +157,8 @@ pub fn running_for<'a>(host: &'a dyn SubagentsHost, id: &str) -> Vec<&'a Shell> 
         .filter(|(_, name, ..)| *name == "execute")
         .map(|(call, _, _, metadata)| (call, highstate_kit::model::tool_ran(metadata).unwrap_or(0), jobs::script_shell_commands(metadata)))
         .collect();
-    // A shell whose call ended while it runs has a running job (`background.ts:196-199`,
-    // anomalyco/opencode#66402): the script no longer holds it.
+    // A running shell job indicates that the shell outlived its foreground call; the
+    // call ID alone no longer establishes ownership.
     let moved: HashSet<&str> = jobs::running(host)
         .filter_map(|j| match &j.kind {
             JobKind::Shell { shell_id, .. } => Some(shell_id.as_str()),
@@ -168,7 +166,7 @@ pub fn running_for<'a>(host: &'a dyn SubagentsHost, id: &str) -> Vec<&'a Shell> 
         })
         .collect();
     // A script's shell names its `execute` call. A server that names none is matched by the
-    // calls the script lists (`background.ts:208-210`).
+    // calls the script lists.
     let by_script = |sh: &Shell| {
         scripts.iter().any(|(call, started, commands)| {
             (!sh.call.is_empty() && sh.call == *call && !moved.contains(sh.id.as_str())) || (sh.started >= *started && commands.contains(&sh.command.as_str()))

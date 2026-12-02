@@ -316,12 +316,12 @@ fn exec_network_get(att: &mut SessionAttachment, app: &mut App, cmd: &Command) -
         ));
     };
     let include_body = cmd.action.get("includeBody").and_then(Value::as_bool).unwrap_or(false);
-    // Official `diagnostics.ts:287`: `includeResponseBody ?? includeBody`.
+    // Prefer `includeResponseBody`; accept `includeBody` as a fallback.
     let include_resp = cmd.action.get("includeResponseBody").and_then(Value::as_bool).unwrap_or(include_body);
     let max_body = cmd.action.get("maxBodyChars").and_then(Value::as_u64)
         .map_or(20_000, |v| (v as usize).clamp(1, 20_000));
-    // The request body is only what Chromium captured inline (`maxPostDataSize`), never
-    // `Network.getRequestPostData`, as official (`diagnostics-machine.ts:289-300`).
+    // Use only request data Chromium captured inline under `maxPostDataSize`; fetching
+    // with `Network.getRequestPostData` would bypass that limit.
     let host = &mut app.workspace_panes.browser.host;
     if include_resp
         && hop.response_body_fetchable()
@@ -532,7 +532,7 @@ pub(super) fn step_screenshot(
         ScreenshotStage::PlaceRef { cdp_req, rect } => {
             let (rect, resp) = (*rect, app.workspace_panes.browser.host.take_cdp_response(*cdp_req)?);
             let val = resp.unwrap_or_default();
-            // Page coordinates, as official adds `cssLayoutViewport.pageX/pageY` (`chromium.ts` `emulatedScreenshot`).
+            // Translate the viewport-relative box to page coordinates for the screenshot clip.
             let page = |k: &str| val.get("cssLayoutViewport").and_then(|v| v.get(k)).and_then(Value::as_f64).unwrap_or(0.0);
             capture_clip(app, st, (rect.0 + page("pageX"), rect.1 + page("pageY"), rect.2, rect.3))
         }

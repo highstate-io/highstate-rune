@@ -50,7 +50,7 @@ const milestones = {
   session_read: mark("session.read.received"),
   pixels_stable: mark("pixels.stable"),
 }
-// `content.rows` and `session.read.received` are printed by builds from 24 Nov 2026: OPENCODE_BENCH_ROWS=0 for an older one.
+// OPENCODE_BENCH_ROWS=0 omits the row metrics from the shared list. The session case still waits for session.read.received.
 const rows = process.env.OPENCODE_BENCH_ROWS === "0" ? [] : ["launch.rows", "launch.session_read"]
 const marks = ["launch.first_frame", "launch.input_ready", ...rows, "launch.server", "launch.content_live"]
 const outside = ["launch.painted", "cpu.work", "memory.app.private"]

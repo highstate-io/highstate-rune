@@ -1,8 +1,6 @@
-//! A new session in a new worktree, as Desktop's new-session page makes one: New worktree in
-//! the location dialog's worktree step (`new-session/location/dialog.tsx`), the branch it
-//! starts from beside it (`new-session/workspace/selector.tsx`), and on Send the worktree
-//! (`POST /api/worktree` from the project's checkout, `workspaces/create.ts`) and then the
-//! session in it (`new-session/composer-adapter.ts`).
+//! Create a session in a new worktree. The location dialog selects a new worktree and the
+//! workspace selector chooses its base branch. On Send, create the worktree with `POST
+//! /api/worktree` from the project's checkout, then create the session in it.
 
 mod typeahead;
 
@@ -75,8 +73,8 @@ pub struct NewWorktree {
     listed: HashMap<String, Vec<String>>,
     /// Those of them OpenCode made, with a `strategy` (`managedWorkspaceDirectories`).
     managed: HashMap<String, Vec<String>>,
-    /// The existing worktree a draft of each project last ran in, where Cycle session location
-    /// goes after New worktree (`state.existing` in `workspace/controller.ts`).
+    /// The existing worktree a draft of each project last ran in, where Cycle session location goes after
+    /// New worktree.
     existing: HashMap<String, String>,
     pub picker: BranchPicker,
 }
@@ -91,12 +89,11 @@ enum Place {
     Existing(String),
 }
 
-/// The branch a new worktree starts from: Desktop's `Typeahead` in a popover under the
-/// `from <branch>` trigger (`new-session/workspace/branch-machine.ts`, `selector.tsx`). Every
-/// open revalidates the checkout's list while the last one stays on screen; each typed query
-/// asks the server (`GET /api/vcs/branch`, 50 at most), so a branch past the first 50 is found
-/// by typing ([`typeahead`]). Escape or a pick hands focus back to the composer; a press
-/// outside leaves it where it landed.
+/// Base branch picker for a new worktree. Opening the popover refreshes the checkout's
+/// branches while keeping the cached list visible. Each query searches `GET /api/vcs/branch`
+/// for up to 50 matches, so typing can find branches outside the initial list.
+///
+/// Escape or a selection returns focus to the composer. Clicking outside leaves focus on the clicked control.
 #[derive(Default)]
 pub struct BranchPicker {
     popover: Popover,
@@ -106,7 +103,7 @@ pub struct BranchPicker {
     /// The checkout's whole list as last listed (`initial`), for the next open.
     listed: Option<Vec<String>>,
     typeahead: typeahead::Typeahead,
-    /// The lit row: the first until one's chosen, held while it's listed (`controller.ts`).
+    /// The lit row: the first until one's chosen, held while it's listed.
     active: Highlight,
 }
 
@@ -172,10 +169,9 @@ pub fn choose_new_worktree(host: &mut dyn NewWorktreeHost, project: &str, direct
     host.touch_project(project);
 }
 
-/// The new-session page's location keys, while a draft is open and no dialog is:
-/// Choose base branch (`selector.tsx`, a new worktree's), Choose worktree (`view.tsx`)
-/// and Cycle session location (`new-session/commands.tsx`), each only where Desktop
-/// enables it.
+/// Handle location shortcuts for an open draft in a Git project when no dialog is
+/// active: choose a base branch for a new worktree, choose a worktree, or cycle the
+/// session location.
 pub fn draft_location_key(host: &mut dyn NewWorktreeHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
     if host.draft_id().is_none() || host.settings_open() || host.project_switcher_open() {
         return false;
@@ -318,8 +314,7 @@ pub fn list_worktrees(host: &dyn NewWorktreeHost, project: &str) {
     host.send_request(Request::Worktrees { project: project.to_owned(), root });
 }
 
-/// Asks for the worktrees of each Git project not listed yet, so a folder in one resolves
-/// to its project (`project_at`), as Desktop's location lookup does.
+/// Request missing worktree lists so `project_at` can resolve a folder inside a linked worktree to its Git project.
 pub fn list_unlisted_worktrees(host: &dyn NewWorktreeHost) {
     for p in host.projects().iter().filter(|p| project_git(&p.id) && !host.new_worktree().listed.contains_key(&p.id)) {
         list_worktrees(host, &p.id);
@@ -373,7 +368,7 @@ pub fn open_branch_picker(host: &mut dyn NewWorktreeHost, tx: &mut Tx) {
     };
     host.set_composer_focused(false);
     branch_effects(host, effects, tx);
-    // Every open revalidates the list, keeping the last on screen meanwhile (`branch-machine.ts:159-172`).
+    // Every open revalidates the list, keeping the last on screen meanwhile.
     if initial.is_some() {
         ask_branches(host, String::new());
     }
@@ -525,13 +520,12 @@ fn trigger_shell(host: &dyn NewWorktreeHost, p: &Pal, current: &str) -> El {
     if open {
         return el;
     }
-    // Two commands, each with its shortcut: Choose worktree, then Choose branch (official
-    // `new-session/workspace/selector.tsx` `BaseBranchPicker`, opencode#66097).
+    // Show each command with its own shortcut in the trigger's help.
     el.help(highstate_i18n::t!("session.location.worktree")).help_keys(Bind::LocationSelect.keycaps())
         .help_row(highstate_i18n::t!("command.session.branch.choose")).help_keys(Bind::BranchChoose.keycaps())
 }
 
-/// The branch beside a new worktree (`selector.tsx:159-176`): `from <branch>` after the
+/// The branch beside a new worktree: `from <branch>` after the
 /// branch-out glyph and before a small chevron, muted until the pointer is over it or its
 /// picker is open, its 4 pt corners lit with the hover overlay (the pressed one while open).
 pub fn trigger<H: NewWorktreeHost + 'static>(s: &H, p: &Pal, current: &str) -> El {
@@ -604,7 +598,6 @@ pub fn picker<H: NewWorktreeHost + 'static>(s: &H, p: &Pal) -> Option<[El; 2]> {
                 .on_press_tx(move |s: &mut H, tx: &mut Tx| choose_branch(s, pick.clone(), tx)),
         );
     }
-    // `w-[243px] rounded-lg bg-layer-01`, `--v2-elevation-floating`, 4 pt under the trigger.
     let surface = col()
         .key("branch-picker").role("dialog").label_static(highstate_i18n::t!("rune.branch.choose"))
         .w(243.0).radius(8.0).fill(p.layer1).elevate(p.floating).clip_soft(0.0)
@@ -612,7 +605,7 @@ pub fn picker<H: NewWorktreeHost + 'static>(s: &H, p: &Pal) -> Option<[El; 2]> {
         .on_press(|_: &mut H| {})
         .child(search)
         .child(el().key("branch-picker-divider").h(0.5).w_full().fill(p.border))
-        // The location dialog's `MenuScroll` (`new-session/location/dialog.tsx:335`).
+        // The location dialog's `MenuScroll`.
         .child(highstate_ui::scroller::scroller("branch-picker-scroll").bar(highstate_ui::scroller::Bar::MenuScroll).build::<H>(p, col().w_full().h(list_h.min(224.0)), list));
     let scrim = el()
         .key("branch-picker-scrim").absolute(0.0, 0.0).w_full().h_full().transition(Transition::none())

@@ -15,8 +15,8 @@ use crate::plugin_host::{bump, cx};
 pub type Editors = RefCell<HashMap<(String, usize), TextEdit>>;
 
 thread_local! {
-    /// One-shot paste markers set on Mod+V before the next `Changed` read so paste never triggers
-    /// inline address-bar completion (matching official `panel.tsx:1074` `insertText` gate).
+    /// Mod+V sets a marker for the field. Its next `Changed` event consumes the marker so pasted
+    /// text does not trigger inline address completion.
     static PASTED: RefCell<std::collections::HashSet<(String, usize)>> = RefCell::new(std::collections::HashSet::new());
 }
 
@@ -148,9 +148,8 @@ pub fn text_in(app: &App, plugin: &str, index: usize) -> String {
     app.plugins.editors.borrow().get(&(plugin.to_owned(), index)).map(|t| t.text.clone()).unwrap_or_default()
 }
 
-/// A plugin's field took an edit (a press focuses it, keys type in it): when its plugin's tab is the one a
-/// side pane shows, the side region has the keyboard, as Desktop's side focus follows a focus or
-/// click inside `#review-panel`.
+/// When the visible side tab belongs to this plugin, clicking or typing in its field gives the side region
+/// keyboard focus, matching focus inside `#review-panel`.
 pub fn note_side_field(app: &mut App, plugin: &str) {
     if app.kernel.slots.get(&crate::panels::SIDE).focus.is_quiet() {
         app.kernel.slots.get_mut(&crate::panels::SIDE).focus.wake();

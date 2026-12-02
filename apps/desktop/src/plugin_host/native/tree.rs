@@ -1,8 +1,7 @@
-//! `FileTreeModel` and `ui.fileTree`: the panels' file tree (`file-tree-v2`, Desktop's Pierre
-//! tree), drawn from the engine's tree model. A `diff` model is a session's changed files, every
-//! folder open until the user shuts it; its `filter` shows the files that match as a flat list
-//! (`FileTree.List`). Rows are 28 tall, a level 22 in; a file's row runs the plugin's `onSelect`,
-//! a folder's opens or shuts, and a secondary click offers the apps that open the path.
+//! `ui.fileTree` renders a `FileTreeModel`. A `diff` model starts with all changed folders
+//! expanded; filtering shows matching files in a flat list. Rows are 28 points tall and indent 22
+//! points per level. Selecting a file calls `onSelect`; selecting a folder toggles it. A
+//! secondary click lists apps that can open the path.
 
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -157,9 +156,8 @@ fn workspace(app: &App, p: &Pal, a: &NodeArgs, sid: &str, kinds: Rc<HashMap<Stri
         return col().key("files-tree-loading").w_full().grow(1.0).px(10.0).pt(8.0).child(text(highstate_i18n::t!("ui.sessionReview.image.loading")).font(UI_SMALL).color(p.muted));
     }
     if filter.is_empty() {
-        // Probe installed external apps off-thread as soon as the tree mounts, matching
-        // Desktop's `PierreFileTree` (`pierre-tree.tsx:162` -> `open-in-app.tsx:86-89`), so
-        // the first right-click already lists VS Code, PowerShell, etc.
+        // Start discovering installed apps off-thread when the tree mounts so the results
+        // are available for the first context menu.
         #[cfg(not(target_arch = "wasm32"))]
         if app.can_open_in() {
             let _ = app.kernel.slots.get(&crate::open_in::OPEN_IN).options();
@@ -258,8 +256,7 @@ fn change_tree(app: &App, p: &Pal, sid: &str, kinds: Rc<HashMap<String, String>>
                 let glyph = (!dir).then(|| tree_icons::file(node.name.as_str()));
                 let on = selected.as_deref() == Some(tr.id);
                 let sr = &s.kernel.slots.get(&crate::review::REVIEW).sessions[&sid_rows];
-                // Review uses the same `@pierre/trees` component (`12px`, weight `500`) as Files
-                // (`packages/gui-plugins/src/review/panel.tsx:473`, `file/pierre-tree.tsx:37, 79`).
+                // Use the Files tree's row style for Review (12 px, weight 500).
                 let row = chrome::tree_row_in(&pal, node.name.as_str(), tr.depth, dir.then(|| sr.tree.is_expanded(tr.id)), glyph, on, chrome::PIERRE)
                     .position_in_set(i + 1, count)
                     .children((!dir).then(|| kinds.get(tr.id).and_then(|k| letter(&pal, k))).flatten())
@@ -279,8 +276,7 @@ fn change_tree(app: &App, p: &Pal, sid: &str, kinds: Rc<HashMap<String, String>>
             },
         )
         .virtual_rows_version(version);
-    // Desktop's Pierre tree scrolls itself, with its own bar (`session-review-v2.css:213-220`;
-    // `--trees-fg` muted on `bg-base`, `gui-plugins/src/file/pierre-tree.tsx:36-38`).
+    // Give the Review tree its own scroll area and scrollbar, as in Files.
     crate::files::view::tree_scroll::<App>(p, "review-tree", sid, list)
 }
 
@@ -373,7 +369,7 @@ fn filtered(app: &App, p: &Pal, sid: &str, query: &str, _kinds: Rc<HashMap<Strin
             crate::open_in::context(picked(r, &pick, path), path.clone())
         },
     ).virtual_rows_version(version);
-    // The filter's rows in the same Pierre tree as the folders, with its bar.
+    // Keep filtered results independently scrollable with the same scrollbar as the folder tree.
     crate::files::view::tree_scroll::<App>(p, "review-filter-scroll", sid, list)
 }
 

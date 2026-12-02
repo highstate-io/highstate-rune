@@ -1,7 +1,7 @@
-//! The integrations and providers the connect dialog and Settings read, by location (Desktop's
-//! `useIntegrations` and `useProviders`): `/api/integration` and `/api/provider` per folder, the
-//! server's default one under `""`. A sync reads them again with the model list, which the
-//! composer's pickers take too.
+//! Location-specific integration and provider catalogs for the connect dialog and Settings. Each
+//! folder reads `/api/integration` and `/api/provider`; the empty string identifies the server
+//! default. A sync refreshes both catalogs along with the model list used by the composer
+//! pickers.
 
 use std::collections::HashMap;
 use std::time::Duration;

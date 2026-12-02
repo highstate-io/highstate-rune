@@ -1,9 +1,5 @@
-//! A project's Extensions (`packages/app/src/settings/workspaces/project-extensions.tsx`):
-//! MCPs, Plugins, Skills and LSPs under pill tabs. Each of the first three lists what the
-//! project's folder adds to the server's own ("Added to this project", or empty copy), then
-//! "Shared with all projects" folded under its count. Console-managed MCPs and virtual skills
-//! link to Console and show "Replaces OpenCode Console" when overridden locally
-//! (`anomalyco/opencode#63125`).
+//! Project MCP servers, plugins, skills and language servers. Separate project entries from
+//! shared entries and identify local overrides of Console-managed sources.
 
 use highstate_i18n::t;
 use highstate_kit::integration::{McpServer, McpStatus};
@@ -72,7 +68,7 @@ impl State {
         lsps: Result<(bool, Vec<Lsp>), ()>,
     ) {
         self.plugins = Some(plugins);
-        // A failed read keeps the lists already read, as Desktop's location data does.
+        // Keep previously loaded lists visible when a refresh fails.
         self.skills = skills.or(self.skills.take());
         self.sources.apply(sources);
         self.lsps = Some(lsps);
@@ -347,7 +343,7 @@ fn names(mut v: Vec<String>) -> Vec<String> {
     v
 }
 
-/// Pill tabs, as Extensions' (`tabs-v2` pill).
+/// Project extension category tabs.
 fn tabs<H: SettingsHost + 'static>(p: &Pal, on: Tab) -> El {
     let mut list = row().key("settings-project-extensions-tabs").role("tablist").focus_group().gap(6.0).pb(8.0);
     for (tab, id, label) in [

@@ -111,7 +111,8 @@ pub fn build(lua: &Lua, vmx: &Rc<Vmx>, name: &str, t: &Table) -> mlua::Result<()
             })?;
             method(lua, t, "Keybind", |_, id: String| {
                 with_app("Commands:Keybind", |app| {
-                    // A chord Settings bound it reads stroke by stroke ("Ctrl+K Ctrl+C", opencode#64395).
+                    // Look up multi-stroke bindings from Settings first so a shortcut such as `Ctrl+K
+                    // Ctrl+C` displays both strokes.
                     if let Some(strokes) = crate::keymap::sequence::first(&id) {
                         return Ok(Some(crate::keymap::sequence::label(&strokes)));
                     }
@@ -287,7 +288,7 @@ fn layout(lua: &Lua, p: &Rc<str>, t: &Table) -> mlua::Result<()> {
             Ok(())
         })
     })?;
-    // `PanelSidebar.move` (`packages/plugin/src/gui/solid.ts`): one edge for every side panel.
+    // `PanelSidebar.move`: one edge for every side panel.
     method(lua, t, "MovePanelSidebar", |_, side: String| {
         with_app("Layout:MovePanelSidebar", |app| {
             app.later(Box::new(move |s: &mut App, tx: &mut rune::Tx| {
@@ -305,7 +306,7 @@ pub fn panel_state(app: &App, plugin: &str, panel: &str, session: &str) -> u64 {
     app.tab_state(session, &crate::plugin_host::panels::tab_key(plugin, panel, None))
 }
 
-/// Whether the window lays out narrow (Desktop's `layout.narrow()`, under 768).
+/// Whether the window uses the narrow layout (width below 768).
 pub fn narrow(app: &App) -> bool {
     app.narrow()
 }
@@ -340,8 +341,8 @@ fn open_menu(lua: &Lua, p: &Rc<str>, a: MultiValue, done: Completer) -> mlua::Re
                         (None, Some(id)) => crate::keymap::command_strokes(app, id),
                         _ => Vec::new(),
                     };
-                    // Desktop's menus show a shortcut as neutral `Keybind` chips, a plus or minus at a
-                    // letter key's width (`fullWidth`); a chord shows one chip per stroke.
+                    // Show one neutral keycap per stroke. Use full-width plus and minus signs so they
+                    // occupy the same space as letter keys.
                     if !strokes.is_empty() {
                         let caps = crate::keymap::sequence::caps(&strokes).into_iter().map(|c| match c.as_str() {
                             "+" => "＋".to_owned(),

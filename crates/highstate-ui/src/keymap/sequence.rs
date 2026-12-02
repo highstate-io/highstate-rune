@@ -1,4 +1,4 @@
-//! Key chords (`shell/commands/keymap.ts`, `command.tsx`, opencode#64395): a command's keybind
+//! Key chords: a command's keybind
 //! can be several strokes pressed one after another, written with spaces between them
 //! ("mod+k mod+c"). A `rune::Keybind` holds single strokes only, so the chords live here: how a
 //! saved keybind splits into them, the ones Settings › Shortcuts bound ([`all`]), the sequence
@@ -8,11 +8,12 @@ use std::cell::RefCell;
 
 use rune::{Chord, ChordKey, ChordMod, KeyPlatform, Keybind};
 
-/// A command chord takes at most this many strokes (`MAX_CHORD_STROKES`).
+/// Maximum number of strokes the shortcut editor lets the user record.
 pub const MAX_STROKES: usize = 4;
 
-/// One combo of a saved keybind (`chordStrokes`): its strokes, one for a plain shortcut. `None`
-/// when a stroke doesn't parse.
+/// Parse one shortcut as a single stroke first, so spaces around `+` are allowed.
+/// Otherwise parse whitespace-separated strokes in order. Return `None` if there are
+/// no strokes or any stroke is invalid.
 pub fn strokes(combo: &str) -> Option<Vec<Chord>> {
     // Rune's own syntax allows spaces around "+" ("mod + k"): that is one stroke.
     if let Ok(chord) = combo.parse::<Chord>() {
@@ -22,9 +23,8 @@ pub fn strokes(combo: &str) -> Option<Vec<Chord>> {
     (!strokes.is_empty()).then_some(strokes)
 }
 
-/// A saved keybind read as Desktop reads it: the single strokes as a `Keybind` (`parseKeybind`
-/// leaves chords out) and the chords, each with whether it is the keybind's first combo, the
-/// one labels show (`formatKeybind`).
+/// Single strokes from a saved keybind are stored in `Keybind`. Chords are stored separately,
+/// each marked with whether it is the first combo, the one shown in labels.
 pub struct Parsed {
     pub keybind: Keybind,
     pub chords: Vec<(Vec<Chord>, bool)>,
@@ -54,13 +54,12 @@ pub fn spec(strokes: &[Chord]) -> String {
     strokes.iter().map(Chord::to_string).collect::<Vec<_>>().join(" ")
 }
 
-/// How a chord reads (`formatKeybind`): its strokes' labels with a space between ("Ctrl+K Ctrl+C").
+/// Join the platform-specific stroke labels with spaces, for example "Ctrl+K Ctrl+C".
 pub fn label(strokes: &[Chord]) -> String {
     strokes.iter().map(|c| super::label(*c)).collect::<Vec<_>>().join(" ")
 }
 
-/// A chord's keycaps (`formatKeybindParts`): one per stroke (⌘K, ⌘C), where a single stroke
-/// gives one per key.
+/// For a single stroke, return one keycap per key. For a sequence, return one label per stroke.
 pub fn caps(strokes: &[Chord]) -> Vec<String> {
     match strokes {
         [one] => super::caps(*one),
@@ -68,14 +67,14 @@ pub fn caps(strokes: &[Chord]) -> Vec<String> {
     }
 }
 
-/// Whether two chords clash (`clashes`): one starts the other, so the shorter would run before
+/// Whether two chords clash: one starts the other, so the shorter would run before
 /// the longer could finish. Two equal chords clash too.
 pub fn clashes(a: &[Chord], b: &[Chord]) -> bool {
     let platform = KeyPlatform::current();
     a.iter().zip(b).all(|(x, y)| x.same_keys(y, platform))
 }
 
-/// Whether a chord's first stroke types a character (`typesCharacter`): no Ctrl, Alt or logo
+/// Whether a chord's first stroke is reserved for typing in a text field: no Ctrl, Alt or logo
 /// key, and not Tab. Such a chord stays out of text fields, so typing never starts one.
 pub fn types_character(first: Chord) -> bool {
     let held = first.mods_on(KeyPlatform::current());
@@ -107,8 +106,8 @@ pub fn first(id: &str) -> Option<Vec<Chord>> {
     super::overrides::first_chord(id)
 }
 
-/// The sequence in progress (`keymap.on("pendingSequence")`): nothing, or the strokes pressed so
-/// far, each as the chord of the binding it matched.
+/// The prefix of a multi-stroke shortcut matched so far. `Idle` has no strokes;
+/// `Held` stores the matched strokes from the bindings in press order.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Pending {
     #[default]
@@ -127,9 +126,9 @@ impl Pending {
 
 /// A key as the sequence sees it.
 pub enum Stroke<'a> {
-    /// Escape alone: clears the sequence (`registerEscapeClearsPendingSequence`).
+    /// Escape without modifiers clears a pending sequence.
     Escape,
-    /// Backspace alone: drops its last stroke (`registerBackspacePopsPendingSequence`).
+    /// Backspace without modifiers removes the last pending stroke.
     Backspace,
     /// Any other key: `is` says whether it is a given chord, and `editing` whether a text
     /// field has the keyboard.
@@ -142,7 +141,7 @@ pub enum Stroke<'a> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Outcome {
     /// Not a sequence's key: it goes on to whatever else takes it. A key that doesn't continue
-    /// the sequence in progress ends it and goes on too (`sequence-miss`).
+    /// the sequence in progress ends it and goes on too.
     Passed { ended: bool },
     /// Taken: the sequence started, grew, shrank or was cleared.
     Held,
@@ -188,8 +187,8 @@ pub fn step(state: &mut Pending, bound: &[Bound], key: Stroke<'_>) -> Outcome {
     }
 }
 
-/// A key that continues the sequence in progress, for its hint (`getActiveKeys`): the stroke,
-/// and the command it runs, or `None` when more strokes follow.
+/// List distinct next strokes for the hint. A stroke has a command ID if it completes a
+/// binding and no longer matching binding continues past it.
 pub fn continuations(state: &Pending, bound: &[Bound]) -> Vec<(Chord, Option<String>)> {
     let platform = KeyPlatform::current();
     let held = state.strokes();

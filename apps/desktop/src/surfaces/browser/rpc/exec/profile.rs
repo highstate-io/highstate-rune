@@ -101,8 +101,7 @@ const TRACE_FLUSH_TIMEOUT_MSG: &str = "Chromium did not finish flushing the trac
 const CPU_STOP_TIMEOUT_MSG: &str = "Chromium did not stop the CPU profile within 10 seconds. No profile export is confirmed. Check browser.files.list({tabID}) before starting another profile.";
 const NAVIGATED_DURING_STOP_MSG: &str = "The page or its frames navigated while stopping the recording. Retry so permissions can re-check all visited URLs.";
 
-/// Routes navigation URLs, trace data, and heap snapshot chunks from tab CDP events into active
-/// recording buffers (`profiling.ts:221-223, 295`).
+/// Collect navigation URLs, trace data, and heap snapshot chunks from CDP events for the tab's active recordings.
 pub(in super::super) fn ingest_cdp_event(att: &mut SessionAttachment, ev: &browser_pane::CdpEvent) {
     if ev.method == "Page.frameNavigated"
         && let Some(url) = ev.params.get("frame").and_then(|f| f.get("url")).and_then(Value::as_str)
@@ -161,8 +160,8 @@ pub(in super::super) fn ingest_cdp_event(att: &mut SessionAttachment, ev: &brows
     }
 }
 
-/// Drives `trace.start` (`durationMs`) and `cpu.start` (`CPU_MAX_DURATION_MS = 30 s`) auto-stop
-/// timers and bounded stop/flush timeouts (`profiling-machine.ts:8-14, 200-270`).
+/// Stop traces at their requested duration and CPU profiles at the 30-second limit. Bound the
+/// wait for stop and flush, and return the next wake time.
 pub(in super::super) fn poll_auto_stops(
     att: &mut SessionAttachment,
     app: &mut App,

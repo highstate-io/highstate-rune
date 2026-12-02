@@ -1,4 +1,4 @@
-//! Page downloads for both human users and agent-driven tabs (`notes/review-rd-engine.md` §4):
+//! Page downloads for both human users and agent-driven tabs:
 //!
 //! - **Human downloads** (`!agent_driven`) and explicit right-click **"Save image as…"**
 //!   (`SaveImage`) NEVER write to `opencode-page-downloads` and NEVER enter `BrowserTab.files`.
@@ -45,7 +45,7 @@ pub const DIR_NAME: &str = "opencode-page-downloads";
 const MARKER: &str = ".opencode-page-downloads";
 /// Marker proving the engine created an isolated downloads `pid-<pid>` folder.
 const ISOLATED_MARKER: &str = ".opencode-isolated-downloads";
-/// Desktop's limit on a file the agent's tools take (`plugin-browser/src/rpc.ts`).
+/// Maximum size of a single file accepted by the desktop agent tools.
 pub const MAX_FILE_BYTES: u64 = 5 * 1024 * 1024;
 /// A tab's agent files at most: a page that keeps starting downloads stops at this many.
 pub const MAX_TAB_FILES: usize = 64;
@@ -588,13 +588,12 @@ wrap_download_handler! {
             let mime = browser_policy::sanitize_download_mime(&CefString::from(&item.mime_type()).to_string());
             let dangerous = browser_policy::is_dangerous_download(&clean_name, &mime);
             let is_save_image = self.downloads.take_pending_save_image(self.tab_id, self.tab_gen, &orig_url, &url);
-            // Official `policy.ts:166-177`: the agent owns a download only while it drives the tab;
-            // the person's own input reclaims it (`TabPrompts::user_reclaimed`).
+            // A download belongs to the agent only while it drives the tab and the user has not reclaimed it.
             let is_agent = self.prompts.agent_driven.load(Ordering::Acquire)
                 && !self.prompts.user_reclaimed.load(Ordering::Acquire);
 
-            // The person's downloads and right-click "Save image as…" go to the OS Save dialog
-            // (official `chromium.ts:1055-1080`), never to agent-readable staging or `BrowserTab.files`.
+            // Route user downloads and “Save image as…” through the OS save dialog so the files stay out
+            // of agent staging and `BrowserTab.files`.
             if !is_agent || is_save_image {
                 if !self.downloads.download_save_enabled() {
                     return 1;

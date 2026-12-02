@@ -1,9 +1,9 @@
 --!strict
--- Desktop's built-in browser plugin (`packages/gui-plugins/src/browser`): one side-region tab per
--- page of the session (`browser:<page id>`), titled by its page with activity dot; the pane with
--- its reorganized toolbar, left-elided punycode address bar, two-view Site info popover, '...'
--- options popover + More tools submenu, Find in page bar, Refusal notices with 500 ms activation
--- delay, Device toolbar, plain-language error page, new tab page, and MCP tools.
+-- The built-in browser plugin opens one side-region tab per session page (`browser:<page id>`),
+-- with the page title and an activity dot. The pane includes a toolbar, left-elided punycode
+-- address bar, two-view Site info popover, '...' options popover with a More tools submenu, Find
+-- in page bar, Refusal notices with a 500 ms activation delay, Device toolbar, plain-language
+-- error page, new tab page, and MCP tools.
 
 local plugin = require("@opencode/plugin")
 local ui = require("@opencode/ui")
@@ -23,7 +23,7 @@ local settings = require("@self/settings")
 local signins = require("@self/signins")
 local site = require("@self/site")
 
--- The panel's id: its tabs key as `browser:<page id>`, as Desktop's.
+-- Panel ID. Tabs use `browser:<page id>` keys.
 local PANEL = "main"
 -- How long an agent-revealed tab holds clicks on its bars/notices (ms).
 local REVEAL_GUARD_MS = 500
@@ -430,7 +430,7 @@ return plugin.defineWindow(function(ctx)
         end
     end)
 
-    -- Find in page state management (`find.luau`, matching `page-find.ts`).
+    -- Per-tab find-in-page state; transitions live in `find.luau`.
     local findSeq = 0
     local function getFind(tabId: string): find.State
         return findStates[tabId] or find.initial()
@@ -673,8 +673,8 @@ return plugin.defineWindow(function(ctx)
                 end
             end
         end
-        -- Sync saved tabs for immediate restore & loading hold (`UP-100` `#65067`).
-        -- Isolated tabs (`Preview`, `Artifact`, `Private`, `RemoteServer`) NEVER persist to disk.
+        -- Sync saved tabs for immediate restore and the loading hold.
+        -- Never save Preview, Artifact, Private, or RemoteServer tabs to disk.
         local routed = Sessions:Routed()
         if routed ~= nil then
             local curSaved = savedTabs.normalize(savedTabsStore:Get())
@@ -886,8 +886,8 @@ return plugin.defineWindow(function(ctx)
         elseif what == "edit" then
             edit(tab)
         elseif what == "focus" then
-            -- A press on the edited field's own box: the input takes the keyboard again, its text and
-            -- selection as they are (`panel.tsx:1000-1006`; `edit` would select the whole address).
+            -- Pressing the address field while editing returns keyboard focus without changing its
+            -- text or selection. `edit` would select the whole address.
             editor:Focus()
         elseif what == "go" then
             dispatch({ type = "navigated", tab = tab.Id, url = arg :: string, epoch = epoch(tab) })
@@ -959,8 +959,8 @@ return plugin.defineWindow(function(ctx)
             if keeper then
                 keeper.clear()
             end
-            -- The list empties at once; a history the app could not clear is said, and the item
-            -- stays to try again (`panel.tsx` `history.clear.failed`). The web has only the list.
+            -- Clear the list immediately. On desktop, report a failed app history clear and keep
+            -- the action available for retry. Web only has the list.
             local bAny = Browser :: any
             if type(bAny.HistoryClear) == "function" and bAny:HistoryClear() == false and App.Platform ~= "web" then
                 Toast:Error(I18n:T("history.clear.failed"))
@@ -1012,8 +1012,8 @@ return plugin.defineWindow(function(ctx)
                 canViewSource = canSource,
                 canFind = canFind,
                 canHardReload = true,
-                -- Always, as official's desktop (`historyClearable`): the app's history can hold
-                -- pages this window's list does not, those imported from another browser.
+                -- Always offer Clear History on desktop: app history can include imported pages
+                -- missing from this window's list.
                 canClearHistory = App.Platform ~= "web" or #visits() > 0,
                 canToggleToolbar = device ~= nil,
                 paneWidth = if type(arg) == "number" then arg else nil,
@@ -1274,8 +1274,7 @@ return plugin.defineWindow(function(ctx)
             local asking = type(tAny.Asking) == "function" and tAny:Asking() == true
             local unseen = not asking
                 and (unseenTabs[id] == true or (type(tAny.Unseen) == "function" and tAny:Unseen() == true))
-            -- Official `renderer.tsx:536-538`: amber `prompt.tab` ("Waiting for you") takes precedence
-            -- over blue `tab.activity` ("The agent used this tab"), both 6×6 rounded dots.
+            -- Show the amber “Waiting for you” dot in preference to the blue agent activity dot.
             if asking then
                 table.insert(children, ui.box({
                     key = `browser-tab-dot-{id}`,
@@ -1444,8 +1443,7 @@ return plugin.defineWindow(function(ctx)
                 return false
             end
             device.toggle(tab)
-            -- The toggle is an item of the Options menu, so the shortcut leaves the keyboard where choosing that item
-            -- does: on the menu's button (`panel.tsx` `toggleToolbar`).
+            -- Return focus to the Options button, as when toggling the toolbar from its menu.
             Layout:Focus("browser-options")
             return true
         end)
@@ -1454,7 +1452,7 @@ return plugin.defineWindow(function(ctx)
         edit(tab)
         return true
     end)
-    -- Ctrl+W is the shell's `tab.close`: Settings > Shortcuts lists that one (Desktop's `follows`).
+    -- Follow the shell's `tab.close` shortcut so Settings lists a single binding.
     scoped("close", "mod+w", true, I18n:T("command.close"), function(tab)
         tab:Close()
         return true
@@ -1467,8 +1465,7 @@ return plugin.defineWindow(function(ctx)
         return true
     end)
 
-    -- Side panel New tab: browser address bar across the top and recent pages below launchers
-    -- (`packages/gui-plugins/src/browser/renderer.tsx:409-447`, opencode#66818).
+    -- Side panel New tab: browser address bar across the top and recent pages below launchers.
     local function openFromNewTab(sid: string?, pane: string?, url: string)
         newTabTarget = { sessionId = sid, pane = pane }
         dispatch({ type = "navigated", tab = address.NEW_TAB_ID, url = url, epoch = address.BLANK_EPOCH })
@@ -1673,20 +1670,20 @@ return plugin.defineWindow(function(ctx)
     -- its last import said, and each row's last outcome.
     local importTarget: { browser: string, name: string, profile: string, label: string, badge: string? }? = nil
     -- Set while the dialog was opened from the pane's offer: its import is then the offer's, which says
-    -- how it went and loads the pane's page again (`import-prompt.tsx:87-92`).
+    -- how it went and loads the pane's page again.
     local importOffer: { tab: BrowserTab? }? = nil
     -- An import of the offer's runs on when its dialog is closed, and the offer waits for it.
     local offerImporting = false
-    -- Set while the dialog was opened by a page's passkey notice (`site-chooser.tsx:43-47`): the page's
+    -- Set while the dialog was opened by a page's passkey notice: the page's
     -- site, chosen already only in a tab of the person's; the tab, which loads again once cookies came
     -- in; and whether the dialog still moves on through the profiles for one that lists the site.
-    -- A notice that names no site opens the whole dialog (`panel.tsx:607`).
+    -- A notice that names no site opens the whole dialog.
     local importSite: { name: string?, choose: boolean, tab: string, seeking: boolean }? = nil
     local importFailure: settings.ImportMessage? = nil
-    -- What the dialog brings, both until unticked; each opening starts from both (`site-chooser.tsx:86-87`).
+    -- What the dialog brings, both until unticked; each opening starts from both.
     local importBoxes: settings.ImportBoxes = { signins = true, history = true }
     local importRunning = false
-    -- The dialog's sites (`site-chooser.tsx:60-131`): each profile's list, read once while the dialog is
+    -- The dialog's sites: each profile's list, read once while the dialog is
     -- open (a failure is not kept, so Try again reads again); `scope` is "All sites" or "Only sites
     -- I choose", under which the ticked sites are one profile's and start with none.
     local siteLists: { [string]: { settings.ProfileSite } } = {}
@@ -1711,8 +1708,7 @@ return plugin.defineWindow(function(ctx)
         message = nil,
     }
 
-    -- Whether the host's first listing is in: before it, the page says nothing of other browsers
-    -- (`settings.tsx:151`, `jobs.ts:313` `sourcesLoaded`).
+    -- Whether the host's first listing is in: before it, the page says nothing of other browsers.
     local importSourcesLoaded = false
 
     local function listImportSources(): { settings.ImportBrowser }
@@ -1738,7 +1734,7 @@ return plugin.defineWindow(function(ctx)
     -- Set below: the passkey dialog's move to the next profile once a profile's list came in.
     local seekSite: (target: { browser: string, profile: string }, list: { settings.ProfileSite }?) -> () = function() end
 
-    -- Reads the profile's sites off the UI thread, once while the dialog is open (`site-chooser.tsx:105-118`).
+    -- Reads the profile's sites off the UI thread, once while the dialog is open.
     local function readSites(target: { browser: string, profile: string })
         local key = profileKey(target)
         local bAny = Browser :: any
@@ -1747,9 +1743,7 @@ return plugin.defineWindow(function(ctx)
         end
         siteLoading[key] = true
         siteFailures[key] = nil
-        -- The read belongs to this opening of the dialog: closing or reopening it replaces the three
-        -- tables, so a read still running from before lands in the old ones and never fills the new
-        -- dialog (official aborts it: `site-chooser.tsx:107-114`).
+        -- Capture this dialog's tables so a read that finishes after reopening cannot update the new dialog.
         local lists, failures, loading = siteLists, siteFailures, siteLoading
         task.spawn(function()
             local ok, res = pcall(function()
@@ -1778,9 +1772,8 @@ return plugin.defineWindow(function(ctx)
         importTarget = { browser = choice.sourceId, name = choice.sourceName, profile = choice.profileId, label = choice.label, badge = choice.profileName }
     end
 
-    -- Opened for a site, the dialog moves on to the next browser profile until one lists exactly that
-    -- site, and back to the first if none does; there the site is chosen already where the person
-    -- asked (`site-chooser.tsx:215-229`, `site-search.ts` `exactSite`).
+    -- Check profiles in order for an exact site match. If none matches, return to the first profile.
+    -- Preselect the site when requested.
     seekSite = function(target: { browser: string, profile: string }, list: { settings.ProfileSite }?)
         local site = importSite
         if site == nil or site.name == nil then
@@ -1815,9 +1808,8 @@ return plugin.defineWindow(function(ctx)
         readSites(importTarget :: any)
     end
 
-    -- `site-search.ts` `matchSites`: a part of a site's name, or the host of a pasted address, which also
-    -- matches the site it is a subdomain of; only the parsed host is matched so, never the rest of an
-    -- address. An empty search keeps every site.
+    -- Filter by site name or by the host of a pasted URL. A subdomain matches its parent site; the rest of
+    -- the URL is ignored. A blank query keeps every site.
     local function matchSites(sites: { settings.ProfileSite }, query: string): { settings.ProfileSite }
         local text = string.lower(string.match(query, "^%s*(.-)%s*$") or "")
         if text == "" then
@@ -1839,7 +1831,7 @@ return plugin.defineWindow(function(ctx)
         return out
     end
 
-    -- The open dialog's sites (`site-chooser.tsx:96-163`, `canImport` at `:243-248`).
+    -- Build the site chooser for the active import profile.
     local function siteChooserFor(target: { browser: string, name: string, profile: string }, busy: boolean): settings.SiteChooser?
         local bAny = Browser :: any
         if type(bAny.ListSourceSitesAsync) ~= "function" then
@@ -1849,8 +1841,7 @@ return plugin.defineWindow(function(ctx)
         local list = siteLists[key]
         local all = list or {}
         -- "All sites" brings every one. Under "Only sites I choose" the ticked sites are one
-        -- profile's: under another profile nothing is chosen until the person chooses there
-        -- (`site-chooser.tsx:96-100`).
+        -- profile's: under another profile nothing is chosen until the person chooses there.
         local some = siteChoice.scope == "some"
         local function isChosen(site: string): boolean
             return not some or (siteChoice.profile == key and siteChoice.chosen[site] == true)
@@ -1870,7 +1861,7 @@ return plugin.defineWindow(function(ctx)
         end
         local failure = siteFailures[key]
         -- Searched for the passkey page's site, which this profile has no cookies for: the list says so,
-        -- and chooses nothing (`site-chooser.tsx:138-145`).
+        -- and chooses nothing.
         local missing: string? = nil
         local siteName = if importSite ~= nil then importSite.name else nil
         if siteName ~= nil and list ~= nil and string.lower(string.match(siteChoice.query, "^%s*(.-)%s*$") or "") == siteName then
@@ -1899,9 +1890,8 @@ return plugin.defineWindow(function(ctx)
         elseif #shown == 0 then
             status = { text = missing or I18n:T("sites.unmatched"), error = false }
         end
-        -- The "From" picker only where the dialog has several profiles to offer, as the pane's offer
-        -- and a passkey notice do; a Settings row has picked its profile already
-        -- (`settings.tsx:72` `choices={[choice]}`, `site-chooser.tsx:380`).
+        -- Offer the “From” picker when a pane offer or passkey notice has multiple profiles. A
+        -- Settings row already identifies the profile.
         local choices = signins.choices(importSources)
         local profiles: { { value: string, label: string } }? = nil
         if #choices > 1 and (importOffer ~= nil or importSite ~= nil) then
@@ -1911,7 +1901,7 @@ return plugin.defineWindow(function(ctx)
             end
             profiles = options
         end
-        -- Changes the dialog's ticked sites, which are this profile's own (`site-chooser.tsx:231-235`).
+        -- Changes the dialog's ticked sites, which are this profile's own.
         local function choose(change: ({ [string]: boolean }) -> ())
             local next: { [string]: boolean } = {}
             for _, item in all do
@@ -1943,7 +1933,7 @@ return plugin.defineWindow(function(ctx)
             -- Importing everything needs no list: it works while the list is still being read.
             canImport = if some then chosen > 0 else (list == nil or #all > 0),
             Menu = Menu,
-            -- `site-chooser.tsx:454`: the ticked sites stay as they are while "All sites" is picked.
+            -- Preserve explicit selections while “All sites” is active.
             onScope = function(scope: string)
                 if busy then
                     return
@@ -1986,8 +1976,8 @@ return plugin.defineWindow(function(ctx)
                 for _, choice in choices do
                     if `{choice.sourceId}\n{choice.profileId}` == value then
                         setImportTarget(choice)
-                        -- The person's pick ends the passkey dialog's own search through the profiles
-                        -- (`site-chooser.tsx:208-211`); the choice between all and some stays.
+                        -- The person's pick ends the passkey dialog's own search through the
+                        -- profiles; the choice between all and some stays.
                         if importSite ~= nil then
                             importSite.seeking = false
                         end
@@ -2006,7 +1996,7 @@ return plugin.defineWindow(function(ctx)
         siteChoice.version += 1
         refreshImportDialog()
     end)
-    -- With text in it, Escape clears the search; once empty, it closes the dialog (`site-chooser.tsx:488-505`).
+    -- With text in it, Escape clears the search; once empty, it closes the dialog.
     siteSearch.KeyPressed:Connect(function(key: string)
         if key == "Escape" and siteSearch:Text() ~= "" then
             siteSearch:SetText("")
@@ -2017,7 +2007,7 @@ return plugin.defineWindow(function(ctx)
     local cookieFileBusy = false
     local cookieFileMessage: settings.ImportMessage? = nil
 
-    -- `jobs.ts:186-276` for an `import-file` job: a file names no browser and its cookies are counted.
+    -- Describe a cookie file import by its cookie count; it has no source browser.
     local function describeCookieFile(res: any): settings.ImportMessage
         if res == nil or type(res.error) == "string" then
             local reason = if res then res.error else nil
@@ -2096,9 +2086,8 @@ return plugin.defineWindow(function(ctx)
     end
 
     local function openAddExtensionDialog()
-        -- The browsers and profiles of the page's import rows, the one used last first, the
-        -- Chromium ones only (`settings.tsx:90`, `:474`; `profile/sources.ts:149-165`): the page
-        -- that opens the dialog already lists them. A profile without extensions says so.
+        -- Reuse the opening page's import rows, listing only Chromium browsers and profiles,
+        -- with the last-used choice first. A profile without extensions says so.
         local sources: { extensions.BrowserSource } = {}
         for _, browser in listImportSources() do
             if browser.engine == "chromium" then
@@ -2284,8 +2273,7 @@ return plugin.defineWindow(function(ctx)
                     Popover:Toggle({
                         id = "ext-browser-profile",
                         anchorKey = "ext-browser-profile-btn",
-                        -- `settings.tsx:692` `placement="bottom-start"`; the select's gutter is 6
-                        -- (`runtime/plugin/ui.tsx:208`).
+                        -- Match the Settings select: bottom-start placement with a 6 px gap.
                         side = "bottom",
                         align = "start",
                         gap = 6,
@@ -2321,8 +2309,8 @@ return plugin.defineWindow(function(ctx)
         end,
     })
 
-    -- `main.ts:303-320` `clear`: the sign-out runs first (every cookie and the sites' stored data, in
-    -- the engine) and is whole whatever the history store does; the history goes either way.
+    -- Clear cookies and site data in the engine before clearing history. Clearing history is independent
+    -- of the sign-out result.
     local function runClearBrowsingData()
         if clearing then
             return
@@ -2382,8 +2370,8 @@ return plugin.defineWindow(function(ctx)
             return nil
         end
         local chooser = siteChooserFor(target, importRunning)
-        -- `site-chooser.tsx:358-373`: with a profile picker, which names the browser, the title does
-        -- not repeat it; else the browser, and its profile as a badge when it has several.
+        -- The profile picker already names the browser. Without a picker, show the browser in the
+        -- title and add a profile badge if it has multiple profiles.
         local title: settings.ImportTitle = if chooser ~= nil and chooser.profiles ~= nil
             then { text = I18n:T("settings.import.title") }
             else { text = I18n:T("signins.import", { browser = target.name }), badge = target.badge }
@@ -2398,7 +2386,7 @@ return plugin.defineWindow(function(ctx)
             Dialog:Close()
         end, chooser)
     end
-    -- Lists and the choice last only while the dialog is open (`site-chooser.tsx:38-39`).
+    -- Lists and the choice last only while the dialog is open.
     local function dismissImport()
         importTarget = nil
         importOffer = nil
@@ -2412,7 +2400,7 @@ return plugin.defineWindow(function(ctx)
             siteSearch:SetText("")
         end
     end
-    -- One dialog, `tall` (`site-chooser.tsx:356`): its top edge stays where it is, and "Only sites I
+    -- One dialog, `tall`: its top edge stays where it is, and "Only sites I
     -- choose" grows it downward.
     importDialogHandle = ctx:AddDialog({
         id = "import-history",
@@ -2421,16 +2409,15 @@ return plugin.defineWindow(function(ctx)
         render = renderImport,
         onDismiss = dismissImport,
     })
-    -- Opens the dialog for one browser profile: from Settings > Browser on "All sites", for that
-    -- profile alone; from the pane's offer on "Only sites I choose" with the list shown, and every
-    -- profile to pick from (`import-prompt.tsx:90-93` `reveal`).
+    -- Settings opens “All sites” for a fixed profile. The pane offer opens “Only sites I choose”
+    -- with the site list visible and the profile picker available.
     local function openImport(browserId: string, profileId: string, offer: { tab: BrowserTab? }?)
         local reveal = offer ~= nil
         for _, browser in importSources do
             if browser.id == browserId then
                 for _, prof in browser.profiles do
                     if prof.id == profileId then
-                        -- `choices.tsx` `choiceLabel`: the profile's name only for a browser with several.
+                        -- Show the profile name only when it distinguishes profiles in the same browser.
                         importTarget = {
                             browser = browserId,
                             name = browser.name,
@@ -2459,14 +2446,13 @@ return plugin.defineWindow(function(ctx)
         end
     end
 
-    -- A page's passkey notice (`panel.tsx:603-615`, `SiteChooserDialog`): the dialog opens on the first
-    -- browser profile with the list shown and searched for the page's site, and moves on to the first
-    -- profile that lists exactly that site; it brings that site's sign-in only. A notice that names
-    -- no site opens the whole dialog, on "All sites" with both boxes (`panel.tsx:607`: no `site`).
-    -- Without another browser, Settings > Browser says so.
+    -- A page's passkey notice opens the dialog on the first browser profile, with the site list visible
+    -- and filtered to the page's site. Switch to the first profile that lists that exact site and
+    -- import only its sign-in. A notice that names no site opens the full dialog on "All sites" with
+    -- both boxes. Without another browser, Settings > Browser says so.
     local function openImportSite(name: string?, choose: boolean, tab: string)
-        -- The host lists the browsers off the UI thread, and the first ask in a run only starts that:
-        -- the dialog waits for the listing as official's does (`site-chooser.tsx:758`), up to 5 s.
+        -- The first request starts background browser discovery and may return no choices. Wait up to
+        -- five seconds for profiles to appear.
         local choices = signins.choices(listImportSources())
         for _ = 1, 50 do
             if choices[1] ~= nil then
@@ -2488,8 +2474,7 @@ return plugin.defineWindow(function(ctx)
         siteLists = {}
         siteFailures = {}
         siteLoading = {}
-        -- For a site: the list, with nothing chosen until the site is found where the person asked
-        -- (`site-chooser.tsx:85`).
+        -- For a site: the list, with nothing chosen until the site is found where the person asked.
         siteChoice = { scope = if name ~= nil then "some" else "all", profile = profileKey(importTarget :: any), chosen = {}, query = name or "", version = siteChoice.version + 1 }
         if siteSearch:Text() ~= (name or "") then
             siteSearch:SetText(name or "")
@@ -2614,7 +2599,7 @@ return plugin.defineWindow(function(ctx)
             return preferences().remoteSignIns
         end,
         setRemoteSignIns = function(enabled: boolean)
-            -- Kept across restarts as official keeps `remote-sign-ins` (`profile/index.ts:118,657-661`).
+            -- Persist the sharing preference across restarts and apply it to the current session.
             local bAny = Browser :: any
             updatePreferences({ remoteSignIns = enabled })
             bAny:SetShareSignIns(enabled)
@@ -2661,14 +2646,14 @@ return plugin.defineWindow(function(ctx)
         refreshSettings()
     end)
 
-    -- The pane's sign-in offer (`import-prompt.tsx`): one import at a time, shared by the bar and the
+    -- The pane's sign-in offer: one import at a time, shared by the bar and the
     -- card; what it said, and the confirmation that replaces it for 5 s (`CONFIRMATION_MS`).
     local signInRunning: signins.Choice? = nil
     local signInMessage: signins.Message? = nil
     local signInConfirmed: { choice: signins.Choice?, text: string }? = nil
     local signInConfirmToken = 0
 
-    -- `jobs.ts:186-276` for an `import-browser` job: names the browser where the person has to act.
+    -- Name the source browser in messages that require the user to act there.
     local function describeBrowserImport(choice: signins.Choice, res: any, pages: number): (signins.Message, boolean)
         local browser = choice.sourceName
         if res == nil or type(res.error) == "string" then
@@ -2712,8 +2697,8 @@ return plugin.defineWindow(function(ctx)
     end
 
     -- How the offer's import went: what it brought, in place of the offer for 5 s or until closed, or
-    -- why it brought nothing, under the offer (`import-prompt.tsx:43-79`). Cookies that came in load
-    -- the pane's page again (`panel.tsx:594-598`) and end the offer for good (`jobs.ts:114-115`).
+    -- why it brought nothing, under the offer. Cookies that came in load
+    -- the pane's page again and end the offer for good.
     local function signInOutcome(choice: signins.Choice, message: signins.Message, confirmed: boolean, cookies: number, tab: BrowserTab?)
         if cookies > 0 then
             updatePreferences({ welcomed = true })
@@ -2735,14 +2720,13 @@ return plugin.defineWindow(function(ctx)
         end
     end
 
-    -- The dialog's Import (`site-chooser.tsx:250-266`): the ticked parts, sign-ins then history, as one
+    -- The dialog's Import: the ticked parts, sign-ins then history, as one
     -- job. A clean import closes the dialog and its row says so; a partial or failed one stays open
-    -- and says why (`:164-198`). Cookies that came in end the pane's offer (`jobs.ts:114-115`).
+    -- and says why. Cookies that came in end the pane's offer.
     runDialogImport = function()
         local target = importTarget
         local site = importSite
-        -- Opened for a page's site (`single`), the import is that site's sign-in and no history
-        -- (`site-chooser.tsx:259-261`).
+        -- Opened for a page's site (`single`), the import is that site's sign-in and no history.
         local single = site ~= nil and site.name ~= nil
         if target == nil or importRunning or not (single or importBoxes.signins or importBoxes.history) then
             return
@@ -2767,7 +2751,7 @@ return plugin.defineWindow(function(ctx)
         importRunning = true
         importFailure = nil
         refreshImportDialog()
-        -- The offer's buttons wait while its import runs (`import-prompt.tsx:40`).
+        -- The offer's buttons wait while its import runs.
         if offer then
             offerImporting = true
             signInMessage = nil
@@ -2781,8 +2765,8 @@ return plugin.defineWindow(function(ctx)
             end)
             res = if ok and type(out) == "table" then out else nil
         end
-        -- `main.ts:285-296`: history comes only after sign-ins that did not fail, and never fails the
-        -- import: history that cannot be read is no pages.
+        -- Import history only after sign-in import succeeds. Unreadable history contributes no pages and does
+        -- not fail the import.
         local pages = 0
         local signedIn = res ~= nil and type(res.error) ~= "string"
         if boxes.history and signedIn then
@@ -2808,7 +2792,7 @@ return plugin.defineWindow(function(ctx)
         if offer then
             signInOutcome(choice, message, confirmed, cookies, offer.tab)
         elseif site ~= nil and cookies > 0 then
-            -- The passkey notice goes and its page loads again, now signed in (`panel.tsx:609-615`).
+            -- The passkey notice goes and its page loads again, now signed in.
             pcall(function()
                 bAny:EndPasskeyNotice(site.tab)
             end)
@@ -2837,8 +2821,7 @@ return plugin.defineWindow(function(ctx)
         refreshSettings()
     end
 
-    -- Brings the profile's sign-ins and its history (`import-prompt.tsx:84-85`, both ticked); cookies
-    -- that came in load the pane's page again (`panel.tsx:594-598`) and end the offer for good.
+    -- The pane offer imports both sign-ins and history. Imported cookies trigger a page reload and retire the offer.
     local function runSignIns(choice: signins.Choice, tab: BrowserTab?)
         if signInRunning ~= nil then
             return
@@ -2852,7 +2835,7 @@ return plugin.defineWindow(function(ctx)
         end)
         local pages = 0
         -- The history read runs off the UI thread (`HistoryImportProfileAsync`) where the host has it,
-        -- and only after sign-ins that did not fail (`main.ts:285-296`).
+        -- and only after sign-ins that did not fail.
         local historyImport = if type(bAny.HistoryImportProfileAsync) == "function" then "HistoryImportProfileAsync"
             elseif type(bAny.HistoryImportProfile) == "function" then "HistoryImportProfile"
             else nil
@@ -2924,10 +2907,9 @@ return plugin.defineWindow(function(ctx)
         title = I18n:T("settings.title"),
         entries = settings.entries(I18n, settingsCapabilities()),
         render = function(view, props)
-            -- Official's jobs live with the page (`settings.tsx:54`): a visit after leaving it shows
-            -- the count again, not the last clear's outcome. A page has no "left" signal, so a render
-            -- two seconds or more after the last one counts as a new visit (`os.time`: reading
-            -- `System:Now` would draw the page again on every tick).
+            -- Settings has no leave event. Treat a two-second render gap as a new visit and restore
+            -- the count after a completed clear. Use os.time() because System:Now would trigger a
+            -- render on every tick.
             local now = os.time()
             if clearNoticeDrawn and settingsDrawnAt ~= nil and now - settingsDrawnAt >= 2 and not clearing then
                 clearNoticeText = nil

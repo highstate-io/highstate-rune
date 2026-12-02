@@ -1,8 +1,7 @@
 --!strict
--- What the Add WSL server dialog shows (Desktop's `model.ts`, `row-view.ts`), from the app half's
--- state and the dialog's own: which distros it lists and how each reads, the primary button,
--- the catalog of distros to install, the probe the dialog needs next, and a configured
--- distro's row in Settings › Servers.
+-- Derives the Add WSL server dialog and Settings › Servers row models from app and dialog state.
+-- The dialog model determines distro choices and statuses, the install catalog, the primary
+-- action, and which distro to probe next.
 
 local model = {}
 
