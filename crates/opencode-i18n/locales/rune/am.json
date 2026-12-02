@@ -246,7 +246,7 @@
   "rune.web.connect.title": "ከOpenCode አገልጋይ ጋር ያገናኙ",
   "rune.web.connect.unreachable": "አገልጋዩን መድረስ አልተቻለም፦ አድራሻውን እና አገልጋዩ እየሰራ መሆኑን ያረጋግጡ።",
   "rune.web.connect.useOrigin": "{{origin}} ይጠቀሙ",
-  "rune.web.limits": "ቅድመ እይታ፦ የተካተተው አሳሽ፣ በድምፅ መጻፍ እና ዝማኔዎች በአሳሹ ውስጥ ገና አይሰሩም። የሚከፍቷቸው ክፍለ ጊዜዎች የአገልጋዩ ናቸው፦ የሚልኩት፣ ስሙን የሚቀይሩት እና የሚሰርዙት ሁሉ ይደርሰዋል።",
+  "rune.web.limits": "ቅድመ እይታ፦ በድምፅ መጻፍ እና ዝማኔዎች በአሳሹ ውስጥ ገና አይሰሩም። የሚከፍቷቸው ክፍለ ጊዜዎች የአገልጋዩ ናቸው፦ የሚልኩት፣ ስሙን የሚቀይሩት እና የሚሰርዙት ሁሉ ይደርሰዋል።",
   "rune.web.loading": "በመጫን ላይ…",
   "rune.web.needsJspi": "Highstate ለመጠቀም አሳሽዎን ያዘምኑ፦ Chrome ወይም Edge 137፣ Firefox 153፣ Safari 27 ወይም አዲስ። በ iPhone እና iPad ላይ እያንዳንዱ አሳሽ iOS 27 ያስፈልገዋል።",
   "rune.web.signOut": "ውጣ",

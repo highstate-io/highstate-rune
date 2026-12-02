@@ -246,7 +246,7 @@
   "rune.web.connect.title": "Anslut till en OpenCode-server",
   "rune.web.connect.unreachable": "Kunde inte nå servern: kontrollera adressen och att servern körs.",
   "rune.web.connect.useOrigin": "Använd {{origin}}",
-  "rune.web.limits": "En förhandsversion: den inbyggda webbläsaren, diktering och uppdateringar fungerar inte i webbläsaren än. Sessioner du öppnar är serverns egna: det du skickar, byter namn på och tar bort når fram till den.",
+  "rune.web.limits": "En förhandsversion: diktering och uppdateringar fungerar inte i webbläsaren än. Sessioner du öppnar är serverns egna: det du skickar, byter namn på och tar bort når fram till den.",
   "rune.web.loading": "Laddar…",
   "rune.web.needsJspi": "Uppdatera din webbläsare för att använda Highstate: Chrome eller Edge 137, Firefox 153, Safari 27 eller senare. På iPhone och iPad kräver alla webbläsare iOS 27.",
   "rune.web.signOut": "Logga ut",

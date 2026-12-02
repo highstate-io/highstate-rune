@@ -246,7 +246,7 @@
   "rune.web.connect.title": "Kết nối với máy chủ OpenCode",
   "rune.web.connect.unreachable": "Không kết nối được máy chủ: kiểm tra địa chỉ và máy chủ có đang chạy không.",
   "rune.web.connect.useOrigin": "Dùng {{origin}}",
-  "rune.web.limits": "Bản xem trước: trình duyệt tích hợp, đọc chính tả và cập nhật chưa hoạt động trong trình duyệt. Các phiên bạn mở thuộc về máy chủ: những gì bạn gửi, đổi tên và xóa đều đến máy chủ.",
+  "rune.web.limits": "Bản xem trước: đọc chính tả và cập nhật chưa hoạt động trong trình duyệt. Các phiên bạn mở thuộc về máy chủ: những gì bạn gửi, đổi tên và xóa đều đến máy chủ.",
   "rune.web.loading": "Đang tải…",
   "rune.web.needsJspi": "Cập nhật trình duyệt để dùng Highstate: Chrome hoặc Edge 137, Firefox 153, Safari 27 trở lên. Trên iPhone và iPad, mọi trình duyệt đều cần iOS 27.",
   "rune.web.signOut": "Đăng xuất",

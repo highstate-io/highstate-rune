@@ -246,7 +246,7 @@
   "rune.web.connect.title": "Hubungkan ke server OpenCode",
   "rune.web.connect.unreachable": "Tidak dapat menjangkau server: periksa alamatnya, dan pastikan server berjalan.",
   "rune.web.connect.useOrigin": "Gunakan {{origin}}",
-  "rune.web.limits": "Pratinjau: browser bawaan, dikte, dan pembaruan belum berfungsi di browser. Sesi yang Anda buka milik server: yang Anda kirim, ganti nama, dan hapus sampai ke server.",
+  "rune.web.limits": "Pratinjau: dikte dan pembaruan belum berfungsi di browser. Sesi yang Anda buka milik server: yang Anda kirim, ganti nama, dan hapus sampai ke server.",
   "rune.web.loading": "Memuat…",
   "rune.web.needsJspi": "Perbarui peramban Anda untuk menggunakan Highstate: Chrome atau Edge 137, Firefox 153, Safari 27 atau lebih baru. Di iPhone dan iPad, setiap peramban memerlukan iOS 27.",
   "rune.web.signOut": "Keluar",

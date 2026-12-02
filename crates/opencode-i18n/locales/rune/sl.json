@@ -246,7 +246,7 @@
   "rune.web.connect.title": "Povežite se s strežnikom OpenCode",
   "rune.web.connect.unreachable": "Strežnik ni dosegljiv: preverite naslov in ali strežnik deluje.",
   "rune.web.connect.useOrigin": "Uporabi {{origin}}",
-  "rune.web.limits": "Predogled: vgrajeni brskalnik, nareki in posodobitve v brskalniku še ne delujejo. Seje, ki jih odprete, so strežnikove: kar pošljete, preimenujete in izbrišete, pride do njega.",
+  "rune.web.limits": "Predogled: nareki in posodobitve v brskalniku še ne delujejo. Seje, ki jih odprete, so strežnikove: kar pošljete, preimenujete in izbrišete, pride do njega.",
   "rune.web.loading": "Nalaganje…",
   "rune.web.needsJspi": "Posodobite brskalnik za uporabo Highstate: Chrome ali Edge 137, Firefox 153, Safari 27 ali novejši. V napravah iPhone in iPad vsak brskalnik potrebuje iOS 27.",
   "rune.web.signOut": "Odjava",

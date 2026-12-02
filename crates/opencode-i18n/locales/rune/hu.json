@@ -246,7 +246,7 @@
   "rune.web.connect.title": "Csatlakozás egy OpenCode-kiszolgálóhoz",
   "rune.web.connect.unreachable": "A kiszolgáló nem érhető el: ellenőrizze a címet, és hogy a kiszolgáló fut-e.",
   "rune.web.connect.useOrigin": "{{origin}} használata",
-  "rune.web.limits": "Előzetes verzió: a beépített böngésző, a diktálás és a frissítések még nem működnek a böngészőben. A megnyitott munkamenetek a kiszolgálóéi: amit küld, átnevez és töröl, az eljut hozzá.",
+  "rune.web.limits": "Előzetes verzió: a diktálás és a frissítések még nem működnek a böngészőben. A megnyitott munkamenetek a kiszolgálóéi: amit küld, átnevez és töröl, az eljut hozzá.",
   "rune.web.loading": "Betöltés…",
   "rune.web.needsJspi": "Frissítse a böngészőjét az Highstate használatához: Chrome vagy Edge 137, Firefox 153, Safari 27 vagy újabb. iPhone és iPad készüléken minden böngészőhöz iOS 27 szükséges.",
   "rune.web.signOut": "Kijelentkezés",

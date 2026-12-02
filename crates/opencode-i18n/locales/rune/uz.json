@@ -246,7 +246,7 @@
   "rune.web.connect.title": "OpenCode serveriga ulaning",
   "rune.web.connect.unreachable": "Serverga yetib bo'lmadi: manzilni va server ishlayotganini tekshiring.",
   "rune.web.connect.useOrigin": "{{origin}} dan foydalanish",
-  "rune.web.limits": "Oldindan ko'rish: o'rnatilgan brauzer, diktovka va yangilanishlar brauzerda hali ishlamaydi. Siz ochgan seanslar serverniki: yuborgan, nomini o'zgartirgan va o'chirgan narsalaringiz unga yetib boradi.",
+  "rune.web.limits": "Oldindan ko'rish: diktovka va yangilanishlar brauzerda hali ishlamaydi. Siz ochgan seanslar serverniki: yuborgan, nomini o'zgartirgan va o'chirgan narsalaringiz unga yetib boradi.",
   "rune.web.loading": "Yuklanmoqda…",
   "rune.web.needsJspi": "Highstate'dan foydalanish uchun brauzeringizni yangilang: Chrome yoki Edge 137, Firefox 153, Safari 27 yoki yangiroq. iPhone va iPad'da har bir brauzer uchun iOS 27 kerak.",
   "rune.web.signOut": "Chiqish",

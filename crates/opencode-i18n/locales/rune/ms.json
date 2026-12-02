@@ -246,7 +246,7 @@
   "rune.web.connect.title": "Sambung ke pelayan OpenCode",
   "rune.web.connect.unreachable": "Tidak dapat mencapai pelayan: semak alamat, dan pastikan pelayan sedang berjalan.",
   "rune.web.connect.useOrigin": "Guna {{origin}}",
-  "rune.web.limits": "Pratonton: pelayar terbenam, imlak dan kemas kini belum berfungsi dalam pelayar. Sesi yang anda buka milik pelayan: apa yang anda hantar, namakan semula dan padam sampai kepadanya.",
+  "rune.web.limits": "Pratonton: imlak dan kemas kini belum berfungsi dalam pelayar. Sesi yang anda buka milik pelayan: apa yang anda hantar, namakan semula dan padam sampai kepadanya.",
   "rune.web.loading": "Memuatkan…",
   "rune.web.needsJspi": "Kemas kini pelayar anda untuk menggunakan Highstate: Chrome atau Edge 137, Firefox 153, Safari 27 atau lebih baharu. Pada iPhone dan iPad, setiap pelayar memerlukan iOS 27.",
   "rune.web.signOut": "Log keluar",

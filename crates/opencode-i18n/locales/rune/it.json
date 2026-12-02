@@ -246,7 +246,7 @@
   "rune.web.connect.title": "Connettiti a un server OpenCode",
   "rune.web.connect.unreachable": "Impossibile raggiungere il server: controlla l'indirizzo e che il server sia in esecuzione.",
   "rune.web.connect.useOrigin": "Usa {{origin}}",
-  "rune.web.limits": "Un'anteprima: il browser integrato, la dettatura e gli aggiornamenti non funzionano ancora nel browser. Le sessioni che apri sono del server: ciò che invii, rinomini ed elimini arriva a lui.",
+  "rune.web.limits": "Un'anteprima: la dettatura e gli aggiornamenti non funzionano ancora nel browser. Le sessioni che apri sono del server: ciò che invii, rinomini ed elimini arriva a lui.",
   "rune.web.loading": "Caricamento…",
   "rune.web.needsJspi": "Aggiorna il browser per usare Highstate: Chrome o Edge 137, Firefox 153, Safari 27 o successivi. Su iPhone e iPad ogni browser richiede iOS 27.",
   "rune.web.signOut": "Esci",

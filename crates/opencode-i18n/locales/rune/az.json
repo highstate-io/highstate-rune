@@ -246,7 +246,7 @@
   "rune.web.connect.title": "OpenCode serverinə qoşul",
   "rune.web.connect.unreachable": "Serverə çatmaq olmadı: ünvanı və serverin işlədiyini yoxlayın.",
   "rune.web.connect.useOrigin": "{{origin}} istifadə et",
-  "rune.web.limits": "Önizləmə: daxili brauzer, diktə və yeniləmələr hələ brauzerdə işləmir. Açdığınız sessiyalar serverindir: göndərdiyiniz, adını dəyişdiyiniz və sildiyiniz hər şey ona çatır.",
+  "rune.web.limits": "Önizləmə: diktə və yeniləmələr hələ brauzerdə işləmir. Açdığınız sessiyalar serverindir: göndərdiyiniz, adını dəyişdiyiniz və sildiyiniz hər şey ona çatır.",
   "rune.web.loading": "Yüklənir…",
   "rune.web.needsJspi": "Highstate istifadə etmək üçün brauzerinizi yeniləyin: Chrome və ya Edge 137, Firefox 153, Safari 27 və ya daha yenisi. iPhone və iPad cihazlarında hər brauzer üçün iOS 27 lazımdır.",
   "rune.web.signOut": "Çıxış",

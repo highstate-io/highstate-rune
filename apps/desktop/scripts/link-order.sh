@@ -95,38 +95,17 @@ esac
 [ -n "$list" ] && [ -s "$list" ] && [ "${#objects[@]}" -gt 0 ] || exec cc "${link[@]}"
 
 order=$(mktemp -t opencode-order)
-trap 'rm -f "$order"' EXIT
+trap 'rm -f "$order" "$order.ranked" "$order.comparison"' EXIT
 # nm prints an archive's member names and its complaints about members that are not objects:
 # only lines that are symbols pass. The two patterns are the list's own (startup-order.sh).
-{ nm -j -U "${objects[@]}" 2>/dev/null || true; } | awk -v list="$list" -v baseline="${OPENCODE_RUNE_ORDER_BASELINE:-}" '
-  function plain(name) {
-    sub(/^_/, "", name)
-    sub(/\.llvm\.[0-9]+$/, "", name)
-    gsub(/Cs[0-9A-Za-z][0-9A-Za-z]?[0-9A-Za-z]?[0-9A-Za-z]?[0-9A-Za-z]?[0-9A-Za-z]?[0-9A-Za-z]?[0-9A-Za-z]?[0-9A-Za-z]?[0-9A-Za-z]?[0-9A-Za-z]?[0-9A-Za-z]?_/, "C", name)
-    gsub(/B[0-9A-Za-z]?[0-9A-Za-z]?[0-9A-Za-z]?_/, "B_", name)
-    return name
-  }
-  BEGIN {
-    if (baseline != "") {
-      while ((getline line < baseline) > 0) if (line != "" && line !~ /^#/) { old[line] = 1; old_count++ }
-      close(baseline)
-    }
-    while ((getline line < list) > 0) if (line != "" && line !~ /^#/ && !(line in rank)) rank[line] = ++count
-  }
-  /^_/ { key = plain($0); if (key in old) delete old[key]; if (key in rank && key ~ /highstate_/) highstate[key] = 1; if (key in rank && !($0 in seen)) { seen[$0] = 1; print rank[key] "\t" $0 } }
-  END {
-    if (baseline != "") {
-      missing = 0; for (key in old) missing++
-      matched = 0; for (key in highstate) matched++
-      printf "link order: base %d/%d, current highstate_* matches %d (same objects)\n", old_count - missing, old_count, matched > "/dev/stderr"
-    }
-  }
-' | sort -n -s -k1,1 > "$order.ranked"
+{ nm -j -U "${objects[@]}" 2>/dev/null || true; } | awk -v list="$list" -v baseline="${OPENCODE_RUNE_ORDER_BASELINE:-}" \
+  -v macho=1 -v report="$order.comparison" -f "$(dirname "$0")/order-symbols.awk" | sort -n -s -k1,1 > "$order.ranked"
 cut -f2 "$order.ranked" > "$order"
 found=$(cut -f1 "$order.ranked" | uniq | wc -l | tr -d ' ')
 listed=$(grep -c -v -e '^#' -e '^$' "$list")
 rm -f "$order.ranked"
 echo "link order: $found of $listed listed functions are in this build ($(wc -l < "$order" | tr -d ' ') symbols)" | tee "$out.link-order.txt" >&2
+[ ! -s "$order.comparison" ] || tee -a "$out.link-order.txt" < "$order.comparison" >&2
 [ -s "$order" ] || exec cc "${link[@]}"
 if [ -n "$keep" ]; then
   cp "$order" "$keep/order"

@@ -246,7 +246,7 @@
   "rune.web.connect.title": "Poveži se s OpenCode serverom",
   "rune.web.connect.unreachable": "Server nije dostupan: provjerite adresu i da li server radi.",
   "rune.web.connect.useOrigin": "Koristi {{origin}}",
-  "rune.web.limits": "Pregled: ugrađeni preglednik, diktiranje i ažuriranja još ne rade u pregledniku. Sesije koje otvorite pripadaju serveru: ono što pošaljete, preimenujete i izbrišete stiže do njega.",
+  "rune.web.limits": "Pregled: diktiranje i ažuriranja još ne rade u pregledniku. Sesije koje otvorite pripadaju serveru: ono što pošaljete, preimenujete i izbrišete stiže do njega.",
   "rune.web.loading": "Učitavanje…",
   "rune.web.needsJspi": "Ažurirajte preglednik da biste koristili Highstate: Chrome ili Edge 137, Firefox 153, Safari 27 ili noviji. Na iPhone i iPad uređajima svaki preglednik zahtijeva iOS 27.",
   "rune.web.signOut": "Odjava",

@@ -246,7 +246,7 @@
   "rune.web.connect.title": "Prisijungti prie OpenCode serverio",
   "rune.web.connect.unreachable": "Nepavyko pasiekti serverio: patikrinkite adresą ir ar serveris veikia.",
   "rune.web.connect.useOrigin": "Naudoti {{origin}}",
-  "rune.web.limits": "Peržiūra: įtaisyta naršyklė, diktavimas ir naujinimai naršyklėje dar neveikia. Jūsų atidarytos sesijos priklauso serveriui: tai, ką siunčiate, pervadinate ir ištrinate, pasiekia jį.",
+  "rune.web.limits": "Peržiūra: diktavimas ir naujinimai naršyklėje dar neveikia. Jūsų atidarytos sesijos priklauso serveriui: tai, ką siunčiate, pervadinate ir ištrinate, pasiekia jį.",
   "rune.web.loading": "Įkeliama…",
   "rune.web.needsJspi": "Atnaujinkite naršyklę, kad galėtumėte naudoti Highstate: Chrome arba Edge 137, Firefox 153, Safari 27 arba naujesnę. „iPhone“ ir „iPad“ įrenginiuose kiekvienai naršyklei reikia iOS 27.",
   "rune.web.signOut": "Atsijungti",

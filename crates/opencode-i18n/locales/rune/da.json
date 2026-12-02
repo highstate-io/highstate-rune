@@ -246,7 +246,7 @@
   "rune.web.connect.title": "Forbind til en OpenCode-server",
   "rune.web.connect.unreachable": "Kunne ikke nå serveren: tjek adressen, og at serveren kører.",
   "rune.web.connect.useOrigin": "Brug {{origin}}",
-  "rune.web.limits": "En forhåndsvisning: den indbyggede browser, diktering og opdateringer virker ikke i browseren endnu. Sessioner, du åbner, er serverens egne: det, du sender, omdøber og sletter, når frem til den.",
+  "rune.web.limits": "En forhåndsvisning: diktering og opdateringer virker ikke i browseren endnu. Sessioner, du åbner, er serverens egne: det, du sender, omdøber og sletter, når frem til den.",
   "rune.web.loading": "Indlæser…",
   "rune.web.needsJspi": "Opdater din browser for at bruge Highstate: Chrome eller Edge 137, Firefox 153, Safari 27 eller nyere. På iPhone og iPad kræver alle browsere iOS 27.",
   "rune.web.signOut": "Log ud",

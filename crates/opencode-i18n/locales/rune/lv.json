@@ -246,7 +246,7 @@
   "rune.web.connect.title": "Pievienoties OpenCode serverim",
   "rune.web.connect.unreachable": "Serveris nav sasniedzams: pārbaudiet adresi un vai serveris darbojas.",
   "rune.web.connect.useOrigin": "Izmantot {{origin}}",
-  "rune.web.limits": "Priekšskatījums: iebūvētais pārlūks, diktēšana un atjauninājumi pārlūkā vēl nedarbojas. Jūsu atvērtās sesijas pieder serverim: tas, ko sūtāt, pārdēvējat un dzēšat, nonāk pie tā.",
+  "rune.web.limits": "Priekšskatījums: diktēšana un atjauninājumi pārlūkā vēl nedarbojas. Jūsu atvērtās sesijas pieder serverim: tas, ko sūtāt, pārdēvējat un dzēšat, nonāk pie tā.",
   "rune.web.loading": "Ielādējas…",
   "rune.web.needsJspi": "Atjauniniet pārlūkprogrammu, lai izmantotu Highstate: Chrome vai Edge 137, Firefox 153, Safari 27 vai jaunāku. iPhone un iPad ierīcēs katrai pārlūkprogrammai ir nepieciešama iOS 27.",
   "rune.web.signOut": "Izrakstīties",

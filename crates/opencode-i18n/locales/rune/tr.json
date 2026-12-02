@@ -246,7 +246,7 @@
   "rune.web.connect.title": "Bir OpenCode sunucusuna bağlan",
   "rune.web.connect.unreachable": "Sunucuya ulaşılamadı: adresi ve sunucunun çalıştığını kontrol edin.",
   "rune.web.connect.useOrigin": "{{origin}} kullan",
-  "rune.web.limits": "Önizleme: yerleşik tarayıcı, dikte ve güncellemeler henüz tarayıcıda çalışmıyor. Açtığınız oturumlar sunucunundur: gönderdiğiniz, yeniden adlandırdığınız ve sildiğiniz her şey ona ulaşır.",
+  "rune.web.limits": "Önizleme: dikte ve güncellemeler henüz tarayıcıda çalışmıyor. Açtığınız oturumlar sunucunundur: gönderdiğiniz, yeniden adlandırdığınız ve sildiğiniz her şey ona ulaşır.",
   "rune.web.loading": "Yükleniyor…",
   "rune.web.needsJspi": "Highstate'u kullanmak için tarayıcınızı güncelleyin: Chrome veya Edge 137, Firefox 153, Safari 27 veya daha yenisi. iPhone ve iPad'de her tarayıcı iOS 27 gerektirir.",
   "rune.web.signOut": "Oturumu kapat",

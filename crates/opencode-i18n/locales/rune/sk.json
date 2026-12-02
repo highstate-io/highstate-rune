@@ -246,7 +246,7 @@
   "rune.web.connect.title": "Pripojiť k serveru OpenCode",
   "rune.web.connect.unreachable": "Server je nedostupný: skontrolujte adresu a či server beží.",
   "rune.web.connect.useOrigin": "Použiť {{origin}}",
-  "rune.web.limits": "Ukážka: vstavaný prehliadač, diktovanie a aktualizácie v prehliadači zatiaľ nefungujú. Relácie, ktoré otvoríte, patria serveru: čo odošlete, premenujete a odstránite, sa k nemu dostane.",
+  "rune.web.limits": "Ukážka: diktovanie a aktualizácie v prehliadači zatiaľ nefungujú. Relácie, ktoré otvoríte, patria serveru: čo odošlete, premenujete a odstránite, sa k nemu dostane.",
   "rune.web.loading": "Načítava sa…",
   "rune.web.needsJspi": "Pre používanie Highstate aktualizujte prehliadač: Chrome alebo Edge 137, Firefox 153, Safari 27 alebo novší. Na zariadeniach iPhone a iPad vyžaduje každý prehliadač iOS 27.",
   "rune.web.signOut": "Odhlásiť sa",

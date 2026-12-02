@@ -338,7 +338,7 @@
   "rune.web.connect.title": "Connect to an OpenCode server",
   "rune.web.connect.unreachable": "Couldn't reach that server: check the address, and that the server is running.",
   "rune.web.connect.useOrigin": "Use {{origin}}",
-  "rune.web.limits": "A preview: the embedded browser, dictation and updates don't work in the browser yet. Sessions you open are the server's own: what you send, rename and delete reaches it.",
+  "rune.web.limits": "A preview: dictation and updates don't work in the browser yet. Sessions you open are the server's own: what you send, rename and delete reaches it.",
   "rune.web.loading": "Loading…",
   "rune.web.needsJspi": "Update your browser to use Highstate: Chrome or Edge 137, Firefox 153, Safari 27 or newer. On iPhone and iPad every browser needs iOS 27.",
   "rune.web.signOut": "Sign out",

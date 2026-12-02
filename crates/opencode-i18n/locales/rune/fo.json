@@ -246,7 +246,7 @@
   "rune.web.connect.title": "Sambind við ein OpenCode-ambætara",
   "rune.web.connect.unreachable": "Fekk ikki samband við ambætaran: kanna adressuna, og at ambætarin koyrir.",
   "rune.web.connect.useOrigin": "Nýt {{origin}}",
-  "rune.web.limits": "Ein undanvísing: innbygdi kagin, upplestur og dagføringar virka ikki í kaganum enn. Setur, tú letur upp, eru ambætarans egnu: tað, tú sendir, gevur nýtt navn og strikar, røkkur til hansara.",
+  "rune.web.limits": "Ein undanvísing: upplestur og dagføringar virka ikki í kaganum enn. Setur, tú letur upp, eru ambætarans egnu: tað, tú sendir, gevur nýtt navn og strikar, røkkur til hansara.",
   "rune.web.loading": "Innlesing…",
   "rune.web.needsJspi": "Dagfør tín kaga fyri at brúka Highstate: Chrome ella Edge 137, Firefox 153, Safari 27 ella nýggjari. Á iPhone og iPad krevur hvør kagi iOS 27.",
   "rune.web.signOut": "Rita út",

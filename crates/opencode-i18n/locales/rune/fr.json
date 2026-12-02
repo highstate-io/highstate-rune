@@ -246,7 +246,7 @@
   "rune.web.connect.title": "Se connecter à un serveur OpenCode",
   "rune.web.connect.unreachable": "Impossible de joindre ce serveur : vérifiez l'adresse et que le serveur est lancé.",
   "rune.web.connect.useOrigin": "Utiliser {{origin}}",
-  "rune.web.limits": "Un aperçu : le navigateur intégré, la dictée et les mises à jour ne fonctionnent pas encore dans le navigateur. Les sessions que vous ouvrez sont celles du serveur : ce que vous envoyez, renommez et supprimez l'atteint.",
+  "rune.web.limits": "Un aperçu : la dictée et les mises à jour ne fonctionnent pas encore dans le navigateur. Les sessions que vous ouvrez sont celles du serveur : ce que vous envoyez, renommez et supprimez l'atteint.",
   "rune.web.loading": "Chargement…",
   "rune.web.needsJspi": "Mettez à jour votre navigateur pour utiliser Highstate : Chrome ou Edge 137, Firefox 153, Safari 27 ou plus récent. Sur iPhone et iPad, chaque navigateur nécessite iOS 27.",
   "rune.web.signOut": "Se déconnecter",

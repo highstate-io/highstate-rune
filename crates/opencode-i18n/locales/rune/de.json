@@ -246,7 +246,7 @@
   "rune.web.connect.title": "Mit einem OpenCode-Server verbinden",
   "rune.web.connect.unreachable": "Der Server ist nicht erreichbar: Prüfe die Adresse und ob der Server läuft.",
   "rune.web.connect.useOrigin": "{{origin}} verwenden",
-  "rune.web.limits": "Eine Vorschau: Der eingebettete Browser, Diktieren und Updates funktionieren im Browser noch nicht. Geöffnete Sitzungen gehören dem Server: Was du sendest, umbenennst und löschst, erreicht ihn.",
+  "rune.web.limits": "Eine Vorschau: Diktieren und Updates funktionieren im Browser noch nicht. Geöffnete Sitzungen gehören dem Server: Was du sendest, umbenennst und löschst, erreicht ihn.",
   "rune.web.loading": "Wird geladen…",
   "rune.web.needsJspi": "Aktualisieren Sie Ihren Browser, um Highstate zu verwenden: Chrome oder Edge 137, Firefox 153, Safari 27 oder neuer. Auf iPhone und iPad benötigt jeder Browser iOS 27.",
   "rune.web.signOut": "Abmelden",

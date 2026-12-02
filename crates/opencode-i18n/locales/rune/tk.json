@@ -246,7 +246,7 @@
   "rune.web.connect.title": "OpenCode serwerine birikdiriň",
   "rune.web.connect.unreachable": "Serwere ýetip bolmady: salgyny we serweriň işleýändigini barlaň.",
   "rune.web.connect.useOrigin": "{{origin}} ulan",
-  "rune.web.limits": "Synag görnüşi: içine gurlan brauzer, diktowka we täzelenmeler brauzerde entek işlemeýär. Açýan sessiýalaryňyz serweriňkidir: iberýän, adyny üýtgedýän we pozýan zatlaryňyz oňa ýetýär.",
+  "rune.web.limits": "Synag görnüşi: diktowka we täzelenmeler brauzerde entek işlemeýär. Açýan sessiýalaryňyz serweriňkidir: iberýän, adyny üýtgedýän we pozýan zatlaryňyz oňa ýetýär.",
   "rune.web.loading": "Ýüklenýär…",
   "rune.web.needsJspi": "Highstate ulanmak üçin brauzeriňizi täzeläň: Chrome ýa-da Edge 137, Firefox 153, Safari 27 ýa-da täzesi. iPhone we iPad enjamlarynda her brauzer üçin iOS 27 gerek.",
   "rune.web.signOut": "Çykmak",
