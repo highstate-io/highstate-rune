@@ -3,22 +3,22 @@ name: OpenCode Review
 on:
   pull_request:
     branches: [main]
-    types: [opened, reopened, synchronize, ready_for_review]
+    types: [opened, reopened, synchronize, ready_for_review, edited]
 
 permissions:
   contents: read
   pull-requests: write
 
-concurrency:
-  group: opencode-review-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
 jobs:
   review:
     if: >-
       !github.event.pull_request.draft &&
+      (github.event.action != 'edited' || github.event.changes.base.ref.from != null) &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.actor != 'dependabot[bot]'
+    concurrency:
+      group: opencode-review-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -38,6 +38,8 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_URL: ${{ github.event.pull_request.html_url }}
         run: |
+          # Review symlink changes from the Git diff, without following their targets.
+          find source -type l -delete
           npm install --global "@opencode/cli@$OPENCODE_VERSION"
           curl --fail --silent --show-error --location \
             "https://raw.githubusercontent.com/anomalyco/opencode/v$OPENCODE_VERSION/packages/core/src/plugin/command/review.txt" \
@@ -73,7 +75,8 @@ jobs:
               {action: "*", resource: "*", effect: "deny"},
               {action: "read", resource: "*", effect: "allow"},
               {action: "glob", resource: "*", effect: "allow"},
-              {action: "grep", resource: "*", effect: "allow"}
+              {action: "grep", resource: "*", effect: "allow"},
+              {action: "external_directory", resource: "*", effect: "deny"}
             ]}}
           }' > opencode.json
           opencode run --standalone --agent reviewer --model "exetrouter/$EXETROUTER_MODEL" \
@@ -81,7 +84,9 @@ jobs:
             < "$RUNNER_TEMP/prompt.txt" > "$RUNNER_TEMP/events.jsonl"
           jq -ser '
             if any(.[]; .type == "error") then error("OpenCode review failed")
-            else map(select(.type == "text") | .part.text) | join("\n\n") | select(test("\\S"))
+            else (map(select(.type == "step_finish")) | last | select(.part.reason == "stop") | .part.messageID) as $final
+            | map(select(.type == "text" and .part.messageID == $final) | .part.text)
+            | join("") | select(test("\\S"))
             end
           ' "$RUNNER_TEMP/events.jsonl" > "$RUNNER_TEMP/review.md"
 
