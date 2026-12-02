@@ -102,11 +102,11 @@ jobs:
           REVIEWED_HEAD: ${{ github.event.pull_request.head.sha }}
           REVIEWED_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          current=$(gh pr view "$PR_URL" --json headRefOid,baseRefOid)
-          if ! jq -e --arg head "$REVIEWED_HEAD" --arg base "$REVIEWED_BASE" \
-            '.headRefOid == $head and .baseRefOid == $base' <<< "$current" > /dev/null; then
-            echo "Skipping review for a superseded revision."
+          current=$(gh pr view "$PR_URL" --json headRefOid,baseRefName,isDraft,state)
+          if ! jq -e --arg head "$REVIEWED_HEAD" \
+            '.headRefOid == $head and .baseRefName == "main" and .state == "OPEN" and (.isDraft | not)' <<< "$current" > /dev/null; then
+            echo "Skipping a superseded or ineligible pull request."
             exit 0
           fi
-          { printf 'Review of `%s`\n\n' "$REVIEWED_HEAD"; cat "$RUNNER_TEMP/review.md"; } \
+          { printf 'Review of `%s` against `%s`\n\n' "$REVIEWED_HEAD" "$REVIEWED_BASE"; cat "$RUNNER_TEMP/review.md"; } \
             | gh pr comment "$PR_URL" --body-file -
