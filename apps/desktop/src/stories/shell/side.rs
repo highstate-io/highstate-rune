@@ -1,11 +1,10 @@
-//! Storybook stages (`⌘⇧D`) for the Side Region (`Side panel/Side region`) and `Browser/Pane`.
+//! Storybook stages (`⌘⇧D`) for the Side Region (`Side panel/Side region`) .
 
-use browser_pane::EngineStatus;
 use rune::{El, Play};
 
 use crate::App;
 use crate::palette::Pal;
-use crate::panels::tabs::{ClosedSideTab, panel_key, push_closed_tab};
+use crate::panels::tabs::{ClosedSideTab, push_closed_tab};
 use crate::panels::SessionPane;
 use crate::stories::{Story, Trigger, replay, stage};
 
@@ -13,43 +12,6 @@ pub const REGION_VARIANTS: &[(&str, usize)] = &[
     ("Multiple tabs", 0),
     ("New tab and recently closed", 1),
     ("Split panes", 2),
-];
-
-pub const BROWSER_VARIANTS: &[(&str, usize)] = &[
-    ("Active tab", 0),
-    ("Multiple tabs", 1),
-    ("Element picker", 2),
-];
-
-pub const INSTALL_VARIANTS: &[(&str, usize)] = &[
-    ("Download prompt", 0),
-    ("Downloading", 1),
-    ("Download failed", 2),
-    ("No GitHub login", 3),
-    ("Verifying", 4),
-    ("Paused on battery", 5),
-];
-
-pub const INSTALL_KEYS: &[Trigger] = &[
-    replay(setup_install),
-    Trigger {
-        key: 'p',
-        label: "Step download +19 MB",
-        run: |s, play| {
-            play.animated();
-            let total = 128_352_035u64;
-            let next = match s.workspace_panes.browser.host.status() {
-                EngineStatus::Downloading { downloaded_bytes, .. } => {
-                    (downloaded_bytes + 19_000_000).min(total)
-                }
-                _ => 19_000_000,
-            };
-            s.workspace_panes.browser.host.set_mock_status(EngineStatus::Downloading {
-                downloaded_bytes: next,
-                total_bytes: Some(total),
-            });
-        },
-    },
 ];
 
 pub const REGION_KEYS: &[Trigger] = &[
@@ -92,61 +54,40 @@ pub const REGION_KEYS: &[Trigger] = &[
     },
 ];
 
-pub const BROWSER_KEYS: &[Trigger] = &[
-    replay(setup_browser),
-    Trigger {
-        key: 't',
-        label: "New browser tab",
-        run: |s, _| {
-            s.open_new_browser_tab("https://github.com/anomalyco/rune");
-        },
-    },
-    Trigger {
-        key: 'i',
-        label: "Toggle element picker",
-        run: |s, _| {
-            if let Some(id) = s.active_browser_tab_id() {
-                s.workspace_panes.browser.host.toggle_inspect(id);
-            }
-        },
-    },
-];
-
 pub fn init_region(s: &mut App) {
     crate::stories::scenes::open_scene(s);
     s.finish_stream();
     *s.kernel.slots.get_mut(&crate::panels::SIDE) = Default::default();
-    s.workspace_panes.browser = Default::default();
     let Some(sid) = s.active_session_id().map(str::to_owned) else { return };
 
     match *s.fixture_run.variant {
         0 => {
-            s.open_new_browser_tab("http://localhost:3000/dashboard");
-            s.open_new_browser_tab("https://github.com/anomalyco/rune");
+            s.show_review(&sid, &mut rune::Tx::default());
+            s.open_workspace_file_source(&sid, "README.md", false, None, true, &mut rune::Tx::default());
         }
         1 => {
-            s.open_new_browser_tab("http://localhost:3000/");
+            s.show_review(&sid, &mut rune::Tx::default());
             let now = *s.now_ms;
             push_closed_tab(
                 &mut s.session_side_mut(&sid).closed,
                 ClosedSideTab {
-                    key: "browser:99".into(),
-                    title: "localhost:5173/settings".into(),
-                    icon_name: Some("globe".into()),
-                    file: None,
-                    detail: Some("localhost:5173".into()),
-                    data: Some("http://localhost:5173/settings".into()),
+                    key: "file:README.md".into(),
+                    title: "README.md".into(),
+                    icon_name: None,
+                    file: Some("README.md".into()),
+                    detail: None,
+                    data: None,
                     closed_ms: now,
                 },
             );
             s.open_side_new_tab(SessionPane::Side);
         }
         _ => {
-            let t1 = s.open_new_browser_tab("http://localhost:3000/");
-            let t2 = s.open_new_browser_tab("https://github.com/anomalyco/rune");
+            s.show_review(&sid, &mut rune::Tx::default());
+            s.open_workspace_file_source(&sid, "README.md", false, None, true, &mut rune::Tx::default());
             let mut tx = rune::Tx::default();
-            s.move_side_tab(&panel_key("browser", &t2.to_string()), SessionPane::Split, None, &mut tx);
-            s.select_side_tab(&panel_key("browser", &t1.to_string()), &mut tx);
+            s.move_side_tab(crate::review::REVIEW_KEY, SessionPane::Split, None, &mut tx);
+            s.select_side_tab(crate::review::REVIEW_KEY, &mut tx);
         }
     }
 }
@@ -165,7 +106,6 @@ pub fn init_close_last(s: &mut App) {
     crate::stories::scenes::open_scene(s);
     s.finish_stream();
     *s.kernel.slots.get_mut(&crate::panels::SIDE) = Default::default();
-    s.workspace_panes.browser = Default::default();
     let Some(sid) = s.active_session_id().map(str::to_owned) else { return };
     let mut tx = rune::Tx::default();
     s.show_review(&sid, &mut tx);
@@ -180,79 +120,6 @@ fn close_last(s: &mut App, play: &mut Play<'_, App>) {
     play.animated();
     let mut tx = rune::Tx::default();
     s.close_side_tab(crate::review::REVIEW_KEY, &mut tx);
-}
-
-pub fn init_browser(s: &mut App) {
-    crate::stories::scenes::open_scene(s);
-    s.finish_stream();
-    *s.kernel.slots.get_mut(&crate::panels::SIDE) = Default::default();
-    s.workspace_panes.browser = Default::default();
-    match *s.fixture_run.variant {
-        0 => {
-            let id = s.workspace_panes.browser.host.insert_mock_tab(
-                "http://localhost:3000/dashboard",
-                "Local Preview",
-                EngineStatus::Ready,
-            );
-            s.register_existing_browser_tab(id);
-        }
-        1 => {
-            let id1 = s.workspace_panes.browser.host.insert_mock_tab(
-                "http://localhost:3000/",
-                "Local Preview",
-                EngineStatus::Ready,
-            );
-            s.register_existing_browser_tab(id1);
-            let id2 = s.workspace_panes.browser.host.insert_mock_tab(
-                "https://github.com/anomalyco/rune",
-                "anomalyco/rune",
-                EngineStatus::Ready,
-            );
-            s.register_existing_browser_tab(id2);
-        }
-        _ => {
-            let id = s.workspace_panes.browser.host.insert_mock_tab(
-                "http://localhost:5173/settings",
-                "Settings App",
-                EngineStatus::Ready,
-            );
-            s.register_existing_browser_tab(id);
-            s.workspace_panes.browser.host.toggle_inspect(id);
-        }
-    }
-}
-
-pub fn setup_browser(s: &mut App, _play: &mut Play<'_, App>) {
-    init_browser(s);
-}
-
-pub fn init_install(s: &mut App) {
-    crate::stories::scenes::open_scene(s);
-    s.finish_stream();
-    *s.kernel.slots.get_mut(&crate::panels::SIDE) = Default::default();
-    s.workspace_panes.browser = Default::default();
-    let status = match *s.fixture_run.variant {
-        0 => EngineStatus::NotInstalled,
-        1 => EngineStatus::Downloading {
-            downloaded_bytes: 58_400_000,
-            total_bytes: Some(128_352_035),
-        },
-        2 => EngineStatus::Failed(browser_pane::Fault::Unreachable { host: "anoma.ly".to_owned(), why: browser_pane::Net::NotFound }.into()),
-        4 => EngineStatus::Verifying,
-        5 => EngineStatus::Paused(browser_pane::PauseReason::OnBattery),
-        // The engine went away with a page open.
-        _ => EngineStatus::Failed(browser_pane::Fault::Stopped { ended: None, stderr: None }.into()),
-    };
-    let id = s
-        .workspace_panes
-        .browser
-        .host
-        .insert_mock_tab("http://localhost:3000/", "Local Preview", status);
-    s.register_existing_browser_tab(id);
-}
-
-pub fn setup_install(s: &mut App, _play: &mut Play<'_, App>) {
-    init_install(s);
 }
 
 pub fn view_card(s: &App, p: &Pal) -> El {
@@ -278,26 +145,6 @@ rune_register::register!(crate::stories::STORY_LIST: Story = [
         keys: CLOSE_LAST_KEYS,
         variants: &[],
     },
-    Story {
-        path: "Browser/Pane",
-        scene: |s| {
-            init_browser(s);
-            stage(s, view_card);
-        },
-        knobs: &[],
-        keys: BROWSER_KEYS,
-        variants: BROWSER_VARIANTS,
-    },
-    Story {
-        path: "Browser/Engine install",
-        scene: |s| {
-            init_install(s);
-            stage(s, view_card);
-        },
-        knobs: &[],
-        keys: INSTALL_KEYS,
-        variants: INSTALL_VARIANTS,
-    },
 ]);
 
 /// Side panel New tab with browser address bar, recent pages, launchers, and recently closed.
@@ -305,25 +152,17 @@ fn scene_side_new_tab(s: &mut App) {
     crate::stories::scenes::open_scene(s);
     s.finish_stream();
     *s.kernel.slots.get_mut(&crate::panels::SIDE) = Default::default();
-    s.workspace_panes.browser = Default::default();
-    s.workspace_panes.browser.host.set_mock_status(EngineStatus::Ready);
-    crate::plugin_host::stores::set(
-        "plugin.browser",
-        "history",
-        r#"{"visits":[{"url":"https://github.com/anomalyco/rune","title":"anomalyco/rune"},{"url":"http://localhost:3000/dashboard","title":"Local Dashboard"}]}"#.into(),
-    );
-    crate::plugin_host::services::store::store_changed("browser", "history");
     if let Some(sid) = s.active_session_id().map(str::to_owned) {
         let now = *s.now_ms;
         push_closed_tab(
             &mut s.session_side_mut(&sid).closed,
             ClosedSideTab {
-                key: "browser:99".into(),
-                title: "localhost:5173/settings".into(),
-                icon_name: Some("globe".into()),
-                file: None,
-                detail: Some("localhost:5173".into()),
-                data: Some("http://localhost:5173/settings".into()),
+                key: "file:README.md".into(),
+                title: "README.md".into(),
+                icon_name: None,
+                file: Some("README.md".into()),
+                detail: None,
+                data: None,
                 closed_ms: now,
             },
         );

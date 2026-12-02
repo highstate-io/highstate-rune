@@ -1,11 +1,9 @@
-//! The `Composer` Luau service exposed alongside `Browser` (`plugin_host::native::browser`).
-
 use mlua::{Lua, Table, Value};
 use rune::Tx;
 
-use super::super::super::cx::{self, Dep};
-use super::super::super::services::{lazy_signals, method, with_app};
-use super::super::super::vm::Vmx;
+use super::super::cx::{self, Dep};
+use super::super::services::{lazy_signals, method, with_app};
+use super::super::vm::Vmx;
 use crate::App;
 
 /// The `Composer` service.
@@ -21,7 +19,7 @@ pub fn composer(lua: &Lua, vmx: &std::rc::Rc<Vmx>, t: &Table) -> mlua::Result<()
                 s.composer.insert(" ");
                 s.composer.focused = true;
                 s.kernel.slots.get_mut(&crate::panels::SIDE).focus.blur();
-                super::super::super::blur_fields(s);
+                super::super::blur_fields(s);
             }));
             Ok(())
         })

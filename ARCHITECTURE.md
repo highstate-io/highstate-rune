@@ -6,13 +6,13 @@ This inventory describes the current implementation, including the inherited age
 
 ## 1. Progressive-Disclosure Layout
 
-Start at the top and go deeper only when a feature needs lower-level control. Every workspace member in the root `Cargo.toml` (plus the excluded `apps/browser-engine` sidecar) is listed once below.
+Start at the top and go deeper only when a feature needs lower-level control. Every workspace member in the root `Cargo.toml` is listed once below.
 
 ### Tier 1: `plugins/`
 
 Built-in `--!strict` Luau plugins targeting `highstate-plugin-spec` (`contract.json`), hot-reloaded in place without Rust compiles. `apps/desktop/build.rs` embeds every `plugins/<id>/` directory containing a `plugin.toml` into the binary as precompiled bytecode; non-headless debug builds load and watch the repository's `plugins/` folders directly. See [`crates/highstate-plugin-spec/docs/writing-a-plugin.md`](crates/highstate-plugin-spec/docs/writing-a-plugin.md) (including the worked modal-dialog example in `plugins/usage/`).
 
-- **Contract surface rule (`contract.json` is additive in 1.x):** existing engine-specific native nodes (`terminalSurface`, `terminalTabLabel`, `browserSurface`, `codeView`, `diffView`, `fileTree`, `panelSidebar`, `openInButton`, `officePages`, `officeSheet`, `genUi`) stay for compatibility, but new contract additions must be reusable UI primitives or general-purpose services — do not add new engine-specific `ui.*` nodes or 1-to-1 engine wrapper services to put a thin Luau shell around a Rust feature. A new pure-UI dialog, popover, panel, or settings page should need no `contract.json` change at all; if a feature needs a new Rust engine, keep its UI in Lane B (`features/<id>/`) rather than paying the triple cost of feature crate, host adapter, and contract entry.
+- **Contract surface rule (`contract.json` is additive in 1.x):** existing engine-specific native nodes (`terminalSurface`, `terminalTabLabel`, `codeView`, `diffView`, `fileTree`, `panelSidebar`, `openInButton`, `officePages`, `officeSheet`, `genUi`) stay for compatibility, but new contract additions must be reusable UI primitives or general-purpose services — do not add new engine-specific `ui.*` nodes or 1-to-1 engine wrapper services to put a thin Luau shell around a Rust feature. A new pure-UI dialog, popover, panel, or settings page should need no `contract.json` change at all; if a feature needs a new Rust engine, keep its UI in Lane B (`features/<id>/`) rather than paying the triple cost of feature crate, host adapter, and contract entry.
 
 ### Tier 2: `features/`
 
@@ -56,10 +56,8 @@ Shell kernel, UI foundation, headless runtime, platform utilities, and embeddabl
 
 | Path | Crate | Scope |
 | --- | --- | --- |
-| `crates/authenticode` | `authenticode` | Windows Authenticode verification (`WinVerifyTrust`) and signer lookup for the updater and browser engine |
-| `crates/browser-extensions` | `browser-extensions` | Pure-Rust (`#![forbid(unsafe_code)]`) MV3 extension manager: CRX3 signature verification, bounded safe ZIP unpacker, SHA-256 tree digest, manifest & compatibility classification, permissions review, and explicit install state machine |
-| `crates/browser-pane` | `browser-pane` | Pure-Rust Rune client for the on-demand `OpenCode Browser Engine` CEF sidecar (behind the `engine` feature) |
-| `crates/browser-policy` | `browser-policy` | Shared browser URL policy, workspace `file://` confinement, address resolution, and CDP allow-list used by both `browser-pane` and `opencode-browser-engine` (`#![forbid(unsafe_code)]`) |
+| `crates/authenticode` | `authenticode` | Windows Authenticode verification (`WinVerifyTrust`) and signer lookup for the updater |
+| `crates/browser-policy` | `browser-policy` | URL and workspace path validation for external links and the file viewer |
 | `crates/hex-client` | `hex-client` | Local HTTP/capture client for driving Hex voice dictation |
 | `crates/office-preview` | `office-preview` | Read-only Word, Excel, and PowerPoint layout and Vello display-list engine over BetterOffice |
 | `crates/highstate-code-view` | `highstate-code-view` | Virtualized syntax-highlighted code and diff viewers plus review, delimited table, and label-find data models (built on `highstate-ui`, zero `session-view` dependency) |
@@ -93,7 +91,6 @@ Host shells, installer, and sidecar binary.
 | `apps/installer` | `highstate-rune-setup` | Windows per-user setup bootstrapper |
 | `apps/desktop-thin` | `highstate-desktop-thin` | The exe of a packaged Windows build (`highstate-desktop.exe` in an install): loads the app from the library beside it |
 | `apps/desktop-library` | `highstate-desktop-library` | `highstate-desktop` as a library (`highstate-desktop.dll` in an install): `apps/desktop/src/main.rs` with an export in place of `main`. Empty off Windows |
-| `apps/browser-engine` | `opencode-browser-engine` | Standalone out-of-process CEF sidecar bundle (`OpenCode Browser Engine`), excluded from the Cargo workspace in root `Cargo.toml` |
 
 Inside `apps/desktop/src/`:
 
@@ -108,7 +105,7 @@ apps/desktop/src/
 ├── shell/          # Window chrome, `app_state.rs` (App field clusters), appearance, commands, diag, input, menus, narrow, nav, panels, tabs, view
 ├── session/        # Composer, SSE/WS events, inbox/queue, session menu, meta, pages, timeline adapters
 ├── workspace/      # Lifecycle (launch, restore, storage, jobs, reconnect, rune_mcp, tips, new_worktree), projects, search, servers, system, windows
-├── surfaces/       # Thin host adapters for browser, code_view, egg, files, glitch, office, review, terminal, updater
+├── surfaces/       # Thin host adapters for code_view, egg, files, glitch, office, review, terminal, updater
 ├── dialogs/        # Thin host adapters for connect, mcp, model_picker, model_prefs, settings
 ├── plugin_host/    # Luau plugin host split into `runtime/`, `ui/`, `bridge/`, `services/`, and `native/`
 └── stories/        # Storybook playground, scenes, demo playback, and standalone story modules (`stories` Cargo feature)
@@ -208,7 +205,7 @@ flowchart TB
       SV["session-view"]
       CV["highstate-code-view"]
       PR["highstate-plugin-runtime"]
-      SURF["terminal · browser-pane · office-preview"]
+      SURF["terminal · office-preview"]
     end
     subgraph T3_MID["Kernel, UI foundation &amp; runtime"]
       KERNEL["highstate-kernel"]
@@ -279,25 +276,25 @@ pwsh scripts/guardrails.ps1   # Windows PowerShell
 
 1. **Strict downward layers and zero cycles (Rules 1 & 1b):** computed transitively from the resolved dependency graph (`cargo metadata --format-version 1 --all-features`, normal and build dependencies; comments ignored, workspace-inherited dependencies resolved, `[dev-dependencies]` excluded). `crates/*` never depend on `features/*` or `apps/*`; `features/*` never depend on `apps/*`; full workspace DFS (excluding `apps/browser-engine`) confirms zero cycles.
 2. **Zero cross-feature dependencies and core-crate isolation (Rules 2 & 2b):** computed transitively from the resolved graph. `features/*` crates never depend on sibling `features/*` crates (communicate via `highstate-kernel` or Luau Contracts). Core crates enforce downward isolation (named temporary exceptions, if any, live in `scripts/arch-check-exceptions.txt`):
-   - `highstate-kernel`: no `session-view`, `terminal`, `browser-pane`, `office-preview`, or `highstate-storage`.
-   - `highstate-runtime`: headless; no `session-view`, `terminal`, `browser-pane`, `office-preview`, or `highstate-storage`.
-   - `highstate-ui`: pure UI foundation; no `session-view`, `highstate-storage`, `terminal`, `browser-pane`, `office-preview`, or `highstate-runtime`.
-   - `highstate-code-view`: no `session-view`, `highstate-storage`, `terminal`, `browser-pane`, `office-preview`, or `highstate-runtime`.
-   - `highstate-search`: strictly headless; no `session-view`, `highstate-ui`, `highstate-code-view`, `highstate-storage`, `terminal`, `browser-pane`, `office-preview`, `highstate-runtime`, or transitive `rune` / `rune-*` crates.
-   - `highstate-plugin-runtime`: `App`-independent; no `session-view`, `highstate-storage`, `terminal`, `browser-pane`, or `office-preview`.
+   - `highstate-kernel`: no `session-view`, `terminal`, `office-preview`, or `highstate-storage`.
+   - `highstate-runtime`: headless; no `session-view`, `terminal`, `office-preview`, or `highstate-storage`.
+   - `highstate-ui`: pure UI foundation; no `session-view`, `highstate-storage`, `terminal`, `office-preview`, or `highstate-runtime`.
+   - `highstate-code-view`: no `session-view`, `highstate-storage`, `terminal`, `office-preview`, or `highstate-runtime`.
+   - `highstate-search`: strictly headless; no `session-view`, `highstate-ui`, `highstate-code-view`, `highstate-storage`, `terminal`, `office-preview`, `highstate-runtime`, or transitive `rune` / `rune-*` crates.
+   - `highstate-plugin-runtime`: `App`-independent; no `session-view`, `highstate-storage`, `terminal`, or `office-preview`.
 3. **Core crate `#![forbid(unsafe_code)]` (Rule 3):** `crates/highstate-kernel`, `crates/highstate-platform`, `crates/highstate-runtime`, `crates/highstate-search`, and `crates/highstate-ui` must declare `#![forbid(unsafe_code)]` in `src/lib.rs` (outside comments).
 4. **`apps/desktop/src/` root breadth (Rule 4):** at most `10` tracked top-level `.rs` files in `apps/desktop/src/`; domains live in subfolders.
 5. **`struct App` effective field-count ratchet (Rule 5):** `pub struct App` in `apps/desktop/src/app.rs` is capped at `<= 94` effective fields (`APP_FIELD_CEILING = 94`; ceilings only go down), expanding plain field-cluster wrapper structs in `apps/desktop/src/shell/app_state.rs` (and any other `apps/desktop/src` struct holding `Tracked<...>` fields) so moving fields into wrappers cannot bypass the ceiling. New per-window feature state belongs in `highstate_kernel::StateSlots` or a Luau plugin.
 6. **Unified web library (Rule 6):** verified from `cargo metadata` — `highstate-web` (`apps/web/Cargo.toml`) must have a direct normal dependency on `highstate-desktop` and must not duplicate any `features/*` dependencies.
 7. **Zero automated tests (Rule 7):** no `#[test]` or `#[cfg(...test...)]` (outside comments/strings) and no tracked test file paths (`tests.rs`, `*_tests.rs`, `*_test.rs`, `tests/`) under `apps/`, `crates/`, or `features/` (see `AGENTS.md`).
-8. **Hard `<= 800`-line cap (Rule 8):** every tracked `.rs` file in `apps/desktop/`, `features/`, and hand-written workspace `crates/` (excluding `crates/highstate-plugin-spec/src/generated/` and `crates/browser-pane/`) is hard-capped at `<= 800` lines.
+8. **Hard `<= 800`-line cap (Rule 8):** every tracked `.rs` file in `apps/desktop/`, `features/`, and hand-written workspace `crates/` (excluding `crates/highstate-plugin-spec/src/generated/`) is hard-capped at `<= 800` lines.
 9. **Pure feature crate `#![forbid(unsafe_code)]` (Rule 9):** every `features/*/src/lib.rs` must declare `#![forbid(unsafe_code)]` (outside comments) outside the explicit FFI/GPU allowlist (`egg`, `office`, `open-in`, `updater`), and allowlist entries are validated against disk.
 10. **No `use crate::*;` wildcards (Rule 10):** zero `use crate::*;` (including `pub use crate::*;`) imports in `apps/desktop/src/` (outside comments/strings).
-11. **Structural workspace invariants (Rule 11):** `features/<id>` package names must equal `highstate-feature-<id>`; every tracked `{apps,crates,features}/*/Cargo.toml` except `apps/browser-engine/Cargo.toml` must be a workspace member; every `anomalyco/rune` dependency and patch in root `Cargo.toml` must pin the same `rev`; and every non-`.d.luau` source inside a built-in `plugins/<id>/` directory with `plugin.toml` must start with `--!strict`.
+11. **Structural workspace invariants (Rule 11):** `features/<id>` package names must equal `highstate-feature-<id>`; every tracked `{apps,crates,features}/*/Cargo.toml` must be a workspace member; every `anomalyco/rune` dependency and patch in root `Cargo.toml` must pin the same `rev`; and every non-`.d.luau` source inside a built-in `plugins/<id>/` directory with `plugin.toml` must start with `--!strict`.
 
 ### Other cheap guardrail scripts (included in `scripts/guardrails.sh`)
 
-- **`scripts/file-size.sh`:** repo-wide line-count monitor and 1,500-line ratchet across every tracked `.rs` file under `apps/`, `crates/`, and `features/` — including files excluded from `scripts/arch-check.sh` Rule 8 (`apps/web/`, `apps/installer/`, `apps/browser-engine/`, `crates/browser-pane/`, and `crates/highstate-plugin-spec/src/generated/`). Warns above `800` lines and errors above `1500` unless listed in `scripts/file-size-exceptions.txt` (ceilings only go down; currently empty). `scripts/arch-check.sh` Rule 8 enforces the stricter `<= 800` hard cap (no exceptions) on `apps/desktop/`, `features/`, and hand-written workspace `crates/`.
+- **`scripts/file-size.sh`:** repo-wide line-count monitor and 1,500-line ratchet across every tracked `.rs` file under `apps/`, `crates/`, and `features/` — including files excluded from `scripts/arch-check.sh` Rule 8 (`apps/web/`, `apps/installer/`, and `crates/highstate-plugin-spec/src/generated/`). Warns above `800` lines and errors above `1500` unless listed in `scripts/file-size-exceptions.txt` (ceilings only go down; currently empty). `scripts/arch-check.sh` Rule 8 enforces the stricter `<= 800` hard cap (no exceptions) on `apps/desktop/`, `features/`, and hand-written workspace `crates/`.
 - **`scripts/folder-shape.sh`:** checks tracked `.rs`, `.ts`, `.tsx`, and `.swift` sources (skipping generated/vendored/test files and Rust `examples/`, `benches/`, `bin/`). Errors on prefix families (`x.rs` or `x/` plus 2+ `x_*.rs` siblings, or 3+ `x_*.rs` alone; move into `x/`) and flags folder breadth (`> 40` files warn, `> 60` error) unless listed in `scripts/folder-shape-exceptions.txt` (currently empty).
 - **`scripts/dialog-size.sh`:** scans every tracked `.rs` file under `apps/`, `crates/`, and `features/` containing `role("dialog")` or `role("alertdialog")` (except `crates/highstate-ui/src/dialog.rs`) and errors on dialog-scale literals (`>= 380`) passed to `.w`/`.h`/`.max_w`/`.max_h` or `W`/`H`/`WIDTH`/`HEIGHT` consts, and on window-derived dimensions, unless marked `// dialog-size: ok`. Every dialog must take an `highstate_ui::dialog::DialogSize` preset (`Normal` 480 × 368, `Tall` 480 × 600, `Large` 680 × 600, `XLarge` 880 × 680).
 - **`scripts/tables-check.sh`:** verifies hand-maintained tables and generated bindings:

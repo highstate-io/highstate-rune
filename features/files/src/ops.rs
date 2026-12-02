@@ -327,21 +327,9 @@ pub fn start_read(host: &mut dyn FilesHost, sid: &str, path: &str, attempt: u64)
         .start(&server, &directory, sid, path, attempt, find, prior);
 }
 
-/// Opens workspace-relative `path` (local or remote) as an isolated `oc-preview://` tab.
-pub fn open_html_in_browser(host: &mut dyn FilesHost, sid: &str, path: &str, tx: &mut Tx) {
-    host.open_workspace_preview(sid, path, tx);
-}
-
-/// Opens `path` from the Files sidebar tree/filter: routes workspace HTML files to the browser
-/// pane when [`FilesHost::opens_as_page`] is true,
-/// otherwise opens the file in the Files viewer.
 pub fn open_workspace_file_or_page(host: &mut dyn FilesHost, path: &str, preview: bool, tx: &mut Tx) {
     let Some(sid) = host.active_session_id().map(str::to_owned) else { return };
-    if host.opens_as_page(path) {
-        open_html_in_browser(host, &sid, path, tx);
-    } else {
-        open_workspace_file_for_session(host, &sid, path, preview, None, true, tx);
-    }
+    open_workspace_file_for_session(host, &sid, path, preview, None, true, tx);
 }
 
 pub fn open_workspace_file(
@@ -375,11 +363,6 @@ pub fn open_workspace_file_for_session(
     steal_focus: bool,
     tx: &mut Tx,
 ) {
-    // A skill's virtual file is no file of the folder the browser pane can show.
-    if lines.is_none() && !crate::data::is_virtual_skill(path) && host.opens_as_page(path) {
-        host.open_workspace_preview(sid, path, tx);
-        return;
-    }
     open_workspace_file_in_viewer(host, sid, path, preview, lines, steal_focus, false, tx);
 }
 

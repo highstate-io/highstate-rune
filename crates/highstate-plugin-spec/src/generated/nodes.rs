@@ -78,8 +78,6 @@ string_enum! {
         TerminalSurface = "terminalSurface",
         /// A terminal tab's label: its prompt glyph and title, at most 160 wide.
         TerminalTabLabel = "terminalTabLabel",
-        /// A web page.
-        BrowserSurface = "browserSurface",
         /// A highlighted file.
         CodeView = "codeView",
         /// Changes, split or unified.
@@ -119,7 +117,7 @@ impl NodeKind {
             Self::Box | Self::Row | Self::Col | Self::Frame | Self::Spacer | Self::Divider | Self::Listbox | Self::Option => NodeCategory::Layout,
             Self::Text | Self::Icon | Self::Image | Self::Video | Self::Metric | Self::Shimmer | Self::Keybind | Self::ProgressCircle => NodeCategory::Content,
             Self::Button | Self::IconButton | Self::Switch | Self::Checkbox | Self::Radio | Self::Field | Self::Select | Self::Segmented | Self::Loader | Self::ServerIndicator | Self::Pill | Self::Badge | Self::SettingsRow | Self::SettingsList | Self::FlyoutRow | Self::DialogHeader => NodeCategory::Control,
-            Self::Markdown | Self::VirtualList | Self::TerminalSurface | Self::TerminalTabLabel | Self::BrowserSurface | Self::CodeView | Self::DiffView | Self::FileTree | Self::PanelSidebar | Self::OpenInButton | Self::OfficePages | Self::OfficeSheet | Self::GenUi => NodeCategory::Native,
+            Self::Markdown | Self::VirtualList | Self::TerminalSurface | Self::TerminalTabLabel | Self::CodeView | Self::DiffView | Self::FileTree | Self::PanelSidebar | Self::OpenInButton | Self::OfficePages | Self::OfficeSheet | Self::GenUi => NodeCategory::Native,
         }
     }
 
@@ -164,7 +162,6 @@ impl NodeKind {
             Self::VirtualList => &UI_VIRTUAL_LIST_PROPS,
             Self::TerminalSurface => &UI_TERMINAL_SURFACE_PROPS,
             Self::TerminalTabLabel => &UI_TERMINAL_TAB_LABEL_PROPS,
-            Self::BrowserSurface => &UI_BROWSER_SURFACE_PROPS,
             Self::CodeView => &UI_CODE_VIEW_PROPS,
             Self::DiffView => &UI_DIFF_VIEW_PROPS,
             Self::FileTree => &UI_FILE_TREE_PROPS,
@@ -213,14 +210,6 @@ pub static UI_BOX_PROPS: PropsSpec = PropsSpec::new("UiBoxProps", Some(&UI_LAYOU
     PropSpec::new("hoverGroupColor", PropType::Color, false),
     PropSpec::new("revealOnHover", PropType::Bool, false),
     PropSpec::new("color", PropType::Color, false),
-]);
-
-/// `UiBrowserSurfaceProps`.
-pub static UI_BROWSER_SURFACE_PROPS: PropsSpec = PropsSpec::new("UiBrowserSurfaceProps", Some(&UI_LAYOUT_PROPS), &[
-    PropSpec::new("areaWidth", PropType::Number, false),
-    PropSpec::new("areaHeight", PropType::Number, false),
-    PropSpec::new("tab", PropType::Handle("BrowserTab"), true),
-    PropSpec::new("focused", PropType::Bool, false),
 ]);
 
 /// `UiButtonProps`.

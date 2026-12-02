@@ -1478,8 +1478,6 @@ The complete license, source credits, and verbatim component notices ship in `ap
   - **Local modification:** `vendor/libmimalloc-sys.patch` patches `build.rs`, `c_src/mimalloc/v3/include/mimalloc/types.h`, `c_src/mimalloc/v3/src/arena.c`, and `c_src/mimalloc/v3/src/prim/unix/prim.c` so small (64 KiB) pages commit on demand in 16 KiB steps and Linux mimalloc mappings default `MI_DEFAULT_ALLOW_THP=0` with per-VMA `MADV_NOHUGEPAGE` (without inheriting `PR_SET_THP_DISABLE` into child processes).
 - **Ghostty / `libghostty-vt`** (`https://github.com/ghostty-org/ghostty`, `v1.4.0`, commit `83fb95624b`, statically linked by `crates/terminal`) — MIT License
   - `Copyright (c) 2024 Mitchell Hashimoto, Ghostty contributors`
-- **Chromium Embedded Framework (CEF)** (`https://github.com/chromiumembedded/cef`, used by the on-demand `apps/browser-engine` sidecar) — BSD-3-Clause License
-  - `Copyright (c) 2008-2020 Marshall A. Greenblatt. Portions Copyright (c) 2006-2009 Google Inc. All rights reserved.` (The Chromium Embedded Framework Authors)
 - **KaTeX Math Fonts** (`https://github.com/KaTeX/KaTeX`, 20 TrueType faces with Reserved Font Names `KaTeX_*`, embedded via `rune-kit` `math` feature from `ratex-katex-fonts 0.1.16`) — SIL Open Font License, Version 1.1 (full license text in Section 2 above)
   - `Copyright (c) 2009-2010 Design Science, Inc.; Copyright (c) 2014-2018 Khan Academy (KaTeX)`
 - **Sandboxed LaTeX Display-Math Typesetter** (`ratex-math.wasm`, embedded via `rune-kit` `math` feature):
@@ -1487,37 +1485,6 @@ The complete license, source credits, and verbatim component notices ship in `ap
   - **unicode-normalization** (`0.1.26`, compiled inside `ratex-math.wasm`, `https://github.com/unicode-rs/unicode-normalization`) — (MIT OR Apache-2.0) AND Unicode-3.0
   - **wasmi** (`wasmi`, `wasmi_core`, `wasmi_ir`, `wasmi_collections` `1.1.0`, native sandbox interpreter, `https://github.com/wasmi-labs/wasmi`) — MIT OR Apache-2.0
 
-```text
-Copyright (c) 2008-2020 Marshall A. Greenblatt. Portions Copyright (c)
-2006-2009 Google Inc. All rights reserved.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are
-met:
-
-   * Redistributions of source code must retain the above copyright
-notice, this list of conditions and the following disclaimer.
-   * Redistributions in binary form must reproduce the above
-copyright notice, this list of conditions and the following disclaimer
-in the documentation and/or other materials provided with the
-distribution.
-   * Neither the name of Google Inc. nor the name Chromium Embedded
-Framework nor the names of its contributors may be used to endorse
-or promote products derived from this software without specific prior
-written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
-"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
-LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
-A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
-OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
-SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
-DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
-THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-```
 
 ---
 
@@ -1546,4 +1513,4 @@ The following 14 crates in `Cargo.lock` are licensed under the **Mozilla Public 
 
 ## 7. Other Rust Dependencies
 
-All remaining external Rust dependencies locked in `Cargo.lock` and `apps/browser-engine/Cargo.lock` are permissively licensed under MIT, Apache-2.0 (including `Apache-2.0 WITH LLVM-exception`), BSD-2-Clause, BSD-3-Clause, 0BSD, ISC, Zlib, Unicode-3.0, BSL-1.0, CC0-1.0, Unlicense, CDLA-Permissive-2.0, or bzip2-1.0.6. Multi-licensed crates that include a copyleft option alongside permissive options (such as `r-efi`: `MIT OR Apache-2.0 OR LGPL-2.1-or-later`) are used under their MIT or Apache-2.0 license.
+All remaining external Rust dependencies locked in `Cargo.lock` are permissively licensed under MIT, Apache-2.0 (including `Apache-2.0 WITH LLVM-exception`), BSD-2-Clause, BSD-3-Clause, 0BSD, ISC, Zlib, Unicode-3.0, BSL-1.0, CC0-1.0, Unlicense, CDLA-Permissive-2.0, or bzip2-1.0.6. Multi-licensed crates that include a copyleft option alongside permissive options (such as `r-efi`: `MIT OR Apache-2.0 OR LGPL-2.1-or-later`) are used under their MIT or Apache-2.0 license.

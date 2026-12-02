@@ -14,4 +14,4 @@ The [PR workflow](../.github/workflows/highstate-rune-pr-build.yml) runs guardra
 
 Keep release credentials out of build jobs. A signing job must verify the artifact against the digest from the build job before signing it.
 
-Desktop updates have no Highstate release feed. The embedded CEF engine is distributed independently; see [browser-pane](../crates/browser-pane/README.md) for its source and verification rules.
+Desktop updates have no Highstate release feed.

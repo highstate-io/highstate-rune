@@ -169,19 +169,6 @@ impl NotificationsHost for App {
         crate::status_toast::say(self, title, body);
     }
 
-    fn on_extension_notification_clicked(&mut self, ext_id: &str, notif_id: &str) {
-        self.workspace_panes.browser.host.send_extension_notification_event(
-            ext_id.to_owned(),
-            notif_id.to_owned(),
-            true,
-            true,
-        );
-    }
-
-    fn takes_extension_clicks(&self) -> bool {
-        let host = &self.workspace_panes.browser.host;
-        host.engine_extensions() && matches!(host.status(), browser_pane::EngineStatus::Ready)
-    }
 }
 
 /// Posts the notification event `e` calls for, if any (from `App::react`).

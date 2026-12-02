@@ -4,7 +4,6 @@
 //! | --- | --- |
 //! | `https:`, `mailto:`, `highstate-rune:`, any scheme but `file:` | The browser or the app that owns it (live runs only) |
 //! | `docs/plan.md`, `./x.md`, `../x.md`, `/abs/in/folder`, `~/…`, `file://…` | The file's tab in the side viewer, at `#L12`, `#L12-L20`, `:12` or `:12-20`; a `#heading` scrolls a rendered file to it |
-//! | An HTML file in the session's folder, on the app's own server with the browser on and the window wide | A page in the browser pane ([`FilesHost::opens_as_page`]) |
 //! | A file outside the session's folder | Revealed in the file manager on a local fixed drive (never executed; UNC/device paths refused before touching disk) |
 //! | `skill://<id>/<file>`, a skill's virtual file | The file's tab, read through the server, at `:12` or `:12-20` |
 //! | A file that isn't there | A toast naming it |
@@ -405,11 +404,7 @@ pub fn open_link(host: &mut dyn FilesHost, sid: &str, from: Option<&str>, href: 
         }
     }
     match classified {
-        Link::Web(url) => {
-            if !host.try_open_artifact_link(sid, &url) {
-                open_web(host, Some(sid), href, from.is_some(), tx);
-            }
-        }
+        Link::Web(_) => open_web(host, Some(sid), href, from.is_some(), tx),
         Link::Heading(h) => {
             if let Some(f) = from {
                 markdown::scroll_to_heading(host, sid, f, &h, tx);
@@ -419,9 +414,6 @@ pub fn open_link(host: &mut dyn FilesHost, sid: &str, from: Option<&str>, href: 
             if let Some(h) = heading {
                 markdown::scroll_to_heading(host, sid, &path, &h, tx);
             }
-        }
-        Link::Inside { path, lines: None, .. } if host.opens_as_page(&path) => {
-            host.open_workspace_preview(sid, &path, tx);
         }
         Link::Inside { path, lines, heading } => open_file_link(host, sid, &path, lines, heading, tx),
         // Never hand a file outside the workspace to the OS shell (`ours.md` §4): it opens in

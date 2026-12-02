@@ -126,13 +126,8 @@ impl FilesHost for App {
         crate::open_in::open_external(tx, url);
     }
 
-    fn route_web_link(&mut self, sid: Option<&str>, url: &str, from_file: bool, tx: &mut Tx) {
-        let source = if from_file {
-            crate::surfaces::browser::links::LinkSource::FileViewer
-        } else {
-            crate::surfaces::browser::links::LinkSource::Chat
-        };
-        self.route_web_or_app_link(sid, url, source, None, tx);
+    fn route_web_link(&mut self, sid: Option<&str>, url: &str, _from_file: bool, tx: &mut Tx) {
+        self.route_web_or_app_link(sid, url, false, tx);
     }
 
     fn can_open_in(&self) -> bool {
@@ -313,27 +308,6 @@ impl FilesHost for App {
         crate::plugin_host::file_viewer(self, p, sid, directory, path)
     }
 
-    fn opens_as_page(&self, path: &str) -> bool {
-        App::opens_as_page(self, path)
-    }
-
-    fn open_workspace_preview(&mut self, sid: &str, rel_path: &str, tx: &mut Tx) {
-        self.show_pane_tab(tx, |s| {
-            s.open_workspace_preview_tab(sid, rel_path, None, true);
-        });
-    }
-
-    fn try_open_artifact_link(&mut self, sid: &str, href: &str) -> bool {
-        App::try_open_artifact_link(self, sid, href)
-    }
-
-    fn open_page_tab(&mut self, sid: &str, url: &str) {
-        #[cfg(not(target_arch = "wasm32"))]
-        if self.browser_unsupported() {
-            return;
-        }
-        self.open_new_browser_tab_for_session(Some(sid), url, None, true);
-    }
 
     fn ensure_session_review(&mut self, sid: &str) {
         App::ensure_session_review(self, sid);
@@ -499,10 +473,9 @@ impl App {
                     }
                     return;
                 }
-                self.route_plugin_web_or_app_link(
+                self.route_web_or_app_link(
                     Some(&sid),
                     &url,
-                    crate::browser::links::LinkSource::Chat,
                     agent,
                     tx,
                 );

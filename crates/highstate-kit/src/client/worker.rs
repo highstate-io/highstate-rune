@@ -232,31 +232,6 @@ pub(super) fn run_stream(stream: &super::streams::Stream, epoch: u64, resumed: b
         }
     }
 }
-/// Fail-open new-session prompt gate on the owning `Server`'s write thread (`<= 1 s` hard ceiling).
-///
-/// Invariant: no prompt is ever held longer than `PROMPT_GATE_TIMEOUT_MS` (1 s), dropped,
-/// duplicated, reordered, or sent to another server regardless of window close, tab switch,
-/// server switch, app quit, or panic. Dropping or sending on `release` wakes `recv_timeout`
-/// immediately and posts the prompt straight onto this worker's own `Server`.
-#[cfg(not(target_arch = "wasm32"))]
-fn wait_after_create(inbox_tx: &Sender<Incoming>, wake: &Waker, info: &crate::model::SessionInfo) {
-    let (tx, rx) = std::sync::mpsc::channel::<()>();
-    if inbox_tx
-        .send(Incoming::PromptGate {
-            session: info.id.clone(),
-            directory: info.directory.clone(),
-            release: tx,
-        })
-        .is_ok()
-    {
-        wake();
-        rx.recv_timeout(Duration::from_millis(crate::browser_rpc::PROMPT_GATE_TIMEOUT_MS)).ok();
-    }
-}
-
-#[cfg(target_arch = "wasm32")]
-fn wait_after_create(_inbox_tx: &Sender<Incoming>, _wake: &Waker, _info: &crate::model::SessionInfo) {}
-
 /// Whether a held write may go: its gate's answer (`false` when the gate is gone), or at once.
 fn released(gate: &mut Option<std::sync::mpsc::Receiver<bool>>) -> bool {
     gate.take().is_none_or(|g| g.recv().unwrap_or(false))
@@ -324,7 +299,6 @@ pub(super) fn spawn_workers(server: &Server, inbox_tx: &Sender<Incoming>, wake: 
                             }
                         }),
                         Write::Create { directory, text } => server.create_session(&directory).and_then(|info| {
-                            wait_after_create(&inbox_tx, &wake, &info);
                             server.send_prompt(&info.id, &text)?;
                             inbox_tx.send(Incoming::Created(info)).ok();
                             Ok(())
@@ -338,7 +312,6 @@ pub(super) fn spawn_workers(server: &Server, inbox_tx: &Sender<Incoming>, wake: 
                             server.send_prepared(&session, &prompt, request).map(|_| ())
                         }
                         Write::Start { directory, prompt } => server.create_session(&directory).and_then(|mut info| {
-                            wait_after_create(&inbox_tx, &wake, &info);
                             server.send(&info.id, &prompt)?;
                             // The reply to the create came before the switches.
                             if let Some(agent) = &prompt.agent {
@@ -351,7 +324,7 @@ pub(super) fn spawn_workers(server: &Server, inbox_tx: &Sender<Incoming>, wake: 
                             Ok(())
                         }),
                         Write::StartAs { session, directory, prompt } => server
-                            .start_as(&session, &directory, &prompt, |info| wait_after_create(&inbox_tx, &wake, info))
+                            .start_as(&session, &directory, &prompt, |_| {})
                             .map(|info| {
                                 inbox_tx.send(Incoming::Created(info)).ok();
                             }),
@@ -367,7 +340,7 @@ pub(super) fn spawn_workers(server: &Server, inbox_tx: &Sender<Incoming>, wake: 
                                     branch.as_deref(),
                                     &prompt,
                                     made,
-                                    |info| wait_after_create(&inbox_tx, &wake, info),
+                                    |_| {},
                                 )
                                 .map(|info| {
                                     inbox_tx.send(Incoming::Created(info)).ok();

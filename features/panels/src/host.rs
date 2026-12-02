@@ -252,13 +252,4 @@ pub trait PanelsHost: highstate_kernel::AppEnv {
     fn on_side_tab_closing(&mut self, session_id: &str, key: &str) {
         let _ = (session_id, key);
     }
-    /// External URL of browser panel tab `id`, for the tab context menu's Open/Copy actions.
-    fn browser_tab_external_url(&self, id: u64) -> Option<String> {
-        let _ = id;
-        None
-    }
-    /// Opens browser panel tab `id` in the system browser.
-    fn open_browser_tab_externally(&mut self, id: u64, tx: &mut Tx) {
-        let _ = (id, tx);
-    }
 }

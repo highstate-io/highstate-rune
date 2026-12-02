@@ -268,9 +268,6 @@ fn quit_last() {
     // Release waiters on local server startup and stop the local daemon when the user turned
     // off "Keep running in the background".
     servers::sidecar::shutdown_on_quit(background_notice::should_stop_service_on_quit());
-    // First, so its threads have left their writes by the time the process ends.
-    browser_pane::installer::quit();
-    rune::marks::mark("browser.engine.stopped");
     // Landed and closed: the file's lock goes before the update helper takes over.
     storage::close();
     rune::marks::mark("storage.flushed");
@@ -290,10 +287,6 @@ fn quit_last() {
     }
     QUIT_DIAGNOSTICS.with(|d| if let Some(d) = d.borrow_mut().take() { d.shutdown() });
     rune::marks::mark("diagnostics.stopped");
-    // The engine's download had the storage's flush to stop in. What it writes is closed before
-    // the process ends: left open, the process's own teardown closes it, with Defender's scan of a
-    // half-written DLL inside that close (seconds before an update's helper sees the app gone).
-    rune::marks::mark(if browser_pane::installer::quit_wait() { "browser.engine.closed" } else { "browser.engine.open" });
     updater::finish_quit();
     rune::marks::mark("quit.update_handed_off");
     launch::trace::finish(windows::opened());
@@ -391,11 +384,6 @@ pub fn run_native() {
             .map(std::path::PathBuf::from)
             .as_deref(),
     );
-    // Where the browser engine lives follows this app's data root (no I/O until a page opens).
-    #[cfg(any(target_os = "macos", windows))]
-    if let Some(engine) = dirs::engine() {
-        browser_pane::installer::set_home(engine);
-    }
     telemetry::startup("launch.platform", rune_mac::launch);
     telemetry::startup("launch.notifications", notifications::identify);
     telemetry::startup("launch.gpu", rune::prewarm_gpu);
@@ -428,10 +416,8 @@ pub fn run_native() {
         .on_ready(move |_| {
             storage::presented();
             let wake = launch::inbox_waker(handle.clone());
-            let browser = launch::browser_waker(handle.clone());
             handle.update_if(move |s, tx| {
                 s.launch.inbox_wake = Some(wake);
-                s.workspace_panes.browser.host.set_message_waker(browser);
                 launch::ready(s, tx)
             });
         })
@@ -444,7 +430,6 @@ pub fn run_native() {
         .on_frame_drawn(move |rt| {
             if let Some(hz) = display_hz.get() {
                 rt.state.set_display_hz(hz);
-                rt.state.workspace_panes.browser.host.set_display_hz(hz);
             }
             drawn.drawn(rt);
             if let Some(frame) = telemetry::last_frame() { telemetry::drawn(rt.state.painted_session(), frame); }

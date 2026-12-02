@@ -180,12 +180,6 @@ export type PanelPane = "side" | "bottom" | "dock"
 --- A text field's look.
 export type FieldVariant = "default" | "filter" | "bare"
 
---- Where the browser engine stands.
-export type BrowserEngineState = "unsupported" | "missing" | "downloading" | "verifying" | "paused" | "failed" | "starting" | "ready"
-
---- A page zoom step.
-export type BrowserZoom = "in" | "out" | "reset"
-
 --- How an image fills its box.
 export type ImageFit = "contain" | "cover" | "fill"
 
@@ -3252,96 +3246,6 @@ export type UiTerminalTabLabelProps = {
     selected: boolean?,
 }
 
---- `ui.browserSurface` props. Native: the browser engine, its compositor, and input forwarding stay in the host.
-export type UiBrowserSurfaceProps = {
-    --- Identity among siblings across renders, and the anchor key for popovers and menus.
-    key: string?,
-    --- Width.
-    w: UiSize?,
-    --- Height.
-    h: UiSize?,
-    --- Minimum width.
-    minW: number?,
-    --- Minimum height.
-    minH: number?,
-    --- Maximum width.
-    maxW: number?,
-    --- Maximum height.
-    maxH: number?,
-    --- Share of a stack's free space.
-    grow: number?,
-    --- May shrink below its content size.
-    shrink: boolean?,
-    --- Padding on every side.
-    pad: number?,
-    --- Left and right padding.
-    px: number?,
-    --- Top and bottom padding.
-    py: number?,
-    --- Top padding.
-    pt: number?,
-    --- Right padding.
-    pr: number?,
-    --- Bottom padding.
-    pb: number?,
-    --- Left padding.
-    pl: number?,
-    --- Margin on every side.
-    m: number?,
-    --- Left and right margin.
-    mx: number?,
-    --- Top and bottom margin.
-    my: number?,
-    --- Top margin.
-    mt: number?,
-    --- Right margin.
-    mr: number?,
-    --- Bottom margin.
-    mb: number?,
-    --- Left margin.
-    ml: number?,
-    --- Takes the node out of flow, at these offsets from its parent's edges.
-    pin: UiPin?,
-    --- 0 to 1.
-    opacity: number?,
-    --- The accessibility role.
-    role: Role?,
-    --- The accessible name.
-    label: string?,
-    --- A tooltip.
-    help: string?,
-    --- Where the tooltip shows. Defaults to below.
-    helpSide: Side?,
-    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
-    helpOpen: boolean?,
-    --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
-    dir: ("ltr" | "rtl" | "auto")?,
-    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
-    cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
-    --- Available width of the device preview area.
-    areaWidth: number?,
-    --- Available height of the device preview area.
-    areaHeight: number?,
-    --- The page, from the `Browser` service. Until the engine runs, the surface shows the engine's state instead: its download, the download's progress, or why it failed.
-    tab: BrowserTab,
-    --- Takes keyboard focus.
-    focused: boolean?,
-}
-
---- Device dimensions in CSS pixels and optional display scale.
-export type BrowserViewport = {
-    --- Width from 1 to 4096.
-    width: number,
-    --- Height from 1 to 4096.
-    height: number,
-    --- desktop, phone, tablet or windows_tablet.
-    profile: string,
-    --- Device preset id.
-    preset: string?,
-    --- Display factor, or nil to fit the pane.
-    scale: number?,
-}
-
 --- `ui.codeView` props. Native: highlighting, the line buffer, the gutter, selection and find stay in the host.
 export type UiCodeViewProps = {
     --- Identity among siblings across renders, and the anchor key for popovers and menus.
@@ -4790,152 +4694,6 @@ export type TerminalOpened = {
     placement: string,
 }
 
---- A page to open.
-export type BrowserOpenSpec = {
-    --- The URL, or a local `:port`. Defaults to `about:blank`.
-    url: string,
-    --- The session whose side region gets the page's tab. Defaults to the routed session.
-    sessionId: string?,
-    --- Opens the tab without moving the keyboard: focus stays where it is.
-    background: boolean?,
-    --- The side-region pane (`side`, `split`, or `bottom`) to open the page's tab in.
-    pane: string?,
-}
-
---- Where to show a page's tab.
-export type BrowserShowOptions = {
-    --- The session whose side region shows it. Defaults to the routed session.
-    sessionId: string?,
-    --- Selects the tab without moving the keyboard.
-    background: boolean?,
-}
-
---- One page of a session, as its tab lists it.
-export type BrowserTabInfo = {
-    --- The host's id for it.
-    id: string,
-    --- Its address; empty for a blank page.
-    url: string,
-    --- Its title; empty before the page names itself.
-    title: string,
-    --- The page exists. A stored tab the engine never opened in this run is listed, not open.
-    open: boolean,
-}
-
---- Where the browser engine stands.
-export type BrowserEngine = {
-    --- Its state.
-    state: BrowserEngineState,
-    --- Why it failed, for `failed`.
-    message: string?,
-    --- The engine that runs (or last ran) keeps a page's downloads for `BrowserTab:Files`; false before one has run, and for an engine from before downloads.
-    downloads: boolean,
-    --- The engine that runs (or last ran) confines frame and sub-resource requests to the page's URL policy; false before one has run, and for an engine from before URL policy.
-    policy: boolean,
-}
-
---- An element the user picked in a page with the element picker.
-export type BrowserPick = {
-    --- The page.
-    tabId: string,
-    --- The element's `@eN` reference.
-    ref: string,
-    --- A CSS selector for it.
-    selector: string,
-}
-
---- A page in the app's browser, for `ui.browserSurface`.
-export type BrowserTab = {
-    --- The host's id for it.
-    Id: string,
-    --- The page exists: it hasn't closed.
-    IsOpen: (self: BrowserTab) -> boolean,
-    --- The current URL.
-    Url: (self: BrowserTab) -> string,
-    --- The page title.
-    Title: (self: BrowserTab) -> string,
-    --- A load is in flight.
-    Loading: (self: BrowserTab) -> boolean,
-    --- History has an earlier page.
-    CanGoBack: (self: BrowserTab) -> boolean,
-    --- History has a later page.
-    CanGoForward: (self: BrowserTab) -> boolean,
-    --- The page's zoom: 1 at 100%.
-    Zoom: (self: BrowserTab) -> number,
-    --- The element picker waits for a click in the page.
-    Inspecting: (self: BrowserTab) -> boolean,
-    --- What the page downloaded, oldest first: each file in the engine's private downloads folder, with no dialog, until its tab closes or the engine ends; one over 5 MiB is cancelled, and a tab keeps at most 64. Empty with an engine that doesn't keep downloads (`Browser:Engine().downloads`).
-    Files: (self: BrowserTab) -> { BrowserFile },
-    --- Why the page shows no document: the engine's error for a load that failed (`net::ERR_CONNECTION_REFUSED`), or `page_crashed` when its renderer went away; nil while it shows one. A reload or another address loads it again.
-    LoadError: (self: BrowserTab) -> string?,
-    --- Why the last navigation was refused while keeping the page (`browser.address.credentials`, `browser.address.workspace`, `browser.address.web`, or `ERR_BLOCKED_BY_CLIENT`); nil once an allowed navigation starts.
-    Refusal: (self: BrowserTab) -> string?,
-    --- Count of refused navigations on this page, so a repeated refusal still ends the address field's hold.
-    Rejected: (self: BrowserTab) -> number,
-    --- Loads a URL, or a local `:port`.
-    Navigate: (self: BrowserTab, url: string) -> (),
-    --- Goes back.
-    Back: (self: BrowserTab) -> (),
-    --- Goes forward.
-    Forward: (self: BrowserTab) -> (),
-    --- Reloads.
-    Reload: (self: BrowserTab) -> (),
-    --- Stops loading.
-    Stop: (self: BrowserTab) -> (),
-    --- Zooms the page in or out a step, or back to 100%. The site keeps its zoom.
-    SetZoom: (self: BrowserTab, direction: BrowserZoom) -> (),
-    --- Starts or stops the element picker; without an argument, toggles it. A pick fires `Browser.Picked`.
-    Inspect: (self: BrowserTab, enabled: boolean?) -> (),
-    --- The fixed CSS viewport, or nil when the page follows the pane.
-    Viewport: (self: BrowserTab) -> BrowserViewport?,
-    --- Apply a device viewport in a local or dev build, or nil to restore the page.
-    SetViewport: (self: BrowserTab, viewport: BrowserViewport?) -> (),
-    --- Outlines the DevTools backend node `nodeId` in the page, or clears the outline.
-    Highlight: (self: BrowserTab, nodeId: number?) -> (),
-    --- Selects its tab in a session's side region, opening the region and adding the tab when it isn't there.
-    Show: (self: BrowserTab, options: BrowserShowOptions?) -> (),
-    --- Closes the page and its tab.
-    Close: (self: BrowserTab) -> (),
-    --- Sends one allow-listed DevTools protocol command and returns its result. Raises when the method or parameters are not permitted, when the engine fails, or after 10 seconds. Yields: call it from a handler, a task or a signal callback.
-    DevtoolsAsync: (self: BrowserTab, method: string, params: { [string]: any }?, targetSessionId: string?) -> any,
-    --- Counts the cookies in use for the page's HTTP(S) address; 0 for blank or workspace file pages. Yields: call it from a handler, a task or a signal callback.
-    SiteCookiesAsync: (self: BrowserTab) -> number,
-    --- Deletes cookies and origin storage for the page's HTTP(S) address and reloads the page. Yields: call it from a handler, a task or a signal callback.
-    ClearSiteAsync: (self: BrowserTab) -> (),
-    --- Reads a completed download of the page: its text when it is UTF-8, else its bytes in base64. Raises when the file is unknown, still downloading, failed, or over 5 MiB. Yields: call it from a handler, a task or a signal callback.
-    ReadFileAsync: (self: BrowserTab, fileId: string) -> BrowserFileContents,
-}
-
---- A file a page downloaded (`BrowserTab:Files`).
-export type BrowserFile = {
-    --- `file_<n>`, for `BrowserTab:ReadFileAsync`.
-    id: string,
-    --- The name the page gave it.
-    name: string,
-    --- Its MIME type.
-    mime: string,
-    --- Bytes received so far.
-    bytes: number,
-    --- `pending`, `completed` or `failed`.
-    state: string,
-    --- Why it failed: `too_large`, `canceled`, or Chromium's interrupt reason (`network_failed`, `file_no_space`, ...).
-    error: string?,
-}
-
---- A downloaded file's contents (`BrowserTab:ReadFileAsync`).
-export type BrowserFileContents = {
-    --- The name the page gave it.
-    name: string,
-    --- Its MIME type.
-    mime: string,
-    --- Its size.
-    bytes: number,
-    --- Its text, when it is UTF-8.
-    text: string?,
-    --- Its bytes in base64, when it isn't.
-    base64: string?,
-}
-
 --- An Office file the host opened, laid out on a thread of its own. `ui.officePages` and `ui.officeSheet` draw it; `Office:Close` releases it.
 export type OfficeDocument = {
     --- The host's id for it.
@@ -6046,36 +5804,6 @@ export type TerminalService = {
     OpenAsync: (self: TerminalService, sessionId: string, newTerminal: boolean) -> TerminalOpened,
 }
 
---- Pages in this window's embedded browser, each a tab of a session's side region. The window half only: `ctx:GetService("Browser")`.
-export type BrowserService = {
-    --- Opens a page in a new tab of a session's side region, and returns it once its tab is there. Yields: call it from a handler, a task or a signal callback.
-    OpenAsync: (self: BrowserService, spec: BrowserOpenSpec) -> BrowserTab,
-    --- Session `sessionId`'s open pages, oldest first; without a session, every open page.
-    Tabs: (self: BrowserService, sessionId: string?) -> { BrowserTab },
-    --- An open page by id.
-    Get: (self: BrowserService, id: string) -> BrowserTab?,
-    --- The pages of the stored tabs `open` names, in that order, for a panel's `list`.
-    List: (self: BrowserService, sessionId: string, open: { string }) -> { BrowserTabInfo },
-    --- The page a session shows: its selected browser tab, else its newest open page, else the page the engine shows.
-    Active: (self: BrowserService, sessionId: string) -> BrowserTab?,
-    --- The page whose tab is selected in a session's open side region (the routed session by default).
-    Selected: (self: BrowserService, sessionId: string?) -> BrowserTab?,
-    --- The routed session's selected page while the keyboard is in its pane: its page, or a field of this plugin's.
-    Focused: (self: BrowserService) -> BrowserTab?,
-    --- Pages can open here: this build has a browser engine for its platform.
-    Available: (self: BrowserService) -> boolean,
-    --- Where the browser engine stands.
-    Engine: (self: BrowserService) -> BrowserEngine,
-    --- Normalizes a URL for `sessionId`'s URL policy (adding `http://` or `https://` when omitted), or raises the agent refusal message when the URL is not supported.
-    NormalizeUrl: (self: BrowserService, url: string, sessionId: string?) -> string,
-    --- A page is likely to open within `seconds` (5 by default, at most 60): the pointer is on a launcher for one, or an agent that uses the browser starts a turn. The engine's process starts now, so the page doesn't wait for it, and stops again once `seconds` pass with no page opened; a later call's `seconds` replace the earlier's. Does nothing while a page is open or the engine runs, and never downloads it: call it on a sign of intent, not at launch or on a timer.
-    Prepare: (self: BrowserService, seconds: number?) -> (),
-    --- Fires with a page's id when its address, title or loading changes, or it closes.
-    Changed: Signal<string>,
-    --- Fires when the element picker picks an element.
-    Picked: Signal<BrowserPick>,
-}
-
 --- The active session's or draft's composer. The window half only: `ctx:GetService("Composer")`.
 export type ComposerService = {
     --- Puts a pill at the caret, with a space on each side, and gives the composer the keyboard.
@@ -6261,8 +5989,6 @@ declare extern type WindowContext with
     --- Returns a host service by name; each overload narrows the type. The app half alone has: Askpass.
     function GetService(self, name: "Terminal"): TerminalService
     --- Returns a host service by name; each overload narrows the type. The app half alone has: Askpass.
-    function GetService(self, name: "Browser"): BrowserService
-    --- Returns a host service by name; each overload narrows the type. The app half alone has: Askpass.
     function GetService(self, name: "Composer"): ComposerService
     --- Returns a host service by name; each overload narrows the type. The app half alone has: Askpass.
     function GetService(self, name: "Office"): OfficeService
@@ -6332,49 +6058,49 @@ declare extern type AppContext with
     CreateSignal: AppContextCreateSignal
     --- Carries plain data across a hot reload: the host calls `save` on the old code and `load` on the new.
     function BindHotState(self, save: () -> any, load: (state: any) -> ()): ()
-    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images.
+    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Composer, Office, Images.
     function GetService(self, name: "Sessions"): SessionsService
-    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images.
+    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Composer, Office, Images.
     function GetService(self, name: "Models"): ModelsService
-    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images.
+    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Composer, Office, Images.
     function GetService(self, name: "Server"): ServerService
-    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images.
+    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Composer, Office, Images.
     function GetService(self, name: "Servers"): ServersService
-    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images.
+    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Composer, Office, Images.
     function GetService(self, name: "Http"): HttpService
-    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images.
+    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Composer, Office, Images.
     function GetService(self, name: "Process"): ProcessService
-    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images.
+    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Composer, Office, Images.
     function GetService(self, name: "Store"): StoreService
-    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images.
+    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Composer, Office, Images.
     function GetService(self, name: "Contracts"): ContractsService
-    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images.
+    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Composer, Office, Images.
     function GetService(self, name: "Console"): ConsoleService
-    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images.
+    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Composer, Office, Images.
     function GetService(self, name: "Toast"): ToastService
-    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images.
+    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Composer, Office, Images.
     function GetService(self, name: "Theme"): ThemeService
-    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images.
+    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Composer, Office, Images.
     function GetService(self, name: "App"): AppService
-    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images.
+    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Composer, Office, Images.
     function GetService(self, name: "System"): SystemService
-    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images.
+    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Composer, Office, Images.
     function GetService(self, name: "Notifications"): NotificationsService
-    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images.
+    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Composer, Office, Images.
     function GetService(self, name: "Workspace"): WorkspaceService
-    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images.
+    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Composer, Office, Images.
     function GetService(self, name: "Terminal"): TerminalService
-    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images.
+    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Composer, Office, Images.
     function GetService(self, name: "Updater"): UpdaterService
-    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images.
+    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Composer, Office, Images.
     function GetService(self, name: "Diagnostics"): DiagnosticsService
-    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images.
+    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Composer, Office, Images.
     function GetService(self, name: "Power"): PowerService
-    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images.
+    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Composer, Office, Images.
     function GetService(self, name: "Qr"): QrService
-    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images.
+    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Composer, Office, Images.
     function GetService(self, name: "Askpass"): AskpassService
-    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Browser, Composer, Office, Images.
+    --- Returns a host service by name; each overload narrows the type. The window half alone has: Popover, Dialog, Menu, Layout, Links, Commands, Diff, Composer, Office, Images.
     function GetService(self, name: "I18n"): I18nService
     --- Adds an item to the app menu bar.
     function AddMenubarItem(self, spec: MenubarItemSpec): Contribution
@@ -6462,8 +6188,6 @@ export type UiLibrary = {
     terminalSurface: (props: UiTerminalSurfaceProps) -> UiNode,
     --- A terminal tab's label: its prompt glyph and title, at most 160 wide. Native: the host renders it.
     terminalTabLabel: (props: UiTerminalTabLabelProps) -> UiNode,
-    --- A web page. Native: the host renders it.
-    browserSurface: (props: UiBrowserSurfaceProps) -> UiNode,
     --- A highlighted file. Native: the host renders it.
     codeView: (props: UiCodeViewProps) -> UiNode,
     --- Changes, split or unified. Native: the host renders it.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Repo-wide Rust file-size monitor and 1,500-line exception ratchet across every tracked .rs file
 # under apps/, crates/, and features/ — including files outside scripts/arch-check.sh Rule 8
-# (apps/web/, apps/installer/, apps/browser-engine/, crates/browser-pane/, and generated files).
+# (apps/web/, apps/installer/, and generated files).
 #   warn  > 800 lines
 #   error > 1500 lines unless listed in scripts/file-size-exceptions.txt ("<path> <ceiling>")
 #

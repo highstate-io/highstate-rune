@@ -303,21 +303,6 @@
       { "value": "filter", "doc": "A panel sidebar's filter: a search icon, no fill until hovered or focused, and a clear button while it holds text." },
       { "value": "bare", "doc": "Only the text, caret and selection, at 13 points: the box around it is the plugin's, such as a browser's address field." }
     ] },
-    { "name": "BrowserEngineState", "rust": true, "doc": "Where the browser engine stands.", "values": [
-      { "value": "unsupported", "doc": "This build has no engine for its platform." },
-      { "value": "missing", "doc": "Not downloaded yet." },
-      { "value": "downloading", "doc": "Downloading." },
-      { "value": "verifying", "doc": "Checking the download." },
-      { "value": "paused", "doc": "The background download waits, on a metered network or on battery." },
-      { "value": "failed", "doc": "The download or the engine failed." },
-      { "value": "starting", "doc": "Installed, and starting or connecting." },
-      { "value": "ready", "doc": "Running." }
-    ] },
-    { "name": "BrowserZoom", "rust": true, "doc": "A page zoom step.", "values": [
-      { "value": "in", "doc": "One step closer." },
-      { "value": "out", "doc": "One step further." },
-      { "value": "reset", "doc": "Back to 100%." }
-    ] },
     { "name": "ImageFit", "rust": true, "doc": "How an image fills its box.", "values": [
       { "value": "contain", "doc": "Whole, aspect kept. The default." },
       { "value": "cover", "doc": "Fills the box, aspect kept, cropped." },
@@ -813,19 +798,6 @@
       { "name": "title", "type": "string", "doc": "Its label." },
       { "name": "selected", "type": "boolean?", "doc": "The tab is selected." }
     ] },
-    { "name": "UiBrowserSurfaceProps", "kind": "record", "extends": ["UiLayoutProps"], "doc": "`ui.browserSurface` props. Native: the browser engine, its compositor, and input forwarding stay in the host.", "fields": [
-      { "name": "areaWidth", "type": "number?", "doc": "Available width of the device preview area." },
-      { "name": "areaHeight", "type": "number?", "doc": "Available height of the device preview area." },
-      { "name": "tab", "type": "BrowserTab", "doc": "The page, from the `Browser` service. Until the engine runs, the surface shows the engine's state instead: its download, the download's progress, or why it failed." },
-      { "name": "focused", "type": "boolean?", "doc": "Takes keyboard focus." }
-    ] },
-    { "name": "BrowserViewport", "kind": "record", "doc": "Device dimensions in CSS pixels and optional display scale.", "fields": [
-      { "name": "width", "type": "number", "doc": "Width from 1 to 4096." },
-      { "name": "height", "type": "number", "doc": "Height from 1 to 4096." },
-      { "name": "profile", "type": "string", "doc": "desktop, phone, tablet or windows_tablet." },
-      { "name": "preset", "type": "string?", "doc": "Device preset id." },
-      { "name": "scale", "type": "number?", "doc": "Display factor, or nil to fit the pane." }
-    ] },
     { "name": "UiCodeViewProps", "kind": "record", "extends": ["UiLayoutProps"], "doc": "`ui.codeView` props. Native: highlighting, the line buffer, the gutter, selection and find stay in the host.", "fields": [
       { "name": "doc", "type": "CodeDocument", "doc": "The file, from `Workspace:OpenDocument`." },
       { "name": "lineWrap", "type": "boolean?", "doc": "Wraps long lines." },
@@ -1262,79 +1234,6 @@
     { "name": "TerminalOpened", "kind": "record", "rust": true, "doc": "The terminal tab `Terminal:OpenAsync` showed.", "fields": [
       { "name": "id", "type": "string?", "doc": "The terminal's id; nil when the session has none and can't start one." },
       { "name": "placement", "type": "string", "doc": "Where a session's first terminal opens (Settings > Terminal): `side` or `bottom`." }
-    ] },
-    { "name": "BrowserOpenSpec", "kind": "record", "rust": true, "doc": "A page to open.", "fields": [
-      { "name": "url", "type": "string", "doc": "The URL, or a local `:port`. Defaults to `about:blank`." },
-      { "name": "sessionId", "type": "string?", "doc": "The session whose side region gets the page's tab. Defaults to the routed session." },
-      { "name": "background", "type": "boolean?", "doc": "Opens the tab without moving the keyboard: focus stays where it is." },
-      { "name": "pane", "type": "string?", "doc": "The side-region pane (`side`, `split`, or `bottom`) to open the page's tab in." }
-    ] },
-    { "name": "BrowserShowOptions", "kind": "record", "rust": true, "doc": "Where to show a page's tab.", "fields": [
-      { "name": "sessionId", "type": "string?", "doc": "The session whose side region shows it. Defaults to the routed session." },
-      { "name": "background", "type": "boolean?", "doc": "Selects the tab without moving the keyboard." }
-    ] },
-    { "name": "BrowserTabInfo", "kind": "record", "rust": true, "doc": "One page of a session, as its tab lists it.", "fields": [
-      { "name": "id", "type": "string", "doc": "The host's id for it." },
-      { "name": "url", "type": "string", "doc": "Its address; empty for a blank page." },
-      { "name": "title", "type": "string", "doc": "Its title; empty before the page names itself." },
-      { "name": "open", "type": "boolean", "doc": "The page exists. A stored tab the engine never opened in this run is listed, not open." }
-    ] },
-    { "name": "BrowserEngine", "kind": "record", "rust": true, "doc": "Where the browser engine stands.", "fields": [
-      { "name": "state", "type": "BrowserEngineState", "doc": "Its state." },
-      { "name": "message", "type": "string?", "doc": "Why it failed, for `failed`." },
-      { "name": "downloads", "type": "boolean", "doc": "The engine that runs (or last ran) keeps a page's downloads for `BrowserTab:Files`; false before one has run, and for an engine from before downloads." },
-      { "name": "policy", "type": "boolean", "doc": "The engine that runs (or last ran) confines frame and sub-resource requests to the page's URL policy; false before one has run, and for an engine from before URL policy." }
-    ] },
-    { "name": "BrowserPick", "kind": "record", "rust": true, "doc": "An element the user picked in a page with the element picker.", "fields": [
-      { "name": "tabId", "type": "string", "doc": "The page." },
-      { "name": "ref", "type": "string", "doc": "The element's `@eN` reference." },
-      { "name": "selector", "type": "string", "doc": "A CSS selector for it." }
-    ] },
-    { "name": "BrowserTab", "kind": "object", "doc": "A page in the app's browser, for `ui.browserSurface`.", "members": [
-      { "name": "Id", "kind": "field", "type": "string", "doc": "The host's id for it." },
-      { "name": "IsOpen", "kind": "method", "sig": "() -> boolean", "doc": "The page exists: it hasn't closed." },
-      { "name": "Url", "kind": "method", "sig": "() -> string", "doc": "The current URL." },
-      { "name": "Title", "kind": "method", "sig": "() -> string", "doc": "The page title." },
-      { "name": "Loading", "kind": "method", "sig": "() -> boolean", "doc": "A load is in flight." },
-      { "name": "CanGoBack", "kind": "method", "sig": "() -> boolean", "doc": "History has an earlier page." },
-      { "name": "CanGoForward", "kind": "method", "sig": "() -> boolean", "doc": "History has a later page." },
-      { "name": "Zoom", "kind": "method", "sig": "() -> number", "doc": "The page's zoom: 1 at 100%." },
-      { "name": "Inspecting", "kind": "method", "sig": "() -> boolean", "doc": "The element picker waits for a click in the page." },
-      { "name": "Files", "kind": "method", "sig": "() -> { BrowserFile }", "doc": "What the page downloaded, oldest first: each file in the engine's private downloads folder, with no dialog, until its tab closes or the engine ends; one over 5 MiB is cancelled, and a tab keeps at most 64. Empty with an engine that doesn't keep downloads (`Browser:Engine().downloads`)." },
-      { "name": "LoadError", "kind": "method", "sig": "() -> string?", "doc": "Why the page shows no document: the engine's error for a load that failed (`net::ERR_CONNECTION_REFUSED`), or `page_crashed` when its renderer went away; nil while it shows one. A reload or another address loads it again." },
-      { "name": "Refusal", "kind": "method", "sig": "() -> string?", "doc": "Why the last navigation was refused while keeping the page (`browser.address.credentials`, `browser.address.workspace`, `browser.address.web`, or `ERR_BLOCKED_BY_CLIENT`); nil once an allowed navigation starts." },
-      { "name": "Rejected", "kind": "method", "sig": "() -> integer", "doc": "Count of refused navigations on this page, so a repeated refusal still ends the address field's hold." },
-      { "name": "Navigate", "kind": "method", "sig": "(url: string) -> ()", "doc": "Loads a URL, or a local `:port`." },
-      { "name": "Back", "kind": "method", "sig": "() -> ()", "doc": "Goes back." },
-      { "name": "Forward", "kind": "method", "sig": "() -> ()", "doc": "Goes forward." },
-      { "name": "Reload", "kind": "method", "sig": "() -> ()", "doc": "Reloads." },
-      { "name": "Stop", "kind": "method", "sig": "() -> ()", "doc": "Stops loading." },
-      { "name": "SetZoom", "kind": "method", "sig": "(direction: BrowserZoom) -> ()", "doc": "Zooms the page in or out a step, or back to 100%. The site keeps its zoom." },
-      { "name": "Inspect", "kind": "method", "sig": "(enabled: boolean?) -> ()", "doc": "Starts or stops the element picker; without an argument, toggles it. A pick fires `Browser.Picked`." },
-      { "name": "Viewport", "kind": "method", "sig": "() -> BrowserViewport?", "doc": "The fixed CSS viewport, or nil when the page follows the pane." },
-      { "name": "SetViewport", "kind": "method", "sig": "(viewport: BrowserViewport?) -> ()", "doc": "Apply a device viewport in a local or dev build, or nil to restore the page." },
-      { "name": "Highlight", "kind": "method", "sig": "(nodeId: number?) -> ()", "doc": "Outlines the DevTools backend node `nodeId` in the page, or clears the outline." },
-      { "name": "Show", "kind": "method", "sig": "(options: BrowserShowOptions?) -> ()", "doc": "Selects its tab in a session's side region, opening the region and adding the tab when it isn't there." },
-      { "name": "Close", "kind": "method", "sig": "() -> ()", "doc": "Closes the page and its tab." },
-      { "name": "DevtoolsAsync", "kind": "method", "sig": "(method: string, params: { [string]: any }?, targetSessionId: string?) -> any", "yields": true, "doc": "Sends one allow-listed DevTools protocol command and returns its result. Raises when the method or parameters are not permitted, when the engine fails, or after 10 seconds." },
-      { "name": "SiteCookiesAsync", "kind": "method", "sig": "() -> integer", "yields": true, "doc": "Counts the cookies in use for the page's HTTP(S) address; 0 for blank or workspace file pages." },
-      { "name": "ClearSiteAsync", "kind": "method", "sig": "() -> ()", "yields": true, "doc": "Deletes cookies and origin storage for the page's HTTP(S) address and reloads the page." },
-      { "name": "ReadFileAsync", "kind": "method", "sig": "(fileId: string) -> BrowserFileContents", "yields": true, "doc": "Reads a completed download of the page: its text when it is UTF-8, else its bytes in base64. Raises when the file is unknown, still downloading, failed, or over 5 MiB." }
-    ] },
-    { "name": "BrowserFile", "kind": "record", "doc": "A file a page downloaded (`BrowserTab:Files`).", "fields": [
-      { "name": "id", "type": "string", "doc": "`file_<n>`, for `BrowserTab:ReadFileAsync`." },
-      { "name": "name", "type": "string", "doc": "The name the page gave it." },
-      { "name": "mime", "type": "string", "doc": "Its MIME type." },
-      { "name": "bytes", "type": "integer", "doc": "Bytes received so far." },
-      { "name": "state", "type": "string", "doc": "`pending`, `completed` or `failed`." },
-      { "name": "error", "type": "string?", "doc": "Why it failed: `too_large`, `canceled`, or Chromium's interrupt reason (`network_failed`, `file_no_space`, ...)." }
-    ] },
-    { "name": "BrowserFileContents", "kind": "record", "doc": "A downloaded file's contents (`BrowserTab:ReadFileAsync`).", "fields": [
-      { "name": "name", "type": "string", "doc": "The name the page gave it." },
-      { "name": "mime", "type": "string", "doc": "Its MIME type." },
-      { "name": "bytes", "type": "integer", "doc": "Its size." },
-      { "name": "text", "type": "string?", "doc": "Its text, when it is UTF-8." },
-      { "name": "base64", "type": "string?", "doc": "Its bytes in base64, when it isn't." }
     ] },
     { "name": "OfficeDocument", "kind": "record", "doc": "An Office file the host opened, laid out on a thread of its own. `ui.officePages` and `ui.officeSheet` draw it; `Office:Close` releases it.", "fields": [
       { "name": "id", "type": "integer", "doc": "The host's id for it." },
@@ -1924,21 +1823,6 @@
       { "name": "Select", "kind": "method", "sig": "(sessionId: string, id: string, focus: boolean) -> ()", "doc": "Makes terminal `id` the session's active one, and with `focus` gives it the keyboard." },
       { "name": "OpenAsync", "kind": "method", "sig": "(sessionId: string, newTerminal: boolean) -> TerminalOpened", "yields": true, "doc": "Shows session `sessionId`'s terminal tab, starting a terminal when `newTerminal` or it has none, and leaves the keyboard where it was." }
     ] },
-    { "name": "Browser", "halves": ["window"], "doc": "Pages in this window's embedded browser, each a tab of a session's side region.", "members": [
-      { "name": "OpenAsync", "kind": "method", "sig": "(spec: BrowserOpenSpec) -> BrowserTab", "yields": true, "doc": "Opens a page in a new tab of a session's side region, and returns it once its tab is there." },
-      { "name": "Tabs", "kind": "method", "sig": "(sessionId: string?) -> { BrowserTab }", "doc": "Session `sessionId`'s open pages, oldest first; without a session, every open page." },
-      { "name": "Get", "kind": "method", "sig": "(id: string) -> BrowserTab?", "doc": "An open page by id." },
-      { "name": "List", "kind": "method", "sig": "(sessionId: string, open: { string }) -> { BrowserTabInfo }", "doc": "The pages of the stored tabs `open` names, in that order, for a panel's `list`." },
-      { "name": "Active", "kind": "method", "sig": "(sessionId: string) -> BrowserTab?", "doc": "The page a session shows: its selected browser tab, else its newest open page, else the page the engine shows." },
-      { "name": "Selected", "kind": "method", "sig": "(sessionId: string?) -> BrowserTab?", "doc": "The page whose tab is selected in a session's open side region (the routed session by default)." },
-      { "name": "Focused", "kind": "method", "sig": "() -> BrowserTab?", "doc": "The routed session's selected page while the keyboard is in its pane: its page, or a field of this plugin's." },
-      { "name": "Available", "kind": "method", "sig": "() -> boolean", "doc": "Pages can open here: this build has a browser engine for its platform." },
-      { "name": "Engine", "kind": "method", "sig": "() -> BrowserEngine", "doc": "Where the browser engine stands." },
-      { "name": "NormalizeUrl", "kind": "method", "sig": "(url: string, sessionId: string?) -> string", "doc": "Normalizes a URL for `sessionId`'s URL policy (adding `http://` or `https://` when omitted), or raises the agent refusal message when the URL is not supported." },
-      { "name": "Prepare", "kind": "method", "sig": "(seconds: number?) -> ()", "doc": "A page is likely to open within `seconds` (5 by default, at most 60): the pointer is on a launcher for one, or an agent that uses the browser starts a turn. The engine's process starts now, so the page doesn't wait for it, and stops again once `seconds` pass with no page opened; a later call's `seconds` replace the earlier's. Does nothing while a page is open or the engine runs, and never downloads it: call it on a sign of intent, not at launch or on a timer." },
-      { "name": "Changed", "kind": "signal", "payload": "string", "doc": "Fires with a page's id when its address, title or loading changes, or it closes." },
-      { "name": "Picked", "kind": "signal", "payload": "BrowserPick", "doc": "Fires when the element picker picks an element." }
-    ] },
     { "name": "Composer", "halves": ["window"], "doc": "The active session's or draft's composer.", "members": [
       { "name": "InsertPill", "kind": "method", "sig": "(id: string, label: string) -> ()", "doc": "Puts a pill at the caret, with a space on each side, and gives the composer the keyboard." },
       { "name": "Active", "kind": "method", "sig": "() -> boolean", "since": "1.5", "doc": "Whether the current screen has a composer (a draft or a root session)." },
@@ -2041,7 +1925,6 @@
     { "name": "virtualList", "category": "native", "sig": "(props: UiVirtualListProps) -> UiNode", "props": "UiVirtualListProps", "doc": "A long list that builds only its visible rows.", "native": { "engine": "Virtualized rows", "native": "Viewport windowing, height cache, scroll anchoring, incremental mounting", "luau": "Row count, version and each row's content" } },
     { "name": "terminalSurface", "category": "native", "sig": "(props: UiTerminalSurfaceProps) -> UiNode", "props": "UiTerminalSurfaceProps", "doc": "A terminal.", "native": { "engine": "Terminal emulator over the server's PTY stream", "native": "VT parsing, scrollback, cell grid, IME and key encoding, the PTY stream", "luau": "Tabs and their titles, commands, the + menu row, the narrow view" } },
     { "name": "terminalTabLabel", "category": "native", "sig": "(props: UiTerminalTabLabelProps) -> UiNode", "props": "UiTerminalTabLabelProps", "doc": "A terminal tab's label: its prompt glyph and title, at most 160 wide.", "native": { "engine": "The terminal's rename", "native": "Double-click and the label's menu rename it in a field over the title", "luau": "The title it shows" } },
-    { "name": "browserSurface", "category": "native", "sig": "(props: UiBrowserSurfaceProps) -> UiNode", "props": "UiBrowserSurfaceProps", "doc": "A web page.", "native": { "engine": "Embedded browser engine", "native": "The out-of-process browser, GPU texture sharing, the DevTools transport, input forwarding", "luau": "Address bar, history, element picker notes, commands, MCP tools" } },
     { "name": "codeView", "category": "native", "sig": "(props: UiCodeViewProps) -> UiNode", "props": "UiCodeViewProps", "doc": "A highlighted file.", "native": { "engine": "Code view with an asynchronous highlighter", "native": "Highlighting, the line buffer, the virtualized gutter, selection, find in file", "luau": "Tab routing, breadcrumb header, line links, viewer choice, MCP tools" } },
     { "name": "diffView", "category": "native", "sig": "(props: UiDiffViewProps) -> UiNode", "props": "UiDiffViewProps", "doc": "Changes, split or unified.", "native": { "engine": "Diff engine and code view", "native": "Hunk layout, intraline diffing, highlighting, virtualized hunks, comment anchors", "luau": "Source switcher, totals, split and unified toggle, contracts, MCP tools" } },
     { "name": "fileTree", "category": "native", "sig": "(props: UiFileTreeProps) -> UiNode", "props": "UiFileTreeProps", "doc": "A folder's file tree.", "native": { "engine": "Tree model", "native": "Tree flattening, file icons, keyboard navigation", "luau": "Folder loading, filter input, expanded state, open and context menus" } },

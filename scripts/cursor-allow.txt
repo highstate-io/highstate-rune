@@ -3,9 +3,6 @@
 # List current call sites with: node scripts/guardrails/cursor-allow.mjs --list
 
 # Resize handles
-apps/desktop/src/plugin_host/native/browser/viewport.rs | ResizeEw | 1 | drag the side grip to resize the device viewport horizontally
-apps/desktop/src/plugin_host/native/browser/viewport.rs | ResizeNs | 1 | drag the bottom grip to resize the device viewport vertically
-apps/desktop/src/plugin_host/native/browser/viewport.rs | ResizeNwse+ResizeNesw | 1 | drag the corner to change both dimensions; the diagonal cursor follows the layout direction
 apps/desktop/src/plugin_host/native/sidebar.rs | ResizeColumn | 1 | drag the plugin sidebar edge to change its width
 apps/desktop/src/shell/view/sidebar.rs | ResizeColumn | 1 | drag the sidebar edge to change its width
 features/panels/src/view/mod.rs | ResizeColumn | 1 | drag the side panel edge to change its width
@@ -41,8 +38,6 @@ features/office/src/sheet/mod.rs | Default | 2 | use the arrow over headers outs
 features/egg/src/view.rs | Hidden+Default | 1 | hide the pointer during paddle play and restore the arrow when visible
 features/terminal-surface/src/grid/mod.rs | Pointer+Text | 1 | use the text cursor over terminal output and the hand over an actionable link
 features/terminal-surface/src/grid/pointer.rs | Default | 1 | use the arrow on the scrollbar beside the terminal text
-crates/browser-pane/src/surface.rs | dynamic | 1 | use the cursor reported by the browser engine for the page
-apps/desktop/src/surfaces/browser/comment.rs | Default | 1 | use the arrow over the note editor instead of the underlying page cursor
 
 # Disabled controls
 crates/session-view/src/composer/mod.rs | NotAllowed | 1 | sending is unavailable
@@ -92,6 +87,5 @@ features/mcp/src/view.rs | selectable | 1 | copy the MCP server error message
 features/connect/src/steps/auth.rs | selectable | 2 | copy the authorization code or command output
 features/connect/src/usage_limit.rs | selectable | 1 | copy usage-limit details
 apps/desktop/src/plugin_host/runtime/trust.rs | selectable | 1 | copy the plugin origin from the trust prompt
-apps/desktop/src/surfaces/browser/prompts/view.rs | selectable | 1 | select the browser prompt message
 apps/desktop/src/session/composer/location_missing/view.rs | selectable | 1 | copy the path of the missing location
 apps/desktop/src/surfaces/automations/parts.rs | selectable | 1 | copy prompt, code or output from the automation inspector

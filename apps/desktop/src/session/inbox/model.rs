@@ -327,14 +327,6 @@ impl App {
             if archive_current && !has_successor {
                 self.go_home(tx);
             }
-            let routed_family = matches!(&*self.route, Route::Session { id: rid, .. }
-                if rid == id
-                    || self.ancestors(rid).any(|a| a == id)
-                    || self.ancestors(id).any(|a| a == rid.as_str())
-            );
-            if !routed_family {
-                self.hibernate_browser_tabs_for_session(id);
-            }
         }
         let sent = crate::servers::runtime::with_server(self, &here, |s| {
             let sent = s.write(highstate_kit::client::Write::Archive(id.to_owned()));

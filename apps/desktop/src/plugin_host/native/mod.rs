@@ -7,7 +7,7 @@
 //! A render reads `&App`. A node whose props ask for another state than the engine holds (a
 //! diff's layout, the file it previews) hands the change to the next frame (`App::later`).
 
-pub mod browser;
+mod composer;
 pub mod diff;
 pub mod files;
 pub mod icons;
@@ -37,13 +37,12 @@ pub fn nodes() -> Vec<HostNode> {
         ui_nodes::node("openInButton", open_in::view),
         ui_nodes::node("terminalSurface", terminal::view),
         ui_nodes::node("terminalTabLabel", terminal::label),
-        ui_nodes::node("browserSurface", browser::view),
     ]
 }
 
 /// IME for the native view that has the keyboard: the terminal's, else the page's.
 pub fn on_ime(app: &mut App, ime: &rune::Ime) -> bool {
-    terminal::ime(app, ime) || browser::ime(app, ime)
+    terminal::ime(app, ime)
 }
 
 /// Keys for the native views on screen: the terminal that has the keyboard, the panel sidebar's
@@ -90,14 +89,12 @@ pub fn build(lua: &Lua, vmx: &Rc<Vmx>, name: &str, t: &Table) -> mlua::Result<()
         "Diff" => diff::build(lua, vmx, t),
         "Workspace" => files::build(lua, t),
         "Terminal" => terminal::build(lua, vmx, t),
-        "Browser" => browser::build(lua, vmx, t),
-        "Composer" => browser::composer(lua, vmx, t),
+        "Composer" => composer::composer(lua, vmx, t),
         _ => Ok(()),
     }
 }
 
 /// The native objects' async functions, made with the VM.
 pub fn asyncs(host: &rune_luau::Host<'_>, t: &Table) -> mlua::Result<()> {
-    terminal::asyncs(host, t)?;
-    browser::asyncs(host, t)
+    terminal::asyncs(host, t)
 }

@@ -435,36 +435,6 @@ pub fn inbox_waker(handle: rune::AppHandle<App>) -> rune::Waker {
     })
 }
 
-/// Poll incoming browser messages and pending commands without waiting for a frame.
-/// Redraw only when the pane changes. Server announcements also wake the poll.
-#[cfg(not(target_arch = "wasm32"))]
-pub fn browser_waker(handle: rune::AppHandle<App>) -> rune::Waker {
-    use std::sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    };
-    let pending = Arc::new(AtomicBool::new(false));
-    Arc::new(move || {
-        if pending.swap(true, Ordering::AcqRel) {
-            return;
-        }
-        let pending = pending.clone();
-        handle.update_if(move |s, tx| {
-            pending.store(false, Ordering::Release);
-            crate::surfaces::browser::rpc::express::poll(s);
-            let changed = s.poll_browser();
-            let rpc_changed = crate::surfaces::browser::rpc::poll(s, tx);
-            if !changed
-                && !rpc_changed
-                && let Some(at) = s.workspace_panes.browser.host.scroll_cursor_wake_at()
-            {
-                tx.wake_after(at.saturating_duration_since(rune::time::Instant::now()));
-            }
-            changed | rpc_changed
-        });
-    })
-}
-
 /// `on_ready`, after the first frame: starts the probe, Beta tab read and first server reads once.
 pub fn ready(s: &mut App, tx: &mut Tx) -> bool {
     if s.live() {

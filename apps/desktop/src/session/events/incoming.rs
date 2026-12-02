@@ -43,7 +43,6 @@ pub(crate) fn poll(s: &mut App, tx: &mut Tx) -> bool {
                 let mut moved = false;
                 if e.ty == "session.deleted" && let Some(id) = e.data["sessionID"].as_str() {
                     let server = crate::servers::runtime::active(s).clone();
-                    s.close_browser_tabs_for_session(id);
                     crate::session_menu::unread::set(s, &server, id, false);
                     crate::session_menu::preferences::forget(s, &server, id);
                     crate::pickers::saved::forget(s, id);
@@ -84,8 +83,6 @@ fn message(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
             s.check_sends();
             s.resync_view();
             crate::settings::pages::extensions::on_server_reconnected(s, &active_server);
-            #[cfg(not(target_arch = "wasm32"))]
-            crate::surfaces::browser::rpc::on_sse_connected(s, &active_server);
             // Restore file watches on reconnect in case the server restarted, and reread files
             // to catch changes missed while disconnected.
             crate::files::watch::connected(s);
@@ -98,16 +95,12 @@ fn message(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
             crate::plugin_host::bridge::servers::on_stream_up(s, &active_server);
             crate::start_location::ask(s);
             crate::files::watch::connected(s);
-            #[cfg(not(target_arch = "wasm32"))]
-            crate::surfaces::browser::rpc::on_sse_connected(s, &active_server);
         }
         Incoming::Status(e) => status_toast::from_server(s, e),
         Incoming::Failed(e) => failed(s, e, tx),
         Incoming::ActiveFailed(e) => reconnect::active_failed(s, &e, tx),
         Incoming::StreamDown(e) => {
             let active_server = crate::servers::runtime::active(s).clone();
-            #[cfg(not(target_arch = "wasm32"))]
-            crate::surfaces::browser::rpc::on_sse_disconnected(s, &active_server);
             crate::plugin_host::bridge::servers::on_stream_down(s, &active_server, tx);
             reconnect::stream_down(s, e, tx);
         }
@@ -350,11 +343,6 @@ fn reply(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
             s.apply_project_opened(location, projects, session, tx);
         }
         Incoming::Settled { ticket, result } => settled(s, ticket, result, tx),
-        #[cfg(not(target_arch = "wasm32"))]
-        Incoming::PromptGate { session, directory, release } => {
-            crate::surfaces::browser::rpc::hold_start_gate(s, &session, &directory, release);
-            return false;
-        }
         Incoming::Created(info) if s.queue.starts.has(&info.id) => {
             s.started(info, tx);
         }

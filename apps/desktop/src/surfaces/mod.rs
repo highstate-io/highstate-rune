@@ -1,5 +1,5 @@
 pub mod automations;
-pub mod browser;
+mod external_links;
 pub mod code_view;
 pub mod egg;
 pub mod files;
