@@ -4,7 +4,7 @@
 #   apps/desktop/scripts/pgo-train-macos.sh <training.app> [<server URL>]
 #
 # Build locally on any branch with OPENCODE_RUNE_PGO_TRAIN=1 (apps/desktop/pgo/README.md).
-# PR CI only considers matching same-repository PRs into dev, not main.
+# PR CI only considers matching same-repository PRs into main.
 # On an eligible CI build, "order-train" in the head branch name enables instrumentation.
 #
 # Use the checkout that produced the bundle: this script reads its fixtures and stamps

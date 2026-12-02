@@ -4,7 +4,7 @@
 #   apps/desktop/scripts/build-app.sh OUT
 #
 # Environment flags work locally on any branch. The GITHUB_HEAD_REF shortcuts below
-# apply when the PR workflow runs: matching same-repository PRs into dev, not main.
+# apply when the PR workflow runs: matching same-repository PRs into main.
 # Environment:
 #   OPENCODE_RUNE_VERSION        (stamped into apps/desktop/Cargo.toml first)
 #   OPENCODE_RUNE_BUILD_CHANNEL  (compiled in; `highstate-desktop --version` prints both)

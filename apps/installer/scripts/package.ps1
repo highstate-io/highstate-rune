@@ -9,9 +9,7 @@
 # -Arch defaults to this machine's. Another arch cross-builds (`--target`), and the app's
 # `--version` check is skipped, because this machine can't run it.
 #
-# -Payload builds only the setup, around a zip built before: the release workflow's
-# package-windows job wraps the zip of the install folder that sign-windows signed, so the setup
-# installs the same signed files the updater downloads. It writes the setup alone.
+# -Payload builds only the setup around an existing install-folder zip.
 #
 # Environment, as the macOS build reads it (every artifact of a build gets the same):
 #   OPENCODE_RUNE_VERSION, OPENCODE_RUNE_BUILD_CHANNEL   required; `highstate-desktop --version` must report them
@@ -21,10 +19,6 @@
 #
 # -Cargo runs cargo another way, such as a build throttle ("pwsh tools/cargo.ps1 +1.99.1").
 #
-# .github/workflows/release.yml runs this script in build-windows (x64 and arm64;
-# the unsigned setups go to the rolling GitHub pre-release), signs the install folder through
-# Azure Artifact Signing, runs it again with -Payload around the signed zip, signs that setup,
-# and publishes the zip as target windows-<arch> and the setup as windows-<arch>-setup.
 param(
     [Parameter(Mandatory)] [string] $Out,
     [ValidateSet('release', 'dev')] [string] $Profile = 'release',

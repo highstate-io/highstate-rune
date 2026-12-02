@@ -1,44 +1,37 @@
 name: Highstate Web Build
 
-# Builds apps/web for WebGPU and uploads the static folder without deploying it.
-# The inherited schedule and manual dispatch below are gated on dev, not main.
-
+# Produce a WebGPU build artifact without deploying it.
 on:
-  schedule:
-    - cron: "17 3,11,19 * * *"
+  pull_request:
+    branches: [main]
+    paths: &web-paths
+      - "apps/web/**"
+      - "apps/desktop/**"
+      - "crates/**"
+      - "features/**"
+      - "plugins/**"
+      - "vendor/**"
+      - "scripts/web*"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - ".cargo/**"
+      - ".github/workflows/highstate-rune-web.yml"
+  push:
+    branches: [main]
+    paths: *web-paths
   workflow_dispatch:
 
 permissions:
   contents: read
-  actions: read
 
 concurrency:
-  group: highstate-rune-web
+  group: highstate-rune-web-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # Dev only: a dispatch from another branch builds nothing (web needs this job).
-  moved:
-    if: github.ref == 'refs/heads/dev'
-    runs-on: blacksmith-2vcpu-ubuntu-2404
-    outputs:
-      build: ${{ steps.check.outputs.build }}
-    steps:
-      - id: check
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          last=$(gh run list -R "$GITHUB_REPOSITORY" --workflow highstate-rune-web.yml --branch dev --status success --limit 1 --json headSha -q '.[0].headSha' || true)
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || [ "$last" != "$GITHUB_SHA" ]; then
-            echo "build=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "dev hasn't moved since the last green run ($last)"
-            echo "build=false" >> "$GITHUB_OUTPUT"
-          fi
-
   web:
-    needs: moved
-    if: needs.moved.outputs.build == 'true'
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: blacksmith-8vcpu-ubuntu-2404
     timeout-minutes: 90
     env:
@@ -57,7 +50,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: web-wasm32
-          save-if: ${{ github.ref == 'refs/heads/dev' }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       # Luau's C++ builds for the web with WASI SDK's clang (LLVM and the WASI sysroot in one).
       - id: wasi-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

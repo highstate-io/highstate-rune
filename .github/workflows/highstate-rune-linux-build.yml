@@ -1,7 +1,6 @@
 name: Highstate Linux Build
 
-# Builds the Linux desktop packages (AppImage, deb, rpm) of a branch or commit the way release.yml's
-# build-linux does (`cargo build --profile release-quick`, then package-linux.sh), unsigned, and
+# Builds the Linux desktop packages (AppImage, deb, rpm) of a branch or commit (`cargo build --profile release-quick`, then package-linux.sh), unsigned, and
 # keeps them as a workflow artifact for 7 days. It publishes nothing: no environment, no secrets,
 # no release, no channel.
 #
@@ -89,7 +88,7 @@ jobs:
       - if: env.WANTED == 'true'
         name: Rust toolchain
         run: rustup toolchain install
-      # Reads dev's caches (release.yml saves them); this workflow saves none.
+      # Restore an existing cache without saving branch build output.
       - if: env.WANTED == 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:

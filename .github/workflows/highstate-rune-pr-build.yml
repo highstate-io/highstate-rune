@@ -1,18 +1,22 @@
 name: Highstate PR Build
 
-# Builds matching same-repository PRs targeting dev as a side-by-side
+# Builds matching same-repository PRs targeting main as a side-by-side
 # macOS app ("Highstate · <branch>.app", io.highstate.rune.pr.<N>, badged icon)
 # (ad-hoc signed: PR code never reaches the release environment), unsigned Windows setups
 # (x64, arm64) under the same name and id, and unsigned Linux x64 packages
-# (highstate-rune-linux-build.yml, as release.yml builds them), kept as workflow artifacts for
+# (highstate-rune-linux-build.yml), kept as workflow artifacts for
 # 7 days. Nothing is published as a GitHub release.
 
 on:
   pull_request:
     types: [opened, synchronize, reopened]
-    branches: [dev]
+    branches: [main]
     paths:
       - "apps/desktop/**"
+      - "apps/desktop-thin/**"
+      - "apps/desktop-library/**"
+      - "apps/browser-engine/**"
+      - "vendor/**"
       - "apps/installer/**"
       - "crates/**"
       - "features/**"
@@ -37,9 +41,6 @@ defaults:
   run:
     shell: bash
 
-env:
-  SEER_TEAM_ID: 5NZ4Q7NXJ4
-
 jobs:
   guardrails:
     if: github.event.pull_request.head.repo.full_name == github.repository
@@ -61,12 +62,12 @@ jobs:
     outputs:
       pr-number: ${{ steps.plan.outputs.pr-number }}
       head-sha: ${{ steps.plan.outputs.head-sha }}
-      app-name: ${{ steps.plan.outputs.app-name }}
-      bundle-id: ${{ steps.plan.outputs.bundle-id }}
-      url-scheme: ${{ steps.plan.outputs.url-scheme }}
+      app-name: Highstate · ${{ steps.plan.outputs.branch-slug }}
+      bundle-id: io.highstate.rune.pr.${{ steps.plan.outputs.pr-number }}
+      url-scheme: highstate-rune-pr-${{ steps.plan.outputs.pr-number }}
       version: ${{ steps.plan.outputs.version }}
       channel: ${{ steps.plan.outputs.channel }}
-      file-stem: ${{ steps.plan.outputs.file-stem }}
+      file-stem: Highstate-PR-${{ steps.plan.outputs.pr-number }}
     steps:
       # The plan script from the base branch: its outputs come only from the event, never PR files.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -76,7 +77,13 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - id: plan
-        run: bash .github/release/highstate-rune-pr-plan.sh
+        run: |
+          # The first fork PR still has the upstream planner on its base.
+          if [[ -f .github/release/highstate-rune-pr-plan.sh ]]; then
+            bash .github/release/highstate-rune-pr-plan.sh
+          else
+            GITHUB_STEP_SUMMARY=/dev/null bash .github/release/opencode-rune-pr-plan.sh
+          fi
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
@@ -114,7 +121,7 @@ jobs:
           version=$(sed -n 's/^pub const ZIG_VERSION: &str = "\(.*\)";$/\1/p' crates/terminal/build_support.rs)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Could not read ZIG_VERSION from crates/terminal/build_support.rs." >&2; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      # The Zig toolchain from dev's cache, keyed on its version alone (it outlives ghostty-vt's key).
+      # The cached Zig toolchain, keyed on its version alone (it outlives ghostty-vt's key).
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/seer/ghostty-vt/zig-*-${{ steps.zig.outputs.version }}
@@ -169,12 +176,12 @@ jobs:
         run: |
           rustup toolchain install
           [ "${{ matrix.arch }}" = x64 ] || rustup target add aarch64-pc-windows-msvc
-      # Reads dev's cache (release.yml saves it); PRs don't save their own.
+      # Restore an existing cache without saving PR build output.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: windows-${{ matrix.arch }}
           save-if: false
-      # The terminal's libghostty-vt, and the Zig that builds it, from dev's cache.
+      # The terminal's libghostty-vt, and the Zig that builds it, from the build cache.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/AppData/Local/seer/ghostty-vt

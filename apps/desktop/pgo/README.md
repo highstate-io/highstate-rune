@@ -18,7 +18,7 @@ OPENCODE_RUNE_VERSION=0.0.1 OPENCODE_RUNE_BUILD_CHANNEL=local OPENCODE_RUNE_BUND
 apps/desktop/scripts/pgo-train-macos.sh "$out/Highstate.app"
 ```
 
-The [PR workflow](../../../.github/workflows/highstate-rune-pr-build.yml) considers same-repository PRs targeting `dev` that match its path filters. On a matching macOS job, a head branch containing `order-train` selects instrumentation. Opening a draft or naming the branch this way does not produce an artifact for a PR into `main`.
+The [PR workflow](../../../.github/workflows/highstate-rune-pr-build.yml) considers same-repository PRs targeting `main` that match its path filters. On a matching macOS job, a head branch containing `order-train` selects instrumentation.
 
 ## Startup order
 

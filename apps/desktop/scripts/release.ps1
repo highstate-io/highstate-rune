@@ -18,7 +18,7 @@
 #
 # OPENCODE_RUNE_PGO_GENERATE=1 instruments the executable when the target has a profile;
 # OPENCODE_RUNE_SYMBOLS=1 adds line tables and a PDB. Use these flags locally on any branch.
-# Only matching same-repository PRs into dev get the PR build, not PRs into main. In that
+# Only matching same-repository PRs into main get the PR build. In that
 # workflow GITHUB_HEAD_REF starting with pgo-train/ or containing symbols selects the
 # respective option. Do not install the instrumented build; see apps/desktop/pgo/README.md.
 param(
