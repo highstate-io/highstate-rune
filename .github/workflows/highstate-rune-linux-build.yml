@@ -9,10 +9,6 @@ name: Highstate Linux Build
 #   gh workflow run highstate-rune-linux-build.yml -R highstate-io/highstate-rune -f ref=<branch>
 # - workflow_call: highstate-rune-pr-build.yml's Linux x64 leg.
 #
-# The browser engine pin (OPENCODE_BROWSER_ENGINE_TRUST) comes from the live index when it serves
-# this commit's engine version; otherwise the build has no pin and its browser reports
-# NotPublished, which the job summary says.
-
 on:
   workflow_dispatch:
     inputs:
@@ -60,8 +56,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { arch: x64, host: blacksmith-4vcpu-ubuntu-2404, wanted: true }
-          - { arch: arm64, host: blacksmith-4vcpu-ubuntu-2404-arm, wanted: "${{ inputs.arm64 == true }}" }
+          - { arch: x64, host: ubuntu-24.04, wanted: true }
+          - { arch: arm64, host: ubuntu-24.04-arm, wanted: "${{ inputs.arm64 == true }}" }
     runs-on: ${{ matrix.host }}
     timeout-minutes: 120
     env:
@@ -112,25 +108,7 @@ jobs:
           path: ~/.cache/seer/ghostty-vt/zig-*-${{ steps.zig.outputs.version }}
           key: zig-${{ runner.os }}-${{ runner.arch }}-${{ steps.zig.outputs.version }}
       - if: env.WANTED == 'true'
-        id: engine
-        name: Browser engine pin from the live index
-        run: |
-          cef=$(grep -A1 '^name = "cef-dll-sys"$' apps/browser-engine/Cargo.lock |
-            sed -n 's/^version = "[^"]*+\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)"$/\1/p')
-          revision=$(sed -n 's/^pub const ENGINE_REVISION: u32 = \([0-9][0-9]*\);$/\1/p' crates/browser-pane/src/installer.rs)
-          state=$(bash .github/release/highstate-rune-check-engine.sh --plan-state --version "$cef-$revision")
-          sha=$(sed -n "s/^linux_${{ matrix.arch }}_sha256=//p" <<< "$state")
-          if [[ "$sha" =~ ^[0-9a-f]{64}$ ]]; then
-            echo "trust=sha256:$sha" >> "$GITHUB_OUTPUT"
-            echo "Browser engine $cef-$revision pinned from the live index." >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "::warning::The live index has no linux-${{ matrix.arch }} engine $cef-$revision; this build's browser reports NotPublished."
-            echo "No live browser engine $cef-$revision for linux-${{ matrix.arch }}: the browser is off in this build." >> "$GITHUB_STEP_SUMMARY"
-          fi
-      - if: env.WANTED == 'true'
         name: Build and package desktop
-        env:
-          OPENCODE_BROWSER_ENGINE_TRUST: ${{ steps.engine.outputs.trust }}
         run: |
           apps/desktop/scripts/set-crate-version.sh "$PWD" "$OPENCODE_RUNE_VERSION"
           cargo build --locked -p highstate-desktop --profile release-quick
