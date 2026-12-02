@@ -74,7 +74,7 @@ pub fn new_tab_view<H: PanelsHost + 'static>(host: &H, p: &Pal, reg: &ResolvedRe
         .child(scroller);
     if has_top {
         // Pinned as the last child so the top browser bar stays fixed above scrolled rows and its
-        // omnibox suggestions dropdown paints and hit-tests above the launchers (`side-region.tsx:636`).
+        // omnibox suggestions dropdown paints and hit-tests above the launchers.
         view = view.child(
             col()
                 .key("side-new-tab-top")
@@ -114,7 +114,7 @@ fn launcher_card_shell(host: &dyn PanelsHost, p: &Pal, plugin: &'static str, des
         .hover(p.layer2)
         .hover_motion(INSTANT, INSTANT)
         .child(left);
-    // Its shortcut as Desktop's neutral `Keybind` chips.
+    // Display the launcher's shortcut as neutral keycap chips.
     let caps = desc.keycaps(host);
     if !caps.is_empty() {
         card = card.child(keymap::chips(p, caps));
@@ -178,9 +178,8 @@ fn closed_row_shell(host: &dyn PanelsHost, p: &Pal, i: usize, item: &ClosedSideT
 /// The side panel's tab and `+` menus, drawn on every platform with the one popover every menu
 /// is built from (`popover::MENU`), at the right-click.
 pub fn context_menus<H: PanelsHost + 'static>(host: &H, p: &Pal) -> Option<El> {
-    // Desktop's strip menu (`side-region.tsx:375-401`): Close tab, Close other tabs and Close tabs
-    // to the right, each disabled when there's nothing it closes; tabs move between panes by
-    // dragging.
+    // The tab menu offers Close tab, Close other tabs, and Close tabs to the right. Disable each
+    // action when it has no tabs to close. Tabs move between panes by dragging.
     match &host.side().menu {
         SideMenu::Closed => None,
         SideMenu::Tab { key: target_key, x, y } => {

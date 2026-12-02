@@ -1,15 +1,11 @@
-//! The find bar over a file or a diff: Pierre's `FileSearchBar`
-//! (`session-ui/src/components/file-search.tsx`), a 32 tall panel floating at the viewer's top
-//! right (`file-find.ts` `positionBar`: 4 over the scroll view's top, 8 in from its right).
+//! Shared Find bar for file and diff views, placed at the top right of the viewport.
 
 use rune::{El, Shadow, TextEdit, TextStyle, Transition, Tx, col, icon, row, text};
 use rune_theme_opencode::icons as ic;
 use highstate_ui::palette::{Elevate, Pal};
 use highstate_ui::style::INSTANT;
 
-/// `text-14-regular`.
 const FIELD: TextStyle = TextStyle::new(14.0, 440.0).lh(25.2);
-/// `text-12-regular tabular-nums`.
 const COUNT: TextStyle = TextStyle::new(12.0, 440.0).lh(18.0).features("\"tnum\"");
 
 /// What the bar does to the view it searches.
@@ -26,7 +22,7 @@ pub struct FindBar<S: 'static> {
     pub target: String,
 }
 
-/// `--shadow-md`.
+/// Shadow layers for the floating Find bar.
 fn shadow_md(dark: bool) -> [Shadow; 4] {
     let black = |light: f32, dark_a: f32| rune::Color::BLACK.alpha(if dark { dark_a } else { light });
     [
@@ -38,7 +34,6 @@ fn shadow_md(dark: bool) -> [Shadow; 4] {
 }
 
 fn find_button_shell(p: &Pal, key: &'static str, label: &'static str, glyph: El, enabled: bool) -> El {
-    // `size-6 grid place-items-center rounded`, `disabled:opacity-40`.
     let b = row().key(key).size(24.0, 24.0).center().radius(4.0).role("button").label_static(label).child(glyph);
     if enabled {
         b.hover(p.hover).hover_motion(INSTANT, INSTANT)
@@ -78,7 +73,6 @@ fn find_bar_chrome(p: &Pal, key: &'static str, top: f32, count: usize, index: us
         .center_y()
         .radius(6.0)
         .border(1.0, p.border)
-        // bg-background-base: v1's --background-base (theme.css), which the v2 palette lacks.
         .fill(rune::color::hex(if p.dark { "#121212" } else { "#f8f8f8" }).unwrap_or(p.bg_base))
         .elevate(shadow_md(p.dark))
         .transition(Transition::none())

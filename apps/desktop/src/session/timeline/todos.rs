@@ -94,7 +94,7 @@ impl Feature<App> for TimelineExtrasFeature {
     }
 
     fn register(&self, builder: &mut KernelBuilder<App>) {
-        // `use-session-commands.tsx:711-722`: its title says what it will do.
+        // The title describes the action the toggle will take.
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "auto-accept",
@@ -160,10 +160,8 @@ impl Feature<App> for TimelineExtrasFeature {
             )
             .after("escape.activity"),
         );
-        // Intentional UX improvement over official Desktop's `SessionPermissionDock` (which leaves
-        // Escape unbound while OpenCode TUI binds Escape to reject): Escape denies the waiting
-        // permission request cleanly once higher overlays and page popovers are closed, instead of
-        // falling through to session interrupt or leaving the prompt stuck.
+        // After higher overlays and page popovers close, Escape denies a pending permission
+        // request before it can interrupt the session.
         builder.register_escape_layer(
             EscapeLayer::<App>::new(
                 "escape.permission",

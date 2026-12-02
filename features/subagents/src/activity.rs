@@ -1,8 +1,7 @@
-//! The running-work list's machine, as Desktop's `shell-panel-machine.ts`: shut, open on the
-//! list, or open on one shell, whose phase runs from running through ending (it left the
-//! running list and the panel waits to hear how) to ended (exited, timed out or killed). Stops
-//! in flight are shared by the list's rows and the shell panel. `step` returns the effects
-//! (`stop.run`, `ended.load`, timers, the shown shell's output reads) for the caller to run.
+//! State machine for the running-work panel. The panel is closed, shows the list, or follows
+//! one shell. A shell that leaves the running list enters `ending` until its exit, timeout, or
+//! kill is confirmed. Both views share pending stop requests. `step` returns the stop
+//! requests, result lookups, timers, and output reads for the caller to perform.
 
 use std::collections::BTreeMap;
 
@@ -24,9 +23,8 @@ pub struct Summary {
     pub label: String,
 }
 
-/// Formats the localized subagent, script and shell counts, the separator between them, and the
-/// combined accessible label: each group joins the rest via `session.activity.summary`, omitting
-/// empty groups (`activitySummary` in `packages/app/src/runtime/i18n/language.tsx`).
+/// Format the localized subagent, script, and shell counts, their display separator, and a
+/// combined accessible label. Join nonempty groups using `session.activity.summary`.
 pub fn summary(subs: usize, scr: usize, sh: usize) -> Summary {
     let subagents = highstate_i18n::plural!("session.activity.subagents", subs);
     let scripts = highstate_i18n::plural!("session.activity.scripts", scr);
@@ -84,7 +82,7 @@ pub enum Phase {
     Ended(End),
 }
 
-/// `ShellPanelState`, less what Rune keeps elsewhere (focus moves, the capsule's fade-in).
+/// Panel contents. The view handles focus moves and the capsule’s fade-in.
 /// `back_lit`: Back holds the menu's highlight, focus having moved there, until the pointer
 /// leaves it.
 #[derive(Clone, Debug, Default, PartialEq)]

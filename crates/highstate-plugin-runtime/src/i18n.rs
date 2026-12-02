@@ -14,7 +14,7 @@ use highstate_plugin_spec as spec;
 use crate::catalogs::Catalogs;
 use crate::luau::{method, record, snapshot};
 
-/// Desktop's right-to-left languages (`RTL_LOCALES`).
+/// Locale codes that use right-to-left text direction.
 const RTL: &[&str] = &["ar", "he", "ur", "pa", "fa", "dv"];
 
 /// Populates the `I18n` service methods on `t` (`T`, `Has`, `Locale`, `Direction`, `Plural`,
@@ -284,9 +284,9 @@ fn category(count: f64) -> &'static str {
     }
 }
 
-/// Message `key` of the catalogs in the current language, else English, else the app's own
-/// messages (a plugin's `ctx.t` reaches the UI catalog, as Desktop's does), else the key, with
-/// `{{name}}`s filled from `args` and a `count` picking the plural form.
+/// Looks up `key` in the current-language catalog, then the English catalog, then the app's
+/// messages. Returns the key if no message exists. `args` supplies `{{name}}` substitutions
+/// and an optional `count` for plural selection.
 fn translate(catalogs: &Catalogs, key: &str, args: Option<&Table>) -> String {
     let lang = highstate_i18n::locale().id();
     let count = args.and_then(|a| a.raw_get::<Option<f64>>("count").ok().flatten());

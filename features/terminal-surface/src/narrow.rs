@@ -1,6 +1,6 @@
-//! The narrow window's Terminal view (`gui-plugins/src/terminal/panel.tsx` at the `mobile`
-//! placement): a 49 pt bar of the session's terminals as panel tabs with `+` after them, over the
-//! selected terminal. Shown on a session with none, it starts the first.
+//! Terminal view for narrow windows. A 49 pt tab bar above the selected terminal lists the
+//! session's terminals, followed by the `+` button. Opening the view starts a terminal if the
+//! session has none.
 
 use highstate_i18n::t;
 use highstate_ui::keymap::TERMINAL_NEW;

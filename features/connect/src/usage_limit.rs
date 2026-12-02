@@ -1,10 +1,7 @@
-//! ChatGPT usage limit dialog (`packages/app/src/providers/connect/chatgpt-usage-limit.tsx`,
-//! `packages/app/src/session/usage-exceeded-dialogs.tsx`, `anomalyco/opencode#64926`).
-//!
-//! Shows when `session.step.failed` reports `provider.chatgpt-limit` (personal limit) or
-//! `provider.chatgpt-workspace-limit` (ChatGPT Business workspace limit, newer servers only —
-//! older servers emit `provider.chatgpt-limit` and fall back to the personal dialog). Throttled
-//! to at most once per 24 hours via `chatgpt_usage_limit_seen_at`.
+//! ChatGPT usage limit dialog for `session.step.failed`. The `provider.chatgpt-workspace-limit`
+//! error selects the Business workspace dialog. Older servers report `provider.chatgpt-limit`
+//! for both limits, so both show the personal dialog. The dialogs share a 24-hour cooldown
+//! tracked by `chatgpt_usage_limit_seen_at`.
 
 use highstate_i18n::t;
 use highstate_ui::dialog::DialogSize;
@@ -17,10 +14,9 @@ use rune_theme_opencode::provider_icons;
 use crate::ui::{self, BODY, Fit};
 use crate::{ConnectHost, CopyStatus, Modal, ModalEvent};
 
-/// `text-[20px] font-[530] leading-7 tracking-[-0.3px]`.
 const TITLE: TextStyle = TextStyle::new(20.0, 530.0).lh(28.0).tracking(-0.3);
 const USAGE_URL: &str = "https://chatgpt.com/settings/usage";
-/// `CHATGPT_USAGE_LIMIT_WINDOW` (`usage-exceeded-dialogs.tsx:23`): 24 hours.
+/// `CHATGPT_USAGE_LIMIT_WINDOW`: 24 hours.
 pub const WINDOW_MS: i64 = 86_400_000;
 
 /// Opens the ChatGPT usage limit dialog when not throttled (24 h) and no Connect modal is open.

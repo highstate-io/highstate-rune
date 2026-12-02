@@ -1,10 +1,7 @@
-//! The timeline's shell consoles following their shells, as Desktop's shell tool does
-//! (`tool-renderer.tsx` `Output`, `shell-output.ts`): while a shell call's console shows and its
-//! result doesn't carry the shell's final output (`tools::shell_follow`), its output is read from
-//! the server, each second while the shell runs and once more when it stops (`tail`).
-//! What was read stays for the last 32 shells, so a console shown again carries on from its
-//! cursor, and a shell the server no longer knows is never asked for again. Each showing is a
-//! generation of its own, so a read the previous one started lands nowhere.
+//! Follow server output while a shell console is visible and its tool result lacks final output.
+//! Poll running shells and read once more after exit. Cache the last 32 shells so reopened
+//! consoles can resume from their cursor or skip a shell already known to be missing. Each
+//! opening gets a new generation so stale reads cannot update it.
 
 use super::tail::{self, Page, Tail, TailEffect, TailEvent, Text};
 

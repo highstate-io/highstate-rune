@@ -26,8 +26,7 @@ pub enum SessionRunState {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LiveActivity {
     Working,
-    /// The host's words while it starts the session ("Creating worktree", Desktop's
-    /// `PreparingSession` status line).
+    /// Host-provided status while preparing the session, such as “Creating worktree”.
     Preparing(&'static str),
     /// The turn ends in the thoughts the model is writing (`working::thinking`): Thinking in the
     /// status line where thoughts group, or the thought's own row standing in for the line where
@@ -47,7 +46,7 @@ pub enum LiveActivity {
 }
 
 impl LiveActivity {
-    /// The status line's words (`timeline-next/status.ts`'s `timelineStatus`): Working unless
+    /// The status line's words: Working unless
     /// the turn thinks or waits on the user, on a shell command or on its subagents. A script and
     /// a retry read as Working (the retry's countdown stands beside it, `tail::status_row`).
     pub fn words(self) -> &'static str {

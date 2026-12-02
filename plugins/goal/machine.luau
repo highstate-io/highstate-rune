@@ -1,5 +1,5 @@
 --!strict
--- What the window knows of each session's goal (`machine.ts`): only the routed session is
+-- What the window knows of each session's goal: only the routed session is
 -- fetched; another keeps the goal it last showed (`stale`), hidden, so switching back shows it
 -- while the refetch runs. `step` takes an event and returns the effects to run.
 

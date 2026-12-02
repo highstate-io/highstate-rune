@@ -98,8 +98,7 @@ impl Drop for DialogGuard {
     }
 }
 
-/// Checks for updates from the app menu on non-beta channels and reports the outcome in a native
-/// OS dialog, matching official (`packages/gui-plugins/src/updater/main.ts:69-128`).
+/// Check for updates from the app menu on non-beta channels and show the result in a native dialog.
 pub fn check_with_dialog(s: &mut App) {
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -191,8 +190,7 @@ thread_local! {
 }
 
 /// Syncs `plugin.updater` / `installOnQuit` (`{"enabled": bool}`, default `false`) into
-/// `highstate_feature_updater::set_install_on_quit` whenever the store version changes
-/// (`packages/gui-plugins/src/updater/main.ts:33-68`, `opencode#66501`).
+/// `highstate_feature_updater::set_install_on_quit` whenever the store version changes.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn sync_install_on_quit_pref() {
     let ver = crate::plugin_host::services::store::store_version("updater", "installOnQuit");
@@ -300,7 +298,7 @@ pub fn build_commit() -> Option<&'static str> {
     option_env!("OPENCODE_RUNE_COMMIT").filter(|c| !c.is_empty())
 }
 
-/// Configures the extracted updater crate with desktop's provenance and updates path.
+/// Configure the updater with desktop build information and the path used for updates.
 pub fn init() {
     #[cfg(not(target_arch = "wasm32"))]
     highstate_feature_updater::configure(UpdaterConfig {

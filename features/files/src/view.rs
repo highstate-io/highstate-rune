@@ -21,8 +21,7 @@ use crate::{FilesHost, SessionFiles, ops};
 const INSTANT: Anim = Anim::INSTANT;
 const TREE_ROW_H: f32 = chrome::ROW_H;
 const LIST_ROW_H: f32 = 28.0;
-// `.text-12-medium` (`utilities.css:30-37` + `theme.css:8,16`): `--font-size-small: 13px`,
-// `--font-weight-medium: 500`, `--line-height-large: 150%` (19.5px).
+// List labels use 13 px text at weight 500 with 150% line height.
 const LIST_LABEL: rune::TextStyle = rune::TextStyle::new(13.0, 500.0).lh(19.5);
 
 /// A hash of `tree`'s visible row ids in order (only `rows` of them, when given), as a virtual
@@ -73,14 +72,13 @@ fn on_tree_row_press(host: &mut dyn FilesHost, id: &str, is_dir: bool, tx: &mut 
     }
 }
 
-/// Desktop's `OpenInAppMenuItemsV2`: "Open in" over each app with its mark (the current one
-/// checked, from the toolbar), then Copy path.
+/// Builds the Open in menu with an icon for each app, followed by Copy path. The toolbar version checks the current app.
 pub(crate) fn open_in_menu(host: &dyn FilesHost, with_current: bool) -> Menu {
     let apps = host
         .open_in_menu_options(with_current)
         .into_iter()
         .map(|opt| Item::new(opt.item_id, opt.label).app_icon(opt.icon).checked(opt.checked));
-    // menu-v2 content is at least 160 pt wide (`menu.css`).
+    // The Open In menu is at least 160 pt wide.
     Menu::new(highstate_i18n::t!("plugin.file.open.in"))
         .min_width(160.0)
         .group(highstate_i18n::t!("plugin.file.open.in"))
@@ -126,8 +124,8 @@ pub fn files_sidebar<H: FilesHost + 'static>(
     active_path: Option<&str>,
     width: f32,
 ) -> El {
-    // `SessionReviewV2Sidebar`'s header: the project's name past the tree toggle. Desktop has no
-    // quick-open button here; Ctrl+P (Cmd+P) opens the palette.
+    // The sidebar header shows the project's name after the tree toggle. There is no quick-open
+    // button here; Ctrl+P (Cmd+P) opens the palette.
     let header = chrome::sidebar_header(
         "files-sidebar-header",
         text(proj_title.to_owned()).font(UI_MED).color(p.text).truncate_fade(),
@@ -142,7 +140,7 @@ pub fn files_sidebar<H: FilesHost + 'static>(
         filter_edit::<H>,
         |s: &mut H, tx: &mut Tx| ops::submit_files_filter(s, tx),
         |s: &mut H, tx: &mut Tx| on_filter_clear(s, tx),
-        // Desktop's filter (`session-review-v2.tsx`, a `type="search"` input) marks no spelling.
+        // The file filter does not mark spelling errors.
         false,
         // The panel's tab keys from its filter (`file.tab.prev`/`next` act while the side region
         // has focus), not the field's Tab traversal.
@@ -230,7 +228,7 @@ pub fn workspace_tree_view<H: FilesHost + 'static>(
                     return el().h(TREE_ROW_H);
                 };
                 let status = match &kinds {
-                    // A folder holding changes shows no letter (Pierre hides its git lane).
+                    // A folder holding changes shows no status letter.
                     Some(k) => k.get(tr.id).filter(|_| !node.dir).and_then(|k| kind_status(k)),
                     None => s.review_file_status(&sid_rows, tr.id),
                 };
@@ -254,8 +252,7 @@ pub fn workspace_tree_view<H: FilesHost + 'static>(
             },
         )
         .virtual_rows_version(version);
-    // Desktop's Pierre tree scrolls itself, with its own bar (`--trees-fg` muted on `bg-base`,
-    // `gui-plugins/src/file/pierre-tree.tsx:36-38`).
+    // Give the file tree its own scrollport and muted scrollbar.
     tree_scroll::<H>(p, "files-tree", session_id, list)
 }
 
@@ -264,9 +261,9 @@ enum TreeAction {
     Focus(String),
 }
 
-/// Right on a closed folder opens it and on an open one steps into its first child; Left on an
-/// open folder closes it and elsewhere steps out to the parent folder; PageUp and PageDown scroll
-/// the tree viewport without leaking to the session timeline (`pierre-tree.tsx` overflow scroll).
+/// Right expands a closed folder or focuses an open folder’s first child. Left collapses an open
+/// folder or focuses the parent. PageUp and PageDown scroll the focused tree without scrolling
+/// the session timeline.
 fn tree_key(host: &mut dyn FilesHost, sid: &str, ev: &KeyEvent, tx: &mut Tx) -> bool {
     if ev.mods != rune::Mods::default() {
         return false;
@@ -320,7 +317,7 @@ pub fn filtered_files_view<H: FilesHost + 'static>(
 ) -> El {
     let filtered = ops::filtered_files(s, session_id, query);
     if filtered.is_empty() {
-        // `file/browser.tsx:313-315`: "No results found" as a status, inside the list's padding.
+        // Expose “No results found” as a status within the list padding.
         return col()
             .key("files-filter-empty")
             .role("status")
@@ -363,9 +360,7 @@ pub fn filtered_files_view<H: FilesHost + 'static>(
                 let dir = &path[..path.len() - name.len()];
                 let (click_p, dbl_p) = (path.clone(), path.clone());
                 let t = tree_icons::file(name);
-                // `file-tree-v2-row` (`packages/gui-plugins/src/file/list.tsx:201-206`): 28 tall,
-                // 8 in, 6 apart, 6 round; folder muted, filename `text-text-base` (v1 `--text-base`,
-                // `#6f6f6f` / `#a0a0a0`, selected or not), both `.text-12-medium`.
+                // Keep the directory muted and the filename in the base text color, even when selected.
                 let label = row()
                     .grow(1.0)
                     .min_w(0.0)
@@ -401,17 +396,13 @@ pub fn filtered_files_view<H: FilesHost + 'static>(
             },
         )
         .virtual_rows_version(version);
-    // The filter's flat list isn't Pierre's tree: it scrolls in the sidebar's own viewport
-    // (`padding: 4px 8px 12px; overflow: auto`, session-ui `session-review-v2.css`), with
-    // `scrollbar.css`'s bar, so its rows reach the pane's 8 px inset.
+    // Filter results use the sidebar viewport and its standard scrollbar so rows reach the sidebar’s 8 px inset.
     let scroll = highstate_ui::scroller::scroller("files-filter-scroll").build::<H>(p, col().w_full().grow(1.0).min_h(0.0), list);
     col().w_full().grow(1.0).min_h(0.0).child(scroll)
 }
 
-/// A Pierre tree's scroller keyed `key` with the tree's bar, in a box that takes the padding a
-/// caller gives it: Desktop pads above the scroller (`[data-file-tree-virtualized-root]`'s
-/// `padding-block-start: 4px`), so the bar's track starts with the rows. `sid` is the session
-/// whose tree it is: [`page_tree`] reads where that tree's scroller is.
+/// Build a tree scroller and record its position for [`page_tree`]. The caller supplies top
+/// padding so the scrollbar track starts level with the first row.
 pub fn tree_scroll<H: 'static>(p: &Pal, key: &str, sid: &str, rows: El) -> El {
     let watched = scroll_slot(key, sid);
     let viewport = col()
@@ -435,11 +426,8 @@ fn scroll_slot(key: &str, sid: &str) -> String {
     format!("{key}\0{sid}")
 }
 
-/// Pages session `sid`'s tree scroller `key` by `pages` as Chromium pages an `overflow: auto` box
-/// (Desktop's Pierre tree): 0.875 of its height per page, cut to whole points (Blink
-/// `ScrollableArea::PageStep` with `MinFractionToStepWhenPaging`; measured on Desktop: 534 of a
-/// 611 pt tree), not Rune's 0.9 `Tx::scroll_page`. The stored offset moves with the page at once,
-/// so a second page before the scroller reports again starts from the first one's end.
+/// Page by seven eighths of the viewport, rounded down to whole points. Update the
+/// stored offset immediately so consecutive key presses accumulate before the scroller reports back.
 pub fn page_tree(tx: &mut Tx, key: &str, sid: &str, pages: i32) {
     let slot = scroll_slot(key, sid);
     let target = TREE_SCROLLS.with_borrow_mut(|m| {

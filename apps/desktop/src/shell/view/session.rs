@@ -19,11 +19,11 @@ pub(crate) fn markdown_tinted(p: &Pal, src: &str, fade: f32, streaming: bool, co
 // Session
 
 pub(crate) fn session_page(s: &App, p: &Pal, id: &str) -> El {
-    // A session its server can't give: what Desktop's route shows instead (`session_state`).
+    // Show the session status panel when the server cannot provide the requested session.
     if let Some(panel) = crate::session_state::panel(s, p, id) {
         return col().key("session").grow(1.0).w_full().child(panel);
     }
-    // A narrow window hides the header under its view switcher (`screen.tsx`'s `hideHeader`).
+    // On narrow windows, the view switcher replaces the session header.
     if s.narrow() {
         return crate::narrow::session::page(s, p, id, || session_body(s, p, id, col().key("conversation").grow(1.0).w_full().min_h(0.0), false));
     }
@@ -46,9 +46,9 @@ pub(super) fn session_body(s: &App, p: &Pal, id: &str, page: El, with_header: bo
     let timeline = match displayed {
         Some(shown) => {
             let child = s.session(id).is_some_and(|i| i.parent.is_some());
-            // Pills sit outside `"timeline-area"` so job updates and activity ticks never dirty
-            // the timeline region while `has_pills` stays the same (`ours.md` §3.2).
-            // Nor does a session whose folder is gone (`region.tsx`: `above` hides while `missing()`).
+            // Keep pills outside `timeline-area` so job and activity updates do not invalidate the
+            // timeline while `has_pills` is unchanged. Hide pills for child sessions and sessions
+            // whose folder is missing.
             let pill_list = if child || crate::location_missing::replaces_composer(s) { Vec::new() } else { pills(s, p, id) };
             let has_pills = !pill_list.is_empty();
             // A long transcript's projection fills in above its newest rows on the frame after its first.
@@ -77,7 +77,7 @@ pub(super) fn session_body(s: &App, p: &Pal, id: &str, page: El, with_header: bo
             let top = if with_header { session_view::style::HEADER_H } else { 0.0 };
             let scroll_fade = rune::region_with("timeline-fade", (id, shown, inputs), || {
                 let t = rune::Tracked::untracked(&s.transcripts).get(shown).filter(|_| !s.loading_session(id));
-                // The header scrolls with the timeline and sticks over its top (`virtualizer.tsx:1175`).
+                // The header scrolls with the timeline and sticks over its top.
                 // A session its server hasn't listed yet (a launch offline) is named by what its tab saved.
                 let saved = s.session(shown).is_none().then(|| s.tabs.iter().find(|t| t.id == shown && t.kind == crate::tabs::TabKind::Session && !t.title.is_empty())).flatten().map(|t| {
                     highstate_kit::model::SessionInfo { id: t.id.clone(), title: t.title.clone(), directory: t.directory.clone(), ..Default::default() }
@@ -86,10 +86,8 @@ pub(super) fn session_body(s: &App, p: &Pal, id: &str, page: El, with_header: bo
                 let scroll = session_view::timeline::timeline(s, p, shown, t, lane, head);
                 session_view::jump::timeline_scroll(s, p, shown, scroll, has_pills)
             });
-            // Previous and Next message read the prompt in view from where it lies (`message_nav`).
-            // Scope scrollbar hover to the timeline area above `composer_dock`, matching
-            // `jump::over` (`jump.rs:308`) and official `screen.tsx:446-455` + `session-composer-region.tsx:52-60`
-            // (where the composer dock is a `z-[70]` sibling above `viewRoot`, not inside it).
+            // Previous/Next Message uses the timeline bounds to find the visible prompt. Use the same area for
+            // scrollbar hover so hovering the composer dock does not reveal the timeline thumb.
             session_view::jump::over_scroll(s, p, shown, scroll_fade, pill_list, top)
                 .scroll_bar_hover(&format!("scroll-{shown}"))
                 .on_layout_tx(|s: &mut App, r: [f32; 4], tx: &mut Tx| {
@@ -97,8 +95,8 @@ pub(super) fn session_body(s: &App, p: &Pal, id: &str, page: El, with_header: bo
                 if let Some((id, row, place_y)) = s.layout.narrow.reading.borrow_mut().take()
                     && s.narrow() && s.active_session_id() == Some(id.as_str()) && !s.timeline_fx.ends.due(&id)
                 {
-                    // Official preserves `scrollTop` across the wide-to-narrow crossing while
-                    // dropping the 48 pt wide header offset (`virtualizer.tsx:155,1206`: 64 -> 16).
+                    // When switching from wide to narrow, preserve the scroll position while dropping
+                    // the 48 pt wide header offset (64 to 16).
                     tx.scroll_key_to(row, place_y - session_view::style::HEADER_H);
                     return;
                 }
@@ -131,7 +129,7 @@ pub(super) fn session_body(s: &App, p: &Pal, id: &str, page: El, with_header: bo
 
 /// The pills over the composer: the subagent capsule, then the todo pill beside it.
 fn pills(s: &App, p: &Pal, id: &str) -> Vec<El> {
-    // Background activity's Hidden takes the running work's capsule away (`activity-chips.tsx`).
+    // Background activity's Hidden takes the running work's capsule away.
     let capsule = (s.settings.background_activity != crate::settings::BackgroundActivity::Off).then(|| crate::subagents::capsule(s, p, id)).flatten();
     let gap = if capsule.is_some() { crate::jump::GAP } else { 0.0 };
     // The timeline's edge rises over their row first, so a pill fades in only once nothing is

@@ -1,5 +1,4 @@
-// Desktop's pin board quads (`pin-quads.ts`), drawn into an offscreen layer as Desktop's canvas
-// is: filled parallelograms whose coverage is each pixel's overlap with the quad along both edge
+// Draw filled pin parallelograms into an offscreen layer. Pixel coverage is the overlap along both edge
 // directions, exact for axis-aligned rects. Shadows go first with MAX blending (the pipeline's).
 
 struct Layer {

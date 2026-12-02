@@ -1,8 +1,6 @@
-//! Searchable model picker shown after connecting a provider
-//! (packages/app/src/providers/connect/connected-models.tsx, opencode#66608).
+//! Searchable model picker shown after connecting a provider.
 //!
-//! Reuses the model picker's SearchList presentation (highstate_ui::popover::LIST) scoped strictly
-//! to the models the new connection brought: single-provider connections omit section headers;
+//! Only models from the new connection are listed. Single-provider connections omit section headers;
 //! multi-provider connections (such as Console workspaces) show sticky provider headers. Choosing
 //! a model by click or Enter immediately confirms it and closes the dialog.
 
@@ -17,7 +15,7 @@ use crate::catalog::ProviderInfo;
 use crate::dialog::{CONSOLE, Event};
 use crate::{ConnectHost, Open};
 
-/// search-list-empty height matching DialogSelectModel (120 pt).
+/// Height reserved for the empty search result.
 const EMPTY_H: f32 = 120.0;
 
 struct ModelRow {
@@ -44,7 +42,8 @@ fn set_active_on_hover(host: &mut dyn ConnectHost, key: &str, inside: bool, tx: 
     }
 }
 
-/// Tokenized case-insensitive search matching providers/models/search.ts (matchesModelSearch).
+/// A blank query matches every row. Otherwise each whitespace-separated term must occur
+/// in the model name, model ID or provider name, ignoring case and term order.
 fn matches_model_search(query: &str, model: &Model, provider_name: &str) -> bool {
     let q = query.trim();
     if q.is_empty() {
@@ -54,7 +53,7 @@ fn matches_model_search(query: &str, model: &Model, provider_name: &str) -> bool
     q.split_whitespace().all(|tok| hay.contains(&tok.to_lowercase()))
 }
 
-/// First case-insensitive match span of query in label (for SearchHighlight).
+/// Highlight from the first occurrence of the whole query, falling back to its first term.
 fn highlight_span(label: &str, query: &str) -> Option<std::ops::Range<usize>> {
     let q = query.trim();
     if q.is_empty() {
@@ -70,8 +69,7 @@ fn highlight_span(label: &str, query: &str) -> Option<std::ops::Range<usize>> {
     (label.is_char_boundary(pos) && label.is_char_boundary(end)).then_some(pos..end)
 }
 
-/// Drops a common Console workspace prefix ("Workspace / Provider" -> "Provider") when all
-/// Console groups share one, matching consoleProviderName.
+/// Return the workspace prefix before " / " when two or more Console groups share it.
 fn workspace_prefix(groups: &[(ProviderInfo, Vec<Model>)]) -> Option<String> {
     if groups.len() < 2 {
         return None;
@@ -136,8 +134,7 @@ pub fn models_key(host: &mut dyn ConnectHost, ev: &KeyEvent, tx: &mut Tx) -> boo
     }
 }
 
-/// Renders the searchable ConnectedModelPicker inside connect-dialog (no DialogHeader, matching
-/// connected-models.tsx + dialog.tsx:130-145).
+/// Render the connected-model picker inside the Connect dialog without a separate dialog header.
 pub fn view<H: ConnectHost + 'static>(s: &H, open: &Open, p: &Pal, id: &str, provider_name: &str, remote: Option<El>) -> El {
     let (group_count, prefix, rows) = filtered_rows(s, id);
     let query = open.search.text.as_str();

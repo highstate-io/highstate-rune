@@ -6,7 +6,7 @@ fn arg(name: &str) -> Option<String> {
 }
 
 /// The wall clock in Unix ms. A headless run given `--clock <unix ms>` starts its clock there, so a
-/// capture's "Today", "Yesterday" and "3h ago" read as they did when official was captured.
+/// capture shows reproducible relative dates such as "Today", "Yesterday" and "3h ago".
 pub fn wall_ms() -> i64 {
     static FIXED: std::sync::OnceLock<Option<(rune::time::Instant, i64)>> = std::sync::OnceLock::new();
     let fixed = FIXED.get_or_init(|| {

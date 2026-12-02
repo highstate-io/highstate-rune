@@ -1,7 +1,7 @@
-//! What a sheet's grid keeps (`spreadsheet.tsx` `SpreadsheetGrid`): the selection, the pointer
-//! gesture, the cells screen readers browse around the active cell, a copy in flight and a cell
-//! being scrolled into view. Each of the last three is a machine of its own; the workbook's
-//! thread answers them by ticket, and an answer to a superseded ask changes nothing.
+//! Per-sheet state for selection, pointer gestures, and workbook requests. Accessible cells
+//! around the active cell, clipboard copies, and scrolling a cell into view each use
+//! independent request tickets. A reply is ignored if a newer request has superseded its
+//! ticket.
 
 use std::rc::Rc;
 

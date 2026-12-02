@@ -3,10 +3,10 @@
 use highstate_ui::palette::{pal, token};
 use rune::Color;
 
-/// The contract's semantic tokens, as this app paints them (and `text`, `selected`, the names
-/// rune-luau itself asks for: the default text and a selected row's fill). The text scale is
-/// Desktop's: `text-strong` .. `text-weaker` its `text-*` tokens (what plugin views such as
-/// the Context tab draw with), `text-muted` and `text-faint` its chrome's `text-text-*`.
+/// Resolves semantic color names for the active palette. `text-strong` through `text-weaker`
+/// use the `text-*` scale for plugin content; `text-muted` and `text-faint` use the
+/// `text-text-*` chrome colors. `rune-luau` uses `text` for default text and `selected` for a
+/// selected row's fill.
 pub fn palette(name: &str, dark: bool) -> Option<Color> {
     let p = pal(dark);
     let desktop = |tok: &str, fallback: Color| token(dark, tok).unwrap_or(fallback);

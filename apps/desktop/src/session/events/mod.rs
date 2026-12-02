@@ -455,13 +455,12 @@ impl App {
                 if let Some(s) = self.sessions.iter_mut().find(|s| s.id == sid) {
                     s.idle = Some(data["eventCreated"].as_i64().unwrap_or(*self.now_ms));
                 }
-                // The server's own idle mark, like Desktop's re-read after a run ends.
+                // Refresh session info after a run ends to get the server's idle timestamp.
                 if let Source::Live { requests: Some(r), .. } = &*self.source {
                     r.send(Request::Info(sid.to_owned())).ok();
                 }
                 // Reconcile pending requests when a run ends: interrupting a tool waiting on
-                // permission drops it in `Effect.ensuring` without emitting `permission.replied`
-                // (`packages/core/src/permission.ts:212`).
+                // permission drops it in `Effect.ensuring` without emitting `permission.replied`.
                 if self.pending.iter().any(|p| p.session() == sid) || self.requests.iter().any(|(s, _)| s == sid) {
                     self.reread_requests(sid);
                 }
@@ -611,8 +610,7 @@ impl App {
             _ => None,
         } {
             // Only react to global updates or updates for the active/default location, and
-            // coalesce bursts per single resource (`packages/app/src/runtime/server/sync.tsx:163`,
-            // `packages/client/src/solid/data.ts:346-356,1460-1528`).
+            // coalesce bursts per single resource.
             let loc = data["eventLocation"]["directory"].as_str();
             let active_dir = match &*self.route {
                 Route::Session { id, .. } => self.session(id).map(|i| i.directory.as_str()),
@@ -626,7 +624,7 @@ impl App {
         }
         if ty == "command.updated" {
             // Refresh composer slash commands on both location-scoped and locationless deferred
-            // plugin registrations (`packages/client/src/solid/data.ts:1522-1540`, `opencode#66813`).
+            // plugin registrations.
             let loc = data["eventLocation"]["directory"].as_str();
             self.kernel.slots.get_mut(&crate::add_menu::ADD_MENU).slash.invalidate(loc);
             changed = true;
@@ -709,7 +707,7 @@ impl App {
 impl App {
     /// Records newly created child sessions synchronously on the SSE stream so `has_running_child`,
     /// `root_of`, and family status know `parent` before the server read settles, then fetches the
-    /// authoritative `SessionInfo` (`packages/client/src/solid/data.ts:901-905` calls `session.sync`).
+    /// authoritative `SessionInfo`.
     fn apply_created(&mut self, ty: &str, data: &Value, sid: &str, now: i64) -> bool {
         if ty != "session.created" || sid.is_empty() {
             return false;

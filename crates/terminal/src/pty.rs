@@ -356,8 +356,7 @@ impl TerminalSession {
         self.inbox.send(WorkerCmd::Select(op));
     }
 
-    /// The user pressed on the pane: a shared session terminal comes under this window's
-    /// control at its size (Desktop's `interacted`).
+    /// Requests control of the shared terminal at this pane's size when the user presses the pane.
     pub fn interact(&self) {
         self.inbox.send(WorkerCmd::Interact);
     }

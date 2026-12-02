@@ -1,5 +1,4 @@
-//! Install-tip signals from `anomalyco/opencode@141be750b2`,
-//! `packages/desktop/src/main/files/hex.ts` (`hexPaths` and `detectHex`).
+//! Detect local Hex installations for the install tip.
 
 #[cfg(any(unix, windows))]
 use std::env;

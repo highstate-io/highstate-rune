@@ -1,17 +1,14 @@
-//! WebAuthn / passkey gate matching official `packages/gui-plugins/src/browser/webauthn-gate.ts`.
+//! Controls WebAuthn in off-screen tabs, where CEF cannot display Chromium's passkey dialog. On
+//! macOS and Linux, each tab enables WebAuthn with UI disabled and no virtual authenticator. The
+//! page wrapper rejects requests promptly with `NotAllowedError` so sites can offer another sign-in
+//! method.
 //!
-//! CEF OSR draws no WebAuthn request UI:
-//! - On macOS and Linux, Chromium's WebAuthn request would hang waiting for a missing UI dialog;
-//!   every tab therefore starts with `enforced = true` (`WebAuthn.enable { enableUI: false }` with
-//!   no virtual authenticator, plus the page-side fast-path wrapper rejecting immediately with
-//!   `NotAllowedError` so sites fall back to password / magic-link / OTP sign-in).
-//! - On Windows, Chromium delegates WebAuthn to the system Windows Security dialog on human tabs
-//!   (`native = true`, `enforced = false`), and permanently switches to `enforced = true` as soon
-//!   as the tab becomes agent-driven (`OpenTab.agent_driven`, `SetAgentDriven(true)`, or agent CDP).
+//! On Windows, user-driven tabs can use the Windows Security dialog. Opening a tab as agent-driven,
+//! setting it to agent-driven, or issuing agent CDP commands permanently enables refusal for that
+//! tab.
 //!
-//! All CDP commands produced inside `DevToolsMessageObserver` callbacks are returned as JSON
-//! strings for `cdp_ledger.outbox` (`flush_outbox` + `Event::Pump(0)`) so CEF's non-reentrant
-//! observer list is never re-entered (`base/observer_list.h:192`).
+//! Observer callbacks return CDP commands to the ledger's outbox for a later pump; sending them
+//! inside the callback would re-enter CEF's observer list.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -28,7 +25,7 @@ use crate::wire::{EngineMsg, TabSnapshot};
 /// `frame_authority::INTERNAL_ID_BASE = 1_600_000_000`).
 pub const PASSKEY_ID_BASE: i32 = 1_500_000_000;
 
-/// Exact user- and agent-facing refusal message (`webauthn-gate.ts:17-18`).
+/// Exact user- and agent-facing refusal message.
 pub const PASSKEY_REFUSAL: &str = "Passkeys and security keys are not supported in this browser yet. Use another sign-in method, or sign in with your own browser and import the sign-in.";
 
 /// Why an agent command did not run: the tab could not refuse passkeys in the browser process.
@@ -40,8 +37,7 @@ const ENABLE_PENDING: u8 = 1;
 const ENABLE_ON: u8 = 2;
 const ENABLE_FAILED: u8 = 3;
 
-/// Where an agent command stands against the tab's browser-process refusal (official
-/// `afterRefusal`, `webauthn-gate.ts:121-127`).
+/// Whether an agent command may proceed, must wait for passkey refusal to take effect, or must be rejected.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum AgentGate {
     Go,
@@ -95,7 +91,7 @@ pub fn random_token() -> String {
     out
 }
 
-/// Builds the page-side fast-path wrapper (`webauthn-gate.ts:38-108`).
+/// Builds the page-side fast-path wrapper.
 pub fn webauthn_gate_script(report: &str, answer: &str, native: bool) -> String {
     let report_json = serde_json::to_string(report).unwrap_or_else(|_| "\"_r\"".to_owned());
     let answer_json = serde_json::to_string(answer).unwrap_or_else(|_| "\"_a\"".to_owned());
@@ -259,7 +255,7 @@ impl TabPasskeyGate {
         self.build_cdp("Runtime.addBinding", json!({ "name": self.report }), session_id).1
     }
 
-    /// Builds `Page.setInterceptFileChooserDialog` (`file-choosers.ts:19`) for root (`None`) or
+    /// Builds `Page.setInterceptFileChooserDialog` for root (`None`) or
     /// an OOPIF session (`Some(sid)`), suppressing HTML file inputs & File System Access pickers
     /// in Blink while the tab is agent-driven or a preview.
     pub fn file_chooser_intercept_msg(&self, enabled: bool, session_id: Option<&str>) -> String {
@@ -274,8 +270,7 @@ impl TabPasskeyGate {
     /// Permanently enforces passkey refusal for this tab (idempotent, never undone): returns
     /// `WebAuthn.enable { enableUI: false }` the first time so every frame in the tab's tree
     /// (including OOPIFs) fails inside Chromium without touching OS UI. A failed attempt is sent
-    /// again on macOS and Linux; on Windows it is final and the tab's page is stopped
-    /// (`chromium.ts:834-842`).
+    /// again on macOS and Linux; on Windows it is final and the tab's page is stopped.
     pub fn enforce_messages(&self) -> Vec<String> {
         self.enforced.store(true, Ordering::Release);
         let from = self.enable_state.load(Ordering::Acquire);
@@ -304,7 +299,7 @@ impl TabPasskeyGate {
 
     /// Handles a reply in `PASSKEY_ID_BASE..INTERNAL_ID_BASE`. Returns `true` when
     /// `WebAuthn.enable` failed on a native-WebAuthn platform (Windows), where failing open would
-    /// leave the system dialog reachable on an agent tab (`chromium.ts:839`).
+    /// leave the system dialog reachable on an agent tab.
     pub fn on_reply(&self, msg_id: i32, ok: bool) -> bool {
         if self.enable_msg_id.load(Ordering::Acquire) != msg_id {
             return false;
@@ -313,8 +308,7 @@ impl TabPasskeyGate {
         !ok && self.native
     }
 
-    /// An agent command runs only once `WebAuthn.enable` is in effect, waits while it is
-    /// unanswered, and is refused when it failed (official `afterRefusal`, `chromium.ts:1554`).
+    /// Hold agent commands until Chromium confirms passkey refusal; reject them if setup fails.
     pub fn agent_gate(&self) -> AgentGate {
         match self.enable_state.load(Ordering::Acquire) {
             ENABLE_ON => AgentGate::Go,
@@ -323,8 +317,7 @@ impl TabPasskeyGate {
         }
     }
 
-    /// `true` once, when `WebAuthn.enable` failed on Windows: the caller stops the tab's page
-    /// (official `end({ cause: "passkeys-unrestricted" })`, `chromium.ts:839`).
+    /// Returns `true` once after enforcement fails on Windows, so the caller stops the page.
     pub fn take_end(&self) -> bool {
         self.native
             && self.enable_state.load(Ordering::Acquire) == ENABLE_FAILED
@@ -420,7 +413,7 @@ impl TabPasskeyGate {
                 };
                 let allowed = !self.enforced.load(Ordering::Acquire);
                 if !allowed {
-                    // Cross-origin subframes are refused silently (`chromium.ts:813`).
+                    // Cross-origin subframes are refused silently.
                     let main_origin = browser_policy::destination_origin(&snap.lock().unwrap().url);
                     let speaks_for_page = main_frame
                         || (origin.is_some() && origin == main_origin);

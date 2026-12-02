@@ -1,5 +1,4 @@
-//! Automations screen: header, searchable status-grouped list, detail inspector, and delete
-//! confirmation modal (packages/app/src/automations/{route,view}.tsx, opencode#66393).
+//! Layout for the Automations header, searchable list grouped by status, detail inspector, and delete confirmation dialog.
 
 use highstate_i18n::t;
 use highstate_ui::palette::{Pal, kit};
@@ -16,7 +15,7 @@ use super::{detail, list};
 const HEADER_TITLE: TextStyle = TextStyle::new(14.0, 530.0).lh(20.0).tracking(-0.04);
 const SEARCH_TEXT: TextStyle = TextStyle::new(12.0, 440.0).lh(16.0);
 
-/// The list's width beside the inspector (`route.tsx:107`, `minmax(300px, 360px)`).
+/// The list's width beside the inspector.
 const LIST_W: f32 = 320.0;
 /// The most the list takes over the inspector in a narrow window: a header, four rows and half
 /// of the fifth, so the cut falls through a row and shows there is more to scroll to.
@@ -136,7 +135,7 @@ fn empty_state(s: &App, p: &Pal, has_draft: bool) -> El {
 }
 
 fn split_body(s: &App, p: &Pal, all: &[Entry], filtered: &[Entry], selected: Option<&Entry>, wide: bool) -> El {
-    // Project names only tell rows apart when they differ (model.ts:context).
+    // Project names only tell rows apart when they differ.
     let multi_proj = source::multi_project(all);
     let context = |entry: &Entry| {
         if multi_proj && !entry.project_name.trim().is_empty() { vec![entry.project_name.clone()] } else { Vec::new() }

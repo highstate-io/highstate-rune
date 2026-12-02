@@ -1,5 +1,4 @@
-//! The composer ⇄ dock morph's knobs (⌘⇧K → Question dock), whose defaults are Desktop's
-//! `docks.morph`.
+//! Animation controls for the transition between the composer and question dock (⌘⇧K → Question dock).
 
 use rune::{Anim, Curve, Easing, Spring};
 use rune_knobs::{Group, Knob, Knobs, Preset};
@@ -26,7 +25,7 @@ pub const ARRIVE_SLIDE: Knob = Knob::new("Arrive slide", 0.0, 32.0, 12.0).step(1
 /// The tallest a long question gets, as a share of the pane; its answers scroll inside (p273).
 pub const QUESTION_MAX: Knob = Knob::new("Max height", 0.3, 1.0, 0.6).step(0.05).about("Tallest the dock gets, share of pane");
 
-/// The defaults are Desktop's (`docks.morph`); the presets are the curves worth comparing.
+/// Alternative timing and curve presets for the question dock transition.
 const QUESTION_PRESETS: &[Preset] = &[
     Preset { name: "iOS", values: &[("Morph duration", 0.5), ("Face in", 0.5)] },
     Preset { name: "Bounce", values: &[("Morph duration", 0.42), ("Morph bounce", 0.12), ("Face in", 0.42)] },

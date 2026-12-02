@@ -1,16 +1,12 @@
 //! The fold state of each unchanged range between hunks, and Review's "Show all lines" toggle,
 //! as explicit state machines.
 //!
-//! Desktop's separators (Pierre's `line-info-basic`, `DiffHunksRenderer.expandHunk`) open a
-//! range twenty lines at a time from either end, all of it, or twenty lines at each end from
-//! its count; a range of one line never folds (`collapsedContextThreshold` 1). Rune adds one
-//! state Pierre has no need for: a range whose file text isn't loaded yet waits for it
-//! (`Expanding`) before it opens.
+//! Unchanged lines open in steps from either end or all at once. If a reveal needs
+//! file text that has not arrived yet, keep the request in the Expanding state.
 
 use rune_kit::diff::{EXPAND_STEP, Expand};
 
-/// How a fold opens: a separator button's step (or all of it), or its "N unmodified lines"
-/// text, which opens twenty lines at each end (Pierre's `both`).
+/// Reveal a step from one end, the whole range, or a step from both ends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reveal {
     Step(Expand),
@@ -62,7 +58,7 @@ pub struct GapFacts {
 }
 
 impl Fold {
-    /// A range as a file loads: shown when it is one line Desktop wouldn't fold, else folded.
+    /// Start a known single-line range expanded when its text is available.
     pub fn initial(g: GapFacts) -> Fold {
         if g.has_text && g.len == Some(1) { Fold::Expanded } else { Fold::Folded { top: 0, bottom: 0 } }
     }
@@ -117,8 +113,7 @@ fn open(mut top: u32, mut bottom: u32, how: Reveal, g: GapFacts) -> Fold {
     if top + bottom >= len { Fold::Expanded } else { Fold::Folded { top, bottom } }
 }
 
-/// Review's "Show all lines" / "Hide non-diff lines" toggle (`SessionReviewV2`'s expand
-/// buttons): each change folds or unfolds every range.
+/// Fold or unfold all unchanged ranges in the review.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ExpandMode {
     #[default]

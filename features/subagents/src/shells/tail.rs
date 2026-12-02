@@ -1,7 +1,7 @@
-//! Following one shell's output, as Desktop's `shell-output-machine.ts` does: read from the
-//! cursor, wait a second and read again while the shell runs (backing off after failures), and
-//! read once more after it stops so its last output lands. A shell the server no longer knows
-//! is missing. The caller runs the effects and feeds the results back.
+//! State machine for following one shell’s output from a cursor. Poll running shells every
+//! second, back off after read failures, and fetch final output after exit. A shell the server
+//! no longer recognizes is marked missing. The caller executes effects and returns their
+//! results.
 
 /// Running output is read again this often (`SHELL_POLL_MS`), backing off to at most
 /// `SHELL_MAX_BACKOFF_MS` after failures.

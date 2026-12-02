@@ -84,11 +84,7 @@ fn panel_rows(record: &Record) -> impl Iterator<Item = &highstate_plugin_runtime
     record.window.get("menu_items").into_iter().flatten().filter(|e| e.spec.get("menu").and_then(|v| v.as_str()) == Some("session.panel"))
 }
 
-/// Whether the plugin of `record` has to run for a session's New tab view to list its entries as
-/// it would: it has one there that answers a function (a row's `when`, a panel's `enabled`). A
-/// plugin with no entry there needn't, nor one whose entries are all in its record: of fifteen
-/// built-ins a side panel restored on New tab started before its first frame, four have such an
-/// entry (strobe `rec_7ecdd3`, `rec_5a45c9`, `rec_2fd572`: 18.5 ms of plugin starts).
+/// Slots that contribute entries to a session's New tab view.
 fn is_new_tab_slot(e: &highstate_plugin_runtime::dormant::Entry) -> bool {
     matches!(e.spec.get("at").and_then(|v| v.as_str()), Some("session.panel.new" | "session.panel.new.list"))
 }

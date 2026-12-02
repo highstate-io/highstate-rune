@@ -1,10 +1,9 @@
-//! Folding long prompts, as Desktop's "Fold long messages" (`UserMessageFold`): a prompt past
-//! 12 lines shows its first 8, its last lines fading out into a Read more / Show less toggle.
-//! The text is laid out whole and clipped, so copy and select-all still get all of it.
+//! Prompts longer than 12 lines initially show eight lines with a fade and a Read more toggle.
+//! Clipping the full text preserves copy and select-all.
 //!
-//! Opening grows the row downward on the timeline's growth spring with its top held where it
-//! is, so a timeline pinned to its end doesn't scroll the prompt's start away. Closing a prompt
-//! whose top is scrolled above the timeline holds the toggle where it was pressed instead.
+//! Expanding a prompt holds its top in place while the row grows downward, even at the end of
+//! the timeline. If the prompt's top is above the viewport when it collapses, the Show less
+//! toggle stays where it was pressed.
 
 use rune::{El, Tx, col, icon, row, text};
 use rune_theme_opencode::icons as ic;
@@ -14,11 +13,10 @@ use crate::focus::FocusExt;
 use crate::palette::Pal;
 use crate::style::{BUBBLE, BUBBLE_MAX, CONTENT_W, UI_MED};
 
-/// iOS's `UserBubbleFold`, as Desktop: past 12 lines a prompt shows 8, so a fold always hides
-/// at least 5 lines and a prompt just past the limit never folds away a line or two.
+/// Fold only above 12 lines and keep eight visible, so folding hides at least five lines.
 pub const OVER: usize = 12;
 pub const SHOW: usize = 8;
-/// The fade at the folded edge (Desktop's mask: the last 40 px).
+/// Height of the fade at the bottom of a folded prompt.
 const FADE: f32 = 40.0;
 
 thread_local! {
@@ -56,7 +54,7 @@ pub fn place<'a, S: TimelineHost>(s: &'a S, session: &str) -> impl Fn(&str) -> F
     }
 }
 
-/// The `expanded` key of an opened prompt, Desktop's disclosure key.
+/// Disclosure-state key for the expanded prompt with this ID.
 pub fn key(id: &str) -> String {
     format!("user-expanded:{id}")
 }

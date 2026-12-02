@@ -1,5 +1,4 @@
-//! Where a sheet's link goes (`@betteroffice/xlsx` `hyperlinks`, `spreadsheet.tsx` `sheetLinkUrl`
-//! and `links.ts` `externalUrl`): a web or mail address the host may open, or a cell of a sheet.
+//! Resolves `@betteroffice/xlsx` sheet hyperlinks to a cell or to a web or email URL the host can open.
 
 pub use betteroffice_xlsx::HyperlinkRegion;
 

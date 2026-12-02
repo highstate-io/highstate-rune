@@ -1,5 +1,5 @@
 --!strict
--- A turn's web searches and page fetches (`session-ui/src/sources/sources.ts`): the steps its
+-- A turn's web searches and page fetches: the steps its
 -- assistant messages ran, in order, and the distinct pages they met.
 
 local turn = {}

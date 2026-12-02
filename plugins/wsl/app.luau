@@ -1,10 +1,8 @@
 --!strict
--- The WSL plugin's app half (Desktop's `main.ts`, `servers.ts`, `sidecar.ts`): once per process,
--- whatever the number of windows. It owns the machine (`machine.luau`), runs its effects as
--- `wsl.exe` processes and health checks, saves the configured distros, lists their servers as
--- the `wsl` server source, and shares its state and requests with the window halves as the
--- `wsl` contract. A window asks with `request`, which returns a call id; the call's outcome
--- shows in the contract's `results` once it settles.
+-- Manages WSL servers once per process across all windows. Runs `wsl.exe` and health checks,
+-- persists configured distros, and publishes their servers through the `wsl` server source.
+-- Windows use the `wsl` contract to read shared state and submit requests. Each request returns
+-- a call ID that identifies its eventual entry in `results`.
 
 local plugin = require("@opencode/plugin")
 local machine = require("./machine")
@@ -301,7 +299,7 @@ return plugin.defineApp(function(ctx)
         dispatch({ type = "job.failed", distro = distro, attempt = attempt, message = check.error, check = check })
     end
 
-    -- ---- Sidecars (`sidecar.ts`) ------------------------------------------------------------
+    -- ---- Sidecars ------------------------------------------------------------
 
     -- Its stops, answered now that its server is gone.
     local function stopped(side: Sidecar)
@@ -562,10 +560,9 @@ return plugin.defineApp(function(ctx)
 
     publish()
 
-    -- Starts at launch have no caller to answer. Only the configured servers start, as Desktop's
-    -- `main.ts` does (`startConfiguredServers`): WSL itself and its distros are read when the add
-    -- dialog plans them (`model.plan`, Desktop's `autoProbePlan`), so a launch starts no
-    -- `wsl.exe` unless a WSL server is configured.
+    -- Start only configured servers at launch. These requests have no waiting caller. WSL and
+    -- distro discovery run when the Add WSL server dialog needs them, so an empty configuration
+    -- launches no `wsl.exe` process.
     task.spawn(function()
         for _, c in state.configured do
             dispatch({ type = "start", id = c.id, attempt = nextAttempt() })

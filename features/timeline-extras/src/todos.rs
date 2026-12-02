@@ -1,7 +1,6 @@
-//! The agent's plan as a pill over the composer, beside the subagent capsule, as Desktop shows it
-//! (`app/src/session/composer/todo-pill.tsx`, `todos.ts`): the todo in hand, opening a list of
-//! the whole plan. The `todowrite` tool keeps no server state, so the plan is the input of the
-//! session's latest finished call before any staged revert. The timeline hides those calls.
+//! The composer pill shows the current todo and opens the full plan. Since `todowrite` stores no
+//! server state, use the input of the session's latest completed `todowrite` call before any
+//! staged revert. The timeline hides these calls.
 
 use std::collections::HashMap;
 use std::time::Duration;
@@ -281,7 +280,7 @@ fn words_width(todos: &[Todo]) -> f32 {
     panel_width(todos) - 2.0 * (PAD + 0.5 + 6.0) - 16.0 - 8.0
 }
 
-/// "2 of 5 todos done", the pill's and list's name for screen readers (`todo-pill.tsx:31`).
+/// "2 of 5 todos done", the pill's and list's name for screen readers.
 fn label(todos: &[Todo]) -> String {
     let done = todos.iter().filter(|t| t.status == Status::Completed).count();
     highstate_i18n::plural!("session.todo.label", todos.len(), done = done)
@@ -314,7 +313,7 @@ fn pill_shell(host: &dyn TodosHost, p: &Pal, id: &str) -> Option<El> {
         .child(glyph(p, now.status, 0.0, None))
         .child(text(now.content.clone()).key("todo-now").dir(rune::Direction::Auto).font(UI).color(p.text).truncate_fade().max_w(PILL_TEXT_MAX).shrink().min_w(0.0));
     if more > 0 {
-        // Desktop's compact `Badge`: 16 tall, a hairline over `layer-02`.
+        // The compact badge has a hairline inset border over its layer 2 fill.
         let hairline = rune::Shadow { spread: 0.5, color: p.border, inset: true, ..rune::Shadow::default() };
         chip = chip.child(
             row().key("todo-more").h(16.0).px(4.0).center().radius(2.0).fill(p.layer2).box_shadow(hairline)
@@ -330,7 +329,7 @@ fn pill_shell(host: &dyn TodosHost, p: &Pal, id: &str) -> Option<El> {
 /// progress in view.
 pub fn panel<H: TodosHost + 'static>(host: &H, p: &Pal, id: &str) -> Option<El> {
     let content = build_panel_content(host, p, id)?;
-    // `MenuScroll` (`todo-pill.tsx:85`). What it holds comes in with the list, not on fades of its
+    // `MenuScroll`. What it holds comes in with the list, not on fades of its
     // own, and changes at once; only a finishing todo's fill springs, on its own curves.
     let viewport = col().transition(rune::Transition::none()).w_full().max_h(MAX_H).scroll_edge_fade(12.0).scroll_margin(PAD).motion(rune::Spring::NONE);
     let rows = session_view::scroller::scroller("todo-scroll").bar(session_view::scroller::Bar::MenuScroll).build::<H>(p, viewport, content.list);
@@ -438,8 +437,8 @@ fn strikes(words: &str, wrap: f32, color: Option<rune::Color>) -> Vec<(usize, us
     out
 }
 
-/// Desktop's 16 pt status glyph: a ring, half filled in progress, filled when done, struck
-/// through when cancelled.
+/// Draws a 16 pt ring: empty for pending, half filled for in progress, filled for
+/// completed, and struck through for cancelled.
 fn glyph(p: &Pal, status: Status, now: f64, fill: Option<&Fill>) -> El {
     let (shape, color) = match status {
         Status::Pending => (&PENDING, p.icon_faint),

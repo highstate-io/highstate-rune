@@ -181,7 +181,7 @@ fn parse_artifact_cmd(
 }
 
 /// Computes the server-authorization target (`resources` + unique recording `key`) for `trace.stop`
-/// and `cpu.stop` (`chromium.ts:2108-2109`, `profiling-machine.ts:413-418`).
+/// and `cpu.stop`.
 pub(super) fn stop_target(
     att: &SessionAttachment,
     app: &App,

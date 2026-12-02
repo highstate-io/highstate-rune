@@ -300,8 +300,7 @@ rune_register::register!(crate::stories::STORY_LIST: Story = [
     },
 ]);
 
-/// Side panel New tab with browser address bar, recent pages, launchers, and recently closed
-/// (`opencode#66818`, UP-270).
+/// Side panel New tab with browser address bar, recent pages, launchers, and recently closed.
 fn scene_side_new_tab(s: &mut App) {
     crate::stories::scenes::open_scene(s);
     s.finish_stream();

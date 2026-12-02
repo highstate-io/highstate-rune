@@ -1,14 +1,10 @@
-//! Persistent browsing history, frecency omnibox search, and read-only user-explicit browser
-//! history import matching upstream `UP-106` (`#65073`, `packages/gui-plugins/src/browser/history/`
-//! and `profile/history.ts`).
+//! Persistent browsing history, frequency- and recency-ranked omnibox search, and user-initiated history import.
 //!
-//! - Stores at most `MAX_PAGES` (`50_000`) `http(s)` web pages in `history.sqlite` with
-//!   `PRAGMA secure_delete = ON` so cleared history leaves zero remnants in free pages.
-//! - Never records `file://`, `workspace://`, `artifact://`, `oc-preview://`, `about:`, `data:`,
-//!   extension pages, credentialed URLs, or private/isolated preview contexts.
-//! - Browser history import copies the source SQLite database into a private scratch directory
-//!   and opens the copy strictly read-only (`SQLITE_OPEN_READ_ONLY`, `PRAGMA query_only = ON`)
-//!   only on explicit user action, never on startup.
+//! `history.sqlite` holds at most 50,000 HTTP(S) pages. History excludes credentialed URLs, local
+//! and extension pages, and visits in private or isolated preview contexts. `PRAGMA secure_delete =
+//! ON` overwrites deleted records in SQLite pages.
+//!
+//! History import runs only on explicit user action and reads a private, read-only snapshot of the source database.
 
 pub mod import;
 pub mod page;

@@ -1,9 +1,8 @@
-//! A sent prompt's quotes and comments inline in its bubble, after its words
-//! (`packages/session-ui/src/message/user-message-quotes.tsx`, `message-part.css`'s
-//! `user-message-quotes`; opencode#65897): each quote behind a bar, at most three lines until a
-//! press opens it, with its comment under it; a file or a note as one line behind the bar.
-//! Desktop ships this to local and dev builds first (`inline-quotes.ts`); the others keep the
-//! comment cards (`user_parts::quotes_on_message`).
+//! Inline quotes and comments follow the prompt text inside a sent message bubble. Quotes show
+//! up to three lines beside a bar and expand on press; comments appear below the quote. File
+//! comments and notes each use one line beside the bar.
+//!
+//! For the alternative layout, see [`user_parts::quotes_on_message`](crate::user_parts::quotes_on_message).
 
 use highstate_kit::model::{FileComment, NoteComment, PromptComment, Quote};
 use rune::{El, Span, Tx, col, el, icon, rich, row, text};
@@ -15,8 +14,7 @@ use crate::style::{BUBBLE, readable};
 /// `-webkit-line-clamp: 3`.
 const CLAMP: usize = 3;
 
-/// A source's icon before the quoted words and the room after it (`message-part.css:2058-2068`:
-/// a 14 px glyph, `margin-inline-end: 6px`).
+/// The inline quote source icon is 14 px wide with a 6 px gap before the text.
 const ICON: f32 = 14.0;
 const ICON_GAP: f32 = 6.0;
 
@@ -50,11 +48,9 @@ pub fn view<S: TimelineHost>(s: &S, p: &Pal, id: &str, pending: bool) -> Option<
     Some(out)
 }
 
-/// `user-message-quote`: `inner` behind the 2 pt `border-strong` bar (`border-base` while pending).
-/// A quote of one line (`single`) has its bar run 1 past the line (`[data-single-line]`:
-/// `padding-bottom: 1px`, opencode#66149): Inter centres capitals on the line, so lowercase
-/// reads about 1 low against the bar, and this puts the text half a point above the bar's
-/// middle, between the two. A wrapped quote sits evenly between the bar's ends already.
+/// Draw the quote beside a 2 pt bar, using the base border color while pending. A single line gets
+/// 1 pt of bottom padding to optically center lowercase text against the bar; wrapped quotes need
+/// no adjustment.
 fn behind_bar(p: &Pal, pending: bool, inner: El, single: bool) -> El {
     let bar = el().key("bar").w(BAR).self_stretch().fill(if pending { p.border } else { p.q.border_strong });
     let inner = if single { el().key("line").min_w(0.0).shrink().pb(1.0).child(inner) } else { inner };
@@ -71,17 +67,15 @@ fn quote<S: TimelineHost>(s: &S, p: &Pal, id: &str, i: usize, q: &Quote, pending
     }
     let key = open_key(id, i);
     let open = s.expanded().contains(&key);
-    // A source's icon leads the quote, inline, so wrapped lines return to the bar
-    // (`user-message-quotes.tsx:76`, `message-part.css:2058` `user-message-quote-icon`: 14 px in
-    // icon-muted, 6 before the words). The clamp counts the lines with the icon's room taken.
+    // A source's muted 14 px icon leads the quote inline, with 6 px before the words. Wrapped lines
+    // return to the bar. The clamp counts lines with the icon's width and gap taken into account.
     let glyph = crate::user_parts::source_glyph(q);
     let lines = laid_out_lines(quoted, width, glyph.is_some());
     let expandable = open || lines > CLAMP;
     let ink = if pending { p.faint } else { p.muted };
     let mut words = text(quoted.to_owned()).key("text").font(BUBBLE).color(ink).wrap_anywhere();
     if let Some(glyph) = glyph {
-        // The icon carries its source's name, for assistive technology and as its tooltip
-        // (`user-message-quotes.tsx:76`: `title` and `aria-label` on the icon, `role="img"`).
+        // Use the source name for both the icon's accessible label and its tooltip.
         let mut mark = rune::InlineIcon::glyph(glyph).size(ICON).gap(ICON_GAP).color(p.icon_muted);
         if let Some(name) = q.source_label() {
             mark = mark.label(name).help(name);
@@ -164,8 +158,7 @@ fn laid_out_lines(text: &str, width: f32, icon: bool) -> usize {
     lines
 }
 
-/// `user-message-quote-reference` for a file: its icon, then its name and lines (`:118-124`,
-/// `:42`, nothing for a whole file), left to right.
+/// Show the file icon, name and optional line range from left to right. Omit the range for a whole file.
 fn file(p: &Pal, f: &FileComment) -> El {
     let label = format!("{}{}", crate::user_parts::filename_truncated(&f.path, 40), f.lines_label());
     row()

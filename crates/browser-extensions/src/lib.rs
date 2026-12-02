@@ -1,9 +1,8 @@
 //! Pure-Rust (`#![forbid(unsafe_code)]`) MV3 browser extension verification, bounded unpacking,
 //! SHA-256 tree integrity, compatibility classification, permissions review, and install staging.
 //!
-//! Mirrors upstream `packages/gui-plugins/src/browser/profile/{extensions,integrity,compatibility,review,install,sources,index}.ts`
-//! with stricter guarantees for Rune Desktop (CEF 156):
-//! - Manifest V2 extensions are honestly classified `Unsupported(ManifestV2)` (matching Chrome 156).
+//! Extension loading and review rules:
+//! - Manifest V2 extensions are classified as `Unsupported(ManifestV2)`.
 //! - CRX3 verification checks every RSA-SHA256 and ECDSA-P256-SHA256 proof against canonical SPKI
 //!   DER and binds the developer public key to the requested 32-char listing ID.
 //! - ZIP unpacking checks every entry before writing, verifies CRC-32 and exact inflated lengths,
@@ -30,7 +29,7 @@ pub mod zip;
 
 use serde::{Deserialize, Serialize};
 
-/// Where an installed extension came from (`profile/ipc.ts:82`).
+/// Where an installed extension came from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ExtensionSource {
@@ -39,7 +38,7 @@ pub enum ExtensionSource {
     Folder,
 }
 
-/// Supported extension web stores (`profile/extensions.ts:231`).
+/// Supported extension web stores.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum StoreKind {
@@ -47,8 +46,7 @@ pub enum StoreKind {
     Edge,
 }
 
-/// Extension record persisted in `highstate-storage` under `plugin.browser/extensions`
-/// (`profile/index.ts:50-60`).
+/// Extension record persisted in `highstate-storage` under `plugin.browser/extensions`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StoredExtension {
     pub id: String,
@@ -69,7 +67,7 @@ pub struct StoredExtension {
     pub grants: Option<ReviewedGrants>,
 }
 
-/// Feature area an extension declares that this browser does not support (`profile/ipc.ts:23-38`).
+/// Feature area an extension declares that this browser does not support.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ExtensionFeature {
@@ -90,7 +88,7 @@ pub enum ExtensionFeature {
     Other,
 }
 
-/// High-level compatibility verdict (`profile/ipc.ts:49-53`).
+/// High-level compatibility verdict.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CompatibilityLevel {
@@ -113,7 +111,7 @@ pub enum UnsupportedCause {
     DisallowedPermission,
 }
 
-/// Compatibility classification for UI badges and review dialogs (`profile/ipc.ts:49-53`).
+/// Compatibility classification for UI badges and review dialogs.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExtensionCompatibility {
     pub level: CompatibilityLevel,
@@ -123,9 +121,8 @@ pub struct ExtensionCompatibility {
     pub missing: Vec<ExtensionFeature>,
 }
 
-/// Broad access categories summarized in the permissions review (`profile/ipc.ts:63`, expanded in
-/// Rune Desktop to also surface `proxy`, `declarativeNetRequest*`, `management`,
-/// `externally_connectable`, and `web_accessible_resources`).
+/// Categories shown in the extension permission review, including host access, proxy and management
+/// permissions, external connections, and web-accessible resources.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ExtensionAccess {
@@ -141,7 +138,7 @@ pub enum ExtensionAccess {
     WebAccessible,
 }
 
-/// Reviewed permission & host grant snapshot stored with an approved install (`profile/ipc.ts:67-71`).
+/// Reviewed permission & host grant snapshot stored with an approved install.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReviewedGrants {
     #[serde(default)]
@@ -156,7 +153,7 @@ pub struct ReviewedGrants {
     pub web_accessible_resources: Vec<String>,
 }
 
-/// Summary of an installed extension for Settings › Browser › Extensions (`profile/ipc.ts:76-107`).
+/// Summary of an installed extension for Settings › Browser › Extensions.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProfileExtension {
     pub id: String,
@@ -179,7 +176,7 @@ pub struct ProfileExtension {
     pub access: Vec<ExtensionAccess>,
 }
 
-/// An extension discovered in another installed Chromium browser profile (`profile/ipc.ts:239-251`).
+/// An extension discovered in another installed Chromium browser profile.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BrowserExtensionCandidate {
     pub id: String,
@@ -193,7 +190,7 @@ pub struct BrowserExtensionCandidate {
     pub access: Vec<ExtensionAccess>,
 }
 
-/// Review payload presented to the user before approving an install or update (`profile/ipc.ts:159-171`).
+/// Review payload presented to the user before approving an install or update.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InstallReview {
     pub unsupported: bool,
@@ -215,7 +212,7 @@ pub struct InstallReview {
     pub added: Option<ReviewedGrants>,
 }
 
-/// Failure codes for extension installation (`profile/ipc.ts:173-176`).
+/// Failure codes for extension installation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum InstallFailure {
@@ -227,7 +224,7 @@ pub enum InstallFailure {
     Downgrade,
 }
 
-/// Result of staging or approving an extension install (`profile/ipc.ts:157-177`).
+/// Result of staging or approving an extension install.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum InstallResult {

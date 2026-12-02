@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "Inte en sessionsexport",
   "rune.home.noServer.checking": "Söker efter server",
   "rune.home.noServer.copyCommand": "Kopiera kommando",
-  "rune.home.noServer.description": "Starta OpenCode Desktop, eller kör:",
+  "rune.home.noServer.description": "Kör följande kommando för att starta den lokala servern:",
   "rune.home.noServer.remoteDescription": "Inget svarade på {{address}}.",
   "rune.home.noServer.remoteTitle": "Det går inte att nå OpenCode",
   "rune.home.noServer.retry": "Försök ansluta igen",

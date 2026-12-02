@@ -1,18 +1,16 @@
 --!strict
--- Desktop's built-in Session details plugin (`packages/gui-plugins/src/details`): the `[grid]`
--- button in the session header (its `session.header` slot, order 20) and the popover it opens
--- (mod+shift+y), with the server's Extensions: its MCP servers (each with its status, its switch
--- or Sign in, and its error), its plugins and its skills, each list beside its row; the MCP
--- error and sign-in dialogs; and in a narrow window the same card as More › Session details,
--- each row opening its list as a view of the drawer. Offered for sessions of a project only.
+-- Session details is available only for project sessions. The `[grid]` button in
+-- `session.header` (order 20) opens the popover (mod+shift+y). Under Extensions, each row opens
+-- its list beside it: MCP servers, plugins, or skills. Each MCP server shows its status, its
+-- switch or Sign in, and any error, with dialogs for errors and sign-in. In a narrow window,
+-- More › Session details shows the same card, and each row opens its list in the drawer.
 
 local plugin = require("@opencode/plugin")
 local ui = require("@opencode/ui")
 local lists = require("@self/lists")
 local mcp = require("@self/mcp")
 
--- What the app's session header keeps at its end for its popovers to hang from (Desktop's
--- `Popover.Anchor`, 12 from the end, 10 down, 28 tall).
+-- Anchor shared by session header popovers, inset 12 points from the end and 10 from the top, with a height of 28 points.
 local ANCHOR = "session-header-anchor"
 
 -- The card's heading text; frozen, so the host decodes it once.
@@ -97,7 +95,7 @@ return plugin.defineWindow(function(ctx)
         mcp.signInStep(mcpEnv, { type = "paste.submitted" })
     end)
 
-    -- Desktop's `DetailsHeader`: only a session of a project has the details.
+    -- Session details is available only for project sessions.
     local function ofProject(session: Session?): boolean
         return session ~= nil and session.projectId ~= nil
     end
@@ -135,7 +133,7 @@ return plugin.defineWindow(function(ctx)
         return ui.row(if mobile then HEADING_ROW_MOBILE else HEADING_ROW, { ui.text(heading(), HEADING) })
     end
 
-    -- Present while the routed session belongs to a project, as Desktop's popover owns it.
+    -- The command is available while the routed session belongs to a project.
     ctx:AddCommand({
         id = "toggle",
         title = I18n:T("command.toggle"),

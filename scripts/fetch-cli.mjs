@@ -26,7 +26,7 @@ import { join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
-// Exact target-to-npm-package table from packages/desktop/script/utils.ts:17-54.
+// Binary package to fetch for each supported Rust target.
 const CLI_BINARIES = {
   "darwin-arm64": { pkg: "@opencode/cli-darwin-arm64", os: "darwin", bin: "opencode", lipo: "arm64" },
   "darwin-x64": { pkg: "@opencode/cli-darwin-x64-baseline", os: "darwin", bin: "opencode", lipo: "x86_64" },

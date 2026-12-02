@@ -103,7 +103,7 @@ pub fn can_hibernate_tab(app: &App, tab_id: u64, for_session_close: bool) -> boo
     }
     if for_session_close {
         // Explicit session close/archive intentionally hibernates `ContextKind::Private` and
-        // `RemoteServer` tabs too (matching official `pane-machine.ts` `release-pages` disposal).
+        // `RemoteServer` tabs too.
         return true;
     }
     // Additional blockers for idle background hibernation while the session stays open.
@@ -194,8 +194,7 @@ impl App {
         in_open_tab || is_routed
     }
 
-    /// Hibernates eligible live browser tabs belonging to session `sid` and its subagent family
-    /// (matching official `pane-machine.ts` `session.presence { listed: false }` -> `release-pages`),
+    /// Hibernates eligible live browser tabs belonging to session `sid` and its subagent family,
     /// skipping any child subagent whose own tab or family route is still open.
     /// Preserves `BrowserTab` metadata and strip entries so `reopen_tab` and Undo Archive restore them.
     pub fn hibernate_browser_tabs_for_session(&mut self, sid: &str) {

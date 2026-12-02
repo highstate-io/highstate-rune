@@ -1,4 +1,4 @@
-//! A side region resize handle's gesture (`resize-handle-machine.ts`). The chat divider, the
+//! A side region resize handle's gesture. The chat divider, the
 //! split divider and the bottom dock's top edge each hold one (`SideState`).
 
 /// One handle's gesture.
@@ -37,7 +37,7 @@ impl Resize {
 
     pub fn step(&mut self, event: ResizeEvent) -> ResizeEffect {
         let (next, effect) = match (*self, event) {
-            // Desktop's handle ignores the second press of a double click (`event.detail > 1`).
+            // Only the first press of a double-click starts a resize.
             (_, ResizeEvent::Down { size, stored, clicks: ..=1 }) => (Self::Dragging { from: size, was: stored }, ResizeEffect::None),
             (Self::Dragging { from, was }, ResizeEvent::Move { by }) => (Self::Dragging { from, was }, ResizeEffect::Size(from + by)),
             (Self::Dragging { was, .. }, ResizeEvent::Up { cancelled: true }) => (Self::Idle, ResizeEffect::Restore(was)),

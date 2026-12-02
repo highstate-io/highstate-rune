@@ -1,9 +1,9 @@
-//! How far the session header gives way so its title fits (`session/header/fit-machine.ts`): the
+//! How far the session header gives way so its title fits: the
 //! worktree's name hides first, then the project's name, then the actions drop their details
 //! (`compact`); only then does the title truncate. A plain state machine fed the widths the
 //! header's pieces had at the last layout, returning the same state when nothing changes.
 
-/// The fit, as Desktop's `HeaderFitState`.
+/// How much of the header is visible at the current width.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum HeaderFit {
     Full,

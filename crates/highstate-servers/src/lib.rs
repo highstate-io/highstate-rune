@@ -1,19 +1,5 @@
 //! Multi-server desktop shell state machines, server registry, window tab schema, and legacy
-//! persistence migration for Highstate, ported transition for transition from Desktop's
-//! `*-machine.ts` (`packages/app/src/runtime/server`, `home/`, `settings/servers/`,
-//! `shell/titlebar/`, `session/`):
-//!
-//! | Machine | Desktop |
-//! | --- | --- |
-//! | [`controllers`] | `runtime/server/machine.ts` |
-//! | [`health`] | `runtime/server/health-machine.ts` |
-//! | [`plugin_server`] | `runtime/server/plugin-machine.ts` |
-//! | [`sidecar`] | `desktop/src/main/service/background-service-machine.ts` |
-//! | [`resolution`] | `session/resolution-machine.ts` |
-//! | [`tab_load`] | `shell/titlebar/tab-load-machine.ts` |
-//! | [`home`] | `home/machine.ts` |
-//! | [`home_load`] | `home/sessions/load-machine.ts` |
-//! | [`settings::step`] | `settings/servers/machine.ts` |
+//! persistence migration for Highstate.
 //!
 //! General protocol/client primitives (`key`, `probe`, `fs`, `link`, `sync`) remain in
 //! `highstate_kit::servers` so other embedders never pull desktop shell machines.

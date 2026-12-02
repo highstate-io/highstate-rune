@@ -1,9 +1,9 @@
-//! Luau plugins' panels in a session's side region. Each running plugin that adds panels is a
-//! provider of its own (`App::all_panels`), keyed as Desktop keys a plugin's tabs: a panel
-//! without `list` is one tab, `<plugin>:<panel>`; an instance panel's tabs are
-//! `<plugin>:<instance>`, as its `list` names them, and share one mounted render.
+//! Luau plugin panels in a session's side region. Each running plugin with panels is a
+//! provider in `App::all_panels`. A panel without `list` has one `<plugin>:<panel>` tab. A
+//! panel with `list` has a `<plugin>:<instance>` tab for each listed instance; those tabs
+//! share one mounted render.
 //!
-//! Its `session.panel` menu items are its entries in the `+` menu and the New tab view.
+//! The plugin's `session.panel` items appear in the `+` menu and the New tab view.
 
 use mlua::Function;
 use highstate_plugin_spec::{PanelPane, PanelSpec, PanelTab};
@@ -366,8 +366,7 @@ fn asleep_launchers(app: &App, ctx: &PanelSessionCtx) -> Vec<PanelLauncherDesc> 
     out
 }
 
-/// Opens entry `id` of plugin `plugin`: runs its `session.panel` item `id` (whose row keys as
-/// Desktop's launcher does, `side-launch-<plugin>-<id>`), else opens panel `id`'s tab in `pane`.
+/// Run the plugin's `session.panel` item for `id`, or open the corresponding panel tab in `pane` if no item runs.
 pub fn open_entry(app: &mut App, plugin: &str, id: &str, pane: SessionPane, tx: &mut Tx) {
     dormant::wake(app, plugin, dormant::Why::Use);
     let session = app.active_session_id().unwrap_or_default().to_owned();

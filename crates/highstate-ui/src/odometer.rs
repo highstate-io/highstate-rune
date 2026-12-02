@@ -1,12 +1,11 @@
-//! Live numbers that roll like an odometer, as SwiftUI's `.contentTransition(.numericText(value:))`
-//! does in the iOS app: only the digits that change roll, up while the number rises and down when
-//! it falls, through a soft edge; digits are tabular, and the width eases when it changes.
+//! Animates counts like SwiftUI's `.contentTransition(.numericText(value:))` in the iOS app. Only
+//! changed digits roll: up for increases and down for decreases. The digits are tabular, the edges
+//! are soft, and width changes ease into place.
 //!
-//! Every counted number in the app goes through [`odometer`]: the header's context and cost, the
-//! subagents capsule, the queue's count, the question dock's "N of M" and a tool group's count.
-//! Run times aren't counts: they change at once each second, as Desktop's do
-//! (`subagents::run_time`). Each is keyed by what it counts (a call, a session, a form), so a
-//! number that changes because another session opened mounts fresh, at once, instead of rolling.
+//! Use [`odometer`] for counts, including header context and cost, subagents, queued items,
+//! question positions, and grouped tools. Key each count by the call, session, or form it belongs
+//! to so switching to another one displays its value immediately. Run times update once per second
+//! without rolling (`subagents::run_time`).
 
 use rune::{Color, El, Spring, TextStyle};
 use rune_kit::RollingText;

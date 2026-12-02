@@ -1,14 +1,12 @@
 --!strict
--- Desktop's built-in file plugin (`packages/gui-plugins/src/file`): a session's file tabs in its
--- side region (`file:open`, the Open file launcher, and `file://<path>`, one per open file), Open
--- file (Ctrl+Alt+P, ^?P on macOS) and the + menu's Open file row, and the narrow window's Files
--- view. The tree, the files and their code come from the host's file engine (`Workspace`); the
--- change letters from the review's `review.changes`.
+-- The file plugin provides the Open file launcher, per-file session tabs, and the narrow-window
+-- Files view. Workspace supplies the file tree and contents; `review.changes` supplies the change
+-- indicators.
 
 local plugin = require("@opencode/plugin")
 local panel = require("@self/panel")
 
--- The panel's id: its tabs key as `file:<instance>`, as Desktop's.
+-- The panel's id: its tabs are keyed as `file:<instance>`.
 local PANEL = "main"
 
 return plugin.defineWindow(function(ctx)
@@ -26,8 +24,8 @@ return plugin.defineWindow(function(ctx)
         filter = ctx:CreateEditor(""),
     }
 
-    -- Opens the Open file launcher in the routed session's side region and focuses its filter
-    -- (`openPicker`): the one tab Desktop's narrow screens keep.
+    -- Open the launcher for the requested session (the routed session by default) and focus
+    -- its filter. Narrow windows keep this launcher tab.
     local function browse(sid: string?)
         local session = if sid then Sessions:Get(sid) else Sessions:Routed()
         if session == nil then
@@ -77,7 +75,7 @@ return plugin.defineWindow(function(ctx)
         end,
     })
 
-    -- Opens a workspace file for the agent, as Desktop's file plugin's `open_file` does.
+    -- Let the agent open a workspace file in the side panel, optionally selecting a line range.
     ctx:AddMcpTool({
         name = "open_file",
         description = "Open a workspace file in the Highstate side panel, optionally selecting a line or line range.",
@@ -141,7 +139,7 @@ return plugin.defineWindow(function(ctx)
     })
 
     -- The + menu's and New tab's Open file row (order 30): offered for every session, with or
-    -- without a project (`packages/gui-plugins/src/file/renderer.tsx:513-527`).
+    -- without a project.
     ctx:AddMenuItem({
         menu = "session.panel",
         id = "open",

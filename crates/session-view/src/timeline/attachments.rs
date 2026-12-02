@@ -1,8 +1,6 @@
-//! A sent prompt's attachments, over its bubble, as Desktop's user message draws them
-//! (`session-ui/src/message/message-content.tsx:505-648`, `message-part.css:26-125`,
-//! `attachment-card.css`): first the files it named by path (`metadata.attachments`) as cards,
-//! then its own files: an image as a 132×88 thumbnail that opens the viewer, anything else as a
-//! card that shows the file. 8 apart, wrapping, flush right in the bubble's `min(82%, 64ch)`.
+//! Show a sent prompt's attachments above its bubble: first the files named by path (`metadata.attachments`) as cards,
+//! then its own files. An image is a 132×88 thumbnail that opens the viewer; anything else is a card that shows the file.
+//! Attachments wrap with 8 pt gaps, flush right within the bubble's `min(82%, 64ch)` width.
 
 use std::path::Path;
 
@@ -15,7 +13,7 @@ use crate::images::{Fetched, OUTLINE_PHOTO, Strip, opens};
 use crate::palette::Pal;
 use crate::style::BUBBLE_MAX;
 
-/// All image states share one footprint (OpenCode 26f2522e60, `message-part.css`, `message-content.tsx`).
+/// Reserve the same thumbnail size while loading, after success, and after failure.
 const THUMB: (f32, f32) = (132.0, 88.0);
 
 /// Whether prompt `id` has anything [`view`] draws.
@@ -42,7 +40,7 @@ pub fn view<S: TimelineHost>(s: &S, p: &Pal, id: &str) -> Option<El> {
 
 /// An image: its picture cropped to fill, with a 0.5 hairline over it, opening the viewer.
 /// Still loading it holds the same space; failed, the photo glyph in it, and a press
-/// asks again (`attachment-media-machine.ts`, `message-file.ts`).
+/// asks again.
 fn thumb<S: TimelineHost>(s: &S, p: &Pal, message: &str, files: &std::sync::Arc<[Attachment]>, i: usize) -> El {
     let f = &files[i];
     let store = s.media_store();
@@ -73,8 +71,8 @@ fn thumb<S: TimelineHost>(s: &S, p: &Pal, message: &str, files: &std::sync::Arc<
     }
 }
 
-/// Anything else: its card, titled by its file name with its type under it, that shows the
-/// file where it is, or saves it when it has no path here (`region.tsx` `openAttachment`).
+/// Shows a non-image attachment's filename and type. Pressing the card reveals the local
+/// file or saves a copy if it has no local path.
 fn file_card<S: TimelineHost>(p: &Pal, i: usize, f: &Attachment) -> El {
     let name = highstate_kit::path::basename(&f.name).to_owned();
     let label = if f.mime == "application/pdf" { "PDF".to_owned() } else { type_label(&f.name) };

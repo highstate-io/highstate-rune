@@ -165,8 +165,8 @@ fn start_snapshot(
     } else {
         (None, None, None)
     };
-    // A ref names its own frame (none: the main frame) and wins over the caller's `frameID`
-    // (official `chromium.ts:2696-2697`: `selected?.frameID ?? action.frameID`).
+    // Use the selected ref's frame (the main frame if absent); use the requested frame when no ref is
+    // selected.
     let frame_id = if root.is_some() {
         ref_frame
     } else {

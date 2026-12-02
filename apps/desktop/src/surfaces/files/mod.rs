@@ -84,9 +84,8 @@ impl FilesHost for App {
         }
     }
 
-    /// This machine's home for the app's own server (the fixture's, in a fixture run); another
-    /// server's as Desktop infers it from where that server runs (`createPathHelpers`' `home`,
-    /// `sync.data.path.home`), as `App::tilde` reads it.
+    /// For `App::tilde`, use this machine's home for the app's own server (the fixture's home in a
+    /// fixture run). For another server, use its reported home, or an empty string if unavailable.
     fn home_directory(&self) -> std::borrow::Cow<'_, str> {
         let server = crate::servers::runtime::active(self);
         if server.is_sidecar() {

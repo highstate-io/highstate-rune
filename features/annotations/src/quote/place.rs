@@ -1,7 +1,5 @@
-//! Where the quote's comment editor stands as its text scrolls (Kit, t1564): beside its text,
-//! scrolling with it, out under the session header or the composer when the text goes, never
-//! pinned to an edge. Each frame it lands where it's placed; going to the text's other side,
-//! which the scroll doesn't carry it through, glides there on a spring.
+//! Placement transitions for the floating quote editor. Follow its source as it
+//! scrolls; animate the move when the editor switches sides.
 
 use rune::machine::Effects;
 use rune::{Live, Spring};

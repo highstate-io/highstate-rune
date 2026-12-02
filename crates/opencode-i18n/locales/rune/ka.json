@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "ეს სესიის ექსპორტი არ არის",
   "rune.home.noServer.checking": "სერვერი მოწმდება",
   "rune.home.noServer.copyCommand": "ბრძანების კოპირება",
-  "rune.home.noServer.description": "გაუშვით OpenCode Desktop ან შეასრულეთ:",
+  "rune.home.noServer.description": "ლოკალური სერვერის გასაშვებად შეასრულეთ ბრძანება:",
   "rune.home.noServer.remoteDescription": "{{address}}-ზე არაფერმა უპასუხა.",
   "rune.home.noServer.remoteTitle": "OpenCode-თან დაკავშირება ვერ ხერხდება",
   "rune.home.noServer.retry": "კავშირის ხელახლა ცდა",

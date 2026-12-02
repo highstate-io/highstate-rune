@@ -51,7 +51,7 @@ pub struct DiagState {
 #[derive(Default)]
 pub struct WorkspacePanes {
     pub browser: rune::Tracked<Box<browser::BrowserPane>>,
-    /// The file sidebar the Review and Files panels share (Desktop's `PanelSidebar`).
+    /// File sidebar shared by the Review and Files panels.
     pub panel_sidebar: rune::Tracked<plugin_host::native::sidebar::PanelSidebar>,
     /// What a tool step last opened in the side region (`tool_open`).
     pub tool_open: rune::Tracked<Option<tool_open::Opened>>,

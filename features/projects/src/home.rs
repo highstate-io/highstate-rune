@@ -1,15 +1,13 @@
-//! Home across servers (`home/model.ts`, `home/projects/controller.tsx`,
-//! `home/sessions/load-machine.ts`):
-//! - **Selection:** which server Home focuses and which of its used projects is selected, run by
-//!   MS-1's [`highstate_kit::servers::home`] machine against the servers Home lists. The window
-//!   works against the selected server while Home shows (`servers::runtime::desired`).
-//! - **Servers:** each listed server's name, badge, health and used projects, read once a poll
-//!   ([`Home::servers`]) for the projects column, and each one's collapse state and whether it's
-//!   hidden from Home, kept for every window in the app's database (Desktop's global `home.servers`
-//!   and `server.hidden`), as is the selection (`layout.home.selection`).
-//! - **Session list:** the focused server's list phase, run by the [`home_load`] machine: its
-//!   placeholder rows while the server connects, its Unreachable, Signed out and Incompatible
-//!   states, and a list already shown staying while its server is away.
+//! Home shows projects and sessions across servers. [`highstate_kit::servers::home`] selects a
+//! server and one of its used projects; the window uses that server while Home is visible.
+//!
+//! [`Home::servers`] reads each listed server’s name, badge, health and used projects once per
+//! poll. Selection, collapsed servers and hidden servers are stored in the app database and shared
+//! across windows.
+//!
+//! [`home_load`] controls the focused server’s session list. It shows placeholders while
+//! connecting, handles unreachable, signed-out and incompatible servers, and keeps an existing list
+//! visible when its server goes away.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -73,7 +71,7 @@ impl ServerView {
     }
 }
 
-/// Project-navigation browser modal state (`home/projects/{landing,start,browse-view}.tsx`).
+/// State of the project navigation modal, including its current view and selection.
 #[derive(Default)]
 pub enum Browser {
     #[default]
@@ -112,8 +110,8 @@ enum Adding {
     Waiting { attempt: Attempt, server: ServerKey, directory: String },
 }
 
-/// `home/projects/landing.tsx` restores once per visit. A slow or failed session open
-/// must not enqueue the same navigation on every poll.
+/// Attempt to restore navigation only once per Home visit. Otherwise a slow or failed
+/// session open would enqueue the same navigation on every poll.
 #[derive(Default, PartialEq)]
 enum Landing {
     #[default]
@@ -144,7 +142,7 @@ pub struct Home {
     sync_stamp: Option<u64>,
 }
 
-/// What every window shares, saved in Desktop's global keys.
+/// Home selection and server visibility preferences shared across windows.
 #[derive(Default)]
 struct Store {
     hydrated: bool,
@@ -158,7 +156,7 @@ thread_local! {
     static STORE: RefCell<Store> = RefCell::new(Store::default());
 }
 
-/// Desktop's global keys: `layout.home.selection`, `home.servers.collapsed` and `server.hidden`.
+/// Global data file containing `layout.home.selection`, `home.servers.collapsed` and `server.hidden`.
 pub const GLOBAL: &str = "opencode.global.dat";
 
 fn parse_store(read: impl Fn(&str, &str) -> Option<Value>) -> Store {
@@ -371,7 +369,7 @@ pub fn server(host: &dyn ProjectsHost) -> ServerKey {
     selection(host).server.unwrap_or_else(ServerKey::sidecar)
 }
 
-/// Home's selected project, on the server the window works against (`packages/app/src/home/model.ts:132-135`).
+/// Home's selected project, on the server the window works against.
 pub fn selected(host: &dyn ProjectsHost) -> Option<&Project> {
     let sel = selection(host);
     if sel.server.as_ref() != Some(&host.active_server()) {
@@ -411,8 +409,7 @@ pub fn add(host: &mut dyn ProjectsHost, server: &ServerKey, directories: Vec<Str
     run(host, fx, tx);
 }
 
-/// Steps `event` after the servers' latest state, as Desktop's `send` does: a user action can
-/// follow a server change in the same update.
+/// Sync server state before applying the event: a server change and a user action can arrive in the same update.
 fn send(host: &mut dyn ProjectsHost, event: machine::Event) {
     sync(host);
     let fx = step(host, event);

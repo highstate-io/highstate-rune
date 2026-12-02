@@ -1,13 +1,10 @@
-//! Stop before the model has answered takes the prompt back, after Desktop's composer
-//! (`session/composer/adapter.ts:57-70`) and `session/revert.ts` `takeBack` (opencode#65505): the
-//! likeliest reason to stop that early is to reword what was just sent.
+//! Stopping before the model answers lets the user take the prompt back to reword it.
 //!
-//! It is decided at the press: only a stop made while the composer held nothing and nothing
-//! waited takes a prompt back. Then two things must come in, in either order: the server's word
-//! that the stop interrupted a run, and the run's end, when the session's latest prompt is read:
-//! it comes back only when nothing has answered it. Its revert is then staged and committed, and
-//! once the server has agreed the prompt is the composer's draft again. Nothing of an answer is
-//! lost, so there is no Undo offer, and a failure says nothing, as Desktop's does not.
+//! At the time of the stop, the composer must be empty and nothing may be queued. Take-back
+//! waits for two events in either order: the server confirms the stop interrupted a run, and
+//! the run ends. At run end, the latest prompt is read; only an unanswered prompt qualifies.
+//! Its revert is then staged and committed. Once the server confirms the revert, the prompt
+//! becomes the composer’s draft again. No answer is lost, so there is no Undo offer. Failure is silent.
 
 use rune::machine::{Attempt, Effects, Seq};
 

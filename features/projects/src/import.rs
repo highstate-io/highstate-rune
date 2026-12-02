@@ -1,8 +1,6 @@
-//! Import session: a session export (JSON) picked from disk, imported into a project through
-//! `experimental/session/import`: Desktop's `ProjectImportState`
-//! (`home/projects/import-machine.ts:15-19`) and its driver (`home/projects/actions.tsx:61-152`).
-//! One import at a time; while the transcript uploads, a toast says so; the imported session
-//! opens only while the window still shows where the import was asked from.
+//! Import a session export (JSON) picked from disk into a project through `experimental/session/import`.
+//! Only one import runs at a time. A toast shows while the transcript uploads. The imported
+//! session opens only if the window still shows the page where the import began.
 
 use std::path::{Path, PathBuf};
 

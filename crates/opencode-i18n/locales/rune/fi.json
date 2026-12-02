@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "Ei istunnon vienti",
   "rune.home.noServer.checking": "Etsitään palvelinta",
   "rune.home.noServer.copyCommand": "Kopioi komento",
-  "rune.home.noServer.description": "Käynnistä OpenCode Desktop tai suorita:",
+  "rune.home.noServer.description": "Käynnistä paikallinen palvelin komennolla:",
   "rune.home.noServer.remoteDescription": "Osoitteesta {{address}} ei vastattu.",
   "rune.home.noServer.remoteTitle": "OpenCodeen ei saada yhteyttä",
   "rune.home.noServer.retry": "Yritä yhteyttä uudelleen",

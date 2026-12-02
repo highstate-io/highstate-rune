@@ -1,4 +1,4 @@
-//! App-side `oc-preview://` routing and authenticated remote/artifact proxy runner (`#63002`).
+//! App-side `oc-preview://` routing and authenticated remote/artifact proxy runner.
 //!
 //! Responsibilities:
 //! - Classify workspace `file://`, remote `workspace://<sid>/...`, `artifact://<id>/...`, and
@@ -69,7 +69,7 @@ impl App {
     /// Whether the active browser engine supports isolated `oc-preview://` tabs.
     /// Returns `true` while disconnected OR still in `Connecting` (before `Ready` arrives) so
     /// tabs wait cleanly in `pending_opens`; returns `false` ONLY once `Ready { preview: false }`
-    /// is known (`notes/review-rd281.md` PR 2 Blocker #4).
+    /// is known.
     pub fn browser_preview_supported(&self) -> bool {
         self.use_mock_browser()
             || !self.workspace_panes.browser.host.engine_caps_known()
@@ -103,9 +103,8 @@ impl App {
         crate::servers::runtime::active(self).is_sidecar()
     }
 
-    /// Whether session `sid` can open its workspace files in the pane, which makes a refused
-    /// address read "web pages and files inside this session's workspace" (`policy.ts:398`:
-    /// `fileRoots.length || remote`): a local root, or a remote session's directory.
+    /// Whether the pane can offer workspace files for this session: it needs a local root or a remote
+    /// session directory.
     pub(crate) fn browser_offers_workspace(&self, sid: Option<&str>) -> bool {
         !self.browser_file_roots(sid).is_empty()
             || sid.is_some_and(|id| !self.session_server_is_local(Some(id)) && !self.link_directory(id).is_empty())

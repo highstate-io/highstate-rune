@@ -1,12 +1,10 @@
-//! Stop lands on the press. In the same frame the open session leaves `running`
-//! and its unfinished steps stop counting as busy, so Stop turns back into Send, Working goes
-//! and the composer takes the next prompt; then the server is asked to interrupt it, with
-//! `resume`, as Desktop's composer asks (`session/composer/adapter.ts:56-60`; `composer/machine.ts`
-//! `stop` → `interrupt`), so steers already waiting run next. Its execution end, already-idle
-//! reply or idle snapshot confirms the stop. An interrupt that fails, or that the server hasn't
-//! confirmed within [`CONFIRM_SECS`], puts the run back and says so. Each stop has its attempt,
-//! which its interrupt's answer carries back (`Ticket`), so the answer to an earlier stop never
-//! touches a later one.
+//! Pressing Stop immediately clears the open session's running state and excludes unfinished steps
+//! from its busy count. In the same frame, Working disappears and the composer accepts another
+//! prompt. The interrupt requests `resume` so queued steers run next.
+//!
+//! An execution end, an already-idle reply, or an idle snapshot confirms the stop. If the interrupt
+//! fails or confirmation takes longer than [`CONFIRM_SECS`], restore the run and notify the user.
+//! Each interrupt's `Ticket` identifies its attempt so a stale reply cannot settle a later stop.
 
 use std::collections::HashMap;
 
@@ -135,8 +133,7 @@ impl Stops {
 }
 
 impl App {
-    /// Stops only the open session, as Desktop does. The server cancels its blocking work;
-    /// detached background helpers keep running and can be stopped from their own pages.
+    /// Stop the open session's blocking work. Detached helpers continue running and can be stopped from their own pages.
     pub fn stop(&mut self) {
         let Route::Session { id: sid, .. } = (*self.route).clone() else { return };
         if !self.busy(&sid) || self.stops.has(&sid) {
@@ -193,10 +190,9 @@ impl App {
     }
 }
 
-/// Whether Escape stops the open session's run: it is one of `prompt.stop`'s keys, and the composer
-/// has focus while it runs or its stop settles (the escape stack's `Run` layer). Disabled while a
-/// permission or question dock stands in the composer's place (`packages/app/src/composer/model.ts:639-650`,
-/// where `prompt.stop` targets the unmounted `editorElement`).
+/// Escape belongs to the `Run` layer while the focused composer's session is busy or its stop awaits
+/// confirmation, provided Escape is bound to `prompt.stop`. A permission or question dock replaces the
+/// editor and takes precedence.
 pub fn escape_stops(s: &App) -> bool {
     let Route::Session { id, .. } = &*s.route else { return false };
     if s.dock_shown() {
@@ -208,8 +204,8 @@ pub fn escape_stops(s: &App) -> bool {
     s.composer.focused && (s.busy(id) || s.stopping(id))
 }
 
-/// Esc or ⌃G in the composer while the open session runs, as Desktop's: stops it. Again while
-/// that stop settles, it does nothing more (Esc doesn't fall through and leave the composer).
+/// Handle the focused composer's stop shortcut (Esc or Ctrl-G). Consume repeated presses
+/// while confirmation is pending so Esc keeps focus in the composer.
 pub fn key(s: &mut App, ev: &rune::KeyEvent, tx: &mut rune::Tx) -> bool {
     let Route::Session { id, .. } = (*s.route).clone() else { return false };
     if s.dock_shown() || !session_view::composer::is_stop_shortcut(ev) || !s.composer.focused {

@@ -1,61 +1,11 @@
-# Security
+# Highstate security
 
-## IMPORTANT
+Report suspected vulnerabilities in the Highstate client privately through [GitHub Security Advisories](https://github.com/highstate-io/highstate-rune/security/advisories/new). Include the affected build, platform and steps to observe the issue. Use a minimal project and redact credentials, stack secrets and private infrastructure details.
 
-We do not accept AI generated security reports. We receive a large number of
-these and we absolutely do not have the resources to review them all. If you
-submit one that will be an automatic ban from the project.
+## Trust boundaries
 
-## Threat Model
+Highstate Designer works with infrastructure projects built on Pulumi. Project files, component configuration, state and operation history can contain sensitive infrastructure details. Viewing a project must not implicitly authorize a deployment or another change to infrastructure.
 
-### Overview
+The inherited agent integration connects to an OpenCode server. In desktop live mode, an explicit `--server <url>` selects an existing server; otherwise the client can discover or start a local service. The current web bootstrap expects a reachable OpenCode endpoint. When exposing a server, configure authentication (`OPENCODE_SERVER_PASSWORD`) and restrict its network access. Agent approval prompts are not an OS sandbox.
 
-Highstate is the native desktop (`apps/desktop`) and WebGPU browser
-(`apps/web`) client for OpenCode, an AI-powered coding assistant that runs
-locally or on a server you choose. OpenCode provides an agent system with
-access to powerful tools including shell execution, file operations, and web
-access.
-
-### No Sandbox
-
-OpenCode does **not** sandbox the agent. The permission system exists as a UX
-feature to help users stay aware of what actions the agent is taking - it
-prompts for confirmation before executing commands, writing files, etc.
-However, it is not designed to provide security isolation.
-
-If you need true isolation, run OpenCode inside a Docker container or VM.
-
-### Server Mode
-
-Highstate connects to an OpenCode server. With an explicit `--server` it only connects; otherwise the desktop client can discover or start the local service. When configuring a server, set `OPENCODE_SERVER_PASSWORD`
-to require HTTP Basic Auth. Without this, the server runs unauthenticated (with
-a warning). It is the end user's responsibility to secure the server (including
-any CORS origins configured for `apps/web`) - any functionality it provides is
-not a vulnerability.
-
-### Out of Scope
-
-| Category                                | Rationale                                                                             |
-| --------------------------------------- | ------------------------------------------------------------------------------------- |
-| **Server access when opted-in**         | If you enable server mode, API access is expected behavior                            |
-| **Sandbox escapes**                     | The permission system is not a sandbox (see above)                                    |
-| **LLM provider data handling**          | Data sent to your configured LLM provider is governed by their policies               |
-| **MCP server behavior**                 | External MCP servers you configure are outside our trust boundary                     |
-| **Malicious config or local plugins**   | Users control their own config and local plugin folders; modifying them is not a bug  |
-
----
-
-# Reporting Security Issues
-
-We appreciate your efforts to responsibly disclose your findings, and will make
-every effort to acknowledge your contributions.
-
-To report a security issue in Highstate, please use the GitHub Security
-Advisory ["Report a Vulnerability"](https://github.com/highstate-io/highstate-rune/security/advisories/new)
-tab. For vulnerabilities in the OpenCode server or CLI itself, report them via
-[`anomalyco/opencode`](https://github.com/anomalyco/opencode/security/advisories/new).
-
-The team will send a response indicating the next steps in handling your
-report. After the initial reply to your report, the security team will keep you
-informed of the progress towards a fix and full announcement, and may ask for
-additional information or guidance.
+Report issues confined to the OpenCode server or CLI to [its maintainers](https://github.com/anomalyco/opencode/security/advisories/new). Issues in Highstate’s handling of server data, local files or permissions belong here.

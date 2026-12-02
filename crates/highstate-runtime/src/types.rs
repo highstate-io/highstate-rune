@@ -8,7 +8,7 @@ use highstate_kit::servers::{ServerKey, TabKey};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-/// The pane a new terminal opens in beside no other (`terminalPlacement` in Desktop).
+/// Dock position used when opening the first terminal.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DockPlacement {
@@ -76,7 +76,7 @@ impl NotifyKind {
         }
     }
 
-    /// Desktop's localized titles (`notification.session.responseReady.title` and friends).
+    /// Returns the localized notification title for this kind.
     pub fn title(self) -> &'static str {
         match self {
             Self::Agent => highstate_i18n::t!("notification.session.responseReady.title"),
@@ -87,7 +87,7 @@ impl NotifyKind {
     }
 }
 
-/// Which kinds notify: Settings › Notifications, saved as Desktop's `notifications` object.
+/// Notification kinds enabled in Settings › Notifications, stored as Desktop's `notifications` object.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct NotifyKinds {
     pub agent: bool,
@@ -196,12 +196,11 @@ impl TabSummary {
     }
 }
 
-/// Desktop's zoom bounds (`desktopZoomLevels`, Chromium's from 50% to 200% preset steps).
+/// Zoom bounds, including values between and beyond the keyboard presets.
 pub const ZOOM_MIN: f32 = 0.5;
 pub const ZOOM_MAX: f32 = 3.0;
 
-/// Desktop's zoom levels (`desktopZoomLevels`, Chromium's from 50% to 200%): the zoom keys and
-/// Appearance › Zoom each pick one.
+/// Zoom presets used by the keyboard shortcuts and Appearance › Zoom.
 pub const ZOOM_LEVELS: [f32; 11] = [0.5, 0.67, 0.75, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0];
 
 /// The level after `zoom` in `dir`'s direction (`nextDesktopZoomLevel`), from wherever a pinch

@@ -1,8 +1,6 @@
-//! fuzzysort 3.0.2, the matcher Desktop's lists filter with (`packages/ui/src/hooks/list-machine.ts:337-351`:
-//! `fuzzysort.go(needle, items, { keys })`), ported line for line from `fuzzysort.js` so a query finds what
-//! Desktop's finds and ranks it the same, ties included: results come out of the same binary heap
-//! (`fastpriorityqueue`) Desktop's do. Strings are matched as JavaScript sees them, in UTF-16 units,
-//! with Latin accents taken off first (`remove_accents`).
+//! Port of fuzzysort 3.0.2 for list filtering and ranking. Matching uses JavaScript UTF-16 code units after
+//! stripping Latin accents. Results use fuzzysort's `fastpriorityqueue` heap algorithm to preserve its
+//! ordering for tied scores.
 
 use std::borrow::Cow;
 
@@ -426,8 +424,7 @@ fn js_space(c: char) -> bool {
     c.is_whitespace() || c == '\u{feff}'
 }
 
-/// fuzzysort's `fastpriorityqueue`: a min-heap on the score, whose order for equal scores is the
-/// order Desktop's results take.
+/// Min-heap ordered by score. Its handling of equal scores reproduces fuzzysort's `fastpriorityqueue` result order.
 #[derive(Default)]
 struct Queue {
     e: Vec<(f64, usize)>,
@@ -485,7 +482,7 @@ impl Queue {
     }
 }
 
-/// `rankSessionTitle` (`composer/session-match.ts`): 0 for the whole title, 1 when the title starts
+/// `rankSessionTitle`: 0 for the whole title, 1 when the title starts
 /// with the query, 2 when a later word does; each query word must start consecutive title words,
 /// ignoring case, and a trailing space asks for one more word.
 pub fn rank_session_title(title: &str, query: &str) -> Option<u8> {

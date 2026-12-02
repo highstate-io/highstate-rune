@@ -93,9 +93,7 @@ pub trait SessionMenuHost: highstate_kernel::AppEnv + highstate_kernel::AppOverl
     fn tabs(&self) -> Vec<TabSummary> {
         Vec::new()
     }
-    /// The tabs the strip shows, in its order: what Close other tabs and Close tabs below act on
-    /// (official's `visibleTabs`, `shell/titlebar/tab-strip.tsx:946-954`). Every open tab by
-    /// default.
+    /// Returns visible tabs in strip order for Close other tabs and Close tabs below. Defaults to all open tabs.
     fn strip_tabs(&self) -> Vec<TabSummary> {
         self.tabs()
     }
@@ -142,8 +140,7 @@ pub trait SessionMenuHost: highstate_kernel::AppEnv + highstate_kernel::AppOverl
         let _ = (server, id);
         None
     }
-    /// Returns `(title, project_id)` for session `id` on `server` when known, for the Copy submenu
-    /// (`packages/app/src/session/session-copy-menu.tsx`, `opencode#66576`).
+    /// Returns `(title, project_id)` for session `id` on `server` when known, for the Copy submenu.
     fn session_copy_info(&self, server: &ServerKey, id: &str) -> Option<(String, String)> {
         if *server == self.active_server() {
             return self.session(id).map(|i| (i.title.clone(), i.project.clone()));
@@ -286,8 +283,7 @@ pub trait SessionMenuHost: highstate_kernel::AppEnv + highstate_kernel::AppOverl
     fn toggle_session_pin(&mut self, server: &ServerKey, id: &str) {
         let _ = (server, id);
     }
-    /// Opens session `id` on `server` as a tab behind the page that shows (Home row menu's
-    /// "Open in background", upstream #65209/#65212).
+    /// Opens session `id` on `server` in a background tab, keeping the current page visible.
     fn open_session_in_background(&mut self, server: &ServerKey, id: &str) {
         let _ = (server, id);
     }
@@ -303,8 +299,7 @@ pub trait SessionMenuHost: highstate_kernel::AppEnv + highstate_kernel::AppOverl
     fn duplicate_session(&mut self, server: &ServerKey, id: &str, tx: &mut Tx) {
         let _ = (server, id, tx);
     }
-    /// Snapshots the inbox's visible row order before a delete hides or removes sessions
-    /// (`packages/app/src/shell/titlebar/inbox.tsx:212-248`, `opencode#66558`).
+    /// Snapshots the inbox's visible row order before a delete hides or removes sessions.
     fn record_inbox_shown(&mut self) {}
     /// Cleans up tabs, navigation history, closed tabs, and active route after `server` confirms
     /// sessions `gone` were deleted (the session list itself has already been pruned).

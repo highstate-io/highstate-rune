@@ -17,9 +17,9 @@ fn require_settings_caller(lua: &Lua, what: &str) -> mlua::Result<()> {
 }
 
 pub(super) fn service_methods(lua: &Lua, vmx: &std::rc::Rc<Vmx>, t: &Table) -> mlua::Result<()> {
-    // `settings.tsx:208-209`: the switch shows the profile's state, and is disabled while it is
-    // unknown (an engine without the `#286` cookie store). While the engine is idle, the persisted
-    // preference stays live and `BrowserHost` sends `SetShareSignIns` on `Ready { cookies: true }`.
+    // While engine capabilities are unknown, show the persisted sharing preference. Return nil to
+    // disable the switch if the engine reports no cookie support. `BrowserHost` applies the
+    // preference on `Ready { cookies: true }`.
     method(lua, t, "ShareSignIns", |lua, ()| {
         require_settings_caller(lua, "Browser:ShareSignIns")?;
         cx::read(Dep::Browser);
@@ -28,8 +28,8 @@ pub(super) fn service_methods(lua: &Lua, vmx: &std::rc::Rc<Vmx>, t: &Table) -> m
             Ok((!host.engine_caps_known() || host.engine_cookies()).then(|| host.share_sign_ins()))
         })
     })?;
-    // `profile/index.ts:657-661`: turning it off stops every mirror and removes the shared cookies
-    // from the remote partitions; the engine does both (`#286` `SetShareSignIns`).
+    // Turning off sign-in sharing stops all mirrors and clears shared cookies from remote partitions via
+    // `SetShareSignIns`.
     method(lua, t, "SetShareSignIns", |lua, enabled: bool| {
         require_settings_caller(lua, "Browser:SetShareSignIns")?;
         with_app("Browser:SetShareSignIns", |app| {
@@ -37,8 +37,8 @@ pub(super) fn service_methods(lua: &Lua, vmx: &std::rc::Rc<Vmx>, t: &Table) -> m
             Ok(())
         })
     })?;
-    // `settings.tsx:266` `settings.cookies.count`: the profile's cookies while the engine runs, else nil
-    // (`cookie_import` reads them again once the count is a few seconds old or the store changed).
+    // `Browser:CookieCount()` returns the profile's cookie count while the engine runs, else nil.
+    // `cookie_import` reads the cookies again once the count is a few seconds old or the store changes.
     method(lua, t, "CookieCount", |lua, ()| {
         require_settings_caller(lua, "Browser:CookieCount")?;
         cx::read(Dep::Browser);
@@ -68,8 +68,7 @@ pub(super) fn service_methods(lua: &Lua, vmx: &std::rc::Rc<Vmx>, t: &Table) -> m
         .set_name("=Browser:ListSourceSitesAsync")
         .call(raw)?;
     t.raw_set("ListSourceSitesAsync", call)?;
-    // `Browser:EndPasskeyNotice(tabId)`: the import a page's passkey notice opened brought cookies,
-    // so the notice goes (`panel.tsx:611-614` `answerNotice(..., true)`).
+    // `Browser:EndPasskeyNotice(tabId)` dismisses the page's passkey notice after the import it opened brings in cookies.
     method(lua, t, "EndPasskeyNotice", |lua, id: String| {
         require_settings_caller(lua, "Browser:EndPasskeyNotice")?;
         let Ok(id) = id.parse::<u64>() else { return Ok(()) };

@@ -1,7 +1,5 @@
-//! Group-and-sort model and menu for Consolidated navigation's List view
-//! (`packages/app/src/shell/titlebar/recent-view.ts`, `recent-view-menu.tsx`, #64668).
-//!
-//! Persisted globally in `opencode.global.dat` under `"navigation.recent-view"` in Desktop's shape.
+//! Grouping and sorting for Recent in Consolidated List, including the settings menu. Preferences
+//! use Desktop’s format under `navigation.recent-view` in `opencode.global.dat`.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -304,7 +302,7 @@ pub struct ViewGroup<T> {
     pub rows: Vec<ViewRow<T>>,
 }
 
-/// Groups and sorts Recent rows (`recentGroups`, `recent-view.ts`).
+/// Groups and sorts Recent rows.
 pub fn build_groups<T>(
     mut rows: Vec<ViewRow<T>>,
     view: &RecentView,

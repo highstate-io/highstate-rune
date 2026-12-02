@@ -1,6 +1,6 @@
 # Writing a plugin
 
-An OpenCode plugin is a folder of `--!strict` Luau source and a `plugin.toml`. There is nothing to compile: the app loads the source, and saving a file reloads the plugin in place. The full API is in the [reference](api.md); every name below links into it.
+A Highstate client plugin is a folder of `--!strict` Luau source and a `plugin.toml`. There is nothing to compile: the app loads the source, and saving a file reloads the plugin in place. The full API is in the [reference](api.md); every name below links into it.
 
 ```mermaid
 flowchart LR

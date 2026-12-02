@@ -1,7 +1,7 @@
-//! The shell's layouts and their motion state: Desktop's Interface layout setting
-//! (`appearance.tabLayout`), a switch between layouts while its flights run, and the collapsed
-//! sidebar's hover peek (`sidebar-peek-machine.ts`). One tab store (`App::tabs`, `App::route`)
-//! backs every layout; these say only how it shows. Both machines run on `App::clock`.
+//! The shell's layouts and their motion state: the Interface layout setting
+//! (`appearance.tabLayout`), transitions between layouts, and the collapsed sidebar's hover
+//! peek. One tab store (`App::tabs`, `App::route`) backs every layout; the layout changes only
+//! how tabs appear. Both state machines run on `App::clock`.
 
 use std::cell::{Cell, RefCell};
 use std::time::Duration;
@@ -88,7 +88,7 @@ pub const PEEK_LEAVE_TIMEOUT: f64 = 0.8;
 /// A dock from a peek's fallback, when the docked sidebar's flight never reports landing.
 pub const PEEK_HANDOFF_TIMEOUT: f64 = 1.0;
 
-/// The collapsed side-tabs or inbox sidebar's hover peek (`sidebar-peek-machine.ts`). Only
+/// The collapsed side-tabs or inbox sidebar's hover peek. Only
 /// resting at the window's start edge brings it: the toggle docks the sidebar and never peeks
 /// it. Each timed phase holds its deadline on `App::clock`, so a late timer from an earlier
 /// phase finds nothing to do.
@@ -194,7 +194,7 @@ impl SidebarPeekState {
         }
     }
 
-    /// Applies `event` at `now`: Desktop's `transitionSidebarPeek`, without its toggle trigger.
+    /// Handles a hover-peek event at `now`, without a toggle trigger.
     pub fn on(&mut self, event: PeekEvent, now: f64, cx: PeekCx) {
         use PeekEvent as E;
         let leaving = |restore_focus| Self::Leaving { restore_focus, due_at: now + PEEK_LEAVE_TIMEOUT };

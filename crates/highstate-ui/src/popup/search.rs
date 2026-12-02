@@ -1,4 +1,4 @@
-//! A searchable drawn menu's field (`recently-closed-search`).
+//! Search and value-editing fields for drawn menus.
 
 use rune::{El, Key, TextEdit, TextStyle, Tx, el, row};
 use rune_theme_opencode::icons as ic;
@@ -9,9 +9,8 @@ use super::PopupHost;
 use super::keys::key;
 use super::state::{choose, query_changed, refresh};
 
-/// A searchable menu's field and the 4 pt around it (`recently-closed-search m-1`): Desktop's
-/// 28 pt `TextInput` with the magnifying glass, clear until hovered, focused or typed in, where it
-/// takes the hover wash, and its clear button once there's a query.
+/// Search field above the menu rows. Reveal its background on hover, focus or input,
+/// and offer a clear button when the query is nonempty.
 pub(super) const SEARCH_H: f32 = 28.0 + 8.0;
 
 pub(super) fn search_field<S: PopupHost + 'static>(s: &S, p: &Pal, placeholder: &str) -> El {
@@ -87,9 +86,8 @@ pub(super) fn search_field<S: PopupHost + 'static>(s: &S, p: &Pal, placeholder: 
 /// The search field's text: 13/440, the compact line height.
 const INPUT: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0);
 
-/// [`super::open_with_field`]'s field: Desktop's bare `TextInput` in the group menu
-/// (`pinned-group-name`: 28 tall, transparent, no shadow and no ring, the full width), its lead
-/// before the text, each edit handed to the menu's `changed`.
+/// Value editor for [`super::open_with_field`]. Place the leading element beside
+/// the editable text and report each edit to the menu’s callback.
 fn edit_field<S: PopupHost + 'static>(s: &S, p: &Pal, label: &str, field: super::Field<S>) -> El {
     let changed = field.changed.clone();
     let input = crate::style::field(&s.popup().query, INPUT)

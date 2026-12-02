@@ -1,8 +1,6 @@
 --!strict
--- Canonical ASCII/punycode host display and left-elision matching upstream
--- `packages/gui-plugins/src/browser/host-display.ts`: keeps the registrable right edge visible
--- behind a leading ellipsis rather than cutting off the end, and converts non-ASCII IDN labels
--- to RFC 3492 punycode (`xn--...`) so homograph domains are shown safely.
+-- Displays non-ASCII host labels as Punycode to distinguish lookalike domains. Shortens long
+-- hosts from the left so the domain ending stays visible.
 
 local hostDisplay = {}
 

@@ -1,13 +1,10 @@
-//! Each session's transcript as it last settled on screen, kept in the app's database: a
-//! discardable cache row per session (`rune.copy`), the [`KEEP`] most recently shown. A tab opened
-//! without its transcript in memory asks for its copy; it arrives from the storage thread, decoded
-//! there, a millisecond or two later, so a session read before stays readable while its server
-//! can't be reached (a restart offline included), and one opened online paints before its page.
-//! The server's page then merges into it as it would into a preview (`restore::preview`).
+//! Database-backed cache of the [`KEEP`] most recently shown session transcripts (`rune.copy`).
+//! When a tab has no transcript in memory, the storage thread loads and decodes its copy. This
+//! lets a previously viewed session open offline or display immediately while its server page
+//! loads. The page merges into the copy as it would into a preview.
 //!
-//! Desktop keeps no copy: a tab whose session its server can't give shows the unavailable panel.
-//! Written when the shown session settles (its stamp changed, nothing streaming), never per token;
-//! only its last [`MESSAGES`] messages, at most [`BYTES`].
+//! A changed transcript is cached after streaming settles. Each copy holds at most the last
+//! [`MESSAGES`] messages and is limited to [`BYTES`].
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};

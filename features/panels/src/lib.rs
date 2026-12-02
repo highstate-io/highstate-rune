@@ -46,14 +46,14 @@ pub use tabs::{ClosedSideTab, SessionTabState, SessionTabs, panel_key, split_pan
 /// Namespace of the built-in terminal plugin (`terminal:{pty id}`).
 pub const TERMINAL_PLUGIN: &str = "terminal";
 
-/// Desktop's `terminal` icon (`additional-icons.ts`): a prompt in a box.
+/// Boxed prompt icon used on terminal tabs.
 pub static TERMINAL_ICON: Icon = Icon {
     name: "terminal-tab",
     view: 20.0,
     body: r#"<path d="M6.5 8L8.64286 10L6.5 12M10.9286 12H13.5M2 18H18V2H2V18Z" stroke="currentColor" stroke-linecap="square" fill="none"/>"#,
 };
 
-/// Physical pane inside a session where a tab currently lives (`session-tabs.ts`).
+/// Physical pane inside a session where a tab currently lives.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum SessionPane {
     /// Primary right-hand side pane.
@@ -129,7 +129,7 @@ pub struct PanelTabDesc {
     pub group: Option<&'static str>,
     /// Close button style.
     pub closable: CloseButtonMode,
-    /// Drags between panes (Desktop's `draggable`, true unless a launcher says not).
+    /// Whether the tab can be dragged between panes. Defaults to true unless the launcher disables it.
     pub draggable: bool,
 }
 
@@ -337,7 +337,7 @@ pub struct PanelViewCtx<'a> {
 }
 
 /// One plugin's panels: their tabs, views and launchers come from the host's panel provider
-/// hooks on [`PanelsHost`], keyed `<plugin>:<tab>` as Desktop keys a plugin's tabs.
+/// hooks on [`PanelsHost`]. Tab keys are `<plugin>:<tab>`.
 #[derive(Clone, Copy)]
 pub struct PanelRegistration {
     /// The plugin's id, e.g. `"browser"`, `"review"`, `"file"`, `"terminal"`. Stored tab keys are
@@ -421,7 +421,7 @@ pub fn icon_by_name(name: Option<&str>) -> &'static Icon {
     use rune_theme_opencode::icons as ic;
     match name {
         Some("globe") => &ic::GLOBE,
-        // Desktop's `terminal` icon: the prompt in its box, as the terminal tabs draw it.
+        // Use the same boxed prompt icon as terminal tabs.
         Some("terminal") => &TERMINAL_ICON,
         Some("console") => &ic::CONSOLE,
         Some("review") => &ic::REVIEW,

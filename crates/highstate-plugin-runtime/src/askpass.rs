@@ -1,12 +1,10 @@
-//! `Askpass` (app half only): a loopback endpoint for `SSH_ASKPASS` (Desktop's `askpass.ts`).
-//! `ssh` runs the app's own executable as its askpass helper, which sends each prompt here with
-//! the listener's token and prints the answer the user gave. One prompt at a time, each for up
-//! to 5 minutes; a helper that goes away clears its prompt. The endpoint runs on a thread of its
-//! own until `Close` or its half goes.
+//! Handles SSH askpass prompts in the app. A dedicated loopback listener authenticates the
+//! helper with a token and accepts one prompt at a time for up to five minutes. If the helper
+//! disconnects, its prompt is cleared.
 //!
-//! A listener's life on the UI thread is [`Listener`]: listening (with the prompt it shows, if
-//! any) or closed. The thread hands it notes; the app half's poll steps it and fires the
-//! listener's signals.
+//! On the UI thread, [`Listener`] tracks whether the endpoint is open and which prompt to
+//! display. The app polls for listener updates and emits the corresponding signals. Closing or
+//! dropping the app half stops the listener thread.
 
 use std::cell::RefCell;
 use std::collections::HashMap;

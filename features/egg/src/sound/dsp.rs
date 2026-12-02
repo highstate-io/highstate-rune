@@ -1,4 +1,4 @@
-//! The Web Audio nodes `pin-sound.ts` builds its sounds from, as Chromium runs them: automated
+//! DSP for the egg’s Web Audio node types: automated
 //! parameters (`AudioParam`), the biquad filter (`BiquadFilterNode`), the equal-power stereo
 //! panner (`StereoPannerNode`), the convolver's normalisation and partitioned convolution
 //! (`ConvolverNode`, `reverb.cc`), and the compressor (`DynamicsCompressorNode`,

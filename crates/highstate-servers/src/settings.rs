@@ -1,6 +1,6 @@
-//! Whether one server's per-server Settings pages can load, and their Retry button
-//! (`settings/servers/machine.ts`, ported). Every Settings surface reads [`availability`] rather
-//! than its own predicate; [`step`] fences Retry to the server the page shows.
+//! Whether one server's per-server Settings pages can load, and their Retry button. Every Settings
+//! surface reads [`availability`] rather than its own predicate; [`step`] fences Retry to the server
+//! the page shows.
 
 use highstate_kit::servers::key::ServerKey;
 use rune::machine::{Attempt, Effects};
@@ -9,11 +9,10 @@ use crate::health::{Health, ProbeResult};
 use crate::plugin_server::{PluginStage, PluginStatus};
 use crate::registry::ServerConn;
 
-/// Longer than a health probe can take, so a Retry whose probe never answers still enables
-/// again (`SERVER_RETRY_TIMEOUT_MS`, `machine.ts:5-6`).
+/// Longer than a health probe can take, so a Retry whose probe never answers still enables again.
 pub const SERVER_RETRY_TIMEOUT_MS: u64 = 35_000;
 
-/// Why a server's pages can't load (`reason`, `:17-21`).
+/// Why a server's pages can't load.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Reason {
     Offline,
@@ -21,7 +20,6 @@ pub enum Reason {
     Stopped,
 }
 
-/// `SettingsServerAvailability` (`:8-21`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Availability {
     /// `health` is healthy, checking, or not known yet.
@@ -31,7 +29,6 @@ pub enum Availability {
     Unreachable { reason: Reason, connection: Option<ServerConn> },
 }
 
-/// `ServerAvailabilityInput` (`:23-29`).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Input<'a> {
     pub connection: Option<&'a ServerConn>,
@@ -42,7 +39,6 @@ pub struct Input<'a> {
     pub signed_out: bool,
 }
 
-/// `resolveServerAvailability` (`:54-79`).
 pub fn availability(input: Input<'_>) -> Availability {
     // A listed plugin server's status already shows a sign-in as starting and a ready entry
     // without an endpoint as failed; the plugin entry speaks only for servers not listed yet.
@@ -67,7 +63,6 @@ pub fn availability(input: Input<'_>) -> Availability {
     }
 }
 
-/// `staged` (`:160-168`).
 fn staged(stage: PluginStage) -> Availability {
     match stage {
         PluginStage::Starting => Availability::Starting,
@@ -79,7 +74,6 @@ fn staged(stage: PluginStage) -> Availability {
 }
 
 impl Availability {
-    /// `serverPagesConnection` (`:81-84`).
     pub fn pages_connection(&self) -> Option<&ServerConn> {
         match self {
             Availability::Ready { connection, .. } => Some(connection),
@@ -87,17 +81,17 @@ impl Availability {
         }
     }
 
-    /// `canIndexServerSettings` (`:86-89`): search lists a server's settings only while its pages open.
+    /// Search lists a server's settings only while its pages open.
     pub fn can_index(&self) -> bool {
         matches!(self, Availability::Ready { .. })
     }
 
-    /// `canHoldProjectRoute` (`:91-94`): a starting server connects shortly, so a project page waits.
+    /// A starting server connects shortly, so a project page waits.
     pub fn can_hold_project_route(&self) -> bool {
         matches!(self, Availability::Ready { .. } | Availability::Starting)
     }
 
-    /// The health the switcher's dot shows (`selectSettingsServerHealth`, `:96-105`).
+    /// The health the switcher's dot shows.
     pub fn health(&self) -> Option<Health> {
         match self {
             Availability::Ready { health, .. } => health.clone(),
@@ -109,13 +103,11 @@ impl Availability {
         }
     }
 
-    /// `isSettingsServerUnreachable` (`:107-109`).
     pub fn unreachable(&self) -> bool {
         matches!(self, Availability::Unreachable { .. } | Availability::Unauthorized { .. })
     }
 
-    /// An HTTP server rejecting its saved credentials, which signs in again through Edit server
-    /// (`unauthorizedHttpServer`, `:111-116`).
+    /// An HTTP server rejecting its saved credentials, which signs in again through Edit server.
     pub fn unauthorized_http(&self) -> Option<&ServerConn> {
         match self {
             Availability::Unauthorized { connection: Some(c @ ServerConn::Http { .. }) } => Some(c),
@@ -124,7 +116,7 @@ impl Availability {
     }
 }
 
-/// The Retry button of an unavailable server's page (`ServerRetryState`, `:31-34`).
+/// The Retry button of an unavailable server's page.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Retry {
     Idle { server: ServerKey, attempt: Attempt },
@@ -155,12 +147,10 @@ impl Retry {
         }
     }
 
-    /// `createServerRetryState` (`:118-120`).
     pub fn new(server: ServerKey) -> Retry {
         Retry::Idle { server, attempt: Attempt(0) }
     }
 
-    /// `isServerRetrying` (`:152-154`).
     pub fn retrying(&self) -> bool {
         matches!(self, Retry::Retrying { .. })
     }
@@ -172,7 +162,7 @@ impl Retry {
     }
 }
 
-/// `transitionServerRetry` (`machine.ts:122-150`).
+/// Track a retry attempt for the current server and ignore results for superseded attempts.
 pub fn step(state: &mut Retry, event: RetryEvent) -> Effects<RetryEffect> {
     let (server, attempt) = (state.parts().0.clone(), state.parts().1);
     let retrying = state.retrying();

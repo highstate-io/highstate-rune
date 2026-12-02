@@ -1,5 +1,5 @@
-//! Profile cookie messages (`UP-095` Phase 3b): `CefCookieManager` list/import/delete, the startup
-//! persistence probe, "Sign out everywhere", and the two-way remote cookie mirror.
+//! Handles profile cookie listing, import, deletion, the startup persistence probe, global
+//! sign-out, and two-way mirroring with remote partitions.
 
 use serde_json::json;
 
@@ -63,7 +63,7 @@ impl EngineManager {
         }
     }
 
-    /// "Clear browsing data" for every site, not only the open ones (official `profile/index.ts:523-540`):
+    /// "Clear browsing data" for every site, not only the open ones:
     /// through a hidden page in each context (`clear_storage`), every site's stored data in the shared
     /// profile, in each remote server's partition and in each open preview's; the HTTP cache of
     /// each; and every cookie and HTTP sign-in (`CookieStore::clear_all`). `ProfileActionDone`
@@ -171,8 +171,8 @@ impl EngineManager {
         self.dispatch_sign_in_loads();
     }
 
-    /// A newly opened remote tab starts (or joins) the partition's initial profile -> remote
-    /// sign-in copy when sharing is on (`UP-151`, official `profile/index.ts:link`).
+    /// When sign-in sharing is enabled, start or join the initial cookie copy from the
+    /// profile to the new remote tab’s partition.
     pub(super) fn seed_remote_partition(&mut self, context: &crate::wire::ContextKind) {
         if let crate::wire::ContextKind::RemoteServer { server_id, .. } = context {
             self.cookies.ensure_initial_copy(&self.contexts, server_id);

@@ -1,9 +1,8 @@
 --!strict
--- The pairing page (Desktop's `machine.ts`): the remote access setting, the Pair a device
--- dialog that turns it on, and the display sleep setting. One transition owns them, so the dialog
--- follows every change of remote access in the same event. `issued` is the last attempt handed
--- out; each request and timer carries its attempt, and a stale one changes nothing. `step`
--- changes the state and returns the effects.
+-- Update remote access, the pairing dialog, and Keep screen active in one transition so the
+-- dialog reflects access changes immediately. `issued` records the latest attempt ID. Requests
+-- and timers carry their IDs so stale events can be ignored. `step` updates state and returns
+-- effects.
 
 local machine = {}
 

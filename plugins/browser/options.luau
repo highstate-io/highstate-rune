@@ -1,7 +1,5 @@
 --!strict
--- Browser '...' options popover and nested "More tools" submenu matching upstream
--- `packages/gui-plugins/src/browser/panel.tsx:1214-1323` (`live-browser-menu-dark.png`,
--- `live-browser-more-tools-dark.png`).
+-- Browser options menu and its nested More tools submenu.
 
 local ui = require("@opencode/ui")
 
@@ -84,7 +82,7 @@ local function separator(): ui.Node
     return ui.col({ w = "full", h = 1, my = 2, fill = "border-weak" })
 end
 
--- Renders the top-level 220 pt '...' options popover (`menu.css`, `panel.tsx:1255-1346`).
+-- Renders the top-level 220 pt '...' options popover.
 function options.renderMain(cb: Callbacks, view: View, d: MenuData): ui.Node
     local hasUrl = d.url ~= ""
     local zoomed = hasUrl and math.abs(d.zoom - 1) > 0.001
@@ -97,7 +95,6 @@ function options.renderMain(cb: Callbacks, view: View, d: MenuData): ui.Node
         end, "browser.find"))
     end
 
-    -- Inline Zoom row (`Menu.ItemRow`, `menu.css:168-181`): "Zoom" on left, `-` / `100%` / `+` on right.
     table.insert(items, ui.row({ key = "browser-menu-zoom", w = "full", h = 28, pl = 12, pr = 6, gap = 2, align = "center" }, {
         ui.text(cb.I18n:T("zoom.label"), ROW_TEXT, { color = "text-chrome", grow = 1, shrink = true, minW = 0 }),
         ui.row({
@@ -199,10 +196,10 @@ function options.renderMain(cb: Callbacks, view: View, d: MenuData): ui.Node
     }, items)
 end
 
--- Renders the nested "More tools" submenu (`panel.tsx:1298`: `w-max min-w-[220px]`).
+-- Renders the More tools submenu.
 function options.renderMore(cb: Callbacks, view: View, d: MenuData): ui.Node
     local hasUrl = d.url ~= ""
-    -- The comment tool has its button in the bar; the device toolbar's toggle lives here (`panel.tsx` More tools).
+    -- The comment tool has its button in the bar; the device toolbar's toggle is in More tools.
     local items: { ui.Node } = {}
     if d.canToggleToolbar then
         table.insert(items, menuItem(view, "browser-more-toolbar", cb.I18n:T("command.toggleToolbar"), d.inspectable, function()

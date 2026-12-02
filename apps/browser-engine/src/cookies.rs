@@ -1,13 +1,11 @@
-//! Profile cookie store management (`CefCookieManager`), persistence probe, "Sign out everywhere",
-//! and loop-free two-way remote cookie mirroring (`link-machine.ts` parity).
+//! Manage profile cookies, persistence checks, sign-out and two-way remote cookie sharing through CefCookieManager.
 //!
-//! - Uses Chromium's real OS-backed encrypted cookie store (DPAPI on Windows, Keychain on macOS,
-//!   Secret Service / KWallet on Linux — `--use-mock-keychain` is removed).
-//! - Excludes the short-lived internal probe cookie (`cookie-check.opencode.invalid`) from all
-//!   user-visible listings and remote mirrors.
-//! - Keeps remote server partitions unlinked by default (`share_sign_ins = false`). When enabled,
-//!   reconciles `Default` <-> each `RemoteServer` partition using `reconcile_cookie` (`link-machine.ts`),
-//!   never mirroring `IsolatedPreview` contexts. Turning sharing off clears remote partition cookies.
+//! Chromium uses the OS-backed cookie store (DPAPI, Keychain, or Secret Service/KWallet). The short-lived
+//! cookie-check.opencode.invalid probe is excluded from listings and mirrors.
+//!
+//! Sharing is off by default. When enabled, reconcile the default profile with each remote server
+//! partition in both directions without feeding mirrored changes back into the source. Isolated previews
+//! never participate. Disabling sharing clears remote partition cookies.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicUsize, Ordering};
@@ -120,7 +118,7 @@ fn to_cef_cookie(cookie: &WireCookie, now_secs: f64) -> Option<(String, Cookie)>
         "/"
     };
     // Host-only cookies omit `domain` so Chromium binds them to the URL's host; `__Host-` cookies
-    // must remain host-only per RFC 6265bis (`cookie.ts:58`).
+    // must remain host-only per RFC 6265bis.
     let domain = if cookie.host.starts_with('.') && !cookie.name.starts_with("__Host-") {
         CefString::from(cookie.host.as_str())
     } else {
@@ -234,7 +232,7 @@ struct CookieStep {
     write: Option<(LinkSide, Option<WireCookie>)>,
 }
 
-/// Exact port of upstream `link-machine.ts::reconcileCookie`.
+/// Compare each cookie copy with the last value the partitions shared.
 fn reconcile_cookie(
     base: Option<&WireCookie>,
     profile: Option<&WireCookie>,
@@ -424,10 +422,9 @@ fn delete_cookies_cb<F: FnOnce(i32) + Send + 'static>(cb: F) -> DeleteCookiesCal
 
 // --- Controller & Mirror ---
 
-/// Why a mirror ended (`MirrorPartition::cancel`): still mirroring, sharing turned off, or signed out
-/// everywhere. A reconcile in flight reads it before every read and write, as official's
-/// `state.stopped` (`profile/link.ts:51,55`), and once its last write lands it removes what it
-/// raced in (`stop(forget)` waits for the queues first, `link.ts:104-115`).
+/// MirrorPartition::cancel records whether sharing is active, was disabled, or ended on sign-out.
+/// In-flight reconciliation checks it before each read and write and cleans up any final write that
+/// raced with cancellation.
 const LIVE: u8 = 0;
 const STOPPED: u8 = 1;
 const SIGNED_OUT: u8 = 2;
@@ -455,7 +452,7 @@ impl MirrorPartition {
 
 /// Marks a partition's initial profile -> remote sign-in copy settled on drop (whether the copy
 /// finished, wrote zero cookies, failed, or was cancelled) and wakes the engine loop immediately
-/// so held HTTP/HTTPS navigations release without stalling (`UP-151`, official `profile/link.ts`).
+/// so held HTTP and HTTPS navigations can resume.
 struct InitialCopyGuard {
     settled: Arc<AtomicBool>,
     pump: Sender<crate::Event>,
@@ -469,9 +466,8 @@ impl Drop for InitialCopyGuard {
     }
 }
 
-/// A cookie for this machine's own loopback (`localhost`, `*.localhost`, `127.0.0.0/8`, `::1`):
-/// on a remote server's partition it belongs to that other machine, so it never crosses the mirror
-/// either way (stricter than official's `link.ts`, which mirrors every key).
+/// Exclude loopback cookies from mirroring in both directions: the same loopback address
+/// identifies a different machine on the remote server.
 fn is_loopback_host(host: &str) -> bool {
     // `.localhost.` and `[::ffff:127.0.0.1]` are the same hosts as `localhost` and `127.0.0.1`.
     let h = host.trim_start_matches('.').trim_end_matches('.').trim_start_matches('[').trim_end_matches(']').to_ascii_lowercase();
@@ -527,8 +523,7 @@ pub struct CookieController {
     mirrors: HashMap<String, MirrorPartition>,
     /// Per remote partition: actions of ended mirrors still running (`Draining`).
     draining: HashMap<String, Arc<AtomicUsize>>,
-    /// Per-partition readiness gate holding initial remote HTTP/HTTPS navigations until the
-    /// initial async sign-in copy settles (`UP-151`, official `pane.ts:889-891`).
+    /// Hold each remote partition's initial HTTP/HTTPS navigations until its sign-in cookie copy settles.
     gates: SignInGates,
     /// Navigations released from `gates` ready to be dispatched by `EngineManager`.
     released_loads: Vec<HeldNav>,
@@ -816,7 +811,7 @@ impl CookieController {
     }
 
     /// "Sign out everywhere": deletes all cookies, HTTP auth credentials, and cert exceptions on
-    /// both the default profile and every active remote server partition (`profile/index.ts:509-524`).
+    /// both the default profile and every active remote server partition.
     /// Note: open tabs also receive CDP `Storage.clearDataForOrigin` + `Network.clearBrowserCache`
     /// from `EngineManager` right beside this call.
     pub fn clear_all(&mut self, contexts: &ContextPool, done: Box<dyn FnOnce(bool) + Send>) {
@@ -876,7 +871,7 @@ impl CookieController {
         });
         let _ = mgr.delete_cookies(None, None, Some(&mut del_cb));
     }
-    /// Toggles two-way cookie sharing with remote server partitions (`profile/index.ts:643-647`).
+    /// Toggles two-way cookie sharing with remote server partitions.
     /// Turning sharing off stops mirroring AND removes shared cookies from every remote partition.
     pub fn set_share_sign_ins(&mut self, enabled: bool, contexts: &ContextPool) {
         if self.share_sign_ins == enabled {

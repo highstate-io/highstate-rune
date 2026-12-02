@@ -1,18 +1,7 @@
-//! A tool call's row inside a turn's open group, as Desktop draws it
-//! (`session-ui/src/tools/tool-renderer.tsx`, `components/basic-tool.tsx`): a one-line trigger
-//! (title, subtitle, `key=value` args), and under it, once pressed open, what the call did:
-//! a shell's console, an edit's diff, a search's results, a failure's message.
-//!
-//! Each call shows in one of five phases, collapsed or expanded ([`Display`]). A call opens
-//! while it runs only where Desktop lets it (`allowOpenWhilePending`: shell and execute), and
-//! only when it has something to show. What it shows folds open and shut on the group's fold
-//! spring (`disclosure::reveal`), the rows below sliding with it.
-//! The host may add a button beside a row that opens what the call touched in its side panel
-//! ([`TimelineHost::tool_row_action`]).
-//!
-//! A row builds again only when its call, its open parts or its look change ([`memo`]): the
-//! console's text, a diff's lines and their colours are worked out once per change, not once
-//! per commit.
+//! Tool call rows in the timeline. A trigger summarizes the tool and its arguments;
+//! expandable calls show a console, file diff, search results or an error. [`Display`]
+//! tracks the phase and disclosure state. The host can add a side-panel action via
+//! [`TimelineHost::tool_row_action`]. Rows use [`memo`] to reuse unchanged content.
 
 mod console;
 mod details;
@@ -51,9 +40,7 @@ pub(crate) fn raw_output<S: TimelineHost>(s: &S, session: &str, id: &str) -> Opt
     console::with_call(s, session, id, |c| console::current_output(s, &c).to_owned())
 }
 
-/// Unchanged lines around each change in a diff of two texts: jsdiff's default, which Desktop's
-/// text diffs keep (`createTwoFilesPatch`, Pierre's `parseDiffFromFile`), where `git diff` keeps
-/// three.
+/// Number of context lines to retain when generating a diff from two texts.
 pub const TEXT_CONTEXT: u32 = 4;
 
 /// A tool call, as its part has it.
@@ -74,8 +61,7 @@ pub struct Ctx<'a> {
     /// The turn is still running. A call a finished or stopped turn left pending or running is
     /// [`Phase::Stopped`]: it never shimmers, so an idle window draws nothing.
     pub live: bool,
-    /// How far below the timeline's top a header in these calls sticks, as Desktop's
-    /// `--sticky-accordion-top` says: under an open group's header, else at the top.
+    /// Sticky header offset below the open group label, or zero at the top of the timeline.
     pub sticky: f32,
 }
 
@@ -130,8 +116,7 @@ impl Display {
     }
 }
 
-/// Whether call `c` shows open until pressed (`contentDefaultOpen`): a shell where Timeline
-/// detail expands shells, and a call failed where its category is hidden.
+/// Default expansion follows the shell detail setting or exposes a failure in a hidden category.
 pub fn default_open<S: TimelineHost>(s: &S, c: &Call) -> bool {
     let d = s.timeline_detail();
     let category = crate::detail::tool_category(c.name);
@@ -163,8 +148,7 @@ pub fn shows_body<S: TimelineHost>(s: &S, cx: Ctx, c: &Call) -> bool {
     shows_body_with(s, cx, c, false)
 }
 
-/// Like [`shows_body`], with `after_changes` indicating whether a flat `execute` call's Output
-/// row moved after its script file changes (`opencode#66509`).
+/// Like [`shows_body`], accounting for a flat Execute result displayed after file changes.
 pub fn shows_body_with<S: TimelineHost>(s: &S, cx: Ctx, c: &Call, after_changes: bool) -> bool {
     let cx = if highstate_kit::model::shell_message(c.metadata) { Ctx { live: true, ..cx } } else { cx };
     let stopped_shell = matches!(c.name, "shell" | "bash") && crate::activity::rules::stopped(c.status, c.metadata);
@@ -202,15 +186,12 @@ pub fn view<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call) -> El {
     view_with(s, p, cx, c, false)
 }
 
-/// Like [`view`]; `after_changes` moves a flat `execute` script's Output row after its file
-/// changes (`opencode#66509`).
+/// Like [`view`], with optional placement of flat Execute output after file changes.
 pub fn view_with<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call, after_changes: bool) -> El {
-    // A shell command run from the composer runs whether or not its session does: its title
-    // shimmers while the command runs (`SessionShellMessage` passes its own status).
+    // Use the shell command’s own status; it can keep running independently of the session.
     let cx = if highstate_kit::model::shell_message(c.metadata) { Ctx { live: true, ..cx } } else { cx };
     let build = || {
-        // A command the user stopped shows as one that ran, its row saying it was stopped
-        // (`ToolDisplay`'s `stopped`).
+        // Keep a user-stopped command visible with its stopped outcome.
         let stopped_shell = matches!(c.name, "shell" | "bash") && crate::activity::rules::stopped(c.status, c.metadata);
         if *c.status == ToolStatus::Error && c.name != "execute" && !stopped_shell {
             return error::card(s, p, cx.session, c);
@@ -231,11 +212,9 @@ pub fn view_with<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call, after_chang
     cached_with(s, p, cx, &[*c], after_changes, build)
 }
 
-/// A shell command run from the composer (`SessionShellMessage`): its shell call, and under it
-/// the error card of a command that timed out, was cancelled or exited with another code than 0.
+/// Show the shell call from the composer and its error card for a timeout, cancellation
+/// or nonzero exit.
 fn shell_message<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call) -> El {
-    // Open, as wide as its console or card rather than the column (`session-shell-message`);
-    // shut, its trigger has the column to fade its command out in.
     let call = col().key("shell-message");
     let call = if Display::of(s, cx, c, true).open() { call.self_start() } else { call.w_full() };
     let call = call.child(console::shell(s, p, cx, c));
@@ -251,8 +230,7 @@ fn shell_message<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call) -> El {
     let id = format!("{}-error", c.id);
     let metadata = highstate_kit::model::tool_error_metadata(&error);
     let failed = Call { id: &id, name: c.name, status: &ToolStatus::Error, input: c.input, metadata: &metadata };
-    // Desktop's card stays shut until pressed (`ToolErrorCard` without `defaultOpen`); the
-    // command and its card are as wide as the wider of them.
+    // Keep the error card collapsed initially. Size the open command and card to the wider one.
     let wide = error::shut_width(s, cx.session, &failed).min(lists::column(cx.session));
     call.min_w(wide).child(error::card_with(s, p, cx.session, &failed, false, 24.0))
 }
@@ -368,14 +346,12 @@ fn fingerprint(v: &Value, h: &mut impl Hasher) {
     }
 }
 
-/// A trigger's words: Desktop's `TriggerTitle`.
+/// Content and presentation of a tool trigger.
 #[derive(Default)]
 pub struct Trigger {
     /// Shimmers while the call runs.
     pub title: Cow<'static, str>,
-    /// Desktop's compact tools (shell, execute): a medium title, 6 pt gaps and a 16 pt arrow
-    /// box. The rest set their title in the regular weight inside a group, 8 pt from the words
-    /// after it.
+    /// Shell and Execute use a compact title, narrower gaps and space for the arrow.
     pub compact: bool,
     pub subtitle: Option<String>,
     pub args: Vec<String>,
@@ -385,8 +361,7 @@ pub struct Trigger {
     pub code: bool,
     /// A link in the subtitle's place (a fetch's URL).
     pub link: Option<El>,
-    /// A tag at the end of the line, and whether it reads as a failure: how a command ended when
-    /// it did not succeed (`timeline-next/tools/shell.tsx`'s `shellOutcome`).
+    /// Optional trailing status tag and whether to use the failure colour.
     pub tag: Option<(String, bool)>,
 }
 
@@ -398,22 +373,17 @@ pub enum Press {
     Toggle(String),
 }
 
-/// A call's trigger line: the trigger itself, keyed `tool-{id}` (its words, and the arrow when it
-/// opens: on hover, or while open), and beside it, as siblings rather than inside the trigger's
-/// button, the call's own `action` and the host's side-panel button, shown while the tool is
-/// hovered (Desktop's `basic-tool-action`). Wrap it with [`disclosure`] or [`still`], which
-/// make the tool the hover group those buttons follow.
+/// Build the trigger and its sibling action buttons. [`disclosure`] and [`still`]
+/// supply the hover group used to reveal the actions.
 // Public tool trigger builder kept stable for callers across apps and features.
 #[allow(clippy::too_many_arguments)]
 pub fn trigger<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call, d: Display, t: Trigger, press: Press, action: Option<El>) -> El {
     let id = format!("tool-{}", c.id);
     let gap = if t.compact { 6.0 } else { 8.0 };
-    // A row reads like a group's label (`timeline-next.css`, rows in an opened group): the tool
-    // muted, what it worked on bright, counts muted, all at one weight.
+    // Use muted text for the tool and counts, and normal text for the subject.
     let mut words = row().key("words").gap(gap).center_y().shrink().min_w(0.0).child(title(s, p, &t.title, UI, d));
     if let Some(sub) = t.subtitle.filter(|x| !x.is_empty()) {
-        // `basic-tool.css:111` sets `font-variant-numeric: tabular-nums` (inherited under
-        // `message-part.css:1438`), which in Inter widens digits and operators (`=`, `/`, `*`).
+        // Use tabular figures to keep numeric subtitles aligned.
         let font = if t.code { TOOL_CODE.lh(16.0) } else { UI.features("\"tnum\"") };
         // A command reads left to right in any window; a path, a pattern or a task's words read
         // their own way, and fade at their own end.
@@ -421,7 +391,6 @@ pub fn trigger<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call, d: Display, t
         words = words.child(readable(p, text(sub).key("subtitle").dir(dir).font(font).color(p.text).truncate_fade()).shrink().min_w(0.0));
     }
     for (k, a) in t.args.into_iter().enumerate() {
-        // `basic-tool.css:157`: `font-variant-numeric: tabular-nums` on tool arguments.
         words = words.child(readable(p, text(a).key(format!("arg-{k}")).dir(rune::Direction::Auto).font(UI.features("\"tnum\"")).color(p.text).truncate_fade()).shrink().min_w(0.0));
     }
     if let Some(l) = t.link {
@@ -445,7 +414,7 @@ pub fn trigger<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call, d: Display, t
             .radius(4.0)
             .focus_default(p)
             .hover_group_focus()
-            // The arrow fades in under the pointer (`collapsible.css:26-29`).
+            // Reveal the arrow on hover.
             .hover_motion(HOVER_FADE, HOVER_FADE)
             .on_press_tx(crate::disclosure::set::<S>(k, d.open(), id));
     }
@@ -457,8 +426,7 @@ pub fn trigger<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call, d: Display, t
     if actions.is_empty() {
         return line.child(button.grow(1.0));
     }
-    // The buttons' glyphs rest hidden (`group_opacity`), the buttons themselves still pressable,
-    // as Desktop's `basic-tool-action` is.
+    // Hide the action glyphs at rest but keep their buttons pressable.
     line.child(button).child(row().key("actions").gap(2.0).center_y().children(actions))
 }
 
@@ -474,8 +442,8 @@ pub fn still(line: El) -> El {
     col().w_full().hover_group_focus().child(line)
 }
 
-/// What an open call shows, under its trigger: `rail` insets it 12, as Desktop insets a tool's
-/// content; a shell's console and a file's diff run full width.
+/// Lay out expanded content below its trigger. Indent when requested; console output
+/// and file diffs can use the full width.
 pub fn body(content: El, rail: bool, gap: f32) -> El {
     let b = col().key("body").w_full().pt(gap).child(content);
     if rail { b.pl(12.0) } else { b }
@@ -508,9 +476,8 @@ pub fn file_name(path: &str) -> &str {
     path.trim_end_matches(['/', '\\']).rsplit(['/', '\\']).next().unwrap_or(path)
 }
 
-/// `path` inside the session's `directory`, relative to it, as Desktop's `relativizeProjectPath`.
-/// On Windows paths, compares drive letters case-insensitively and treats `/` and `\` as equal
-/// separators so e.g. `c:\repo` matches `C:\repo`.
+/// Display paths inside the session directory relative to it. On Windows, compare
+/// drive letters case-insensitively and accept either separator.
 pub fn relative<'a>(path: &'a str, directory: Option<&str>) -> &'a str {
     let Some(dir) = directory.filter(|d| !d.is_empty() && *d != "/" && *d != "\\") else { return path };
     let win = is_windows_path(dir);
@@ -554,8 +521,7 @@ pub fn session_relative<'a, S: TimelineHost>(s: &S, session: &str, path: &'a str
     relative(path, s.session_directory(session))
 }
 
-/// The directory a search ran in, relative to the session's, as its subtitle shows it; `"/"` for
-/// the session's own root directory (`displayFolder`, `tool-renderer.tsx`, `#65460`).
+/// Display the search directory relative to the session, with "/" for the session root.
 pub fn directory<S: TimelineHost>(s: &S, session: &str, path: &str) -> Option<String> {
     let rel = session_relative(s, session, path);
     Some(if rel.is_empty() { "/".to_owned() } else { rel.to_owned() })

@@ -1,8 +1,6 @@
-//! Each session's line comments, kept in the app's database (`opencode.comments`, one row per
-//! session, Desktop's `CommentStore` shape: `{ comments: Record<file, LineComment[]> }`), so the
-//! comments under a file's lines come back after a restart with their cards in the composer
-//! (`restore::draft_doc`). Written behind when a session's list changes, never per keystroke in a
-//! comment box; read once after the storage opens, off the UI thread.
+//! Store line comments in `opencode.comments`, one record per session. Its `comments`
+//! object maps file paths to lists of saved comments. Load once off the UI thread
+//! when storage is ready, and write when a saved list changes, not while typing.
 
 use std::collections::{BTreeMap, HashSet};
 use std::sync::{Arc, Mutex};

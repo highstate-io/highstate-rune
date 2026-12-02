@@ -1,4 +1,4 @@
-//! Provider connect hint at Home's foot (`providers/connect/tip.tsx`, `home/route.tsx`, #64885).
+//! Provider connect hint at Home's foot.
 //!
 //! Shown while no provider is connected and not dismissed within the last 30 days. State lives in
 //! `highstate_kernel::StateSlots` (never a process-wide thread-local) and writes to storage only
@@ -122,8 +122,7 @@ pub(super) fn tip(s: &App, p: &Pal) -> Vec<El> {
     vec![fade, place]
 }
 
-/// The same hint at the new-session page's foot, without the fade (`new-session/view.tsx`'s
-/// `NewSessionTips`): Desktop shows it there as on Home.
+/// Show the shared provider hint at the foot of the new-session page without Home’s fade.
 pub(crate) fn new_session(s: &App, p: &Pal) -> Option<El> {
     tip(s, p).pop()
 }

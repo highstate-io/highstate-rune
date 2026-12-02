@@ -111,8 +111,7 @@ pub fn rpc_path(method: &str, location: &LocationRef) -> String {
     path
 }
 
-/// Classifies a non-2xx HTTP RPC response (`packages/server/src/handlers/rpc.ts`,
-/// `packages/gui-plugins/src/browser/pane-machine.ts:184-193`).
+/// Classifies a non-2xx HTTP RPC response.
 pub fn classify_error(method: &str, path: &str, status: u16, body: &[u8]) -> RpcCallError {
     if matches!(status, 404 | 405 | 501) {
         return RpcCallError::Unsupported(format!("Server returned HTTP {status} for {method}."));
@@ -303,7 +302,7 @@ impl Server {
     }
 
     /// Requests a short-lived single-use upgrade ticket for the binary WebSocket tunnel
-    /// (`experimental.browser/tunnel.ticket`, `packages/gui-plugins/src/browser/network.ts:125-130`).
+    /// via `experimental.browser/tunnel.ticket`.
     /// Strictly validates `protocol == 1` and `path == "/api/experimental/browser/tunnel"`.
     pub fn browser_rpc_tunnel_ticket(
         &self,
@@ -375,8 +374,8 @@ impl Server {
         Ok(TunnelTicket { ticket, expires_in, protocol: proto, path: reply_path })
     }
 
-    /// Explicitly grants a private preview target for this attachment via trusted desktop RPC
-    /// (`experimental.browser/tunnel.grant`, `packages/gui-plugins/src/browser/network.ts:195-217`).
+    /// Grants this attachment access to a private preview target through the trusted desktop
+    /// `experimental.browser/tunnel.grant` RPC.
     pub fn browser_rpc_tunnel_grant(
         &self,
         location: &LocationRef,

@@ -1,4 +1,4 @@
-//! Chromium device identities and viewport geometry from `mobile-emulation.ts` (1cb0633c8b).
+//! Apply Chromium device identities and viewport geometry for the selected device profile.
 use crate::wire::device::{Device, Profile};
 use serde_json::{Value, json};
 
@@ -37,7 +37,7 @@ pub(super) fn apply(device: Option<&Device>, scale: f32, mut send: impl FnMut(&s
     let Some(d) = device else {
         return send("Emulation.clearDeviceMetricsOverride", json!({}));
     };
-    // Stand alone against a modified host (`notes/for-dax.md` §0): bound CSS dimensions and scale.
+    // Bound CSS dimensions and scale in the engine, regardless of the values supplied by the host.
     let width = d.width.clamp(1, 4096);
     let height = d.height.clamp(1, 4096);
     let scale = if scale.is_finite() { scale.clamp(0.25, 4.0) } else { 1.0 };

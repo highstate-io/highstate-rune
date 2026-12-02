@@ -93,7 +93,7 @@ pub struct App {
     pub zoom: rune::Tracked<f32>,
     /// Changed files' diffs (`turn_diffs.rs`).
     pub turn_diffs: rune::Tracked<turn_diffs::TurnDiffs>,
-    /// Which of each session's messages Desktop would hold, for the Context tab (`context_window`).
+    /// Tracks which messages are in each session's context window for the Context tab (`context_window`).
     pub context_windows: rune::Tracked<context_window::Windows>,
     /// Sessions running right now (any depth; a tab is busy when anything in its family runs).
     pub running: rune::Tracked<HashSet<String>>,
@@ -178,7 +178,7 @@ pub(crate) fn flag(name: &str) -> bool {
 pub(crate) use rune::is_headless as headless;
 
 /// `--harness-writes`, honoured only when `RUNE_DIRS_ROOT` moves every folder this app writes:
-/// a headless run (the parity harness's `--realtime` probes) sends, stops and saves as a window
+/// a headless run sends, stops and saves as a window
 /// does, into its own root and to the server it was given.
 pub(crate) fn harness_writes() -> bool {
     flag("--harness-writes") && dirs::rooted()
@@ -202,8 +202,8 @@ pub(crate) fn auto_focus_composer(tx: &Tx) -> bool {
     !session_view::style::touch_controls() || tx.by_keys()
 }
 
-/// As in Desktop: the server's image for a project or its letter, never a file found in its
-/// folder (a repo may hold another app's icon, `~/code` every app's).
+/// Use the server's project image or fall back to the project's letter. Icons found in the
+/// project directory may belong to another app.
 fn desktop_icons() -> project_icon::Icons {
     let mut icons = project_icon::Icons::default();
     icons.set_repo_icons(false);
@@ -272,7 +272,7 @@ impl App {
         self.close_settings();
         *self.opening = None;
         *self.route = Route::Home;
-        // Consolidated navigation has no search dialog, so Home's search field starts focused (#64668).
+        // Consolidated navigation has no search dialog, so Home's search field starts focused.
         if arrived && self.settings.navigation_prototype() {
             self.focus_home_search(tx);
         }
@@ -392,7 +392,7 @@ impl App {
         let doc = telemetry::startup("launch.window_doc", || restore::read_window(self));
         let saved_tabs = doc.tabs.as_ref().map(|list| list.iter().map(|t| Tab::from_doc(t, doc.info(&t.key()))).collect());
         self.kernel.slots.get_mut(&restore::RESTORE).unread_tabs = doc.unread_tabs.clone();
-        // Desktop's tabs come into a fresh profile's first window only.
+        // Import beta tabs only for a fresh profile's first window on the default server. Saved tabs take precedence.
         let beta = self.window.fresh && server.base == DEFAULT_SERVER;
         match saved_tabs.or_else(|| (beta && !deferred).then(tabs::from_beta).flatten()) {
             Some(tabs) => *self.tabs = tabs,
@@ -468,12 +468,11 @@ impl App {
         }
     }
 
-    /// OpenCode Desktop's key defaults; true when `ev` was one.
+    /// Handles app shortcuts for a focused text input. Returns true if the key was consumed.
     ///
-    /// Called from focused text inputs (`on_input_key`), which run ahead of `keys::on_key` and
-    /// therefore include `dictation::key`. `keys::on_key` already invokes `dictation::key` earlier
-    /// (between `key_band::MID` and `knobs::key`) and calls [`Self::shortcut_without_dictation`] so
-    /// one key press never evaluates `dictation::key` twice.
+    /// Input handlers run before `keys::on_key`, so this path checks dictation. The window handler
+    /// checks dictation between `key_band::MID` and `knobs::key`, then calls
+    /// [`Self::shortcut_without_dictation`] to avoid checking twice.
     pub fn shortcut(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
         // A key chord in progress, or one this key starts, takes the key before any shortcut.
         crate::key_sequence::field_key(self, ev, tx) || self.shortcut_inner(ev, tx, true)
@@ -556,8 +555,7 @@ impl App {
         self.projects.iter().find(|p| p.id == id)
     }
 
-    /// Whether `id`'s inbox has queued/steered prompts or a pending compaction waiting to run
-    /// (matches official `sessionBusy`: `packages/app/src/shell/layout/project-avatar-state.ts:109-114`).
+    /// Whether `id`'s inbox has queued/steered prompts or a pending compaction waiting to run.
     pub(crate) fn inbox_busy(&self, id: &str) -> bool {
         self.inboxes.get(id).is_some_and(|i| !i.items.is_empty() || i.compaction.is_some())
     }
@@ -602,10 +600,9 @@ impl App {
         transcript.is_some_and(|t| matches!(self.last_settled_message(t), Some(highstate_kit::model::Message::User { .. })))
     }
 
-    /// Whether `id` or any descendant sub-agent is busy (running, waiting on inbox/compaction
-    /// work, or waiting on a permission request). Used by the timeline so a parent with a running
-    /// or approval-waiting sub-agent never drops to idle/Copy (`session-request-tree.ts`,
-    /// `project-avatar-state.ts:98-114`).
+    /// Whether `id` or any descendant sub-agent is busy (running, waiting on inbox/compaction work, or
+    /// waiting on a permission request). Used by the timeline so a parent with a running or
+    /// approval-waiting sub-agent never drops to idle/Copy.
     pub fn subtree_busy(&self, id: &str) -> bool {
         if self.session_busy(id) {
             return true;
@@ -619,9 +616,9 @@ impl App {
             || self.pending.iter().any(|p| matches!(p, Pending::Permission { .. }) && self.root_of(p.session()) == root)
     }
 
-    /// The composer's own session, as Desktop's session status (`sessionBusy` for `id`, plus
-    /// unsettled-turn fallback while `/api/session/active` has not yet synced). Detached
-    /// background helpers keep the activity chip busy, not this session's Send button.
+    /// Busy state for the composer's Send button. Includes an unsettled turn while
+    /// `/api/session/active` catches up. Detached helpers affect the activity chip
+    /// separately.
     pub fn busy(&self, id: &str) -> bool {
         self.session_busy(id)
     }
@@ -639,10 +636,11 @@ impl App {
         }
     }
 
-    /// `+`, ⌘T and New session: a new "New session" draft tab, as Desktop's `openDraft`, where
-    /// Settings › New sessions start in says (`start_location`): the server's default directory,
-    /// or the open session's or draft's project. On Home and in Settings that's Home's project,
-    /// else the last used or the first the server lists, and with neither it does nothing.
+    /// Opens a draft for `+`, ⌘T, or New session. With project navigation enabled, Home and
+    /// Settings open the project browser. Otherwise `start_location` selects the server default
+    /// or the current project. On Home or in Settings, the project lookup tries the Home
+    /// selection, the last used project, then the server's first project; without a project it
+    /// does nothing.
     pub fn new_session(&mut self, tx: &mut Tx) {
         let home = self.settings_open() || self.route == Route::Home;
         if self.project_navigation() && home {

@@ -344,16 +344,16 @@ impl App {
         }
     }
 
-    /// The session whose side panel strip the routed session shows: its root's when a tab holds
-    /// that root, so a subagent's page shows its parent's tabs and a tab picked there is the
-    /// parent's too (official `session-layout.ts` `panelKey`, opencode#65957).
+    /// Returns the session that owns the current page’s side-panel tabs. A subagent shares its root
+    /// session’s panel when that root has an open tab, so selecting a panel tab also updates the root’s
+    /// selection.
     pub fn panel_session_id(&self) -> Option<&str> {
         self.active_session_id().map(|id| self.panel_root(id))
     }
 
-    /// [`Self::panel_session_id`] for session `sid` of the server the window works against
-    /// (official `host-apis.tsx` `panelSessionID`: the root of the tab that holds it). A session
-    /// whose parents aren't loaded, or whose root has no tab, keeps its own.
+    /// Resolves the panel owner for `sid` on the active server. A session with its own tab owns
+    /// its panel. Otherwise, use its root if the parent chain is loaded and the root has a tab;
+    /// fall back to `sid`.
     pub fn panel_root<'a>(&'a self, sid: &'a str) -> &'a str {
         let server = crate::servers::runtime::active(self);
         let tab = |id: &str| self.tabs.iter().any(|t| t.id == id && !t.is_draft() && t.server == *server);
@@ -701,7 +701,7 @@ impl Feature<App> for PanelsFeature {
                 })
                 .above("overlay.panel_menus"),
         );
-        // After Copy project ID and before the message keys, as Desktop registers it (`use-session-commands.tsx:610`).
+        // After Copy project ID and before the message keys.
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "side",

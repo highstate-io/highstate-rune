@@ -1,4 +1,4 @@
-//! Running a queue change against the server (`queue.ts` `run`). A steer, move, removal or undo
+//! Running a queue change against the server. A steer, move, removal or undo
 //! is one tracked write, answered as `Incoming::Settled`. An edit or reorder is a chain of
 //! requests (`client::rewrite`) that reports how far it got as it goes: the ids it re-admits
 //! under, the admission of the edit, the step it can't take back, and what it withdrew. Once it

@@ -1,27 +1,20 @@
-//! "Clear browsing data"'s storage half (official `profile/index.ts:523-540` `clear`): every site's
-//! stored data in one request context, not only the open tabs' sites.
+//! Clear site storage across one request context, including sites without open tabs.
 //!
-//! CEF has no context-wide clear, so this asks DevTools `Storage.clearDataForOrigin` with an empty
-//! origin: Chromium makes an opaque storage key of it, takes that as "no filter", and clears the
-//! storage types for every storage key in the partition (`StoragePartitionImpl::ClearData`). That is
-//! Chromium's behaviour, not a documented contract, so the clear is never trusted on its word:
-//! - When the call errors (a Chromium that refuses an empty origin), each known site is cleared on
-//!   its own instead.
-//! - Then each known site is checked with `Storage.getUsageAndQuota`: a cleared storage type still
-//!   holding bytes fails the clear. The known sites are what the app passes (every site the profile
-//!   had cookies for) plus the open tabs'. The caller counts the cookies left.
+//! CEF has no context-wide clear API. Chromium currently treats an empty origin in
+//! Storage.clearDataForOrigin as an unfiltered partition clear. If it rejects the call, clear each
+//! known origin individually. In either case, check Storage.getUsageAndQuota for every known origin
+//! (sites with profile cookies plus open tabs). Remaining bytes in a cleared type fail the
+//! operation. The caller checks remaining cookies separately.
 //!
-//! Storage types: `all` without installed extensions, as official's `clearStorageData()`. With
-//! extensions every type but service workers, then every service worker registration that is not an
-//! extension's (`chrome-extension://`) is unregistered: official's `clearData({ excludeOrigins })`
-//! (`profile/index.ts:524-528`) keeps only the extensions' workers.
+//! Without extensions, clear all storage types. With extensions, clear everything except service
+//! workers, then unregister workers outside chrome-extension:// origins to preserve extension
+//! workers.
 //!
-//! Every call goes through a hidden page made for it, never a tab: an `about:blank` windowless
-//! browser in the context being cleared (`None`: the global context, the shared profile's), marked
-//! hidden, never in the engine's tab list (so neither the app nor an agent reaches it), opening no
-//! popup. It is used once it has loaded and is observed, whichever comes last (DevTools drops a
-//! message sent before), and closed when the clear ends, fails, its DevTools agent goes away, or
-//! after `GIVE_UP_MS`. The teardown runs as its own UI task, never inside a CEF callback.
+//! Send DevTools calls through a hidden, windowless about:blank browser in the target context (None
+//! selects the shared profile). It stays outside the tab list and cannot open popups. Wait for both
+//! page load and observer attachment before sending, since DevTools can drop earlier messages.
+//! Schedule teardown on the UI thread outside CEF callbacks on completion, failure, agent loss or
+//! timeout (GIVE_UP_MS).
 
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};

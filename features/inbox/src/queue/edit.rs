@@ -1,10 +1,9 @@
-//! Editing a queued prompt in the composer, as Desktop's queue does (`queue.ts:70-121, 430-479`,
-//! `composer/model.ts:540-560`, `editor/interaction.ts:535-540`, `editor/editor.tsx:358-362`).
-//! A click on a row's words, or Mod+Up for the first row, puts the prompt in the composer and
-//! keeps what the composer held; Return puts the edited prompt back in its place in the queue,
-//! the other delivery (Mod+Return, the Steer hint) steers it, and Escape puts the composer back
-//! as it was. If the server delivers or drops the prompt meanwhile, the composer gets its draft
-//! back, with what was typed into the edit after it.
+//! Edits a queued prompt in the composer while preserving the previous draft. Click a prompt’s
+//! text to edit it, or press Mod+Up to edit the first prompt. Return saves the edit in its queue
+//! position, Mod+Return sends it as a steer, and Escape restores the draft.
+//!
+//! If the server delivers or drops the prompt during editing, the composer restores the previous
+//! draft and appends the text typed during the edit.
 
 use highstate_kit::client::rewrite::{edited_admission, is_composer_file, queued_text};
 use highstate_kit::client::{Prompt, message_id};

@@ -34,8 +34,7 @@ pub(crate) fn poll(s: &mut App, tx: &mut Tx) -> bool {
             crate::events::Heard::Event(e) => {
                 if crate::motion_log::wanted() { s.diag.motion_events.note(&e.ty); }
                 // Snapshot pre-removal inbox order before `react_live` mutates `sessions`, then
-                // let Inbox layout open the successor on server-pushed `session.deleted` / `session.archived`
-                // (`packages/app/src/shell/tabs/tabs.tsx:739-810`, `opencode#66558`).
+                // let Inbox layout open the successor on server-pushed `session.deleted` / `session.archived`.
                 if matches!(e.ty.as_str(), "session.deleted" | "session.archived") {
                     s.record_inbox_shown();
                 }
@@ -87,8 +86,8 @@ fn message(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
             crate::settings::pages::extensions::on_server_reconnected(s, &active_server);
             #[cfg(not(target_arch = "wasm32"))]
             crate::surfaces::browser::rpc::on_sse_connected(s, &active_server);
-            // A restarted server forgets its file watches (`server.connected` in Desktop), and a
-            // change made meanwhile went unreported.
+            // Restore file watches on reconnect in case the server restarted, and reread files
+            // to catch changes missed while disconnected.
             crate::files::watch::connected(s);
             crate::files::watch::reread(s);
         }
@@ -299,7 +298,7 @@ fn reply(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
             let mut changed = inbox;
             // Sync permissions and forms independently: a transient HTTP error on either endpoint
             // never prunes cached items, and a delayed GET never deletes a request that arrived
-            // over SSE after `epoch` was stamped (`data.ts:2132,2182`).
+            // over SSE after `epoch` was stamped.
             if let Ok(items) = permissions {
                 changed |= apply_pending_kind(s, &session, epoch, false, items);
             }
@@ -322,7 +321,7 @@ fn reply(s: &mut App, m: Incoming, tx: &mut Tx) -> bool {
         Incoming::Active(ids) => {
             tx.instant();
             // Overlay execution SSE events received while `Request::Active` was in flight so live
-            // transitions supersede the snapshot (`packages/client/src/solid/data.ts:783-807`).
+            // transitions supersede the snapshot.
             let deltas = s.stops.active_sync.landed();
             let mut merged: std::collections::HashSet<String> = ids.into_iter().collect();
             for (sid, started) in deltas {

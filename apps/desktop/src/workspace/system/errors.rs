@@ -1,11 +1,9 @@
-//! What the UI says about a failure: what happened, why, what to do next, and the details to
-//! copy (the call, the server, its status and its own words), as one model every surface shows
-//! (`status_toast::error`, the Files panel's failed read). Built from the client's typed error
-//! (`highstate_kit::wire_error::WireError`), so OpenCode's own explanation is kept and a captive
-//! portal is named for what it is.
+//! Shared error messages for toasts and the Files panel. Each message pairs the caller's
+//! headline (`what`) with a cause, a next step, and details the user can copy: the call, server,
+//! status, and server response.
 //!
-//! Wording: plain English, short, no blame; where Desktop's title is right it stays (the caller
-//! passes it as `what`).
+//! The typed `WireError` preserves OpenCode's explanation and distinguishes captive portal
+//! responses. Keep user-facing text short, plain, and free of blame.
 
 use highstate_kit::wire_error::{WireError, WireKind};
 

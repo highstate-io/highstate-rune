@@ -1,11 +1,6 @@
-//! Execute: "Execute" and its latest (or failed) nested call; open, a row per nested call
-//! (`ExecuteCallRow`), its result (`ExecuteOutputRow`), and a runtime failure under the call that
-//! raised it. A View code button beside the trigger opens the script (`ExecuteDetails`).
-//!
-//! Under `full_codemode` (`anomalyco/opencode#66509`, `tool-renderer.tsx:2110-2460`,
-//! `message-part.css:1213-1240`), execute draws in the flat layout: a static muted title locked
-//! open over flush-left calls in the UI sans face (with failure warnings after the call name),
-//! and `Output` moving after the script's file changes when those changes draw right after it.
+//! Execute call rows, script results and runtime failures. View code opens the script
+//! in a dialog. In flat Code Mode the title stays open above the calls; if file changes
+//! follow the calls, the Output row follows those changes.
 
 use highstate_kit::model::ToolStatus;
 use rune::{El, Tx, col, el, icon, row, text};
@@ -19,8 +14,7 @@ use crate::focus::FocusExt;
 use crate::palette::Pal;
 use crate::style::{INSTANT, TOOL_CODE, UI, readable};
 
-/// What a script returned, shown as its Output row (`scriptOutputText`, `tool-renderer.tsx:1071`).
-/// A failure shows on its failing row instead.
+/// Text for the script’s Output row. Failures appear on the failing call instead.
 pub fn script_output_text(c: &Call) -> String {
     if error(c).is_some() {
         return String::new();
@@ -33,15 +27,13 @@ pub fn execute<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call, after_changes
     let any_calls = raw_calls.iter().any(|v| v["tool"].is_string());
     let error = error(c);
     let flat = s.full_codemode(cx.session);
-    // When its changes are drawn right after it under `full_codemode`, its Output row follows
-    // them: steps, changes, then Output (`tool-renderer.tsx:2126`).
+    // When file changes immediately follow a flat script, place Output after them.
     let out = if error.is_some() || (flat && after_changes) { String::new() } else { script_output_text(c) };
     let output_here = !out.is_empty();
     let opens = any_calls || error.is_some() || output_here;
     let mut d = Display::of(s, cx, c, opens);
     if flat {
-        // Flat, the title is static and the calls always show under it: the block never collapses
-        // (`tool-renderer.tsx:2155-2167`).
+        // The flat layout keeps the title and call list visible without a disclosure button.
         d.fold = if opens { Fold::Expanded } else { Fold::Collapsed };
     }
     let subtitle = (!flat && !d.open() && any_calls).then(|| subtitle_raw(raw_calls)).flatten();
@@ -52,8 +44,7 @@ pub fn execute<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call, after_changes
     let view_code = code.filter(|_| *c.status != ToolStatus::Pending).map(|_| view_code_button::<S>(p, cx.session, c.id));
     let line = trigger(s, p, cx, c, d, t, press, view_code);
     let build_body = || {
-        // A script can make thousands of calls, so the list shows the latest and each press of "+N
-        // more" reveals earlier ones (`executeCallsShown`, `executeCallsRevealed`, opencode#65696).
+        // Show the latest calls first; the reveal button adds a batch of earlier calls.
         let (presses, limit) = shown_calls(s, c.id);
         let total = if any_calls { raw_calls.iter().filter(|v| v["tool"].is_string()).count() } else { 0 };
         let hidden = total.saturating_sub(limit);
@@ -81,7 +72,7 @@ pub fn execute<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call, after_changes
         if output_here {
             list = list.child(output_row(s, p, cx.session, c.id, &out, flat));
         }
-        // Flat: 6 pt trigger bottom overhang + 2 pt = 8 pt `--execute-title-gap` (`timeline-next.css:503`).
+        // Account for the title row’s bottom spacing before the first call.
         body(list, false, if flat { 2.0 } else { 4.0 })
     };
     if flat {
@@ -117,9 +108,7 @@ fn calls_key(id: &str) -> String {
     format!("calls-{id}")
 }
 
-/// "+N more" above the shown calls, lined up with their names past the markers
-/// (`execute-tool-call-more`): faint, brighter under the pointer. Its `press`th press reveals the
-/// next calls.
+/// Reveal the next batch of earlier calls from above the visible list.
 fn more_button<S: TimelineHost>(p: &Pal, id: &str, press: usize, hidden: usize, flat: bool) -> El {
     let label = highstate_i18n::plural!("ui.common.moreCount", hidden);
     let reveal = crate::disclosure::toggle::<S>(sub_key(id, format!("more-{press}")), format!("tool-{id}"));
@@ -136,8 +125,7 @@ fn more_button<S: TimelineHost>(p: &Pal, id: &str, press: usize, hidden: usize, 
         .hover_motion(INSTANT, INSTANT)
         .on_press_tx(move |s: &mut S, tx: &mut Tx| {
             reveal(s, tx);
-            // The button leaves with the last hidden call, so focus moves on to the first call
-            // rather than nowhere (`reveal` in `tools/tool-renderer.tsx`).
+            // Move focus to the first call when the last reveal button disappears.
             if last {
                 tx.focus(list.clone(), tx.focus_visible());
             }
@@ -195,9 +183,8 @@ fn chevron(p: &Pal, open: bool) -> El {
     el().key("arrow").child(g.rotate(if open { std::f32::consts::FRAC_PI_2 } else { 0.0 }).rotate_motion(INSTANT))
 }
 
-/// One nested call: a marker, its tool (shimmering while it runs) and args; open, its input and
-/// its error. In the flat layout (`full_codemode`), no leading marker is drawn, names use the UI
-/// sans face, and a failed call's warning icon sits after its name (`tool-renderer.tsx:2434-2459`).
+/// Expand a nested call to inspect its input and any error. The flat layout uses the
+/// UI font and omits the leading marker to align call names with the title.
 #[allow(clippy::too_many_arguments)]
 fn call_row<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, id: &str, n: usize, call: Option<&Value>, error: Option<&str>, flat: bool) -> El {
     let failed = call.is_none_or(|c| c["status"] == "error");
@@ -214,7 +201,6 @@ fn call_row<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, id: &str, n: usize, call: 
     if let Some(c) = call {
         let name = c["tool"].as_str().unwrap_or("");
         let running = c["status"] == "running";
-        // Flat names inherit `--line-height-base` (20 px) from `execute-tool-calls` (`message-part.css:352,485-490`).
         let name_font = if flat { UI.lh(20.0) } else { TOOL_CODE };
         let shown = if running && cx.live {
             crate::working::shimmer(s, p, name, name_font, 0.0)
@@ -223,8 +209,7 @@ fn call_row<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, id: &str, n: usize, call: 
         };
         line = line.child(shown.key("name"));
     }
-    // Flat: after the name so every call's name lines up with the title; a failure without a call
-    // leads with it (`tool-renderer.tsx:2453-2458`).
+    // In flat mode place the warning after the name so it does not shift other call names.
     if flat && failed {
         line = line.child(el().key("warn").w(14.0).center().child(warn_icon()));
     }
@@ -280,10 +265,8 @@ fn call_row<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, id: &str, n: usize, call: 
     item
 }
 
-/// "Output · 3 lines"; open, a console of the script's result.
-/// In the flat layout (`full_codemode`), omits the leading `›` marker, draws "Output" in muted UI
-/// sans, and aligns the expanded console flush left (`tool-renderer.tsx:2383-2398`,
-/// `message-part.css:1222-1231`).
+/// Expand the output summary to read the script result. In the flat layout the label
+/// and the expanded console align at the left without a leading chevron.
 pub(crate) fn output_row<S: TimelineHost>(s: &S, p: &Pal, session: &str, id: &str, out: &str, flat: bool) -> El {
     let k = sub_key(id, "output");
     let open = s.expanded().contains(&k);

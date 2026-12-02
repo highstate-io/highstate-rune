@@ -6,7 +6,7 @@ use rune::{FontSmoothing, SmoothingSupport};
 
 pub use highstate_runtime::{DockPlacement, NotifyKind, NotifyKinds, ZOOM_LEVELS, ZOOM_MAX, ZOOM_MIN, step_zoom};
 
-/// Desktop's colour scheme preference (`appearance`).
+/// Colour scheme preference.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Scheme {
     #[default]
@@ -43,7 +43,7 @@ impl Scheme {
 /// Where the tabs live (`settings.json`'s `"tabLayout"`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum TabLayout {
-    /// "Top tabs": a strip in the titlebar. Desktop's default.
+    /// Show tabs in the title bar (the default layout).
     #[default]
     Horizontal,
     /// "Side tabs": a list in the sidebar.
@@ -117,8 +117,7 @@ impl ReduceMotion {
 /// A Text rendering choice, as saved (`textRenderer`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum TextRenderer {
-    /// Rune's default here: Windfoil with Chromium's weight; on a Mac (and in a Mac's browser)
-    /// CoreText's text without font smoothing, as official draws it ([`Self::default_mode`]).
+    /// Use the platform default text rendering mode; see [`Self::default_mode`].
     #[default]
     Default,
     WindfoilMac,
@@ -130,7 +129,7 @@ pub enum TextRenderer {
     ClearType,
     RetinaLike,
     HintedGpu,
-    /// For measuring launch and frame cost only, by `--text-renderer first`, and never listed.
+    /// Available only via `--text-renderer first` for measuring launch and frame costs. Omitted from Settings.
     First,
 }
 
@@ -237,7 +236,7 @@ impl TextRenderer {
     }
 }
 
-/// The Terminal font knob's choices, which the setting picks (Desktop's default OpenMono at index 3, `opencode#64797`).
+/// Terminal font choices in stored index order; OpenMono is the default at index 3.
 pub const TERMINAL_FONTS: [&str; 4] = ["Commit Mono", "IBM Plex Mono", "SF Mono", "OpenMono"];
 
 /// A font a row offers: its name, and the family list behind Rune's sans or mono slot.
@@ -251,7 +250,7 @@ const fn font(name: &'static str, family: &'static str) -> Font {
     Font { name, family }
 }
 
-/// The UI font row's choices, Desktop's default (Inter) first.
+/// UI font choices, with the default Inter family first.
 pub const UI_FONTS: [Font; 4] = [
     font("Inter", "Inter"),
     font("SF Pro", "System Font, Inter"),
@@ -259,7 +258,7 @@ pub const UI_FONTS: [Font; 4] = [
     font("Commit Mono", "CommitMono, Inter"),
 ];
 
-/// The code font row's choices, Desktop's default (OpenMono, `opencode#64797`) first.
+/// Code font choices, with the default OpenMono family first.
 pub const CODE_FONTS: [Font; 3] = [
     font("OpenMono", "OpenMono, OpenMono Icons"),
     font("Commit Mono", "CommitMono, OpenMono, OpenMono Icons"),
@@ -278,8 +277,8 @@ pub fn custom_name(fonts: &[Font], name: Option<&str>) -> String {
     if fonts.iter().any(|f| f.name == name) { String::new() } else { name.to_owned() }
 }
 
-/// `name` in a CSS family list (Desktop's settings `family`): bare when it is one word,
-/// quoted otherwise.
+/// Serialize a family name for a CSS font list. Quote and escape names that cannot
+/// be used as bare identifiers.
 pub fn css_family(name: &str) -> String {
     if !name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_') {
         return name.to_owned();

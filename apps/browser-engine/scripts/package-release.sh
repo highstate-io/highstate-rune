@@ -202,7 +202,7 @@ PLIST
 
   local fw="$app/Contents/Frameworks/Chromium Embedded Framework.framework"
   ditto "$cef_dir/Chromium Embedded Framework.framework" "$fw"
-  # Strip software Vulkan fallback (macOS uses Metal) and unused locale dirs (~41 MiB saved).
+  # Strip software Vulkan fallback (macOS uses Metal) and unused locale dirs.
   rm -f "$fw/Libraries/libvk_swiftshader.dylib" "$fw/Libraries/vk_swiftshader_icd.json" "$fw/Libraries/libvulkan.dylib"
   find "$fw/Resources" -maxdepth 1 -name '*.lproj' ! -name 'en.lproj' -exec rm -rf {} +
 

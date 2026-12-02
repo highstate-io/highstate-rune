@@ -5,11 +5,10 @@ use rune_knobs::{Group, Knob, Knobs};
 
 use crate::line_reveal::{LINE_GROW, NEW_LINE_REVEAL, SMOOTH_LINE_GROW, SMOOTH_SOFT_EDGE, SOFT_EDGE};
 
-/// Its corner radius in points: 12 is Desktop's; 14 makes a full pill.
+/// Subagent capsule corner radius in points. A radius of 14 gives the capsule fully rounded ends.
 pub const CAPSULE_RADIUS: Knob = Knob::new("Capsule radius", 0.0, 14.0, 8.0).step(1.0).about("Corner radius of the subagent capsule");
 
-/// Where "Jump to latest" sits: centred above the composer as on Desktop (`virtualizer.tsx:1128`,
-/// the default), or at the composer's right end.
+/// Preferred jump button position: centred above the composer by default, or at its right edge.
 pub const JUMP_PLACE: Knob = Knob::choice("Jump to latest", &["Right", "Centre"], 1)
     .about("Where Jump to latest sits over composer")
     .hints(&["At the composer's right end", "Centred above the composer"]);
@@ -35,8 +34,7 @@ pub const JUMP_RISE: Knob = Knob::new("Jump rise", 0.0, 12.0, 4.0).step(1.0).abo
 /// An image flying out of its thumbnail into the viewer and back, as a spring.
 pub const IMAGE_FLIGHT: Knob = Knob::new("Image flight", 0.1, 0.8, 0.25).about("Spring duration for opening image viewer");
 
-/// Desktop's Sources experiment (`sources/experiment.ts`, Knobs › Experiments › Sources): a
-/// "N sources" chip under a reply that searched the web, opening the turn's searches in a tab.
+/// Shows an “N sources” chip below replies that used web search. The chip opens the turn's sources in a tab.
 pub const SOURCES_ENABLED: Knob = Knob::choice("Sources", &["Off", "On"], 0).about("Pages a turn searched and read")
     .hints(&["Hide sources", "Show pages the turn consulted"]);
 /// A site's own icon is fetched from that site, which tells it the page was looked at; letters

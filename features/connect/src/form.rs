@@ -1,6 +1,6 @@
-//! A sign-in method's form, asked one visible field at a time like the TUI, so a field's `when`
-//! sees every earlier answer (Desktop's `providers/connect/form-machine.ts`). Browser opens take
-//! attempt numbers from `issued`, so a result for an earlier open or step is stale.
+//! Collects sign-in answers one visible field at a time so each field's `when` condition can use
+//! earlier answers. Each browser-open request takes an attempt number from `issued` to identify
+//! stale results after a retry or step change.
 
 use highstate_kit::integration::{Field, FieldKind};
 use serde_json::{Map, Value};

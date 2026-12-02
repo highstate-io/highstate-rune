@@ -87,15 +87,14 @@ pub struct SessionFiles {
     pub images: HashMap<String, image::FileImage>,
     /// Video files, each with its player and controls.
     pub videos: HashMap<String, video::FileVideo>,
-    /// Root workspace directory listing lifecycle (`packages/app/src/workspaces/files/tree-machine.ts`).
+    /// Root workspace directory listing lifecycle.
     pub tree_load: TreeLoad,
     /// What the narrow window's Files view shows (`narrow`).
     pub narrow: narrow::NarrowFiles,
 }
 
-/// Root workspace directory listing lifecycle (`packages/app/src/workspaces/files/tree-machine.ts`
-/// `DirectoryState` for the root `""`: `idle` -> `loading` -> `ready`, or `idle` -> `ready` for
-/// fixtures).
+/// Load state of the root directory (`""`). Live requests pass through `Loading`; fixtures can
+/// move directly from `Idle` to `Ready`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum TreeLoad {
     /// Root listing has not been requested yet.
@@ -148,9 +147,7 @@ impl TreeLoad {
     }
 }
 
-/// The server's search for the files a filter names, as Desktop's
-/// `gui-plugins/src/file/search-machine.ts` (`FileSearchState`): idle, searching a query (the
-/// last results stay listed meanwhile, as its `previous`), or that query's results.
+/// State of a server-side file search. While a query is in flight, the previous results remain visible.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Search {
     #[default]
@@ -236,7 +233,7 @@ impl Default for SessionFiles {
 }
 
 impl SessionFiles {
-    /// Whether watcher unlinks in `dir` should relist it (`tree-machine.ts::canRefreshDirectory`).
+    /// Whether a watcher deletion should trigger a fresh listing of `dir`.
     pub(crate) fn can_relist(&self, dir: &str) -> bool {
         (dir.is_empty() && !self.tree_load.is_idle()) || self.listed_dirs.contains(dir)
     }

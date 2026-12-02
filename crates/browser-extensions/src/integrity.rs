@@ -1,7 +1,6 @@
 //! Deterministic sorted tree SHA-256 digest, safe directory copy, and manifest key pinning.
 //!
-//! Produces byte-for-byte identical digests to `apps/browser-engine/src/extensions/integrity.rs`
-//! and upstream `packages/gui-plugins/src/browser/profile/integrity.ts`:
+//! Keep the digest format in sync with the browser engine's extension verifier:
 //! - Strips `_metadata` (Chromium's compiled DNR rules cache) before hashing, refusing if
 //!   `_metadata` is a symlink.
 //! - Walks recursively (`depth <= 64`, `<= 10,000` entries, `<= 64 MiB` per file, `<= 256 MiB`
@@ -499,7 +498,7 @@ pub fn copy_dir_safe(src: &Path, dst: &Path) -> Result<(), String> {
     walk_copy(src, dst, 0, &mut count, &mut total_bytes)
 }
 
-/// Pins the base64-encoded SPKI public key into `dir/manifest.json` (`extensions.ts:481-491`).
+/// Pins the base64-encoded SPKI public key into `dir/manifest.json`.
 pub fn pin_manifest_key(dir: &Path, spki_der: &[u8]) -> Result<(), String> {
     let file = dir.join("manifest.json");
     let raw = read_regular_file_bounded(&file, MAX_MANIFEST_BYTES)

@@ -1,15 +1,14 @@
-//! When the document store next collects blobs no document (or outbox row) references, ported
-//! from Desktop's `packages/desktop/src/main/storage/draft-gc-machine.ts` (lines 1-125). Any
-//! document write can orphan a blob, and a sweep keeps orphans still inside the grace period,
-//! so the machine stays `Scheduled` until a sweep finds none left.
+//! Schedules collection of blobs that no document or outbox row references. Any document
+//! write can orphan a blob. If a sweep leaves orphans within their grace period, the machine
+//! stays Scheduled so a later sweep can collect them.
 
 use rune::machine::{Attempt, Effects, Seq};
 
-/// Orphans left by an earlier session are collected once the window is up (`:3`).
+/// Orphans left by an earlier session are collected once the window is up.
 pub const STARTUP_COLLECT_DELAY_MS: i64 = 10_000;
-/// Editing a large paste retires one text chunk per save (`:6`).
+/// Editing a large paste retires one text chunk per save.
 pub const COLLECT_INTERVAL_MS: i64 = 60_000;
-/// A blob stays safe from collection this long after its last upload or reference (`:11`).
+/// A blob stays safe from collection this long after its last upload or reference.
 pub const BLOB_GRACE_MS: i64 = 15 * 60_000;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -41,7 +40,7 @@ pub enum DraftGcEffect {
     ReportError(String),
 }
 
-/// The machine as the store opens (`initialDraftGcTransition`, `:48-50`).
+/// The machine as the store opens.
 pub fn initial(seq: &mut Seq, open_ms: i64, startup_delay_ms: i64) -> (DraftGcState, Effects<DraftGcEffect>) {
     schedule(seq, open_ms, open_ms + startup_delay_ms, open_ms)
 }

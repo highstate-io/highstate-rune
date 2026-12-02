@@ -42,8 +42,7 @@ impl<'a> Inputs<'a> {
         let stopped = run.stopped();
         let revert = s.session_revert(&t.session);
         let shown = t.visible_len(revert);
-        // A later prompt or shell note owns the tail; the previous reply already has its settled
-        // footer (`packages/session-ui/src/timeline-next/projection.ts`, per-turn `turnRows`).
+        // A later prompt or shell note owns the tail; the previous reply already has its settled footer.
         // Notices, compaction and Changed files do not start a new turn.
         let last_turn = t.messages[..shown].iter().rposition(|m| matches!(m, Message::Assistant(_) | Message::User { .. } | Message::Note { .. }));
         let last_assistant = last_turn.filter(|&i| matches!(t.messages[i], Message::Assistant(_)));
@@ -187,7 +186,7 @@ pub(super) fn project<S: TimelineHost>(s: &S, t: &Transcript, inp: &Inputs, rang
                 steps.push(Entry::Step(a));
                 // Steps after an interrupted one (the run went on after a stop) sit under an
                 // Interrupted divider: the user stopped the turn, so the timeline confirms it
-                // whatever the setting (`timeline-next/projection.ts`'s `turnRows`).
+                // whatever the setting.
                 if step_aborted && matches!(messages.get(mi + 1), Some(Message::Assistant(_))) {
                     turn_rows(&mut out, &std::mem::take(&mut steps), start, mi + 1, false, detail, script_diffs);
                     out.push(RowSpec { key: format!("d-{}", a.id), content: RowContent::TurnDivider(Run::default()), streaming: false, under: 0.0, divider: None });
@@ -238,16 +237,14 @@ pub(super) fn project<S: TimelineHost>(s: &S, t: &Transcript, inp: &Inputs, rang
                 open = Open { turn: turn.unwrap_or_else(|| id.clone()), first: out.len(), reply: None, last_step: None, aborted: false };
                 while at.next_if(|(i, _)| *i < end).is_some() {}
             }
-            // A shell command run from the composer is a turn of its own: its shell call, on its
-            // own row or in a group as Timeline detail places shells, with the notices that
-            // group after it (`projection.ts` Shell rows, `groupMessages`). It shows unless
-            // Shell is hidden, and a failed one always.
+            // A shell command run from the composer is a turn of its own: its shell call, on its own row or in a
+            // group as Timeline detail places shells, with the notices that group after it. It shows unless Shell
+            // is hidden, and a failed one always.
             Message::Note { id, step, .. } => {
                 turn_rows(&mut out, &std::mem::take(&mut steps), start, mi, false, detail, script_diffs);
                 seal(s, t, &mut out, &open, &mut shell_gaps);
                 open = Open { turn: id.clone(), first: out.len(), reply: None, last_step: None, aborted: false };
-                // Desktop's TurnGap over every turn but the first (16), whose row sits 8 lower
-                // than a turn's rows under a prompt.
+                // Leave 16 pt above a shell turn, or 8 pt if it starts the transcript.
                 shell_gaps.push((out.len(), mi, if out.is_empty() && !base { 8.0 } else { 16.0 }));
                 start = mi;
                 steps.push(Entry::Step(step));
@@ -288,10 +285,8 @@ pub(super) fn project<S: TimelineHost>(s: &S, t: &Transcript, inp: &Inputs, rang
     let waits = !notices.is_empty();
     match inp.actions {
         Some(last) => {
-            // The run's turn's tail, under its work and the reports waiting on it, above what only
-            // spaces the turn from the next (`tail_at`). Working lasts the whole run, like
-            // Desktop's session status: each step's message finishes before the next one starts,
-            // and those gaps used to blink it out.
+            // Place reports and Working after the turn's work but before its trailing space. Keep
+            // Working visible between steps: a step can finish while the run is still active.
             let at = tail_at(t, &out, open.first);
             let reports = notices.len();
             bump(at, reports + 1, &mut shell_gaps);
@@ -325,13 +320,13 @@ pub(super) fn project<S: TimelineHost>(s: &S, t: &Transcript, inp: &Inputs, rang
         }
     }
     space_shells(&mut out, shell_gaps);
-    // A compaction waiting to start sits under the tail, above the steers, as Desktop's.
+    // Show queued compaction below the turn tail and above pending steers.
     if let Some(id) = inp.queued {
         out.push(RowSpec { key: format!("cmpq-{id}"), content: RowContent::CompactionQueued(Run::default()), streaming: false, under: 0.0, divider: None });
     }
-    // Undelivered steers wait under the tail, as Desktop shows them, in the row each becomes when
-    // the server delivers it to the end of the transcript: the turn it starts opens its own tail
-    // under it, and the tail above seals in place.
+    // Undelivered steers wait under the tail in the row each becomes when the server delivers it
+    // to the end of the transcript: the turn it starts opens its own tail under it, and the tail
+    // above seals in place.
     let mut prev = match messages.last() {
         Some(Message::User { text, .. }) if steps.is_empty() && !inp.runs_off && !waits => Some(text.as_str()),
         _ => None,
@@ -401,7 +396,7 @@ fn bump(at: usize, by: usize, shell_gaps: &mut [(usize, usize, f32)]) {
     }
 }
 
-/// Each shell command's turn takes the room Desktop's TurnGap gives it.
+/// Apply each shell turn's top gap if its row is visible.
 fn space_shells(out: &mut [RowSpec], gaps: Vec<(usize, usize, f32)>) {
     for (at, mi, gap) in gaps {
         if let Some(RowSpec { content: RowContent::Turn { start, pt, .. }, .. }) = out.get_mut(at)

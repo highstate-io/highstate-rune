@@ -1,5 +1,4 @@
-//! Binary multiplexed stream frame codec for remote browser traffic
-//! (`packages/plugin-browser/src/stream-wire.ts`, opencode#66217).
+//! Binary multiplexed stream frame codec for remote browser traffic.
 //!
 //! Versioned 10-byte big-endian frame envelope:
 //! `[version: u8][type: u8][stream_id: u32 BE][length: u32 BE][payload: length bytes]`.

@@ -1,9 +1,8 @@
-//! Agent-specific browser URL, extension-origin, URL-glob, and typed DevTools policy helpers
-//! (`packages/plugin-browser/src/rpc.ts`, `packages/gui-plugins/src/browser/{chromium,policy}.ts`).
+//! Browser policy helpers for agent navigation, extension origins, URL matching, and DevTools calls.
 
 use crate::check_cdp;
 
-/// Whether a URL or origin belongs to a browser extension (`packages/plugin-browser/src/rpc.ts:29-36`):
+/// Whether a URL or origin belongs to a browser extension:
 /// its pages, frames, and `blob:` URLs it creates. Agent tools must never navigate to, inspect,
 /// evaluate in, or click inside extension documents because they run with `chrome.*` privileges.
 pub fn extension_origin(input: &str) -> bool {
@@ -22,14 +21,14 @@ pub fn extension_origin(input: &str) -> bool {
     )
 }
 
-/// Refusal message when an agent attempts to open an extension page (`rpc.ts:39-41`).
+/// Refusal message when an agent attempts to open an extension page.
 pub fn extension_page_refusal(url: &str) -> String {
     format!(
         "Agent browser tools cannot open extension pages such as {url}: an extension page runs with that extension's privileges. Ask the user to open it from the extensions menu."
     )
 }
 
-/// Matches a URL against a plain substring or `*` glob (`packages/plugin-browser/src/rpc.ts:52-65`).
+/// Matches a URL against a plain substring or `*` glob.
 pub fn matches_url(url: &str, pattern: &str) -> bool {
     if !pattern.contains('*') {
         return url.contains(pattern);

@@ -1,9 +1,6 @@
 --!strict
--- Desktop's built-in Sources plugin (`packages/gui-plugins/src/sources`): the Sources
--- experiment's side panel, one transient tab per turn, keyed by the user message that opened it.
--- The timeline's "N sources" chip opens it with a link only this plugin takes
--- (`opencode-sources:<message id>`). Turning the experiment off stops listing the tabs, which
--- closes them.
+-- The timeline's “N sources” link opens a transient Sources tab keyed by the turn's user message
+-- ID. Disabling the experiment removes those tabs from the tab list and closes them.
 
 local plugin = require("@opencode/plugin")
 local panel = require("@self/panel")

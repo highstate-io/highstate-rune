@@ -1,5 +1,5 @@
 --!strict
--- A turn's Sources tab (`panel.tsx`, `session-ui/src/sources/sources-panel.tsx`, `sources.css`):
+-- A turn's Sources tab:
 -- its searches, each opening to the results it found, and the pages it opened, in the order they
 -- ran; a result or page opens in the browser. Its label is the globe, Sources and the count.
 
@@ -8,7 +8,7 @@ local turn = require("./turn")
 
 local panel = {}
 
--- A search step's results (`sources-expand-machine.ts`): closed or open. The host's layout
+-- A search step's results: closed or open. The host's layout
 -- motion carries the height between them.
 export type Expand = "closed" | "open"
 
@@ -30,8 +30,8 @@ export type Env = {
     state: State,
 }
 
--- How a site shows (Knobs > Experiments > Site icons, `experiment.ts`): its letter, or its own
--- favicon over a quiet tile, which the site learns of, so letters are the default.
+-- Site icons use letters by default. Choosing favicons in Knobs > Experiments fetches an icon from the
+-- site.
 export type IconMode = "letters" | "site"
 
 -- The project avatar colours, so a site's tile reads like the app's other letter tiles.
@@ -46,7 +46,8 @@ local COLORS: { Color } = {
     "avatar-purple",
 }
 
--- FNV-1a over the site's code points, as Desktop's `hash` with `Math.imul`.
+-- Hash Unicode code points with FNV-1a. Splitting the multiplication into
+-- 16-bit halves preserves the low 32 bits of the product.
 local function hash(s: string): number
     local h = 2166136261
     for _, cp in utf8.codes(s) do
@@ -128,7 +129,7 @@ local function letterTile(site: string): ui.Node
     )
 end
 
--- The favicon a site serves at its root, as Desktop asks the site itself (`site-icon.tsx:27`).
+-- Use the site's root /favicon.ico URL.
 local function favicon(host: string): string
     return `https://{host}/favicon.ico`
 end
@@ -143,11 +144,7 @@ local FAVICON = table.freeze({
     borderWidth = 0.5,
 })
 
--- A site's icon (`SiteIcon`, `site-icon.tsx:11-44`, `sources.css` `site-icon`): in letters mode
--- its letter tile; in site mode its favicon covering the tile, on layer-02 while it loads
--- (`[data-state]`) and fading in over 150 ms once it has, and the letter tile in its place once
--- it failed. A failed favicon stays failed for the window, so later tiles of that host show the
--- letter at once (`failed`).
+-- In letters mode, show the site's letter tile. In site mode, show its favicon with the letter tile as a fallback.
 local function siteIcon(env: Env, site: string, host: string, mode: IconMode): ui.Node
     if mode ~= "site" then
         return letterTile(site)

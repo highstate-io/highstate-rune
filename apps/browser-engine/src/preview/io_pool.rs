@@ -1,5 +1,5 @@
 //! Bounded background I/O worker pool keeping local `oc-preview://` filesystem open, seek, and
-//! read syscalls strictly off CEF's single global IO thread (`notes/review-rd281.md` #3).
+//! read syscalls strictly off CEF's single global IO thread.
 //!
 //! Guarantees:
 //! - Per-grant quota (`MAX_GRANT_IO_JOBS = 32` inside the 256-slot global queue): one abusive

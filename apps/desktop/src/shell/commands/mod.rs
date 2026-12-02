@@ -1,12 +1,7 @@
-//! The app's commands, one registry (`s.kernel.commands`) that ⌘K, ⇧⌘P, Settings › Shortcuts,
-//! and the composer's `/` all read, as Desktop's `command.register` feeds its palette and slash
-//! popover (`shell/commands/command.tsx`, `session/commands/use-session-commands.tsx`,
-//! `composer/commands.tsx`).
-//!
-//! Features register their commands in `Feature::register` via
-//! `builder.add_command(CommandEntry::from_key(id, key, order::..., run)...)`; core shell and
-//! window commands register in [`register_shell_commands`]. Titles and descriptions are catalog
-//! keys, read in the current language as the list is made.
+//! `s.kernel.commands` supplies commands to ⌘K, ⇧⌘P, Settings › Shortcuts and the composer’s
+//! `/` menu. Features add commands in `Feature::register`; [`register_shell_commands`] adds
+//! core shell and window commands. Titles and descriptions are translated when the list is
+//! built.
 
 pub mod order;
 pub mod type_to_compose;
@@ -59,8 +54,9 @@ impl Command {
             .map_or(self.chord, |k| k.chords().first().copied())
     }
 
-    /// The strokes its rows show (`formatKeybind`'s first combo): a chord Settings › Shortcuts
-    /// bound it (opencode#64395), else its first chord alone. Empty when unbound.
+    /// Use the keymap entry's display strokes when present. Otherwise, if the first shortcut
+    /// saved for this command ID is a multi-stroke sequence, show it in full. Fall back to the
+    /// single effective chord, or no strokes when unbound.
     pub fn strokes(&self) -> Vec<rune::Chord> {
         match self.keys {
             Some(bind) => bind.strokes(),
@@ -85,7 +81,7 @@ fn parse_section(name: &str) -> Option<Section> {
 }
 
 impl App {
-    /// Every enabled command: built-ins in canonical palette order, then plugins.
+    /// Enabled built-in and plugin commands in ascending palette order. Unordered commands come last.
     pub fn commands(&self) -> Vec<Command> {
         self.listing(true)
     }
@@ -95,8 +91,7 @@ impl App {
         self.commands().into_iter().filter(|c| !c.hidden).collect()
     }
 
-    /// Every command, offered here or not, as Desktop's `command.catalog` remembers them:
-    /// Settings › Shortcuts lists a session's commands even when it opens from Home.
+    /// Returns all registered commands so Settings › Shortcuts can list session commands even when opened from Home.
     pub fn catalog(&self) -> Vec<Command> {
         self.listing(false)
     }
@@ -168,9 +163,8 @@ impl App {
         self.session(id).is_none_or(|i| i.parent.is_none()).then(|| id.to_owned())
     }
 
-    /// The open root session and whether it's archived (`archivable` / `unarchivable`,
-    /// `use-session-commands.tsx`), when the window knows it: among the sessions, or on the
-    /// archived list, which the session list leaves out.
+    /// Returns the open root session ID and its archive status, if known. Archived sessions
+    /// may appear only in the archived list.
     pub(crate) fn open_root_archived(&self) -> Option<(String, bool)> {
         let id = self.open_root_session()?;
         let info = self.session(&id).or_else(|| self.inbox_archived().iter().find(|a| a.id == id))?;
@@ -228,7 +222,7 @@ fn is_live(s: &App) -> bool {
     matches!(*s.source, crate::Source::Live { .. })
 }
 
-/// `/reload` (`composer/commands.tsx:45-84`): the server rebuilds every location, and the app
+/// `/reload`: the server rebuilds every location, and the app
 /// says so while it does and once it has.
 fn reload(s: &mut App, _: &mut Tx) {
     *s.diag.status = highstate_i18n::t!("command.config.reload.pending").into();
@@ -244,26 +238,25 @@ fn toggle_sidebar(s: &mut App, tx: &mut Tx) {
     s.toggle_sidebar(tx);
 }
 
-/// Top tabs have no sidebar to toggle (`shell.tsx` registers the command for side tabs only).
+/// Only side tabs have a sidebar to toggle.
 fn has_sidebar(s: &App) -> bool {
     s.shows_sidebar()
 }
 
 /// Registers core shell, navigation, tab, zoom, and window commands into `b`.
 pub fn register_shell_commands(b: &mut KernelBuilder<App>) {
-    // `session.new` has no keybind of its own; it runs `tab.new` (`use-session-commands.tsx:446-451`).
+    // `session.new` has no keybind of its own; it runs `tab.new`.
     b.add_command(
         CommandEntry::<App>::from_key("session.new", highstate_i18n::key!("command.session.new"), order::NEW, |s, tx| s.new_session(tx))
             .slash("new")
             .section("session"),
     );
-    // `titlebar.tsx:428-434`: hidden from the palette; its key and Settings keep it.
+    // Hide Home from the palette but keep it available through its shortcut and Settings.
     b.add_command(
         CommandEntry::<App>::from_key("home", highstate_i18n::key!("home.title"), order::HOME, |s, tx| s.go_home(tx))
             .bind_id(Bind::Home.id())
             .hidden(),
     );
-    // `titlebar.tsx:148-160`.
     b.add_command(
         CommandEntry::<App>::from_key("back", highstate_i18n::key!("common.goBack"), order::BACK, |s, tx| {
             s.navigate(false, tx);
@@ -331,12 +324,11 @@ pub fn register_shell_commands(b: &mut KernelBuilder<App>) {
             }
         })
         .bind_id(Bind::TabClose.id())
-        // The Inbox layout lists sessions in place of tabs, so tab close/reopen shortcuts do nothing there (`titlebar.tsx:597-642`, `opencode#66496`).
+        // The Inbox layout lists sessions in place of tabs, so tab close/reopen shortcuts do nothing there.
         .when(|s| s.tab_layout() != crate::layout_state::TabLayout::Inbox && s.current_tab().is_some())
-        // `titlebar.tsx:453-458`.
         .hidden(),
     );
-    // `titlebar.tsx:480-486`: the same close, listed.
+    // Expose the same close action in the palette as “Close session tab”.
     b.add_command(
         CommandEntry::<App>::from_key(
             "close-session-tab",
@@ -378,7 +370,7 @@ pub fn register_shell_commands(b: &mut KernelBuilder<App>) {
         CommandEntry::<App>::from_key("zoom-reset", highstate_i18n::key!("desktop.menu.actualSize"), order::ZOOM_RESET, |s, tx| s.zoom_by(0, tx))
             .bind_id(Bind::ZoomReset.id()),
     );
-    // Desktop's `logs.export` (`shell/commands/desktop.tsx`), beside the app menu's Export Logs….
+    // Expose the app menu’s Export Logs action as a native desktop command.
     #[cfg(not(target_arch = "wasm32"))]
     b.add_command(CommandEntry::<App>::from_key(
         "logs.export",

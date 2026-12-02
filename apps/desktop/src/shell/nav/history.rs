@@ -1,9 +1,7 @@
-//! ⌘[ and ⌘] go back and forward through where you've been: Desktop's titlebar history
-//! (`shell/titlebar/history.ts`). Every move to another page is an entry (a session, a subagent,
-//! Home, a new draft, Settings); a new move drops what was ahead. Back and forward open the
-//! entry at once, with no animation. Closing a tab or deleting a session drops its entries.
-//! Settings is one entry whose page follows the page shown (Desktop navigates between its pages
-//! with `replace`), so going back into Settings reopens the page it was left on.
+//! ⌘[ and ⌘] navigate immediately through the window’s history, including sessions, subagents,
+//! Home, drafts, and Settings. Navigating somewhere new discards forward history. Closing a tab
+//! or deleting a session removes its entries. Switching Settings pages updates the current
+//! entry, so returning to Settings restores the last page shown.
 
 use crate::pickers::PickerHost as _;
 use rune::{Key, KeyEvent, MenuItem, PhysicalKeyCode, Tx};
@@ -34,8 +32,8 @@ pub struct History {
     cursor: Cursor,
 }
 
-/// `shell/titlebar/history-machine.ts` at e85035a36c. While traversing, repeated
-/// Back/Forward steps from the target; a failed navigation stays at the source.
+/// During traversal, further Back or Forward steps start at the pending target. If navigation fails,
+/// the cursor stays at the source.
 enum Cursor { Idle(usize), Traversing { source: usize, target: usize } }
 
 impl Default for Cursor { fn default() -> Self { Self::Idle(0) } }
@@ -119,12 +117,12 @@ impl History {
     }
 }
 
-/// `forward` for ⌘], `false` for ⌘[. Desktop reads `{` and `}` as the brackets, and a layout
-/// that types no ASCII there falls back to the physical key, so it works on any layout.
+/// Returns `Some(true)` for Forward (⌘]) and `Some(false)` for Back (⌘[). Braces also match
+/// their corresponding brackets. For non-ASCII input, the physical bracket key determines
+/// the direction.
 pub fn bracket(ev: &KeyEvent, physical: Option<PhysicalKeyCode>) -> Option<bool> {
     let Key::Command(c) = ev.key else { return None };
-    // Desktop's mod+[ has no Shift, and ⇧⌘[ is the side panel's previous tab: the keybind's
-    // match lets Shift through on punctuation, so Back must say no to it itself.
+    // Punctuation bindings allow Shift, so reject it explicitly to leave ⇧⌘[ available for the side panel’s previous tab.
     if ev.mods.shift {
         return None;
     }

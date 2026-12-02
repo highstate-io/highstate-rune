@@ -1,8 +1,6 @@
-//! A Markdown file's leading YAML frontmatter, split off as Desktop's artifact view does
-//! (`packages/gui-plugins/src/file/artifact.ts` `splitFrontmatter`) so the closing `---` doesn't
-//! render as a setext heading: top-level `key: value` entries show as a quiet list of properties
-//! above the text (`artifact-view.tsx` `ArtifactProperties`), and frontmatter this reader can't
-//! split stays in the body as a fenced `yaml` code block.
+//! Render leading YAML frontmatter as properties above the Markdown body. If the YAML cannot be
+//! displayed as properties, fence it as `yaml` so Markdown does not treat the closing `---` as a
+//! heading underline.
 
 use std::borrow::Cow;
 
@@ -52,8 +50,8 @@ pub fn split(text: &str) -> Split<'_> {
     Split { properties: None, body: Cow::Owned(body), rest }
 }
 
-/// The frontmatter's YAML and where the text after it starts: `artifact.ts`'s
-/// `/^\uFEFF?---[ \t]*\r?\n(?:([\s\S]*?)\r?\n)??---[ \t]*(?:\r?\n|$)/`, read line by line.
+/// Return the YAML between standalone `---` fences and the byte offset after the closing line. Accept a
+/// leading BOM, LF or CRLF, and trailing spaces or tabs on a fence.
 fn block(text: &str) -> Option<(&str, usize)> {
     let s = text.strip_prefix('\u{feff}').unwrap_or(text);
     let open = s.strip_prefix("---")?.trim_start_matches([' ', '\t']);
@@ -163,7 +161,7 @@ fn read_property(head: &str, rest: &[&str]) -> Option<Property> {
     Some(Property { key, value: lines.join("\n"), code: true })
 }
 
-/// `[data-slot="artifact-properties"]`'s 13 px text on 20 px lines (`artifact-view.css:257-287`).
+/// Property text uses 13 px type with a 20 px line height.
 const PROP: TextStyle = UI.lh(20.0);
 /// `dd[data-code]`: a nested map or list in the monospace font at 12 px.
 const PROP_CODE: TextStyle = TextStyle::new(12.0, 440.0).mono().lh(20.0);
@@ -208,8 +206,7 @@ pub fn view<H: FilesHost + 'static>(p: &Pal, sid: &str, path: &str, all: &[Prope
     if cut {
         let (sid, path) = (sid.to_owned(), path.to_owned());
         let words = highstate_i18n::t!("plugin.file.view.properties.showAll", count = all.len());
-        // `[data-slot="artifact-properties-more"]` (`artifact-view.css:289-307`): muted, the text
-        // colour under the pointer, a pointer cursor and a 2 pt ring 2 out.
+        // The Show all control reveals the remaining properties.
         out = out.child(
             row()
                 .key("artifact-properties-more")

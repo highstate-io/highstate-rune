@@ -231,7 +231,7 @@
   "rune.home.import.notExport": "No es una exportación de sesión",
   "rune.home.noServer.checking": "Buscando un servidor",
   "rune.home.noServer.copyCommand": "Copiar comando",
-  "rune.home.noServer.description": "Inicia OpenCode Desktop o ejecuta:",
+  "rune.home.noServer.description": "Para iniciar el servidor local, ejecuta:",
   "rune.home.noServer.remoteDescription": "Nada respondió en {{address}}.",
   "rune.home.noServer.remoteTitle": "No se puede conectar con OpenCode",
   "rune.home.noServer.retry": "Reintentar la conexión",

@@ -17,9 +17,8 @@ use crate::{FilesHost, SessionFiles};
 /// The rendered column's width: a comfortable line for reading.
 pub const READ_W: f32 = 720.0;
 
-/// Bigger Markdown files open as source. Rune lays a Markdown document out whole, with no
-/// virtualized rows: in a release build a 9,700-line, 835 KB file took 137 ms to open and
-/// 1.5 ms a scrolled frame, so the cap sits just past what was measured.
+/// Render Markdown within this limit. Larger files open as source because the rendered view
+/// lays out the whole document.
 pub use highstate_code_view::data::RENDER_LIMIT;
 
 /// Storage namespace for persisted per-kind line wrap preferences.
@@ -33,8 +32,7 @@ pub static READ_ICON: Icon = Icon {
     body: r#"<path d="M3 3.5H13M3 6.5H10M3 9.5H13M3 12.5H9" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" fill="none"/>"#,
 };
 
-/// How a previewable file is displayed (`packages/gui-plugins/src/file/artifact-view-machine.ts`
-/// `ArtifactMode`, plus `Auto` for Rune's [`RENDER_LIMIT`] size cap before the user picks a mode).
+/// Display mode for a previewable file. `Auto` applies the default preview rules until the reader chooses a mode.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum PreviewMode {
     /// Default before any user toggle: preview for SVGs and files up to [`RENDER_LIMIT`], source above it.
@@ -78,7 +76,7 @@ impl PreviewMode {
     }
 }
 
-/// How much of a long frontmatter shows (`artifact-view.tsx` `ArtifactProperties`' `expanded`).
+/// Whether a long frontmatter property list is collapsed or expanded.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum PropertiesShown {
     /// The first six entries of a frontmatter of more than eight, with "Show all" under them.
@@ -138,8 +136,7 @@ pub fn is_prose(path: &str) -> bool {
     }
 }
 
-/// Wrap per kind of file: every file wraps, as Desktop's file tab does (Pierre's `overflow:
-/// "wrap"`, session-ui `pierre/index.ts:307`), until flipped (kept across launches).
+/// Persistent line-wrap preferences for prose and code. Both wrap by default.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct WrapPrefs {
     pub prose: Option<bool>,
@@ -178,8 +175,7 @@ impl WrapPrefs {
     }
 }
 
-/// Whether `path` shows rendered now: Markdown as a page, an SVG as its picture (Desktop's
-/// preview, which an SVG opens in).
+/// Whether `path` is currently displayed in its rendered preview, given its content, size, and selected mode.
 pub fn shows_rendered(ws: &SessionFiles, path: &str) -> bool {
     let Some(d) = ws.docs.get(path) else { return false };
     let highstate_code_view::Content::Text { size } = *d.content() else { return false };
@@ -235,12 +231,8 @@ fn headings(src: &str) -> Vec<(usize, String)> {
     out
 }
 
-/// The rendered file: the replies' Markdown in a reading column that scrolls, its links
-/// resolving against the file's folder. `page` lays it out as Desktop's artifact view does: on
-/// `layer-01`, a raised `document-surface` sheet 20 in (12 in a view 600 wide or narrower) with its 0.5 pt
-/// `border-base` ring and 8 pt corners, the text 64 from its top and 12.5% in, between 24 and
-/// 134 (32 and 24 in a narrow view), at most 768 wide. The sheet stays put and its text scrolls
-/// inside it, so the text fades under the sheet's top edge while the edge itself stays sharp.
+/// Render Markdown in a scrollable reading column, resolving links against the file’s folder. In page
+/// mode, the raised sheet stays fixed while its contents scroll and fade beneath the top edge.
 pub fn rendered<H: FilesHost + 'static>(
     p: &Pal,
     sid: &str,
@@ -256,7 +248,7 @@ pub fn rendered<H: FilesHost + 'static>(
     let shown = view.map_or_else(PropertiesShown::default, |v| v.properties);
     let (sid_link, path_link) = (sid.to_owned(), path.to_owned());
     let base = std::rc::Rc::new(highstate_kit::path::parent(path).to_owned());
-    // Inline code naming a file there is a link to it, in `text-code-path` (`markdown.css`).
+    // Inline code naming a file there is a link to it, in `text-code-path`.
     let found: std::rc::Rc<std::collections::HashSet<String>> = std::rc::Rc::new(
         paths
             .map(|c| c.found().map(str::to_owned).collect())
@@ -278,12 +270,12 @@ pub fn rendered<H: FilesHost + 'static>(
                 })
                 .unwrap_or_default();
             let text = Markdown::new(src)
-                // Outside the timeline, so not its selection colour (`quote-highlight.css`).
+                // Outside the timeline, so not its selection colour.
                 .style(markdown_style(p, p.text, READ_W).selection(p.selection))
                 .highlights(marks)
                 .block_keys(headings(src).into_iter().map(|(at, s)| (at, heading_key(&s))))
                 .selectable(true)
-                // Official Markdown sets `overflow-wrap: break-word` (`packages/session-ui/src/components/markdown.css:54`).
+                // Allow long words and URLs to break within the reading column.
                 .wrap_anywhere(true)
                 .on_link_tx(move |s: &mut H, url: &str, tx: &mut Tx| {
                     crate::links::open_link(s, &sid_link, Some(&path_link), url, tx);
@@ -314,7 +306,7 @@ pub fn rendered<H: FilesHost + 'static>(
             (20.0, 64.0, (w - 40.0) * 0.125)
         };
         let foot = if narrow { 12.0 } else { 20.0 };
-        // `scrollbar-gutter: stable` (`document-surface.css:23-26`): the bar's 8 pt gutter is there
+        // `scrollbar-gutter: stable`: the bar's 8 pt gutter is there
         // whether or not the document overflows, inside the sheet's right edge.
         let scroll = highstate_ui::scroller::scroller(key).stable_gutter().build::<H>(
             p,
@@ -336,7 +328,7 @@ pub fn rendered<H: FilesHost + 'static>(
             .fill(p.bg_base)
             .elevate(p.raised)
             .child(col().w_full().grow(1.0).min_h(0.0).clip_rounded(8.0).child(scroll))
-            // The ring paints above the text and the bar, as `document-surface.css`'s `::after` does.
+            // Paint the border last so it stays visible over the scrolling text and scrollbar.
             .child(el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).radius(8.0).border(0.5, p.border));
         // `[data-document-surface-inset]`: 1 pt above keeps the raised shadow's top edge.
         return col().key(pane).w_full().grow(1.0).min_h(0.0).px(gutter).pt(1.0).pb(foot).fill(p.layer1).child(sheet);
@@ -354,10 +346,8 @@ pub fn rendered<H: FilesHost + 'static>(
     )
 }
 
-/// The rendered file's top edge: text scrolled up under the toolbar (or a page's sheet edge)
-/// fades out over 20 pt rather than cutting off, at nothing while the file is at its top. The
-/// bottom keeps its hard edge (a zero-width end fade). Desktop's document scrollport clips its
-/// top hard (`document-surface.css`); Rune fades it, as its timeline does under a header.
+/// Text scrolled under the toolbar (or a page's sheet edge) fades out over 20 pt.
+/// There is no fade while the file is at its top. The bottom keeps its hard edge (a zero-width end fade).
 fn top_fade() -> rune::ScrollFade {
     rune::ScrollFade::strength(20.0).with_end(rune::ScrollFade::strength(0.0))
 }
@@ -458,8 +448,7 @@ pub fn sync_rendered_find(host: &mut dyn FilesHost, sid: &str, path: &str, tx: &
     v.matches = rune_kit::markdown::find(&crate::frontmatter::split(doc.text()).body, &q, Case::Folded(fold));
     v.applied = q;
     v.active = 0;
-    // A new query lands its first match at once, however far down it is
-    // (`gui-plugins/src/file/find.tsx`: `search(query, 0)`, `scrollIntoView({ block: "center" })`).
+    // Center the first match immediately, even when it is far outside the viewport.
     if !v.matches.is_empty() {
         tx.scroll_center_in_instant(scroll_key(sid, path), "find-active");
     }

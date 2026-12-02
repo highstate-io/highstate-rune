@@ -1,15 +1,14 @@
-//! Large strings leave a document as content-addressed text chunks, as Desktop's draft store
-//! keeps them (`packages/app/src/runtime/persistence/drafts.ts:40-44, 288-297, 518-532`): a
-//! string of at least [`TEXT_THRESHOLD`] UTF-16 units becomes `{ "blob": { "kind": "text",
-//! "ids": [...] } }`, each id the SHA-256 of a [`TEXT_CHUNK`]-unit piece. Typing after a large
-//! paste changes only the last chunk.
+//! Large strings leave a document as content-addressed text chunks: a string of at least
+//! [`TEXT_THRESHOLD`] UTF-16 units becomes `{ "blob": { "kind": "text", "ids": [...] } }`,
+//! each ID the SHA-256 of one piece’s UTF-8 bytes. Pieces reach [`TEXT_CHUNK`] UTF-16 units
+//! before splitting at the next character boundary.
 
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
-/// `draftTextThreshold`, in UTF-16 code units as JavaScript counts them.
+/// Minimum length of a string stored in chunks, in UTF-16 code units.
 pub const TEXT_THRESHOLD: usize = 16 * 1024;
-/// `draftTextChunk`, in UTF-16 code units.
+/// Target chunk length, in UTF-16 code units.
 pub const TEXT_CHUNK: usize = 64 * 1024;
 
 /// A blob's id: the lowercase hex SHA-256 of its bytes.
@@ -23,8 +22,7 @@ pub fn blob_id(data: &[u8]) -> String {
     out
 }
 
-/// Fixed-size pieces of `text`; a piece never ends between the halves of a surrogate pair
-/// (`split`, `drafts.ts:520-532`), which in Rust is a char boundary.
+/// Split text into pieces without splitting a Unicode character.
 pub fn split(text: &str) -> Vec<&str> {
     let mut pieces = Vec::new();
     let (mut start, mut units) = (0, 0);
@@ -96,7 +94,7 @@ fn text_chunk_ids(value: &Value) -> Option<impl Iterator<Item = &str>> {
 }
 
 /// The inverse of [`encode`]: `chunk` gives a chunk's text; a missing chunk loses that text but
-/// keeps the rest of the document (`loadChunk`, `drafts.ts:271-279`).
+/// keeps the rest of the document.
 pub fn decode(value: &Value, chunk: &mut dyn FnMut(&str) -> Option<String>) -> Value {
     if let Some(ids) = text_chunk_ids(value) {
         return Value::String(ids.map(|id| chunk(id).unwrap_or_default()).collect());

@@ -27,10 +27,8 @@ impl PickerHost for App {
         Some(crate::widgets::provider_mark(provider, p.icon))
     }
     fn picker_scope(&self) -> String {
-        // Each draft tab has its own picks, as official's drafts do (`composer/persistence.tsx`,
-        // `new-session/route.tsx`: a draft tab's own composer state and providers). Official
-        // keeps a draft's model and effort but shows the first agent again whenever the draft
-        // is shown again; here the draft keeps the agent it was given too, with its model.
+        // Each draft remembers its model and effort;
+        // it also restores its selected agent when reopened.
         match &*self.route { Route::Session { id, .. } | Route::Draft(id) => id.clone(), _ => DRAFT.into() }
     }
     fn picker_draft(&self) -> bool {
@@ -40,7 +38,7 @@ impl PickerHost for App {
         let Route::Session { id, .. } = &*self.route else { return None };
         self.session(id).map(|i| Selection { model: i.model.clone(), agent: i.agent.clone(), effort: Effort::Chosen })
     }
-    /// Desktop's order, not another session's model: a server with no sessions still names one.
+    /// Use the model fallback order even on a server with no sessions. Another session's model has no bearing on the choice.
     fn picker_fallback_model(&self) -> Option<ModelRef> {
         self.composer_ext.pickers.fallback_model()
     }
@@ -69,7 +67,7 @@ impl PickerHost for App {
     fn picker_agent_opening(&mut self, tx: &mut Tx) {
         crate::connect::picker_reads::ensure_active_agents(self, true, tx);
     }
-    /// `+` connects an integration (`select-dialog.tsx:1010-1034`), then the sliders.
+    /// `+` connects an integration, then the sliders.
     fn model_budget(&self, key: &str) -> Option<(String, bool)> {
         self.plugins.model_badge(key)
     }

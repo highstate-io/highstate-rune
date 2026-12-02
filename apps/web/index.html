@@ -145,23 +145,13 @@
     params.delete('auth_token');
     history.replaceState(null, '', location.pathname + (params.size ? `?${params}` : ''));
   }
-  // The module, fetched as the page starts so it downloads while app.js loads. Chrome compiles it
-  // as it streams in and keeps the compiled code beside its cached copy for the next visit, both
-  // only for the fetch's own response (`instantiateStreaming`). Nothing else reads it: counting
-  // its bytes for a progress line took a clone, and the clone's copy of the module stayed in the
-  // page's memory until its next garbage collection (about 58 MB).
+  // Keep the original fetch response for streaming WebAssembly compilation without buffering a copy.
   const download = url => fetch(url);
   // From the page's start, while it checks its server and asks for a password if it needs one.
   const fetched = download(new URL('app_bg.wasm', import.meta.url));
-  // Chromium compiles each function of the module the first time it runs, on the thread that runs
-  // it: about 7,000 before the first frame (180 ms of this page's thread) and 700 more under the
-  // first click and key. Workers given the same compiled module share its code with the page, so
-  // each calls a lane of those functions, in the order the page first runs them, while the page
-  // reads its storage and server: each compiles, then traps at once on a stack pointer near 0
-  // (`scripts/web-warm.mjs`). Nothing they run reaches the page: their instances have memories of
-  // their own (8 MB each, gone when they finish) and imports that throw. A lane that stops
-  // answering is ended and goes on after the function it stopped in. Safari and Firefox compile
-  // ahead of a function's first run, and a module without the lanes (`rune.warm`) has none.
+  // Workers warm the shared compiled module while the page reads storage and checks the server.
+  // Each worker uses a separate instance with its own memory and throwing imports. The rune.warm
+  // section supplies its lane; resume beyond a stalled function if the worker has to be replaced.
   const warming = !!navigator.userAgentData && !(navigator.deviceMemory < 4);
   const warmer = warming && URL.createObjectURL(new Blob([`
     Error.stackTraceLimit = 0;

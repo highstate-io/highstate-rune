@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "To ni izvoz seje",
   "rune.home.noServer.checking": "Iskanje strežnika",
   "rune.home.noServer.copyCommand": "Kopiraj ukaz",
-  "rune.home.noServer.description": "Zaženite OpenCode Desktop ali zaženite:",
+  "rune.home.noServer.description": "Za zagon lokalnega strežnika izvedite ukaz:",
   "rune.home.noServer.remoteDescription": "Na naslovu {{address}} se ni nič odzvalo.",
   "rune.home.noServer.remoteTitle": "OpenCode ni dosegljiv",
   "rune.home.noServer.retry": "Znova poskusi povezavo",

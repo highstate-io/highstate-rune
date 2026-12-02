@@ -1,4 +1,4 @@
-//! A drawn menu's keys, as Kobalte's menus take them from the item that holds focus.
+//! Keyboard navigation, activation and dismissal for drawn menus.
 
 use rune::{Key, KeyEvent, Tx};
 
@@ -6,9 +6,10 @@ use super::menu::{Menu, row_key};
 use super::state::{choose_at, close, focus_lit, notify_highlight, open_sub_at, refresh};
 use super::{PopupHost, focus};
 
-/// The drawn menu's keys: Up/Down/Home/End light a row, a letter lights the next one it starts,
-/// Right or Enter opens a submenu and Left closes it, Enter or Space picks, Esc and Tab dismiss.
-/// It takes every key while it's open.
+/// Handle menu keys at the deepest level with an active row. Enter or Space chooses
+/// the active item or opens its submenu. Left and Right navigate submenus in layout
+/// direction; Escape and Tab dismiss without choosing. Return false when no menu is
+/// open or when the text field handles the key.
 pub fn key<S: PopupHost + 'static>(s: &mut S, ev: &KeyEvent, tx: &mut Tx) -> bool {
     // A search field takes the keys while the menu is open; an editing field only while it has focus.
     if s.popup().shown.as_ref().is_some_and(|m| m.search.as_ref().is_some_and(|x| x.field.is_none() || s.popup().query.focused)) {
@@ -93,8 +94,9 @@ pub fn key<S: PopupHost + 'static>(s: &mut S, ev: &KeyEvent, tx: &mut Tx) -> boo
     true
 }
 
-/// The row `key` lights in `menu`, from row `active`: arrows step and wrap, Home and End go to
-/// the ends, a letter goes to the next row it starts. None for any other key.
+/// Move among enabled items and submenus. Up and Down wrap; Home/Page Up and
+/// End/Page Down go to the ends. Typing finds the next title starting with that
+/// character, wrapping the search and ignoring case.
 fn step(menu: &Menu, active: Option<usize>, key: &Key) -> Option<usize> {
     let offered = menu.offered();
     let at = active.and_then(|a| offered.iter().position(|&n| n == a));

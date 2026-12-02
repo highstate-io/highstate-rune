@@ -1,13 +1,12 @@
-//! One session's queue, after Desktop's `session/composer/queue-machine.ts`. A queued prompt can
-//! open in the composer for an edit (`editing`); changes run one at a time, in the order they
-//! were asked for (`active`, then `pending`), each with its attempt, and an edit, steer or
-//! removal leaves the composer free, so a row can be edited while one runs
-//! (`editing-while-mutating`). A steered or removed row leaves the strip at once and comes back
-//! if the server refuses; an edit shows its words, pending, in the original's place; a reorder
-//! keeps its rows where they were dropped until the whole rewrite settles; an undone row stays,
-//! pending, until the server lets the prompt go, and only then do its words go into the
-//! composer. Rows the server confirmed gone stay hidden until its events catch up (`gone`), each
-//! for at most `GONE_SECS`.
+//! Manages one session's prompt queue. Mutations run in
+//! request order, one attempt at a time. The composer remains available for editing while a
+//! mutation runs.
+//!
+//! Steering or removing a row hides it immediately and restores it if the server refuses. An
+//! edit displays the pending text in place; a reorder preserves the dropped order until the
+//! rewrite settles. Undo keeps the row pending until cancellation is confirmed, then restores
+//! its text to the composer. Confirmed removals stay hidden until server events catch up or
+//! `GONE_SECS` elapses.
 
 use highstate_kit::client::PathAttachment;
 use highstate_kit::model::{Attachment, Delivery, InboxItem};
@@ -19,7 +18,7 @@ pub use crate::draft::Entry;
 /// `QUEUE_MUTATION_TIMEOUT_MS`: bounds an edit, reorder or undo (a steer or removal is one
 /// request, bounded by the request itself).
 pub const MUTATION_TIMEOUT_SECS: f64 = 60.0;
-/// How long a confirmed row stays hidden waiting for the server's event (`queue.ts:181`).
+/// How long a confirmed row stays hidden waiting for the server's event.
 pub const GONE_SECS: f64 = 30.0;
 /// How long an undo whose cancel failed waits for the server to say it cancelled the prompt.
 pub const UNDO_DOUBT_SECS: f64 = 60.0;
@@ -90,7 +89,7 @@ pub enum Operation {
     /// A pending steer goes (its menu's Delete).
     Delete { id: String },
     Edit(Box<EditOp>),
-    /// A waiting queue-first request (`first` in `queue-machine.ts`); activates into [`Self::Reorder`].
+    /// Pending request to move a row to the front of the queue. Becomes [`Self::Reorder`] when it starts.
     First { id: String, after: Vec<String> },
     /// The queue rewritten in `kind`'s order. Its rows keep their keys and order until the whole
     /// rewrite settles, so admissions and cancellations can't grow or shrink the strip.

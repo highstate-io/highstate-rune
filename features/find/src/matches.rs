@@ -74,8 +74,7 @@ impl Find {
     }
 }
 
-/// Opens a folded long user prompt when the lit match falls in or past its 40 pt fading
-/// region (`search-controller.ts`: `rect.bottom > fold.bottom - FOLD_FADE`).
+/// Opens a folded long user prompt when the lit match falls in or past its 40 pt fading region.
 pub fn unfold_if_hidden(s: &mut dyn FindHost, sid: &str, row_key: &str, end_byte: usize) -> bool {
     if !s.fold_user_messages() {
         return false;
@@ -126,17 +125,13 @@ pub fn seek_active(s: &mut dyn FindHost, tx: &mut Tx) {
         tx.instant();
     }
     let scroll_key = format!("scroll-{sid}");
-    // Mount the match's row, then land the match where Desktop's `probeSeek` puts it
-    // (`search-controller.ts:305-308`, scrolled with `behavior: "auto"`): centred in the full
-    // scroll viewport down to the page foot. Official places `[data-session-title]` outside
-    // `<ScrollView>` (`virtualizer.tsx:1182-1190`), so `root.querySelector("[data-session-title]")`
-    // returns null (`inset = 0`).
+    // Mount the match's row, then instantly center the match in the full scroll viewport, which
+    // extends behind the composer to the bottom of the page. The session title sits outside the
+    // viewport and needs no inset.
     tx.scroll_center_in_instant(&scroll_key, &row_key);
     if let (Some([_, top, _, _]), Some([_, page_y, _, page_h])) = (s.timeline_view_rect(), s.timeline_page_rect()) {
-        // Official `search-controller.ts:303-308` places the active text range's vertical midpoint
-        // (`Range::getBoundingClientRect()`) at the centre of the full scroll viewport
-        // (`page_y + page_h - top`, running behind the composer with `inset = 0`), and Chromium
-        // snaps `scrollTo({ top })` to whole device pixels (`round(top * dpr) / dpr`).
+        // Center the match in the full scroll viewport, which extends behind the composer to the
+        // bottom of the page. The session title sits outside the viewport and needs no inset.
         tx.scroll_key_center_at(ACTIVE_KEY, (page_y + page_h - top) * 0.5);
     } else {
         tx.scroll_center_in_instant(&scroll_key, ACTIVE_KEY);

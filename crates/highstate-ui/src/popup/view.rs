@@ -1,5 +1,4 @@
-//! Rendering for drawn menus (`menu-v2` and `appearance="standard"`), scrim placement, and static
-//! preview surfaces.
+//! Draw menu surfaces and submenus, position them at their anchors and handle outside dismissal.
 
 use rune::{Align, El, PopupAnchor, Side, TextStyle, Tx, col, el, icon, row, text};
 use crate::palette::Pal;
@@ -49,17 +48,16 @@ pub fn view<S: PopupHost + 'static>(s: &S, p: &Pal) -> Vec<El> {
         }
     }
     let over_modal = s.over_modal();
-    // Desktop's context menu is not modal (Kobalte `ContextMenu`: `body` keeps `pointer-events: auto`), so
-    // what the pointer rests on beside it stays hovered: a tab keeps its close button under its own menu.
+    // A point-anchored context menu outside a modal lets hover reach the surface below
+    // its scrim, so the control under the pointer keeps its hover state.
     let scrim = scrim::<S>(!over_modal && matches!(shown.anchor, PopupAnchor::Point(..)) && !shown.menu.pointer_trigger);
     // The pointer's spot is physical, so it stays unmirrored in a right-to-left window.
     let rtl = highstate_i18n::direction() == highstate_i18n::Direction::Rtl;
     let (anchor, point, align, side) = match &shown.anchor {
         PopupAnchor::Key(key) => (key.clone(), None, shown.menu.align, shown.menu.side),
         &PopupAnchor::Point(x, y) if shown.menu.pointer_trigger => ("popup-point".to_owned(), Some(el().key("popup-point").absolute(x, y).unmirrored().size(1.0, 1.0)), Align::Start, Side::Bottom),
-        // Kobalte's context menu opens `right-start` of the pointer, 2 off it and shifted 2 down
-        // (`gutter: 2, shift: 2`, `context-menu-root.tsx`). Floating UI's `right` is physical in a
-        // right-to-left page too, and Rune swaps an anchored side there, so ask for `Left`.
+        // Place context menus to the physical right of the pointer, even in a right-to-left
+        // window where anchor sides are mirrored.
         &PopupAnchor::Point(x, y) => {
             let side = if rtl { Side::Left } else { Side::Right };
             ("popup-point".to_owned(), Some(el().key("popup-point").absolute(x, y + 2.0).unmirrored().size(0.0, 0.0)), Align::Start, side)
@@ -92,15 +90,14 @@ pub fn view<S: PopupHost + 'static>(s: &S, p: &Pal) -> Vec<El> {
         None => (&shown.menu, shown.active),
     };
     let search_placeholder = shown.search.as_ref().map(|x| x.placeholder.as_str());
-    // A right-click menu is at least Desktop's context-menu width; one from a control hugs its rows.
+    // Point-anchored menus have their own minimum width.
     let menu = drawn(s, p, listed, active, shown.subs.first().map(|o| o.at), search_placeholder);
     let menu = if at_point { menu.min_w(CONTEXT_MIN_W.max(shown.menu.min_w)) } else { menu };
-    // `shift={-4}` is Floating UI's cross-axis offset, which it negates for a top or bottom
-    // placement in a right-to-left page: the card then sits 4 past its trigger's right edge.
+    // Offset the location card toward the leading edge of its trigger.
     let shift = if highstate_i18n::direction() == highstate_i18n::Direction::Rtl { 4.0 } else { -4.0 };
     let menu = if shown.menu.card && !at_point { menu.offset(shift, 0.0).offset_motion(rune::Anim::INSTANT) } else { menu };
     layer.push(popover::place(s.knobs(), menu, &anchor, side, align, gap));
-    // Each open submenu beside its row, 4 off it (`Menu.Sub gutter={4}`) unless it says.
+    // Place each submenu beside its own trigger row using its configured gap.
     let mut parent = listed;
     for (k, o) in shown.subs.iter().enumerate() {
         let Some(Entry::Sub(sub)) = parent.entries.get(o.at) else { break };
@@ -178,7 +175,6 @@ fn build<S: PopupHost + 'static>(
                     .disabled(!i.enabled)
                     .medium(i.medium);
                 let ink = if i.danger { p.danger } else { p.text };
-                // Menu items draw Desktop's `<Icon>` at its default `size="normal"` (16 pt, `icon.tsx:59`).
                 let o = match i.glyph {
                     Some(Glyph::Ink(g)) if menu.card => o.lead(icon(g, 16.0).color(p.icon_muted)),
                     Some(Glyph::Ink(g)) => o.lead(icon(g, 16.0).color(ink)),
@@ -207,11 +203,11 @@ fn build<S: PopupHost + 'static>(
                     None => o,
                 };
                 let o = match &i.hint {
-                    // `ServerLabel`'s `gap-1`: 4 from the name.
+                    // Separate the hint from the server name.
                     Some(hint) => o.after(text(format!("· {hint}")).font(TextStyle::new(13.0, 440.0).lh(16.0).tracking(-0.04)).color(p.muted).ml(4.0 - MENU.gap)),
                     None => o,
                 };
-                // A status word sits at the words' end, before the check (`settings-server-switcher-status`).
+                // Place the status before the check indicator.
                 let o = match &i.note {
                     Some(note) => o.after(el().grow(1.0)).after(text(note.clone()).font(TextStyle::new(13.0, 440.0).lh(16.0).tracking(-0.04)).color(p.faint)),
                     None => o,
@@ -238,13 +234,9 @@ fn build<S: PopupHost + 'static>(
                 list.row(if i.enabled { takes_focus(row) } else { row });
             }
             Entry::Separator => {
-                // A 1 pt rule across the whole surface, 2 above and below (`menu.css:163-169`):
-                // stretched past the inset on both sides, as `width: calc(100% + 4px)` is.
-                // In the location card the rows' own 2 pt gaps are that room (rows 33 apart across
-                // it), and the line is `border-base` scaled to a hairline in its 1 pt box.
+                // Extend the separator through the horizontal inset to the edges of the surface.
                 let line = if menu.card {
-                    // `session-identity-header.css:19-25` (`4d4a95a3239c`): `width: calc(100% + 4px);
-                    // margin: 0 -2px; background: var(--v2-border-border-base); transform: scaleY(0.5);`
+                    // The location card uses row spacing around a hairline separator.
                     rune::hairline(p.border).key(format!("popup-sep-{n}")).mx(-MENU.inset)
                 } else {
                     col().key(format!("popup-sep-{n}")).py(2.0).mx(-MENU.inset).child(el().key("line").h(1.0).w_full().fill(p.border_muted))
@@ -262,8 +254,7 @@ fn build<S: PopupHost + 'static>(
                     .child(text(title.clone()).font(GROUP).color(p.faint).shrink().truncate_fade());
                 list.other(label, GROUP_H);
             }
-            // A row that opens its menu beside it (`Menu.SubTrigger`), lit while that menu shows,
-            // its chevron in the muted ink, at any depth.
+            // Keep the submenu trigger highlighted while its submenu is open.
             Entry::Sub(sub) => {
                 let o = Opt::new(row_key(&sub.id), sub.title.clone())
                     .role("menuitem")
@@ -290,16 +281,15 @@ fn build<S: PopupHost + 'static>(
     let surface = popover::surface::<S>(p, MENU, &name(SURFACE, "popup-submenu"), menu.label.clone())
         .min_w(menu.min_w)
         .on_pointer_move_local(|s: &mut S, e: rune::PointerEvent, tx: &mut Tx| moved(s, [e.window_x, e.window_y], tx));
-    // An open menu holds focus (`menu-v2-content`, tabindex -1) and takes the keys from there.
-    // A menu under an editing field holds it too ([`super::open_with_field`]); a search field keeps it.
+    // The menu surface handles keys unless its filtering field needs them.
     let holds_focus = search_placeholder.is_none() || s.is_some_and(|s| s.popup().holds_focus());
     let surface = match s {
         Some(_) if holds_focus => surface.focusable(true).tab_index(-1).no_focus_ring().on_key(|s: &mut S, ev, tx: &mut Tx| key(s, ev, tx)),
         _ => surface,
     };
-    // A menu under an editing field is a Kobalte menu: the row the pointer lit goes dark as it leaves.
+    // In a value editor menu, clear row hover when the pointer leaves the root.
     let surface = if !nested && s.is_some_and(|s| s.popup().edits()) { surface.on_hover_change(|s: &mut S, inside, tx: &mut Tx| if !inside { left(s, tx) }) } else { surface };
-    // A submenu is as wide as its widest row (`w-max`), its rows laid out apart from it.
+    // Size a submenu to its widest row unless an explicit width is set.
     let width = menu.width.or_else(|| nested.then(|| hug_width(menu).max(menu.min_w)));
     let surface = match width {
         Some(w) => {
@@ -312,17 +302,15 @@ fn build<S: PopupHost + 'static>(
     surface.child(list.build(&name("popup-scroll", "popup-sub-scroll"), menu.max_h))
 }
 
-/// A row of a menu that holds focus: Kobalte's items take it (tabindex -1), the lit one showing
-/// it by its fill, not a ring.
+/// Menu rows can take focus without becoming Tab stops. Their active fill indicates focus.
 pub(super) fn takes_focus(row: El) -> El {
     row.focusable(true).tab_index(-1).no_focus_ring()
 }
 
 /// A window-sized dismiss layer under the popup (`popover::scrim` generalized over [`PopupHost`]).
 fn scrim<S: PopupHost + 'static>(hover_passes: bool) -> El {
-    // A press outside focuses the scroll region it lands on ("scrollable content"), as one
-    // outside Desktop's context menu does; a dropdown then hands focus back to its trigger.
-    // Kobalte's menus dismiss on a press outside as the button goes down; a tap on the release.
+    // An outside press dismisses the menu and can focus the scroll region beneath the
+    // scrim. Focus restoration then depends on whether the menu has a trigger.
     let base = el()
         .key("popup-scrim")
         .absolute(0.0, 0.0)

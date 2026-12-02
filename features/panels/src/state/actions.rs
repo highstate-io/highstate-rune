@@ -77,9 +77,8 @@ pub fn show_pane_tab<H: PanelsHost>(host: &mut H, tx: &mut Tx, show: impl FnOnce
     finish_show_pane_tab(host, was, tx);
 }
 
-/// The session a panel of strip `strip` hears of: the routed one while that strip is on the page
-/// (a subagent draws on its root's strip, and Desktop's panels get the routed session:
-/// `panels.tsx` `panelInput(view)`), else the strip's own.
+/// Returns the session passed to panels on `strip`. The visible strip uses the routed session
+/// because a subagent shares its root session's strip. Other strips use their own session.
 fn view_session(host: &dyn PanelsHost, strip: &str) -> String {
     match host.active_session_id() {
         Some(routed) if host.panel_session_id() == Some(strip) => routed.to_owned(),
@@ -109,8 +108,7 @@ pub fn adopt_child_strip(host: &mut dyn PanelsHost, child: &str) -> bool {
     true
 }
 
-/// Sets the side region's open state: shared across sessions while `sharedSidePanel` is on
-/// (`tabs.tsx` `setRegion`, #64950), otherwise per-session.
+/// Sets the side region's open state globally when `sharedSidePanel` is enabled, or for `sid` alone otherwise.
 fn set_side_open(side: &mut super::SideState, shared: bool, sid: &str, open: bool) {
     if shared {
         side.shared_open = Some(open);
@@ -164,8 +162,8 @@ pub fn open_side_new_tab(host: &mut dyn PanelsHost, pane: SessionPane) -> String
 pub fn dismiss_side_new_tab(host: &mut dyn PanelsHost, new_id: &str) {
     let Some(sid) = host.panel_session_id().map(str::to_owned) else { return };
     host.side_mut().adding.retain(|n| n.id != new_id);
-    // Desktop's `dismiss` empties the region only when the strip holds no tab in any pane and
-    // no New tab is left (`new-tab-machine.ts`); with a bottom tab the side region stays open.
+    // Dismissing a New tab closes the side region only when the strip holds no tab in any pane and
+    // no New tab is left. With a bottom tab, the side region stays open.
     let strip_empty = resolve_side_region(host).is_none_or(|r| r.strip.is_empty());
     let any_new = host.side().adding.iter().any(|n| n.session_id == sid);
     if strip_empty && !any_new {
@@ -184,10 +182,8 @@ pub fn toggle_side_region(host: &mut dyn PanelsHost, tx: &mut Tx) {
     let was_open = side_stored_open(host);
     let shared = host.shared_side_panel();
     if was_open {
-        // Closing gives focus back to the prompt when it was in the region (`panels.tsx`
-        // `toggle`'s `giveBackFocus`), rather than to nothing.
-        // The toggle in the region's strip belongs to the session: its focus goes to the header's
-        // copy that takes its place (`panels.tsx`, opencode#65308).
+        // On close, move focus from the strip toggle to its replacement in the header. If focus
+        // was elsewhere in the region, return it to the prompt.
         if tx.focused() == Some("side-toggle") {
             tx.focus_when_shown("side-toggle", tx.focus_visible());
         } else if host.side().focus.is_focused() {
@@ -213,8 +209,7 @@ pub fn toggle_side_region(host: &mut dyn PanelsHost, tx: &mut Tx) {
         side.new_tab_focus = NewTabFocus::Requested { pane: SessionPane::Side, token };
         side.close_guard.step(CloseTabGuardEvent::RegionOpened);
     }
-    // Opening moves focus into it (`panels.tsx` `toggle`): the prompt gives up the keyboard
-    // below, and without this nothing had it, so a reader heard nothing.
+    // Focus the panel when it appears so screen readers announce it as the prompt gives up keyboard focus.
     tx.focus_when_shown("side-panel", tx.focus_visible());
 
     // An empty strip shows a New tab at once rather than on the next frame's poll.
@@ -233,10 +228,10 @@ pub fn toggle_side_region(host: &mut dyn PanelsHost, tx: &mut Tx) {
     }
 }
 
-/// Desktop's New tab `sync` (`new-tab-machine.ts`): a side region open with nothing in its
-/// strip, hidden tabs included, shows a New tab once per such span. That covers opening it
-/// empty and its last tab leaving without closing it (a terminal that exits). A side region
-/// whose only tabs are in the bottom pane shows the empty pane, as Desktop's does.
+/// An open side region shows a New tab once per stretch with no tabs in its strip, counting hidden tabs.
+/// That covers opening it empty and its last tab leaving without closing it (a terminal that exits).
+/// A side region whose only tabs are in the bottom pane shows the empty pane.
+///
 /// Whether the server hasn't listed the routed session yet (a subagent's page at launch): what a
 /// plugin keeps for it can't be read, so the tabs it lists for it aren't known.
 pub fn routed_unlisted(host: &dyn PanelsHost) -> bool {
@@ -260,7 +255,7 @@ pub fn sync_empty_side(host: &mut dyn PanelsHost) -> bool {
     if shown_new_tab(host, &id, SessionPane::Side, None).is_some() {
         return woke;
     }
-    // Focus stays where it is, as Desktop's does: a terminal exiting doesn't take it.
+    // Leave focus where it is when the terminal exits.
     let side = host.side_mut();
     let new = NewTabEntry {
         id: format!("new:{}", side.next_new_serial),
@@ -366,7 +361,7 @@ pub fn open_side_tab_for_session(
     }
 }
 
-/// Hides the pane showing `key` (Desktop's `layout.hide`): the bottom pane, or the side region.
+/// Hides the bottom pane if it contains `key`; otherwise hides the side region.
 pub fn hide_side_tab(host: &mut dyn PanelsHost, key: &str, tx: &mut Tx) {
     let Some(sid) = host.panel_session_id().map(str::to_owned) else { return };
     let is_bottom = host
@@ -385,10 +380,9 @@ pub fn hide_side_tab(host: &mut dyn PanelsHost, key: &str, tx: &mut Tx) {
     }
 }
 
-/// Desktop's `layout.open(key, session, { tab: "select" })`: adds `key` at the strip's end
-/// when it isn't there, without replacing a preview tab, selects it, and shows its pane. A
-/// new tab lands in `target`, else beside its plugin's last tab, else in its panel's default
-/// pane.
+/// Selects `key` and shows its pane. If `key` is absent, appends it without replacing a
+/// preview tab. A new tab uses `target` if supplied, then falls back to the pane of the
+/// plugin's last tab or the panel's default pane.
 pub fn show_side_tab(host: &mut dyn PanelsHost, session_id: &str, key: &str, target: Option<SessionPane>) {
     let strip = host.panel_root(session_id).to_owned();
     let session_id = strip.as_str();
@@ -480,8 +474,7 @@ pub fn select_side_tab(host: &mut dyn PanelsHost, key: &str, tx: &mut Tx) {
         side.close_guard.step(CloseTabGuardEvent::RegionOpened);
         p
     };
-    // A tab picked past the strip's edge, by a key or a click on its visible part, scrolls
-    // into view, as Desktop's focused trigger does.
+    // Scroll the selected tab fully into view, including when a click hits only its visible edge.
     tx.scroll_into_view_in(
         format!("side-tab-scroll-{}", pane.name()),
         format!("side-tab-{}", crate::view::safe_id(key)),
@@ -580,9 +573,8 @@ pub fn close_side_tab(host: &mut dyn PanelsHost, key: &str, tx: &mut Tx) {
         e.provider.close(host, &view, &e.tab.id, tx);
     }
 
-    // As Desktop's region `close`: the bottom pane shuts with its last tab, and the side region
-    // only once the whole strip is empty with no New tab left in its side pane. A side pane
-    // whose last tab closed while the bottom pane holds one stays open on the empty pane.
+    // Close the bottom pane when its last tab closes. Keep the side region open while any strip
+    // tab or side New tab remains, even if the side pane itself is empty.
     let next_reg = resolve_side_region(host);
     let strip_empty = next_reg.as_ref().is_none_or(|r| r.strip.is_empty());
     let side_new = host.side().adding.iter().any(|n| n.session_id == sid && n.pane != SessionPane::Bottom);

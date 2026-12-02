@@ -1,14 +1,9 @@
-//! A session's picks across a relaunch: the agent and model picked in it while the server does
-//! not run with them, and the model each of its agents last had. Desktop keeps them per
-//! workspace (`providers/models/selection.tsx`, `Persist.serverWorkspace(.., "model-selection")`,
-//! written on `selection-machine.ts`'s `persist.write`); here they are one app-wide row, by
-//! session id, each entry in Desktop's shape with the time it was written.
+//! Persist each session's local agent and model overrides and the last model selected for each
+//! agent. Desktop stores selections per workspace; this app uses Desktop's entry format in one
+//! global row keyed by session ID, with a write timestamp for each entry.
 //!
-//! The row is read at launch from the app-wide keys the boot record already holds, so it stays
-//! small: the entries written longest ago go once it holds more than [`LIMIT`]. A new session's
-//! draft keeps its picks the same way, by its draft id (Desktop keeps a draft's model with the
-//! draft's prompt, `composer/state.ts` `Persist.draft(draftID, "prompt")`), until it starts its
-//! session.
+//! The boot record loads the row at launch. When the row exceeds [`LIMIT`], evict the oldest
+//! writes first. Draft tabs use their draft IDs until their sessions start.
 
 use serde_json::{Value, json};
 
@@ -48,7 +43,7 @@ pub(crate) fn save(s: &App, scope: &str) {
     });
 }
 
-/// `session.deleted`: the session's picks go (`selection-machine.ts` `session.deleted`).
+/// Remove the session's saved selections on `session.deleted`.
 pub(crate) fn forget(s: &mut App, session: &str) {
     s.composer_ext.pickers.forget_session(session);
     save(s, session);

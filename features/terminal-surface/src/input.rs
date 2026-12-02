@@ -44,8 +44,8 @@ pub fn dispatch_key(
         session.send_key(KeyInput::press(GhosttyKey::F6));
         return KeyOutcome::ConsumedResetBlink;
     }
-    // ⌘C, and Ctrl+Shift+C everywhere (Desktop `terminal.tsx:477`), copy the selection; ⌘C with
-    // none leaves the key to the app. Off macOS Ctrl+C stays the shell's interrupt.
+    // ⌘C on macOS and Ctrl+Shift+C on all platforms copy selected text. With no selection, ⌘C
+    // passes through to the app. Outside macOS, Ctrl+C remains the shell interrupt.
     if Bind::TerminalCopy.matches_tx(ev, tx) {
         if session.selected_text().is_some() {
             copy_selection(session, tx);
@@ -113,7 +113,7 @@ pub fn dispatch_key(
         return KeyOutcome::Consumed;
     }
 
-    // `⌘Backspace` kills the line (`\x15`, matching OpenCode Desktop `terminal-key-event.ts`).
+    // `⌘Backspace` kills the line (`\x15`).
     if Bind::TerminalKillLine.matches_tx(ev, tx) {
         let mut ki = KeyInput::press(GhosttyKey::Backspace);
         ki.cmd = true;
@@ -121,11 +121,9 @@ pub fn dispatch_key(
         return KeyOutcome::ConsumedResetBlink;
     }
 
-    // Other ⌘ chords bubble up (`⌘J`, `⌘W`, `⌘T`, `⌘K`, `⌘1..9`, `⌘,`), as Desktop's
-    // `consumeTerminalMetaKey` keeps them from the shell. Off macOS Ctrl is the shell's key, so a
-    // Ctrl chord leaves only when it is one of the app's commands (Ctrl+T, Ctrl+K, Ctrl+`). Alt
-    // chords do the same: Desktop's keymap listens on the document's capture phase, so its
-    // Alt+Up and Alt+Down switch sessions before the terminal sees them.
+    // Let the app handle remaining ⌘ shortcuts. Off macOS, Ctrl chords reach the shell unless the
+    // app binds them. Alt chords also reach the terminal unless bound, for example to switch
+    // sessions with Alt+Up or Alt+Down.
     if logo_held(m) || ((m.cmd || m.alt) && takes_from_pane(ev, tx)) {
         return KeyOutcome::Ignored;
     }

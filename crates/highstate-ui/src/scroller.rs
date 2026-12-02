@@ -1,11 +1,5 @@
-//! A vertical scroll container with the bar `@opencode/ui` gives its Desktop counterpart. Desktop
-//! styles every plain `overflow: auto` box with `scrollbar.css` (`packages/ui/src/styles/scrollbar.css:25-63`),
-//! so [`scroller`] gives that bar unless the box names another: [`Bar::ScrollView`] or
-//! [`Bar::MenuScroll`] where Desktop wraps the box in that component, or [`Bar::Hidden`] where it
-//! hides the bar (`no-scrollbar`, `[scrollbar-width:none]`) or the box has no counterpart that
-//! scrolls. Build a scroll container here, not with `El::scroll`, so a new one gets Desktop's bar
-//! by default and one without it says why.
-
+//! Vertical scroll containers with a reserved gutter, an overlay thumb or no visible bar.
+//! Use [`Scroller::bar`] to override the default [`Bar::Native`].
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -15,39 +9,34 @@ use rune_kit::{ScrollBar, ScrollBarStyle};
 
 use crate::palette::{Pal, kit};
 
-/// The bar a scroll container has, as its Desktop counterpart does.
+/// Scrollbar style and gutter policy.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Bar {
-    /// `scrollbar.css`, every plain `overflow: auto` box's: while the content overflows the bar
-    /// takes an 8 point gutter from the box's width ([`GUTTER`]), and a 4 point `border-muted` pill
-    /// shows in it only while the pointer is over the box, `border-strong` under the pointer or
-    /// while dragged.
+    /// Reserve [`GUTTER`] while the content overflows. Reveal the thumb on hover;
+    /// use a stronger colour over the thumb and during a drag.
     #[default]
     Native,
-    /// `ScrollView`'s overlay thumb (`scroll-view.css`): over the content, shown while the pointer
+    /// `ScrollView`'s overlay thumb: over the content, shown while the pointer
     /// is over the box or it scrolls, fading.
     ScrollView,
-    /// `MenuScroll`'s thumb (`menu-scroll.css`), a menu's or dialog list's: shown only while the
+    /// `MenuScroll`'s thumb, a menu's or dialog list's: shown only while the
     /// list scrolls or the thumb is under the pointer.
     MenuScroll,
     /// A `ScrollView` thumb in a track the page places (`thumbContainer`, `thumbHoverTarget`):
     /// [`ScrollBarStyle::scroll_view`] with its [`ScrollBarStyle::track_offset`] and
     /// [`ScrollBarStyle::hover_target`].
     Styled(ScrollBarStyle),
-    /// `@pierre/trees`' own bar (its `style.js`: a file tree scrolls itself in its shadow root,
-    /// where `scrollbar.css` doesn't reach): a [`TREE_GUTTER`] kept whether or not the rows
-    /// overflow (`scrollbar-gutter: stable`), a 4 point pill inside a 1 point clear border with no
-    /// track margin, 17 long at least, in `color-mix(in lab, fg 25%, bg)` (`--trees-scrollbar-thumb`
-    /// from the tree's `--trees-fg` and `--trees-bg`), shown only while the pointer is over the tree.
+    /// Reserve [`TREE_GUTTER`] even when the file tree fits. Size the thumb in device
+    /// pixels and blend its colour from the tree’s foreground and background.
     Tree { fg: Color, bg: Color },
-    /// No bar, as Desktop hides it.
+    /// Hides the scrollbar while preserving scrolling.
     Hidden,
 }
 
-/// The width `scrollbar.css`'s bar takes from layout while the content overflows (`--scrollbar-size`).
+/// Width reserved for the default scrollbar when content overflows.
 pub const GUTTER: f32 = 8.0;
 
-/// The width [`Bar::Tree`]'s bar keeps at the tree's end (`--trees-scrollbar-gutter`).
+/// The width [`Bar::Tree`]'s bar keeps at the tree's end.
 pub const TREE_GUTTER: f32 = 6.0;
 
 thread_local! {
@@ -90,8 +79,8 @@ pub fn border_width(w: f32) -> f32 {
     (w * s + 1.0 / 64.0).floor().max(1.0) / s
 }
 
-/// `scrollbar.css`'s bar, in the room its box keeps for it: its thumb's length rounded and its
-/// place truncated to the device pixels, as Chromium's (`ScrollbarTheme::ThumbPosition`).
+/// Styles the thumb inside the reserved gutter. Like Chromium's `ScrollbarTheme`, it rounds
+/// the thumb length and truncates its position to whole device pixels.
 pub fn native_bar(p: &Pal) -> ScrollBarStyle {
     ScrollBarStyle::native(p.border_muted, p.q.border_strong).inside().device_pixels(SCALE.get())
 }
@@ -133,8 +122,7 @@ pub struct Scroller {
     stable: bool,
 }
 
-/// A vertical scroll container keyed `key`, with `scrollbar.css`'s bar unless [`Scroller::bar`]
-/// says otherwise.
+/// Creates a keyed vertical scroll container. Defaults to [`Bar::Native`]; use [`Scroller::bar`] to select another style.
 pub fn scroller(key: impl Into<String>) -> Scroller {
     Scroller { key: Rc::from(key.into()), spec: ScrollSpec { stick_bottom: false }, bar: Bar::Native, stable: false }
 }
@@ -153,13 +141,13 @@ impl Scroller {
         self
     }
 
-    /// Desktop's counterpart has `bar`, not `scrollbar.css`'s.
+    /// Selects the scrollbar style for this container.
     pub fn bar(mut self, bar: Bar) -> Self {
         self.bar = bar;
         self
     }
 
-    /// No bar, as Desktop hides it ([`Bar::Hidden`]), for a view without a palette.
+    /// Builds a scrollable viewport with no visible bar. Unlike [`Scroller::build`], this needs no palette.
     pub fn hidden(self, viewport: El, content: El) -> El {
         viewport.key(self.key.to_string()).scroll(self.spec).child(content)
     }
@@ -180,14 +168,15 @@ impl Scroller {
     }
 }
 
-/// [`Bar::Tree`]'s look. Its least thumb is Chromium's for that bar, as measured in Desktop.
+/// Draw the tree thumb inside its reserved gutter, with a 17-point minimum length.
 fn tree_bar(fg: Color, bg: Color) -> ScrollBarStyle {
     let thumb = crate::palette::mix_lab(bg, fg, 0.25);
     ScrollBarStyle::native(thumb, thumb).inside().webkit_parts(TREE_GUTTER, 1.0, 0.0).min_thumb(17.0).device_pixels(SCALE.get())
 }
 
-/// `scrollbar.css`'s bar: the content's 8 point gutter while it overflows, measured from both
-/// heights, and the bar in it. Only a change in whether it overflows runs the view again.
+/// Adds the default scrollbar and its 8-point gutter. A stable gutter is always reserved;
+/// otherwise, the viewport and content heights determine whether it is needed. A measurement
+/// triggers a new render only when overflow starts or stops.
 fn native<S: 'static>(p: &Pal, key: Rc<str>, stable: bool, viewport: El, content: El) -> El {
     let bar = native_bar(p);
     if stable {

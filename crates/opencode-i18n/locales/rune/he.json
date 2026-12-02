@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "זה לא ייצוא של הפעלה",
   "rune.home.noServer.checking": "בודק אם יש שרת",
   "rune.home.noServer.copyCommand": "העתקת הפקודה",
-  "rune.home.noServer.description": "הפעילו את OpenCode Desktop, או הריצו:",
+  "rune.home.noServer.description": "כדי להפעיל את השרת המקומי, הריצו:",
   "rune.home.noServer.remoteDescription": "אין תגובה ב-{{address}}.",
   "rune.home.noServer.remoteTitle": "אין חיבור ל-OpenCode",
   "rune.home.noServer.retry": "ניסיון חוזר להתחבר",

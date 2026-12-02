@@ -1,7 +1,5 @@
-//! Paths as the server reports them, ready to show: either separator (`/` or `\`), drive
-//! letters (`C:\`), UNC shares (`\\server\share`) and the home folder as `~`, whatever OS this
-//! client runs on (Desktop's `getFilename`, `getDirectory` and `containsDirectory` in
-//! `packages/util/src/path.ts`).
+//! Display helpers for server paths, independent of the client OS. They handle both
+//! separators, drive roots, UNC shares, and home-directory abbreviation (~).
 
 /// Both separators, for `split` and `trim_end_matches`.
 pub const SEPARATORS: [char; 2] = ['/', '\\'];
@@ -17,7 +15,7 @@ pub fn basename(path: &str) -> &str {
     path[root..].rsplit(SEPARATORS).next().unwrap_or(path)
 }
 
-/// Movie types the desktop file viewer and chat recognize (util/src/artifact.ts).
+/// Movie types recognized by the desktop file viewer and chat.
 const VIDEO_EXTENSIONS: [&str; 6] = ["mp4", "m4v", "webm", "mov", "ogv", "mkv"];
 
 pub fn is_video(path: &str) -> bool {
@@ -87,9 +85,9 @@ pub fn tilde(path: &str, home: &str) -> String {
     if same(head, home) && (rest.is_empty() || rest.starts_with(SEPARATORS)) { format!("~{rest}") } else { path.to_owned() }
 }
 
-/// The home folder `dir` sits in, as Desktop infers a server's (`inferHomeDirectory`,
-/// `global-sync/bootstrap.ts:76-83`): `/Users/<you>`, `/home/<you>`, `/root` or
-/// `C:\Users\<you>`, in `dir`'s own separators; empty when it's in none.
+/// Infers the home directory from a `/Users/<user>`, `/home/<user>`, `/root`, or
+/// `C:\Users\<user>` prefix (on any drive). Preserves the path’s separator style and
+/// returns an empty string if no prefix matches.
 pub fn infer_home(dir: &str) -> String {
     let path = dir.replace('\\', "/");
     let parts: Vec<&str> = path.split('/').collect();
@@ -130,7 +128,7 @@ pub fn contains(parent: &str, child: &str) -> bool {
     !parent.is_empty() && (same(child, parent) || strip_dir(child, parent).is_some())
 }
 
-/// `path` under `directory` unless it's already absolute (`request.ts`'s `absolute`).
+/// `path` under `directory` unless it's already absolute.
 pub fn absolute(directory: &str, path: &str) -> String {
     if is_absolute(path) {
         return path.to_owned();

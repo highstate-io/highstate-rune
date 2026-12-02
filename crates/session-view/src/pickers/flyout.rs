@@ -1,9 +1,8 @@
-//! The lit model's flyout beside its row in the model dialog (`select-dialog.tsx:1057-1121`,
-//! `select-dialog.css:226-245`): Default and each of its efforts, the one it would run with
-//! checked, then Favorite (or Unfavorite) with its shortcut, then what the model is. Resting on
-//! the row opens it ([`super::hover`]); picking an effort picks the model with it. It appears at
-//! once, 160 pt wide, 6 pt past the row's end with its first option level with the row
-//! (`placeFlyout`, `select-dialog-machine.ts:348-359`).
+//! The lit model's flyout beside its row in the model dialog: Default and each of its efforts,
+//! with the effort it would run with checked, then Favorite (or Unfavorite) with its shortcut,
+//! then the model description. Resting on the row opens it ([`super::hover`]); picking an
+//! effort picks the model with it. It appears at once, 160 pt wide, 6 pt past the row's end
+//! with its first option level with the row.
 
 use highstate_kit::model::capitalize;
 use rune::{Align, Color, El, Side, TextStyle, Transition, Tx, col, el, icon, row, text};
@@ -19,9 +18,9 @@ use crate::style::UI;
 const W: f32 = 160.0;
 /// `FLYOUT_GAP_PX`: from the row's end.
 const GAP: f32 = 6.0;
-/// The model stats that close it: 11 on 16 (`select-dialog.css:238-244`).
+/// The model stats that close it: 11 on 16.
 const STATS: TextStyle = TextStyle::new(11.0, 440.0).lh(16.0);
-/// `keybind-v2-label`: 11, 530, line-height 1, 0.05 tracking, tabular figures (`keybind.css:55-75`).
+/// Shortcut labels use tabular figures.
 const KEYCAP: TextStyle = TextStyle::new(11.0, 530.0).lh(11.0).tracking(0.05).features("\"tnum\", \"lnum\"");
 
 /// The flyout's actions, for any [`PickerHost`].
@@ -101,9 +100,7 @@ pub fn view<S: PickerHost>(s: &S, p: &Pal) -> Option<El> {
     list = list.child(details(p, &model.group, pk.limits.get(&model.key).copied().unwrap_or(0), &model.inputs, model.tools));
     let menu = super::hover::flyout::<S>(pop::surface::<S>(p, MENU, "effort-flyout", highstate_i18n::t!("ui.promptInput.chooseVariant")).w(W).child(list));
     let mut placed = menu.anchored("effort-anchor", Side::Right, Align::Start, GAP).anchored_round();
-    // Match Official `placeFlyout` (`select-dialog-machine.ts:554-572`): keep full 160 pt width
-    // and slide inward over the dialog layer when neither side has room (instead of shrinking
-    // `max_width` via `anchored_fit`).
+    // When neither side fits, slide the flyout over the dialog to preserve its 160 pt width. `anchored_fit` would shrink it.
     if let Some(dx) = slide_inward_dx() {
         placed = placed.offset(dx, 0.0).offset_motion(rune::Anim::INSTANT);
     }
@@ -111,7 +108,7 @@ pub fn view<S: PickerHost>(s: &S, p: &Pal) -> Option<El> {
 }
 
 /// Horizontal slide needed when neither side of `"effort-anchor"` fits `W` inside the dialog
-/// layer (`select-dialog-machine.ts:560-564`). Returns `None` when Rune's default `anchored`
+/// layer. Returns `None` when Rune's default `anchored`
 /// placement already matches `placeFlyout`.
 fn slide_inward_dx() -> Option<f32> {
     let row = rune::memo::layout("effort-anchor")?;
@@ -135,8 +132,7 @@ fn slide_inward_dx() -> Option<f32> {
     (dx.abs() >= 0.5).then_some(dx)
 }
 
-/// A `menu-v2-item` (`menu.css:35-161`): 28 pt, 12 pt before its words and 6 after, 4 pt
-/// corners, on the hover overlay while the pointer is on it, inside the flyout's 2 pt inset.
+/// A 28 pt flyout row with a hover highlight and asymmetric padding (12 pt before the label, 6 pt after).
 fn item<S: PickerHost>(
     p: &Pal,
     lit: Option<&str>,
@@ -165,14 +161,12 @@ fn item<S: PickerHost>(
     row().key(format!("{id}-inset")).w_full().px(MENU.inset).child(r)
 }
 
-/// `menu-v2-separator`: 1 pt across the whole flyout, 2 pt above and below.
+/// A 1 pt separator across the whole flyout, with 2 pt above and below.
 fn separator(p: &Pal, key: &str) -> El {
     el().key(key.to_owned()).w_full().h(1.0).my(MENU.inset).fill(p.border_muted)
 }
 
-/// Favorite's shortcut as Desktop's neutral `Keybind` (`keybind.css`): 2 pt apart, each key 14
-/// tall and at least 14 wide with 4 pt sides and 2 pt corners on `bg-layer-03`, uppercase in
-/// `text-muted`.
+/// Renders the Favorite shortcut's first chord as muted keycaps.
 fn keycaps(p: &Pal) -> El {
     let caps = crate::keymap::Bind::Favorite.keybind().chords().first().map(|c| crate::keymap::caps(*c)).unwrap_or_default();
     caps.iter().fold(row().key("keys").gap(2.0).center_y(), |r, c| {
@@ -180,7 +174,7 @@ fn keycaps(p: &Pal) -> El {
     })
 }
 
-/// `ModelDetails` compact and standalone (`details.tsx:150-172`): its provider and context
+/// `ModelDetails` compact and standalone: its provider and context
 /// window, then what it reads and whether it calls tools, 12 pt in, 8 above and below.
 fn details(p: &Pal, provider: &str, context: u64, inputs: &[String], tools: bool) -> El {
     let summary = highstate_i18n::t!("model.details.summary", provider = provider, context = compact(context));
@@ -191,7 +185,7 @@ fn details(p: &Pal, provider: &str, context: u64, inputs: &[String], tools: bool
         "audio" => highstate_i18n::t!("model.details.input.audio"),
         _ => highstate_i18n::t!("model.details.input.video"),
     }).chain(tools.then(|| highstate_i18n::t!("model.details.tools"))).collect();
-    // `select-dialog.css:229-231` (`padding: 2px` on `[data-scrollable]`) + `details.tsx:151` (`px-3 py-2`).
+    // Horizontal padding combines the scroll area's inset with the details panel's 12 pt padding.
     col().key("effort-details").w_full().px(12.0 + MENU.inset).py(8.0)
         .child(text(summary).key("summary").font(STATS).color(p.muted).wrap())
         .children((!abilities.is_empty()).then(|| text(abilities.join(", ")).key("abilities").font(STATS).color(p.muted).wrap()))

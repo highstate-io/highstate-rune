@@ -1,10 +1,6 @@
-//! Settings › Shortcuts (`settings/keybinds/keybinds.tsx`, `keybinds/machine.ts`): every command
-//! by group (General, Session, Navigation, Model and agent, Terminal, Prompt), each with its
-//! shortcut or Unassigned. Pressing one records the next key: Escape stops, Backspace or Delete
-//! alone unbinds, a key another command's shortcut starts with (or that starts with it) is refused
-//! with a toast naming it, any other becomes the command's. The row just saved offers + to add a
-//! key, up to four: a chord such as Ctrl+K Ctrl+C (opencode#64395). Unbind clears it while
-//! recording; Reset to defaults clears every change.
+//! Command shortcuts grouped by section. Record up to four strokes, reject conflicting
+//! prefixes and name the conflicting command. Escape cancels capture; Backspace or
+//! Delete alone unbinds. Reset restores the defaults.
 
 use highstate_i18n::t;
 use highstate_ui::focus::FocusExt;
@@ -28,8 +24,7 @@ pub struct State {
     pub capture: Capture,
 }
 
-/// Recording a shortcut (`KeybindCaptureState`, `keybinds/machine.ts`). Each pressed key saves
-/// the shortcut at once.
+/// Record a shortcut and save after each accepted stroke.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Capture {
     #[default]
@@ -182,12 +177,7 @@ fn entries(s: &dyn SettingsHost) -> Vec<Entry> {
             continue;
         }
         let stored = overrides::command(c.id).cloned();
-        // What official lists, not what its code means to (`keybinds.tsx:171-185` with
-        // `command.tsx:367-376`): the list is read from the persisted command catalog, which keeps
-        // `follows` but not `hidden`, so a hidden command is listed (the updater's Check for
-        // Updates) and one that follows another's keybind isn't (the browser's Close browser tab),
-        // unless the user has bound it itself. Upstream's `if (opt.hidden) continue` over the
-        // catalog never fires: if upstream starts persisting `hidden`, skip hidden ones here too.
+        // A command that follows another binding gets its own row only if it has an explicit override.
         if c.follows.is_some() && stored.is_none() {
             continue;
         }
@@ -198,7 +188,7 @@ fn entries(s: &dyn SettingsHost) -> Vec<Entry> {
     out
 }
 
-/// A shortcut as its row writes it (`formatKeybind`): "Ctrl+Shift+T", "Ctrl+K Ctrl+C", "".
+/// Shortcut text used both in the row and when filtering rows. Empty for an unbound shortcut.
 fn label(strokes: &[Chord]) -> String {
     sequence::label(strokes)
 }
@@ -436,7 +426,7 @@ pub fn key(s: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
     if s.settings_pages().page != super::Page::Shortcuts {
         return false;
     }
-    // A text field, such as the search box, gets its keys; typing there ends the recording (`keybinds.tsx:377-378`).
+    // Stop recording when a text field has focus so it receives the typed key.
     let editing = s.settings_pages().shortcuts.filter.focused || s.settings_pages().find.query.focused;
     if editing {
         if s.settings_pages().shortcuts.capture.recording().is_some() {

@@ -1,16 +1,8 @@
-//! Server plugin, skill, and config-document extension endpoints
-//! (`packages/protocol/src/groups/plugin.ts`, `anomalyco/opencode#64511`, `#64525`, `#64527`, `#63125`):
-//! - `GET /api/plugin`
-//! - `POST /api/plugin/check`
-//! - `POST /api/plugin/update`
-//! - `GET /api/skill`
-//! - `GET /api/config`
+//! Reads server plugins, skills, and configuration (`GET /api/plugin`, `/api/skill`, and `/api/config`)
+//! and checks or updates plugins (`POST /api/plugin/check` and `/api/plugin/update`).
 //!
-//! Older OpenCode servers (`v2.2.6`, `v2.3.0`) may answer `404` / `405` / `501` on newer routes
-//! such as `/api/plugin/check` and `/api/plugin/update`. All calls return
-//! [`PluginEndpoint::Unsupported`] for those statuses so Settings hides update/Console controls
-//! quietly with zero error toasts, while preserving typed [`WireError`]s for auth, captive
-//! portals, and genuine server failures.
+//! HTTP 404, 405, and 501 map to [`PluginEndpoint::Unsupported`] so Settings can hide controls for
+//! unavailable routes. Other failures retain their [`WireError`].
 
 use std::time::Duration;
 
@@ -117,8 +109,7 @@ impl Server {
         }
     }
 
-    /// Resolved UI feature flags for `directory` (`GET /api/experimental/flag`,
-    /// `packages/protocol/src/groups/flag.ts`, `opencode#66509`). Flags not listed are off.
+    /// Fetches resolved UI feature flags for `directory` from `GET /api/experimental/flag`. Absent flags are off.
     pub fn flags(&self, directory: Option<&str>) -> Result<std::collections::BTreeMap<String, bool>, WireError> {
         let path = format!("/api/experimental/flag{}", location_query(directory));
         let v = self.get(&path)?;

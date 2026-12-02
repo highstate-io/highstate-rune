@@ -1,9 +1,6 @@
-//! Background jobs (`packages/schema/src/job.ts`, `packages/protocol/src/groups/job.ts`,
-//! `packages/app/src/session/requests/{background.ts,model.ts}`): tolerant parsing for every job
-//! kind (`shell`, `subagent`, `image`, `video`, `codemode`, and future unknown kinds), the
-//! `merge_job_list` race merge (anomalyco/opencode#64966), and the explicit [`JobTracker`] state
-//! machine that tracks live jobs across `/api/experimental/job` loads, `experimental.job.updated`
-//! events, and older servers that do not expose the endpoint.
+//! Parses background jobs, including unknown job kinds from newer servers. [`JobTracker`]
+//! reconciles `/api/experimental/job` responses with live `experimental.job.updated` events and
+//! handles servers without the list endpoint.
 
 use std::collections::BTreeMap;
 
@@ -146,8 +143,8 @@ pub struct JobInfo {
 }
 
 impl JobInfo {
-    /// The session whose tree owns this job: for a subagent job its child session, otherwise the
-    /// session that started it (`requests/background.ts` #64790).
+    /// The session whose tree owns this job: for a subagent job its child session, otherwise the session
+    /// that started it.
     pub fn owner(&self) -> &str {
         match &self.kind {
             JobKind::Subagent { child_session_id, .. } if !child_session_id.is_empty() => child_session_id,
@@ -215,9 +212,8 @@ fn opt_i(v: &Value) -> Option<i64> {
     v.as_i64().or_else(|| v.as_f64().map(|f| f as i64))
 }
 
-/// Applies `experimental.job.updated` events that arrived while `GET /api/experimental/job` was
-/// in flight on top of its response, which may predate them (`mergeJobList` in
-/// `packages/app/src/session/requests/background.ts`, anomalyco/opencode#64966).
+/// Returns the running jobs from `GET /api/experimental/job`, giving updates received during
+/// the request precedence over the list so a stale response cannot restore a finished job.
 pub fn merge_job_list(
     listed: impl IntoIterator<Item = JobInfo>,
     updates: &BTreeMap<String, JobInfo>,
@@ -244,7 +240,7 @@ pub enum JobLoadPhase {
     Idle,
     /// A `GET /api/experimental/job` call is in flight; `updates` buffers every
     /// `experimental.job.updated` event seen since it started so a stale HTTP snapshot cannot
-    /// resurrect a job that already settled (`anomalyco/opencode#64966`).
+    /// resurrect a job that already settled.
     Loading {
         attempt: u64,
         session: String,
@@ -256,7 +252,7 @@ pub enum JobLoadPhase {
 }
 
 /// Explicit state machine tracking running background jobs across HTTP list loads and live SSE
-/// `experimental.job.updated` events (`packages/app/src/session/requests/model.ts`, #64966).
+/// `experimental.job.updated` events.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct JobTracker {
     running: BTreeMap<String, JobInfo>,

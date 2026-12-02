@@ -1,8 +1,7 @@
-//! The connect dialog's steps around one integration's sign-in (Desktop's
-//! `providers/connect/dialog-machine.ts`): the searchable list, a connected integration's
-//! accounts, the sign-in, Claude Agent's setup, a Console workspace with no models, and the
-//! models to start with once connected. `session` changes whenever the provider does, so a
-//! result for a provider the dialog left is stale.
+//! Navigation state for the connect dialog: integration search, connected accounts,
+//! sign-in, Claude Agent setup, Console workspaces without models, and initial model
+//! selection. Changing providers changes `session` so a late result from the previous
+//! provider can be ignored.
 
 use highstate_kit::integration::MethodKind;
 

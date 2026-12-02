@@ -1,6 +1,5 @@
 --!strict
--- Saved browser tab metadata for immediate side-strip restore and loading hold matching upstream
--- `UP-100` (`#65067`, `packages/gui-plugins/src/browser/saved-tabs.ts`).
+-- Saved browser tab metadata for immediate side-strip restore and loading hold.
 
 local savedTabs = {}
 

@@ -10,12 +10,11 @@ use crate::pixels::Buf;
 /// The mark for projects without an image.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Style {
-    /// Desktop's look: the first letter on the avatar colour (gray unless one is chosen), lit
-    /// from above.
+    /// The project initial on a top-lit avatar tile. The default colour is gray.
     Desktop,
     /// A two-stop diagonal blend between neighbouring avatar hues.
     Gradient,
-    /// Soft colour waves on a gently folded, lit plane (Desktop's experimental generated mark).
+    /// Soft colour waves on a gently folded, lit plane.
     Mesh,
     /// Three hues swept around a point.
     Conic,
@@ -265,7 +264,7 @@ fn unit(h: u64, shift: u32) -> f32 {
     ((h >> shift) & 0xffff) as f32 / 65535.0
 }
 
-/// The GLSL-style lattice hash Desktop's mesh uses.
+/// GLSL-style hash for lattice coordinates in the mesh pattern.
 fn lattice(x: f32, y: f32) -> f32 {
     let fract = |v: f32| v - v.floor();
     let (mut px, mut py) = (fract(x * 123.34), fract(y * 456.21));
@@ -458,9 +457,9 @@ pub(crate) fn draw(p: &Palette, seed: &str, variant: usize, look: &Look, size_pt
     buf.to_rgba8()
 }
 
-/// Desktop's letter tile (`project-avatar.css`): the avatar colour under a white sheen fading
-/// from `alpha-light-16` at the top to nothing at the bottom, inside a half-point inset ring of
-/// its border colour. Mixed and antialiased in sRGB, as the browser composites them.
+/// Renders the letter tile background: a white sheen fades from 16% opacity at the top to
+/// transparent at the bottom, with a half-point inset ring in the avatar border colour.
+/// Blending and antialiasing use sRGB.
 fn desktop(p: &Palette, variant: usize, size_pt: f32, px: u32) -> Vec<u8> {
     let srgb = |c: Color| [c.r, c.g, c.b].map(crate::pixels::enc);
     let (bg, border) = (srgb(p.avatars[variant].0), srgb(p.avatars[variant].1));

@@ -1,38 +1,8 @@
 name: Highstate Release
 
-# Builds, signs, notarizes, and publishes Highstate (apps/desktop) to
-# https://anoma.ly/release (docs/releasing.md), split the way Hex's and OpenCode's releases are:
-#
-# - build and verify jobs run repository code with no environment, secrets, or id-token, and
-#   produce unsigned files.
-# - sign and publish jobs run in the `release` environment (deployment branch: dev only), check
-#   out only /.github/release/ at github.sha, run only those scripts and SHA-pinned actions, and
-#   treat artifacts strictly as SHA-256-verified data. Their secrets come from AWS Secrets Manager
-#   through GitHub OIDC (role github/opencode-rune-release, anomalyco/secrets), step-scoped: the
-#   AWS session is only a step output of configure-aws-credentials, passed to the one step that
-#   reads secrets (.github/release/with-secrets.sh). The environment holds only non-secret
-#   variables (AZURE_*, APPLE_NOTARY_KEY_ID, APPLE_NOTARY_ISSUER_ID).
-# - every artifact carries a SHA256SUMS whose digest the job that made it reports as an output;
-#   every job that downloads it checks that digest (.github/release/verify-artifacts.sh).
-#
-# This file and .github/release/ are the security boundary for releases; changing .github/ needs
-# Dax (.github/CODEOWNERS and the `release boundary (.github needs Dax)` ruleset). The release
-# service authorizes publish jobs by their OIDC token: anomalyco/opencode-rune, this file,
-# refs/heads/dev, environment release (anomalyco/release registry/opencode.json for desktop and
-# registry/opencode-rune.json for browser-engine).
-#
-# Scheduled dev checks follow the official desktop's six-hour cadence. Only plan runs when
-# no app or engine files changed and the live browser-engine index already serves this commit's
-# engines. Each desktop or engine publish replaces the whole channel in one request.
-# - workflow_dispatch from dev builds now, whatever changed: check (build, sign, verify desktop
-#   and browser engines; publish nothing), dev, or engine (browser engines only; refuses if this
-#   commit's version is already complete in the live index).
-# - dev is the only desktop channel; there is no stable. Every dev release, once it is on the
-#   release service, is tagged v0.0.0-dev-<n> and mirrored byte for byte to a GitHub release
-#   marked latest. Tags start nothing.
-#
-# A run always releases the commit it runs on (github.sha): there is no ref input, every job
-# checks out github.sha, and the plan fails unless that is the commit it checked out on dev.
+# Inherited upstream workflow. The dev-branch jobs below use Anomaly's release
+# infrastructure and signing environment; they do not define a Highstate release channel.
+# See docs/releasing.md for the Highstate packaging entry points.
 
 on:
   schedule:

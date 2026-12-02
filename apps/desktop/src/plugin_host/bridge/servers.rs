@@ -1,8 +1,9 @@
-//! The app's registry of servers besides its own (Desktop's `Server` registry): the ones plugins'
-//! server sources list (`ServerSource:SetEntries`), keyed `<plugin>:<id>`, ordered by
-//! their source's `order`, checked for health once they're ready (their version, as Desktop's
-//! health poll reads it); then the ones added by address (`crate::servers`), keyed by it. Every
-//! window shares it: servers are added to the app, not switched to.
+//! All windows share this registry of servers other than the app's own server. Plugin sources
+//! publish entries through `ServerSource:SetEntries`. Entries use `<plugin>:<id>` keys and are
+//! listed in source `order`. Once an entry is ready, the health check queries its version.
+//!
+//! Servers added by address follow plugin entries and use their URL as the key. Adding a server
+//! makes it available to every window without switching the active server.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -39,7 +40,7 @@ pub fn all(_app: &App) -> Vec<Contributed> {
     // Server sources' entries, shared by every window; a window half draws their rows.
     let mut out: Vec<(i64, Contributed)> = super::server_sources::all().into_iter().map(|(plugin, order, rec)| (order, Contributed { key: format!("{plugin}:{}", rec.id), rec, address: false })).collect();
     out.sort_by_key(|(order, _)| *order);
-    // Then the servers added by address, as Desktop lists its stored ones after those provided.
+    // Servers added by address follow the provided servers.
     let by_address = crate::servers::list().into_iter().map(|s| Contributed {
         key: s.url.clone(),
         rec: ServerRec { source: "http".into(), id: s.url.clone(), name: s.label(), label: String::new(), state: ServerState::Ready, url: s.url, password: s.password.unwrap_or_default(), listed: true, managed: false },
@@ -194,9 +195,8 @@ pub fn on_stream_up(app: &App, key: &highstate_kit::servers::ServerKey) {
     });
 }
 
-/// A managed plugin server's SSE stream dropped: call its plugin's `reconnect` immediately
-/// (`packages/app/src/runtime/server/client.tsx:100-118`, `resolveEndpoint`), entering
-/// `Link::Reconnecting` so stale `Healthy` probes do not reset it and trigger 1 s storms.
+/// A managed plugin server's SSE stream dropped: call its plugin's `reconnect` immediately,
+/// entering `Link::Reconnecting` so stale `Healthy` probes do not reset it and trigger 1 s storms.
 pub fn on_stream_down(app: &mut App, key: &highstate_kit::servers::ServerKey, tx: &mut Tx) {
     let key_str = key.as_str();
     if key.is_sidecar() || key_str.starts_with("http://") || key_str.starts_with("https://") {
@@ -332,8 +332,7 @@ fn run_actions(app: &mut App, key: &str, effects: rune::machine::Effects<plugin_
     tx.instant();
 }
 
-/// The window's visits: each page change starts a new one (Desktop's routed path, the SSH
-/// window machine's `visit.changed`), on which a cover may offer a sign-in once per server.
+/// Each page change starts a new visit in this window. A cover may offer sign-in once per server per visit.
 #[derive(Default)]
 pub struct CoverVisit {
     page: Option<(crate::Route, bool)>,
@@ -342,7 +341,7 @@ pub struct CoverVisit {
 
 impl CoverVisit {
     /// The page is `route`, Settings open over it or not.
-    /// Whether the window went somewhere ollow hasn't seen: polls write only then.
+    /// Whether the window went somewhere `follow` hasn't seen: polls write only then.
     fn moved(&self, route: &crate::Route, settings: bool) -> bool {
         self.page.as_ref().is_none_or(|(r, open)| r != route || *open != settings)
     }

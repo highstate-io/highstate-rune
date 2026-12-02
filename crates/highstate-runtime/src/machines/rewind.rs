@@ -1,20 +1,14 @@
-//! One session's rewind, undo and redo, after Desktop's `session/revert-machine.ts`: one
-//! operation at a time, each with its attempt, so a late result or a click on an older Rewound
-//! toast changes nothing; a 30 s bound (`REVERT_TIMEOUT_MS`) so a hung request can't leave undo
-//! and redo disabled; and the boundaries this window's requests will echo on the event stream,
-//! in send order, so a late echo of an earlier request isn't taken for a change made elsewhere.
+//! Manages rewind, undo, and redo for one session. Only one operation runs at a time. Attempt IDs
+//! make late replies and clicks on stale Undo toasts harmless. `REVERT_TIMEOUT_MS` releases a
+//! hung operation after 30 seconds. Expected boundary echoes are tracked in send order so a
+//! delayed local echo is recognized as such.
 //!
-//! Rune shows a rewind on the press (the rows leave, the prompt comes back to the composer, the
-//! toast offers Undo) where Desktop waits for the server, so each operation also keeps what a
-//! failure puts back (`Rollback`).
-//!
-//! A failed answer doesn't always mean the server didn't act: the request can reach it and the
-//! answer be lost, or it can land after the app gave up. So the server's word decides. A rewind
-//! whose boundary the stream reported before its answer failed landed, and stays. One that
-//! failed unreported is rolled back, but stays `Doubtful` for `DOUBT_SECS`: if the server then
-//! reports that boundary (the stream, or a fresh read after a reconnect), the rewind landed after
-//! all and its prompt comes back. A withdrawal whose cancel failed waits the same way for the
-//! prompt to leave the inbox undelivered.
+//! Rune applies a rewind immediately: it hides the rows, restores the prompt to the composer, and
+//! offers Undo. `Rollback` records how to reverse that update. If the stream confirms the
+//! boundary before the request fails, the rewind stands. Otherwise the UI rolls back and the
+//! operation remains `Doubtful` for `DOUBT_SECS`. During that interval, a matching stream event
+//! or a fresh read after reconnect reinstates the rewind and its prompt. For a failed withdrawal,
+//! confirmation is the prompt leaving the inbox undelivered.
 
 use rune::machine::{Attempt, Effects, Seq};
 

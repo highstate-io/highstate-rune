@@ -1,7 +1,7 @@
 --!strict
--- The usage limits the server reports (`GET /api/experimental/usage/limits`, Desktop's
--- `UsageLimits.Info`), and what the Usage dialog makes of them (`usage/limits.ts`): budgets
--- ordered by what stops the member first, their notes, the callout, the action and the footer.
+-- Interprets `GET /api/experimental/usage/limits` for the Usage dialog. Budgets appear in
+-- order of which would limit the member first. The same data determines the budget notes,
+-- callout, action and footer.
 
 local limits = {}
 
@@ -314,7 +314,7 @@ local function budgetAction(b: Budget): Action
     }
 end
 
--- `modelUsage` (anomalyco/opencode#64409): the tightest applicable budget wins.
+-- The applicable budget with the least remaining allowance determines how much the model can use.
 function limits.modelLeft(info: Info, provider: string, model: string, served: boolean): number?
     local best: number? = nil
     for _, b in info.budgets do

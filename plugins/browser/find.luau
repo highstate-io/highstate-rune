@@ -1,8 +1,5 @@
 --!strict
--- Find in page state machine and bar UI matching upstream
--- `packages/gui-plugins/src/browser/find-machine.ts` and `find-bar.tsx`.
--- Per-tab query and match state; ready to connect to WS-1's `FindHandler` capability as soon as
--- the engine advertises `find: true`.
+-- Find-in-page bar and per-tab query and match state for engines with find support.
 
 local ui = require("@opencode/ui")
 
@@ -30,7 +27,7 @@ function find.initial(): State
     return { status = "closed", query = "" }
 end
 
--- Changing or closing the query invalidates any in-flight match result (`find-machine.ts`).
+-- Changing or closing the query invalidates any in-flight match result.
 function find.step(state: State, event: Event): State
     if event.type == "open" then
         if state.status == "closed" then
@@ -65,7 +62,7 @@ function find.view(state: State): View?
     }
 end
 
--- Renders the 36 pt Find in page bar (`find-bar.tsx::FindBar`, `live-browser-find-dark.png`).
+-- Find-in-page bar with a query field, match count, previous/next controls and close button.
 function find.render(
     view: View,
     i18n: I18nService,

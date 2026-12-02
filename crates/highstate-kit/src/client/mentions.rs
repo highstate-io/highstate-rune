@@ -1,8 +1,7 @@
-//! The files a prompt's comments mention, attached as Desktop attaches them
-//! (`composer/submit.ts:831-863`, `composer/request.ts:159-169`). A comment's `@word` may be
-//! plain text such as `@here`, and the server rejects a whole prompt that attaches a missing
-//! file, so only mentions found in their folder's listing go (`GET /api/fs/list`, which reads
-//! no file); the rest stay text.
+//! Resolves file mentions in prompt comments. Attaching a missing file causes the server to
+//! reject the whole prompt, so only names found in their parent directory's `/api/fs/list`
+//! response become attachments. Unmatched mentions such as `@here` remain text. Listing a
+//! directory does not read file contents.
 
 use std::borrow::Cow;
 use std::collections::HashSet;
@@ -36,16 +35,15 @@ impl Server {
         if found.is_empty() {
             return Cow::Borrowed(prompt);
         }
-        // Desktop sends `[...files, ...context, ...inline]`: these come after the typed mentions
-        // and the file context, before the inline images.
+        // Insert the resolved mentions after typed mentions and file context, before the first inline image.
         let mut out = prompt.clone();
         let at = out.files.iter().position(|f| f.inline.is_some() || f.uri.starts_with("data:") || f.uri.starts_with("media:")).unwrap_or(out.files.len());
         out.files.splice(at..at, found);
         Cow::Owned(out)
     }
 
-    /// The mentions found in their folder's listing, each folder listed at once as Desktop's
-    /// `Promise.all` does.
+    /// Returns distinct mentions found in their parent directory listings. Native clients
+    /// check mentions concurrently; browser clients check them sequentially.
     fn existing(&self, directory: &str, mentions: &[String]) -> HashSet<String> {
         let unique: HashSet<&String> = mentions.iter().collect();
         // A page has no threads: one listing after another.

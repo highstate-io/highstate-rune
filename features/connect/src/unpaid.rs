@@ -1,4 +1,4 @@
-//! Unpaid free-model picker (`packages/app/src/providers/models/unpaid.tsx`, `#64927`).
+//! Unpaid free-model picker.
 //!
 //! Shown instead of the full model dialog when the user has no paid provider connected and at
 //! least one free OpenCode model is available: lists free models above a card grid of popular
@@ -17,11 +17,11 @@ use crate::catalog;
 use crate::ui::{self, BODY, BODY_MED, DIALOG_CLOSE, Fit};
 use crate::{ConnectHost, Modal, ModalEvent};
 
-/// Header title (`dialog.tsx` / `unpaid.tsx:87`): `15px`, `530`, `-0.13px`.
+/// Header title: 15 pt, weight 530, tracking −0.13 pt.
 const TITLE: TextStyle = TextStyle::new(15.0, 530.0).lh(16.0).tracking(-0.13);
 
-/// Featured provider order (`unpaid.tsx:19`): OpenCode, then top providers. Go connects through
-/// the OpenCode connection, so it is not featured (`#65466`).
+/// Featured provider order: OpenCode, then top providers. Go connects through
+/// the OpenCode connection, so it is not featured.
 const FEATURED: [(&str, &str); 5] = [
     ("opencode", "OpenCode"),
     ("openai", "OpenAI"),
@@ -36,7 +36,7 @@ enum Target {
     AllProviders,
 }
 
-/// Strips trailing `(free)` / `free` suffix (`unpaid.tsx:21`).
+/// Strips trailing `(free)` / `free` suffix.
 fn display_model_name(name: &str) -> String {
     let trimmed = name.trim_end();
     let lower = trimmed.to_ascii_lowercase();
@@ -190,7 +190,7 @@ pub fn dialog<H: ConnectHost + 'static>(s: &H, p: &Pal, win: [f32; 2]) -> Vec<El
         .on_press_tx(|s: &mut H, tx: &mut Tx| close(s, tx))
         .child(icon(&DIALOG_CLOSE, 16.0).color(p.icon_muted));
 
-    // `unpaid.tsx:87` (`#64927`): `px-5 pb-1` header with 15px 530 title.
+    // The header has 20 pt of side padding, 4 pt of bottom padding, and a 15 pt title at weight 530.
     let header = row()
         .key("unpaid-models-header")
         .w_full()
@@ -249,8 +249,8 @@ pub fn dialog<H: ConnectHost + 'static>(s: &H, p: &Pal, win: [f32; 2]) -> Vec<El
         free_section = free_section.child(r);
     }
 
-    // `unpaid.tsx:138-190` (`#64927`): light uses `layer2` container + elevated `bg_base` cards;
-    // dark uses `layer1` container + `bg_base` cards with `inset 0 0 0 0.5px border-strong`.
+    // Light mode uses a `layer2` container with elevated `bg_base` cards. Dark mode uses a
+    // `layer1` container with `bg_base` cards and a strong 0.5 pt inset border.
     let card_index_base = models.len();
     let provider_card = |idx: usize, id: String, name: String| -> El {
         let is_active = active == Some(card_index_base + idx);

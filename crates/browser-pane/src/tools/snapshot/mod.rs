@@ -1,6 +1,5 @@
 //! Deep accessibility snapshot builder with landmark priority budgeting, 25% reading share,
-//! editable-subtree privacy boundary, sensitive-field redaction hooks, and ref preservation
-//! (`packages/gui-plugins/src/browser/snapshot.ts`).
+//! editable-subtree privacy boundary, sensitive-field redaction hooks, and ref preservation.
 
 mod format;
 
@@ -142,7 +141,7 @@ impl PreparedSnapshot {
 }
 
 /// Walks a CDP `Accessibility.getFullAXTree` `nodes` array into a [`PreparedSnapshot`].
-/// Never descends into editable subtrees (`snapshot.ts:101, 254`).
+/// Never descends into editable subtrees.
 pub fn prepare_snapshot(
     nodes: &[Value],
     opts: SnapshotOptions,
@@ -409,7 +408,7 @@ pub fn prepare_snapshot(
             }
         }
 
-        // Privacy boundary (`snapshot.ts:254`): never descend into editable subtrees.
+        // Privacy boundary: never descend into editable subtrees.
         if editable {
             continue;
         }

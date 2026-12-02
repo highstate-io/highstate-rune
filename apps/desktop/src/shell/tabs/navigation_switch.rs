@@ -1,5 +1,4 @@
-//! Consolidated navigation's switch between Tabs and List
-//! (`packages/app/src/shell/tabs/navigation-switch.ts`, #64668).
+//! Consolidated navigation's switch between Tabs and List.
 //!
 //! List still opens sessions as tabs, so switching to List snapshots the tabs that were open.
 //! Switching back to Tabs restores any snapshotted session tabs that closed and closes tabs opened

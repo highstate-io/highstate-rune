@@ -12,7 +12,6 @@ use highstate_ui::palette::{Pal, kit};
 use crate::ui::{self, BODY, Fit};
 use crate::{ConnectHost, ModalEvent};
 
-/// `text-[20px] font-[530] leading-7 tracking-[-0.3px]`.
 const TITLE: TextStyle = TextStyle::new(20.0, 530.0).lh(28.0).tracking(-0.3);
 const USAGE_URL: &str = "https://chatgpt.com/settings/usage";
 
@@ -55,8 +54,9 @@ pub fn layer<H: ConnectHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> Vec<El> {
     dialog(s, p, win)
 }
 
-/// The card over the scrim: OpenAI's mark, the title and what it means, the usage link, Got it.
-/// Got it is `button-v2` at size large: 32 tall, 15 in, which rune-kit's older `Large` keeps.
+/// Displays the welcome card over the scrim with the OpenAI mark, explanatory text, a usage
+/// link, and a “Got it” button. Rune-kit's legacy `Large` matches the large `button-v2`
+/// dimensions: 32 pt tall with 15 pt horizontal padding.
 #[allow(deprecated)]
 pub fn dialog<H: ConnectHost + 'static>(s: &H, p: &Pal, win: [f32; 2]) -> Vec<El> {
     if !s.connect().is_welcome_open() {
@@ -70,7 +70,7 @@ pub fn dialog<H: ConnectHost + 'static>(s: &H, p: &Pal, win: [f32; 2]) -> Vec<El
         .w_full()
         .mt(32.0);
     let card = build_card(p, confirm).modal(true, |s: &mut H| close(s, &mut Tx::default()));
-    // `<Dialog fit>` (`providers/connect/chatgpt-welcome.tsx`).
+    // Size the welcome dialog to its content.
     ui::sized_modal("chatgpt-welcome", p, DialogSize::Normal, Fit::Content, win, card)
 }
 
@@ -81,7 +81,7 @@ fn build_card(p: &Pal, confirm: El) -> El {
         .font(BODY)
         .color(p.muted)
         .link(Link::new(0..words.len(), USAGE_URL).role("link").label(words).hover(LinkPaint::new().color(p.text)))
-        // An `ExternalLink` with no cursor of its own: `a { cursor: default }` (`packages/ui/src/styles/base.css:84`).
+        // Use the default arrow over the usage link; its text brightens on hover.
         .cursor(rune::Cursor::Default)
         .mt(4.0);
     ui::overlay(p, col())

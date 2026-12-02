@@ -1,15 +1,10 @@
-//! "Session location unavailable": the card that stands in for the composer while the open
-//! session's folder is gone, as a removed worktree leaves it
-//! (`packages/app/src/session/composer/location-missing.tsx`, `region.tsx`). The person picks
-//! where the session goes on: another worktree of its project (or a new one), or any directory.
-//! Nothing is written into a folder they didn't choose.
+//! The “Session location unavailable” card replaces the composer when a session’s folder
+//! disappears, for example after a worktree is removed. The user chooses an existing project
+//! worktree, a new worktree, or another directory before anything is written there.
 //!
-//! Three parts: whether the folder is gone ([`sync`], the server's answer, asked off this thread),
-//! the card's own steps ([`card`]), and what it draws ([`view`]). A question or a permission
-//! stands in front of it, as it does of the composer (`session-composer-region.tsx`).
-//!
-//! Beyond Desktop, where a subagent's page has no composer and so never shows the card: this
-//! app's subagent pages take replies, so theirs gives way to the card too.
+//! [`sync`] checks the folder with the server off the UI thread, [`card`] tracks the move, and
+//! [`view`] renders the card. Pending questions and permission requests take precedence. Subagent
+//! sessions also show the card because they accept replies.
 
 mod card;
 mod sync;
@@ -33,8 +28,7 @@ pub(crate) use view::panel;
 
 pub(crate) static LOCATION_MISSING: Slot<LocationMissing> = Slot::new();
 
-/// Desktop's global storage name: every window's, all of it in the boot record, so a launch has
-/// it before its first frame with no read of its own.
+/// All windows share this store. The boot record includes its values, so the first frame needs no separate read.
 const GLOBAL: &str = "opencode.global.dat";
 const KEY: &str = "rune.location.missing";
 /// The folders kept; the oldest goes first.
@@ -44,7 +38,7 @@ const KNOWN_MAX: usize = 32;
 const WORKTREE: &str = "session-location-worktree";
 const CHOOSE: &str = "session-location-choose";
 
-/// What the card is for (`region.tsx`'s `missing`): a new one starts its steps over.
+/// Identifies the session and location the card is handling. Changing the subject resets the card's progress.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Subject {
     pub session: String,
@@ -88,7 +82,7 @@ fn gone(s: &App) -> Option<(&str, &str)> {
     (here && check.missing(&check.location) && !s.dock_shown()).then_some((id, directory))
 }
 
-/// Whether the card stands in the composer's place (`region.tsx`: `missing()`).
+/// Whether the missing-location card stands in the composer's place.
 pub(crate) fn replaces_composer(s: &App) -> bool {
     gone(s).is_some()
 }
@@ -105,7 +99,7 @@ fn connected(s: &App, server: &str) -> bool {
     s.live() && matches!(crate::reconnect::link_of(s, server), Link::Online | Link::Suspect { .. })
 }
 
-/// The page's folder or the stream changed (`location.tsx`'s effect on `ref()` and `connected()`).
+/// Update the location check when the page's folder or the server's connection state changes.
 fn retarget(s: &mut App, connected: Option<bool>) -> Effects<sync::Effect> {
     let now = *s.clock;
     let st = s.kernel.slots.get(&LOCATION_MISSING);
@@ -273,8 +267,8 @@ fn poll(s: &mut App, _now: f64, tx: &mut Tx) -> bool {
     if let Some(came) = mount(s) {
         tx.instant();
         if came {
-            // No composer under the card takes keys: the focus it had goes with it, to nothing
-            // (Desktop unmounts the composer), not to the control before it.
+            // Showing the card unmounts the composer. If the composer had keyboard focus,
+            // clear it so focus doesn't move to the preceding control.
             if s.composer.focused || tx.focused() == Some("prompt") {
                 tx.blur();
             }

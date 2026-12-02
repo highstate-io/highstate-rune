@@ -168,7 +168,7 @@ pub fn poll_panels(host: &mut dyn PanelsHost, tx: &mut Tx) -> bool {
             host.side().tabs_stamp.set(Some(after));
         }
     }
-    // A strip its last tab left (a terminal that exited) shows a New tab, as Desktop's does.
+    // Show a New tab if the last tab disappeared, for example when a terminal exited.
     changed |= sync_empty_side(host);
     changed
 }
@@ -206,7 +206,7 @@ pub fn panels_key(host: &mut dyn PanelsHost, ev: &KeyEvent, tx: &mut Tx) -> bool
         return false;
     }
 
-    // 1. Toggle side region: ⌥⌘B or Desktop's ⇧⌘R (`review.toggle`).
+    // 1. Toggle side region: ⌥⌘B or ⇧⌘R (`review.toggle`).
     if Bind::SideToggle.matches_tx(ev, tx) {
         toggle_side_region(host, tx);
         return true;

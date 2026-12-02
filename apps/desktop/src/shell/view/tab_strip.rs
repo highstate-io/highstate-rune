@@ -1,7 +1,5 @@
-//! The session tabs, as Desktop's `TitlebarTabStrip` draws them (`tab-strip.tsx`,
-//! `tab-nav.tsx`): across the titlebar for top tabs, down the sidebar for side tabs. One strip
-//! over one tab store, so a tab is the same element in either place and flies between them
-//! when the layout changes (`El::matched`, `shell-tab-{id}`).
+//! Session tabs run across the titlebar or down the sidebar. Both layouts use the same tab
+//! store and `shell-tab-{id}` match keys so each tab animates between its two positions.
 
 use rune_kit::shell::{TabBreak, TabItem, TabItemStatus, TabOrientation, TabSlot, TabStrip, TearOutSpec};
 
@@ -20,12 +18,11 @@ pub(crate) static DRAFT_PENCIL: Icon = Icon {
     body: r#"<path d="M9.00002 13.5H14M2.60419 10.9167V13.3958H5.08335L13.3959 5.08333L10.9167 2.60416L2.60419 10.9167Z" stroke="currentColor"/>"#,
 };
 
-/// What Consolidated's Group tabs adds to a strip (`TabStripSection`, `tab-strip.tsx:642-658`):
-/// what stands between its tabs, and which of them a header names.
+/// Group headers, dividers, and avatar visibility for Consolidated navigation's Group tabs setting.
 #[derive(Default)]
 pub(crate) struct Sections {
     /// A group's header down the sidebar, a divider between two groups: each before a tab, by
-    /// its place in the strip. A drag stays between two of them (`tab-strip.tsx:1205-1206`).
+    /// its place in the strip. A drag stays between two of them.
     pub breaks: Vec<TabBreak>,
     /// For each tab of the strip, whether its group's header names its project, so the tab
     /// leaves out its avatar (`hideAvatars`).
@@ -57,16 +54,14 @@ pub(crate) fn tab_strip_filtered(
     })
 }
 
-/// A side strip of only the tabs at `indices` (in `s.tabs`), as the Customize sidebar's sections
-/// draw theirs (`verticalTabStrip(…, grouped)`, `sidebar-customized.tsx`). A drag reorders them
-/// among themselves; `hide_avatars` drops their project avatars under a project's header.
+/// Builds a Customize sidebar section from `indices` into `s.tabs`. Tabs can be reordered within
+/// the section. Set `hide_avatars` when the header already identifies the project.
 pub(crate) fn section_strip(s: &App, p: &Pal, key: &str, indices: &[usize], hide_avatars: bool) -> El {
     strip(s, p, key, TabOrientation::Vertical, None, None, indices, hide_avatars, Sections::default())
 }
 
-/// The side strip of Consolidated's tabs under Group tabs
-/// (`shell/titlebar/auto-tab-sections.tsx:197-204`, anomalyco/opencode#66350): every group's
-/// shown tabs in one list, each group's header before its first tab (`tab-strip.tsx:1052-1073`).
+/// Builds Consolidated navigation's grouped side strip. All visible tabs share one list, with
+/// each group's header before its first tab.
 pub(crate) fn grouped_strip(s: &App, p: &Pal, key: &str, indices: &[usize], sections: Sections) -> El {
     strip(s, p, key, TabOrientation::Vertical, None, None, indices, false, sections)
 }
@@ -109,18 +104,16 @@ fn strip(s: &App, p: &Pal, key: &str, orientation: TabOrientation, viewport: Opt
         .viewport_width(viewport)
         .fill(p.bg_deep)
         .close_icon(&ic::XMARK_SMALL)
-        // Close tab is a Tab stop after its tab, as Desktop's button is.
+        // Tabbing from a tab focuses its close button next.
         .close_tab_stop(true)
         .busy_indicator(|k| session_view::style::tab_busy_glyph(k, 14.0))
         .matched_prefix(Some(MATCHED))
         .label(if vertical { highstate_i18n::t!("settings.general.row.interfaceMode.side") } else { highstate_i18n::t!("titlebar.tabs") })
         .breaks(sections.breaks)
         .drag_state(&s.gestures.tab_drag, |s: &mut App| &mut s.gestures.tab_drag)
-        // A mouse selects a tab as its button goes down, top or side, as Desktop's do
-        // (`tab-nav.tsx`'s `onMouseDown`); a finger only on a tap, so a long press opens the
-        // tab's menu and selects nothing.
+        // Select on mouse-down. On touch, wait for a tap so a long press can open the menu without selecting the tab.
         .select_on_drag_start(!session_view::style::touch_controls())
-        // `tab-nav.css`'s `(hover: none)`: every tab shows its close button, its mark beside it.
+        // On devices without hover, keep each close button visible beside the tab's status mark.
         .hover_none(session_view::style::hover_none())
         .on_select(|s: &mut App, id, tx| s.select_tab(id, tx))
         .on_close(|s: &mut App, id, tx| s.close_tab(id, tx))
@@ -174,8 +167,7 @@ fn item<'a>(
     let face = face(s, t);
     let target = target(s, t);
     let marked = s.kernel.slots.get(&crate::session_menu::MENUS).on.as_ref() == Some(&target);
-    // No server badge or dot on the tab itself: only its preview names the server
-    // (`tab-nav.tsx:158-164`).
+    // No server badge or dot on the tab itself: only its preview names the server.
     let id = uid.clone();
     let mark = status(s, t);
     let muted = !draft && s.project_navigation() && crate::session_menu::preferences::muted(&t.server, &t.id) && mark != Some(TabItemStatus::Busy);
@@ -186,7 +178,7 @@ fn item<'a>(
             Some(n) => item.avatar(draft_avatar(p, active_tab, n, show_hints)),
             None => item.icon(&DRAFT_PENCIL),
         },
-        // Its slot stays, empty (`[data-avatar="hidden"]`'s `visibility: hidden`, `tab-nav.css:466`).
+        // Reserve the avatar's space so hiding it preserves label alignment.
         (false, true) => item.avatar(el().size(16.0, 16.0)),
         (false, false) => item.avatar(crate::icons::tab_badge(s, p, face.project, &project_or_dir(face.project, face.dir), shortcut, show_hints)),
     };
@@ -215,8 +207,7 @@ fn item<'a>(
     })
 }
 
-/// A draft tab's 16×16 leading face (`DraftTabItem` in `tab-nav.tsx`, #63089): the pencil icon
-/// slides up while the outline shortcut badge rises in when Mod is held.
+/// A draft tab's 16×16 icon. Holding Mod slides the pencil up and brings the outlined shortcut badge into view.
 pub(crate) fn draft_avatar(p: &Pal, active: bool, shortcut: usize, show_hints: bool) -> El {
     let anim = rune::Anim::new(Curve::tween(0.16, Easing::EASE_OUT));
     let font = TextStyle::new(11.0, 530.0).lh(11.0).tracking(0.05).features("\"tnum\"");
@@ -249,7 +240,7 @@ pub(crate) fn draft_avatar(p: &Pal, active: bool, shortcut: usize, show_hints: b
 }
 
 /// What a tab's menu and rename act on: its session (or draft) on its own server, whichever one
-/// the window works against (`tab-nav.tsx:103-104`).
+/// the window works against.
 pub(crate) fn target(_: &App, t: &crate::tabs::Tab) -> Target {
     Target::on(&t.server, &t.id, Spot::Tab)
 }
@@ -292,8 +283,8 @@ pub(crate) fn tab_words() -> rune_kit::shell::TabWords {
     }
 }
 
-/// Desktop's tab mark (`tab-nav.tsx`'s `status`): busy while the family runs, then nothing on
-/// the open tab, then attention, then the unread dot, red when the run failed.
+/// Busy takes precedence while the session family runs. Otherwise the open tab has no mark;
+/// other tabs show attention before unread. A failed run uses a red unread dot.
 pub(crate) fn status(s: &App, t: &crate::tabs::Tab) -> Option<TabItemStatus> {
     let mark = if t.is_draft() { s.tab_status(&t.id) } else { s.tab_status_of(t) };
     Some(match mark? {

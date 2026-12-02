@@ -1,6 +1,4 @@
-//! The Quote toolbar over a timeline selection and the composer's quote-comment editor, as
-//! Desktop's `transitionQuote` (`packages/app/src/session/timeline/quote-machine.ts`) and
-//! `transitionQuoteComment` (`packages/app/src/composer/quote-comment-machine.ts`) run them.
+//! Selection and dismissal state for the timeline Quote toolbar.
 //!
 //! A changed selection waits [`SETTLE`] without changing again before the toolbar reads it; the
 //! wait keeps its attempt, so a timer for an earlier selection does nothing. An open toolbar
@@ -12,13 +10,13 @@ use std::ops::Range;
 
 use rune::machine::{Attempt, Effects, Seq};
 
-/// `QUOTE_SETTLE_MS`.
+/// Delay in seconds before reading a changed selection.
 pub const SETTLE: f64 = 0.15;
 
-/// Which texts a selection covers and where, to tell one selection from another (`Range`).
+/// Text keys and ranges identifying a selection.
 pub type Ident = Vec<(String, Range<usize>)>;
 
-/// What the toolbar offers to quote (`ActiveQuote`).
+/// Selection offered by the toolbar.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Offer {
     pub session: String,
@@ -27,7 +25,7 @@ pub struct Offer {
     pub backward: bool,
 }
 
-/// `QuoteState`'s status.
+/// Visibility of the toolbar for the current selection.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum Phase {
     #[default]
@@ -37,7 +35,7 @@ pub enum Phase {
     Dismissed(Ident),
 }
 
-/// A changed selection waiting to settle (`settle`).
+/// Pending read of a changed selection.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Settle {
     pub attempt: Attempt,
@@ -47,30 +45,28 @@ pub struct Settle {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Toolbar {
     pub phase: Phase,
-    /// `pressing`: the pointer is making a selection; it's read on release.
+    /// Defer reading a pointer selection until release.
     pub pressing: bool,
     pub settle: Option<Settle>,
 }
 
 pub enum Event<'a> {
-    /// The timeline's selection changed (`selection.changed`), cleared (`None`), or is being
-    /// made by a drag (`pointer.down` and its collapse).
+    /// The selection changed, was cleared, or is still being dragged.
     Changed { cleared: bool, dragging: bool, now: f64 },
-    /// The settle timer came due (`settle.ready`).
+    /// Check whether the selection has settled.
     Due { now: f64 },
-    /// The settled selection as read now (`quote.measured`): what to offer, if anything, and
-    /// whether it is still the one Escape dismissed.
+    /// The settled selection and its identity, used to keep a dismissed selection hidden.
     Read { offer: Option<Offer>, ident: &'a Ident },
-    /// Escape (`escape`).
+    /// Dismiss the toolbar for this selection.
     Escape { ident: Option<Ident> },
-    /// The route, the composer's availability or a click took it away (`reset`).
+    /// Clear the toolbar and pending selection read.
     Reset,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Effect {
     WakeAt(f64),
-    /// Read the selection now (`quote.read`).
+    /// Read the current selection.
     Read,
 }
 

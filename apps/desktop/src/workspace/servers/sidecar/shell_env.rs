@@ -1,6 +1,4 @@
-//! Loads the user's login shell environment on macOS/Linux and applies OpenCode Desktop's service
-//! environment variables (`packages/desktop/src/main/service/shell-env.ts`,
-//! `packages/desktop/src/main/lifecycle/environment.ts:49-60,127-147`).
+//! Builds the background service environment, using the user's login shell environment on macOS and Linux.
 
 #![forbid(unsafe_code)]
 
@@ -19,16 +17,14 @@ const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
 #[cfg(unix)]
 static SHELL_ENV: OnceLock<Option<BTreeMap<String, String>>> = OnceLock::new();
 
-/// Builds the full environment map for spawning `opencode serve --service`, matching official
-/// Desktop's `preferApplicationEnvironment` + `ensureLoopbackNoProxy`
-/// (`packages/desktop/src/main/lifecycle/environment.ts:49-60,136-147`).
+/// Builds the environment for `opencode serve --service`, including application settings and loopback proxy exclusions.
 pub(super) fn service_env(isolated: bool) -> BTreeMap<String, String> {
     let mut env: BTreeMap<String, String> = std::env::vars().collect();
 
     #[cfg(unix)]
     if let Some(shell_env) = SHELL_ENV.get_or_init(load_unix_shell_env) {
-        // Official deletes an inherited XDG_STATE_HOME when the user's shell didn't set one
-        // (`environment.ts:53`), unless this run explicitly rooted dirs via RUNE_DIRS_ROOT.
+        // Remove an inherited `XDG_STATE_HOME` when the user's shell didn't set one, unless
+        // `RUNE_DIRS_ROOT` explicitly roots this run's directories.
         if !shell_env.contains_key("XDG_STATE_HOME") && !crate::dirs::rooted() {
             env.remove("XDG_STATE_HOME");
         }
@@ -68,8 +64,7 @@ pub(super) fn login_env() -> Option<BTreeMap<String, String>> {
     }
 }
 
-/// Merges `127.0.0.1,localhost,::1` into both `NO_PROXY` and `no_proxy`
-/// (`packages/desktop/src/main/lifecycle/environment.ts:136-147`).
+/// Merges `127.0.0.1,localhost,::1` into both `NO_PROXY` and `no_proxy`.
 fn apply_loopback_no_proxy(env: &mut BTreeMap<String, String>) {
     let mut seen = HashSet::new();
     let mut merged = Vec::new();
@@ -184,7 +179,7 @@ fn probe_shell(shell: &str, mode: &str) -> Probe {
     if env.is_empty() { Probe::Unavailable } else { Probe::Loaded(env) }
 }
 
-/// `loadShellEnv` (`packages/desktop/src/main/service/shell-env.ts:99-129`): tries `-il` first,
+/// Try an interactive login shell first. The probe
 /// returns `None` on timeout without falling back, falls back to `-l` on non-zero/error.
 #[cfg(unix)]
 fn load_unix_shell_env() -> Option<BTreeMap<String, String>> {

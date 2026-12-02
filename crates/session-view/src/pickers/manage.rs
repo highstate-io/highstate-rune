@@ -1,7 +1,6 @@
-//! Manage models, the model list's sliders button (Desktop's `DialogManageModels`,
-//! `providers/models/manage.tsx`, `manage.css`): every model the server lists, by provider, each
-//! with a switch that shows or hides it in the list, and one per provider for all of its models.
-//! The choices are the prefs' `user` visibility (`models.tsx:116-144`).
+//! The model picker's sliders button opens Manage models. It groups server-listed models by
+//! provider and lets users change visibility for one model or a whole provider. Choices use the
+//! `user` visibility preference.
 
 use std::collections::HashSet;
 
@@ -20,8 +19,7 @@ pub struct Manage {
     pub menu: Option<String>,
 }
 
-/// `dialog-title` and `dialog-description` as `.search-dialog` sets them (`shell/search-list.css`,
-/// `#64882`): 13 on 20 at 440 in `text-base`, the description muted.
+/// The search dialog title and description share typography; the description uses a muted color.
 const TITLE: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0).tracking(-0.04);
 const DESCRIPTION: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0).tracking(-0.04);
 
@@ -37,11 +35,10 @@ impl super::Pickers {
         self.manage = None;
     }
 
-    /// Every model the query finds by provider, name or id (`manage.tsx:48-68`), each provider's
-    /// together by name, the providers in Desktop's order.
+    /// Matches models by provider, name, or ID. Groups follow provider rank, with model names sorted within each group.
     fn manage_groups(&self) -> Vec<(String, Vec<&Model>)> {
         let query = self.manage.as_ref().map_or("", |m| m.search.text.as_str()).trim().to_owned();
-        // A model's speeds are not entries of their own (`settings/models/models.tsx` `listed`).
+        // A model's speeds are not entries of their own.
         let mut models: Vec<&Model> = self.models.iter()
             .filter(|m| m.speed.is_none())
             .filter(|m| query.is_empty() || search::score(&query, &[m.group.as_str(), m.name.as_str(), m.id.as_str()]).is_some())
@@ -90,7 +87,7 @@ pub fn layer<S: PickerHost>(s: &S, p: &Pal) -> Vec<El> {
             s.pickers_mut().close_manage();
             true
         });
-    // `manage-models-search` (`providers/models/manage.css:1-9`, `#64882`): 8 pt sides & bottom,
+    // `manage-models-search`: 8 pt sides & bottom,
     // 32 pt field, 6 pt gap to a full-width hairline across the dialog.
     let search_row = col().key("manage-models-search").w_full().px(8.0).pb(8.0).gap(6.0)
         .child(row().key("field").h(32.0).w_full().pl(8.0).pr(8.0).gap(8.0).center_y()
@@ -115,7 +112,7 @@ pub fn layer<S: PickerHost>(s: &S, p: &Pal) -> Vec<El> {
         if menu_here {
             menu_keys = Some((provider.clone(), models.iter().map(|m| m.key.clone()).collect()));
         }
-        // `provider-model-group` (`settings.css`): `bg-layer-01`, 8 pt radius, inset 0.5 pt `border-muted`.
+        // `provider-model-group`: `bg-layer-01`, 8 pt radius, inset 0.5 pt `border-muted`.
         let mut section = col().key(format!("manage-provider-{provider}")).w_full().radius(8.0)
             .fill(p.layer1).box_shadow(Pal::ring_in(p.border_muted)).clip_soft(0.0);
         section = section.child(header::<S>(p, provider, models, open, searching, menu_here));
@@ -130,7 +127,7 @@ pub fn layer<S: PickerHost>(s: &S, p: &Pal) -> Vec<El> {
         .key("manage-models")
         .role("dialog")
         .label_static(highstate_i18n::t!("dialog.model.manage"))
-        // `<Dialog size="large">` (`providers/models/manage.tsx`), clamped to the window by the
+        // `<Dialog size="large">`, clamped to the window by the
         // modal layer's padding (32 across, 96 down).
         .w_full()
         .max_w(crate::dialog::DialogSize::Large.width(f32::INFINITY))
@@ -143,15 +140,15 @@ pub fn layer<S: PickerHost>(s: &S, p: &Pal) -> Vec<El> {
         .transition(Transition::none())
         .motion(rune::Spring::NONE)
         .modal(true, |s: &mut S| s.pickers_mut().close_manage())
-        // `.search-dialog`'s `dialog-header` (`#64882`): 14 pt above, 16 at the sides, 8 below the
-        // title and its description, and Connect an integration at its end.
+        // The dialog header has 14 pt above the title and description, 16 at the sides, and 8
+        // below. Connect an integration appears at the end when available.
         .child(row().key("manage-models-header").w_full().pt(14.0).px(16.0).pb(8.0)
             .child(col().grow(1.0).shrink().gap(2.0)
                 .child(text(highstate_i18n::t!("dialog.model.manage")).font(TITLE).color(p.text))
                 .child(text(highstate_i18n::t!("dialog.model.manage.description")).font(DESCRIPTION).color(p.muted)))
             .children(s.picker_model_actions().contains(&ModelAction::Connect).then(|| connect::<S>(p))))
         .child(search_row)
-        // `settings-panel`: no bar, as Desktop hides it (`manage.tsx:134-135`, `settings.css:593-607`).
+        // Keep the settings panel scrollable without showing a scrollbar.
         .child(crate::scroller::scroller("manage-models-scroll").hidden(col().w_full().grow(1.0).shrink().min_h(0.0), body));
     let scrim = el().key("manage-models-scrim").absolute(0.0, 0.0).w_full().h_full().fill(p.scrim).transition(Transition::none());
     let modal = col().key("manage-models-modal").absolute(0.0, 0.0).w_full().h_full().px(16.0).py(48.0).center().transition(Transition::none()).child(dialog).raise();
@@ -183,7 +180,7 @@ pub fn layer<S: PickerHost>(s: &S, p: &Pal) -> Vec<El> {
     out
 }
 
-/// A provider's header (`provider-group.tsx:222-270`, `manage.css:34-60`): icon, name, chevron to
+/// A provider's header: icon, name, chevron to
 /// the right of the name, and an `outline-dots` menu trigger pinned 16 pt from the end.
 fn header<S: PickerHost>(p: &Pal, provider: &str, models: &[&Model], open: bool, searching: bool, menu_open: bool) -> El {
     let name = models.first().map_or(provider.to_owned(), |m| m.group.clone());
@@ -211,7 +208,7 @@ fn header<S: PickerHost>(p: &Pal, provider: &str, models: &[&Model], open: bool,
         .role("button")
         .label_static(highstate_i18n::t!("common.moreOptions"))
         .expanded(menu_open)
-        // `<IconButton size="small">` (`provider-group.tsx:269`, `icon-button.css:29-33`): 20 × 20, radius 4.
+        // `<IconButton size="small">`: 20 × 20, radius 4.
         .size(20.0, 20.0)
         .radius(4.0)
         .center()
@@ -229,7 +226,7 @@ fn header<S: PickerHost>(p: &Pal, provider: &str, models: &[&Model], open: bool,
     row().key("header").w_full().padding(4.0).center_y().child(trigger).child(more)
 }
 
-/// The provider header's `⋯` menu (`provider-group.tsx:251-269`): Enable all / Disable all models.
+/// The provider header's `⋯` menu: Enable all / Disable all models.
 fn provider_menu<S: PickerHost>(s: &S, p: &Pal, provider: &str, keys: Vec<String>) -> El {
     let enable_keys = keys.clone();
     let disable_keys = keys;
@@ -267,7 +264,7 @@ fn provider_menu<S: PickerHost>(s: &S, p: &Pal, provider: &str, keys: Vec<String
     pop::place(s.knobs(), menu, &format!("manage-more-{provider}"), Side::Bottom, Align::End, 4.0)
 }
 
-/// A provider's models (`manage.tsx:74-99`, `manage.css:73-91`): 8 pt sides & bottom inset, a
+/// A provider's models: 8 pt sides & bottom inset, a
 /// 0.5 pt top rule, 4 pt gap, then 36 pt rows each flipping its switch.
 fn rows<S: PickerHost>(s: &S, p: &Pal, models: &[&Model]) -> El {
     let pk = s.pickers();
@@ -291,8 +288,7 @@ fn rows<S: PickerHost>(s: &S, p: &Pal, models: &[&Model]) -> El {
         .child(list)
 }
 
-/// Desktop's switch (`switch.css:20-152`): 24 × 16 with 4 pt corners, a 12 pt thumb with 2 pt
-/// corners, track sheen, elevation, and depth-shaded thumb.
+/// Model visibility switch. The web style supplies the track and thumb styling.
 fn switch<S: PickerHost>(p: &Pal, key: &str, on: bool, flip: impl Fn(&mut S) + 'static) -> El {
     let label = if on { highstate_i18n::t!("project.settings.autoAccept.on") } else { highstate_i18n::t!("project.settings.autoAccept.off") };
     rune_kit::Switch::new(on)
@@ -307,8 +303,7 @@ fn switch<S: PickerHost>(p: &Pal, key: &str, on: bool, flip: impl Fn(&mut S) + '
         .key(key.to_owned())
 }
 
-/// The header's `button-v2` neutral at size small with its plus (`manage.tsx:107-109`): it
-/// closes Manage models and hands Connect to the host.
+/// Closes Manage models and asks the host to connect an integration.
 #[allow(deprecated)]
 fn connect<S: PickerHost>(p: &Pal) -> El {
     rune_kit::Button::new(ModelAction::Connect.label())

@@ -1,14 +1,13 @@
-//! What a prompt says about things other than its words, as Desktop sends it (`PromptComment`,
-//! `composer/comment-note.ts`): text quoted from the conversation, and comments on lines of a
-//! file. Each is lines in the prompt's `text` and an entry in `metadata.comments`; a file
-//! comment also attaches its lines as a file.
+//! Desktop prompt comments (`PromptComment` in `composer/comment-note.ts`). Conversation
+//! quotes and file comments appear in both the prompt text and `metadata.comments`. A file
+//! comment also includes the referenced lines as a file attachment.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use serde_json::Value;
 
-/// One comment a prompt carries (Desktop's `PromptComment`: quote, file line comment, or note).
+/// A prompt comment: a conversation quote, a file line comment, or a note.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(untagged)]
 pub enum PromptComment {
@@ -99,8 +98,8 @@ impl PromptComment {
     }
 }
 
-/// A note attached by a plugin (Desktop's `NoteComment`, `composer/schema.ts`, `browser/comment.ts`):
-/// an element annotation or whole-page browser note with optional live ref subject kept in-process.
+/// A plugin note about a page or one of its elements. A live reference can supply a more specific
+/// subject while the note is in memory.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct NoteComment {
     pub origin: String,
@@ -125,7 +124,7 @@ pub struct NoteComment {
 }
 
 impl NoteComment {
-    /// `formatNoteComment` (`packages/app/src/composer/comment-note.ts:55-58`).
+    /// `formatNoteComment`.
     pub fn prompt_text(&self) -> String {
         let subject = self.live_subject.as_deref().unwrap_or(&self.subject);
         let trimmed = self.comment.trim();
@@ -187,10 +186,9 @@ pub enum CommentOrigin {
     File,
 }
 
-/// A comment on lines of a file (Desktop's `PromptFileComment`, `comment-note.ts:8-15`): `path`
-/// as the workspace names it, its 1-based lines, the comment, and the first two of the lines
-/// (`previewSelectedLines`). `id` is the line comment it came from, which the composer's card
-/// opens and which never goes on the wire.
+/// A comment on a workspace path, with an optional 1-based line range and a preview of the
+/// first two selected lines. The composer uses `id` to open the original line comment; the
+/// request omits it.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct FileComment {
     pub path: String,
@@ -213,7 +211,7 @@ impl FileComment {
         format!("The user made the following comment regarding {range} of {}: {}", self.path, self.comment.trim())
     }
 
-    /// Its `metadata.comments` entry, as Desktop's `request.ts` builds it (no `type`).
+    /// Builds the file comment's `metadata.comments` entry. File comments omit the `type` field.
     pub fn json(&self) -> Value {
         let mut v = serde_json::json!({ "path": self.path });
         if let Some((a, b)) = self.lines {
@@ -255,22 +253,20 @@ impl FileComment {
     }
 }
 
-/// One quote (Desktop's `QuoteComment`), with the comment the user wrote about it, if any.
+/// Quoted text and the user's optional comment on it.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Quote {
     pub text: String,
     pub comment: Option<String>,
-    /// Where text quoted from outside the timeline came from (Desktop's `QuoteSource`: `label`,
-    /// `icon`, `subject`), kept as it was sent; none for a quote from the conversation.
+    /// Source metadata (`label`, `icon`, `subject`), preserved as received. Conversation quotes have no source metadata.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<Value>,
 }
 
 impl Quote {
-    /// What the model reads (Desktop's `formatQuoteComment`, `composer/comment-note.ts`): a
-    /// reply-style blockquote, named only when it came from another source, with the comment
-    /// under it. Every quoted line is prefixed, so quoted text can't end the quote early and
-    /// read as the user's own words.
+    /// Formats the quote for the model. An external subject appears above the blockquote,
+    /// and the user's comment follows it. Every quoted line, including blank lines, gets a
+    /// `>` prefix to keep it distinct from the comment.
     pub fn prompt_text(&self) -> String {
         let from = self.subject().map(|s| format!("From {s}:"));
         let lines = self.text.split('\n').map(|l| if l.is_empty() { ">".to_owned() } else { format!("> {l}") });
@@ -299,7 +295,7 @@ impl Quote {
         self.source.as_ref()?["label"].as_str()
     }
 
-    /// The source's icon on the card, by Desktop's icon name (`source.icon`).
+    /// Returns the icon name used on the quote's source card.
     pub fn source_icon(&self) -> Option<&str> {
         self.source.as_ref()?["icon"].as_str()
     }
@@ -330,17 +326,15 @@ impl Quote {
     }
 }
 
-/// Where a quote from outside the timeline came from, as Desktop keeps it with the draft and the
-/// sent message (`QuoteSource`, `ComposerQuote.source`): `label` and `icon` for its card,
-/// `subject` for the model's `From <subject>:` line, which isn't localized.
+/// Builds the source metadata shared by the draft and sent quote. The card uses `label` and
+/// `icon`; the model sees `subject` in the untranslated `From <subject>:` line.
 pub fn source(label: &str, icon: &str, subject: &str) -> Value {
     serde_json::json!({ "label": label, "icon": icon, "subject": subject })
 }
 
-/// A prompt's `text` as the model reads it (Desktop's `buildPromptRequest`, `composer/request.ts`):
-/// the quotes lead, like an email reply, each a block of its own; then `body` (the user's words
-/// and the `Attached file:` lines, [`crate::prompt::path_lines`]) with the notes and file
-/// comments on the lines after it.
+/// Builds the text sent to the model. Each quote leads in its own paragraph. The body contains the
+/// user's words and any `Attached file:` lines from [`crate::prompt::path_lines`]; notes and file
+/// comments follow on separate lines.
 pub fn model_text(body: &str, comments: &[PromptComment]) -> String {
     let quotes = comments.iter().filter(|c| c.quote().is_some()).map(PromptComment::prompt_text);
     let rest = comments.iter().filter(|c| c.quote().is_none()).map(PromptComment::prompt_text);
@@ -348,9 +342,10 @@ pub fn model_text(body: &str, comments: &[PromptComment]) -> String {
     quotes.chain(std::iter::once(body)).filter(|block| !block.is_empty()).collect::<Vec<_>>().join("\n\n")
 }
 
-/// The user's own words in `text`, a prompt [`model_text`] built from `comments` and the
-/// `Attached file:` lines `refs`; none when `text` isn't built that way. `legacy` reads a
-/// prompt sent before opencode#66247, whose quotes came last, among the other comments.
+/// Extracts the user's own words by removing the formatted comments and attachment lines
+/// (`refs`). Returns `None` if the expected format does not match. With `legacy`, reads
+/// the layout used before opencode#66247, where quotes followed the body alongside other
+/// comments.
 pub fn typed_text<'a>(text: &'a str, refs: &[String], comments: &[PromptComment], legacy: bool) -> Option<&'a str> {
     let strip_tail = |text: &'a str, tail: Vec<String>| {
         let tail = tail.join("\n");
@@ -371,10 +366,9 @@ pub fn typed_text<'a>(text: &'a str, refs: &[String], comments: &[PromptComment]
     strip_tail(body, refs.iter().cloned().chain(comments.iter().filter(|c| c.quote().is_none()).map(PromptComment::prompt_text)).collect())
 }
 
-/// The paths a comment names with `@`, as written (Desktop's `parseCommentMentions`,
-/// `composer/request.ts:67-77`): an `@` at the start or after a space or an opening `([{"'`,
-/// up to the next space, less trailing punctuation. A session mention (`@session:ses_…`) isn't
-/// a path.
+/// Extracts `@`-mentioned paths as written, excluding session mentions and trailing
+/// punctuation. A mention starts at the beginning of the comment, after whitespace, or after
+/// an opening bracket or quote, and extends to the next whitespace or the end of the comment.
 pub fn comment_mentions(comment: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut prev: Option<char> = None;
@@ -405,13 +399,13 @@ fn session_mention(path: &str) -> bool {
     path.strip_prefix("session:ses_").is_some_and(|id| id.len() == 26 && id.bytes().all(|b| b.is_ascii_alphanumeric()))
 }
 
-/// The paths the comments mention, in order (Desktop's `commentMentions`).
+/// Collects path mentions in the order they appear across the comments.
 pub fn mentions(comments: &[PromptComment]) -> Vec<String> {
     comments.iter().filter_map(PromptComment::comment).flat_map(comment_mentions).collect()
 }
 
-/// The comments in a user message's `metadata`, read only beside a `displayText`, as Desktop's
-/// `readPromptPresentation` does (prompts from other clients have no comments list).
+/// Reads the display text and recognized comments from user-message metadata. Returns `None`
+/// unless both a `displayText` string and a `comments` array are present.
 pub fn parse_metadata(metadata: &Value) -> Option<(String, Vec<PromptComment>)> {
     let display = metadata["displayText"].as_str()?;
     let comments = metadata["comments"].as_array()?;

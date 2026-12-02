@@ -1,4 +1,4 @@
-//! Search sessions across servers (`shell/commands/session-search.tsx`): ⇧⌘F, ⌘O and the Inbox's
+//! Search sessions across servers: ⇧⌘F, ⌘O and the Inbox's
 //! Archived button search every listed server that isn't down, each its own source, so a slow or
 //! failing server never holds back or hides another's sessions. With two servers or more, a
 //! session on a server other than the app's own reads "<project> · <server>"
@@ -144,7 +144,7 @@ pub(crate) fn remote_matches(host: &dyn SwitcherHost, q: &str, group: &'static s
         for ses in rows {
             let (project_id, project) = project_of(r, ses);
             let title = title_of(ses);
-            // Titles only, as official's `createServerSessionEntries` narrows (`shell/commands/palette.ts:439-440`).
+            // Match the query against the session title only.
             if !needle.is_empty() && !title.to_lowercase().contains(&needle) {
                 continue;
             }
@@ -240,9 +240,7 @@ fn run(r: &mut Remote, fx: rune::machine::Effects<search::Effect>, tx: &mut Tx) 
 /// match, 50 of them, and the session a pasted id names (`looksLikeSessionID`), which finds its
 /// session even when no title matches. Asked for both, the archived ones are a page of their own:
 /// archiving moves a session's time, so one list would let sessions archived lately crowd the
-/// others out of its 50; and that page failing drops only the archived rows
-/// (`session-search.tsx:34-42`). Err when the list failed and no id was found
-/// (`palette.ts:344-347`).
+/// others out of its 50; and that page failing drops only the archived rows. Err when the list failed and no id was found.
 pub(crate) fn found(server: &Server, q: &str, asked: Listed) -> Result<Vec<SessionInfo>, ()> {
     let page = |archived: bool| server.get(&format!("/api/session?parentID=null&archived={archived}&limit=50&search={}", encode(q))).map(|v| model::parse_sessions(&v)).map_err(|_| ());
     let exact = || {
@@ -260,7 +258,7 @@ pub(crate) fn found(server: &Server, q: &str, asked: Listed) -> Result<Vec<Sessi
             active.extend(page(true).unwrap_or_default());
             active
         }), exact()),
-        // Both pages and the id at once, as official's `Promise.all`.
+        // Fetch active and archived pages concurrently with the exact ID lookup on native targets.
         #[cfg(not(target_arch = "wasm32"))]
         Listed::Both => std::thread::scope(|scope| {
             let archived = scope.spawn(|| page(true));

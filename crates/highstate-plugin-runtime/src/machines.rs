@@ -2,9 +2,6 @@
 //! effects)`: a plugin's life ([`Life`]), the trust its files have ([`Trust`]), its hot reload
 //! ([`Hot`]) and a cached server read ([`Ticket`]). The host carries the effects out; nothing
 //! here touches the app.
-//!
-//! Official Desktop's main-process plugin host keeps a plugin's life in `lifecycle-machine.ts`;
-//! trust and hot reload have no Desktop counterpart.
 
 use std::rc::Rc;
 
@@ -387,7 +384,7 @@ impl Ticket {
 
 // ---- Project request (Layout:OpenProject) -----------------------------------------------------
 
-/// `PROJECT_REQUEST_TTL_MS` (`runtime/plugin/host-layout-machine.ts`).
+/// `PROJECT_REQUEST_TTL_MS`.
 pub const PROJECT_REQUEST_TTL_MS: u64 = 30_000;
 
 /// `ProjectRequestState`; the timer's due time rides along while it waits (the app's clock).
@@ -428,7 +425,8 @@ impl ProjectRequest {
     }
 }
 
-/// `transitionProjectRequest`; `last` is the attempt the idle state carries in Desktop's.
+/// Applies a project request event and returns the effects for the host to execute.
+/// `last` preserves the attempt number while the state is idle.
 pub fn step_project_request(state: &mut ProjectRequest, last: &mut rune::machine::Attempt, event: ProjectRequestEvent) -> Vec<ProjectRequestEffect> {
     match event {
         ProjectRequestEvent::Request { server, title, listed: true, .. } => {

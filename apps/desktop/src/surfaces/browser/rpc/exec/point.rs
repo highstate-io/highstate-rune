@@ -1,6 +1,5 @@
-//! Resolves an element ref to page-viewport center `(x, y)` across nested same-process and
-//! cross-origin OOPIF iframes, matching official `rect` (`packages/gui-plugins/src/browser/chromium.ts`
-//! at `db2d889c0e24daf7b34c8dede641fb01fcd02c00`).
+//! Resolve an element ref's center to page viewport coordinates, including through nested same-process
+//! and out-of-process iframes.
 
 use std::collections::VecDeque;
 
@@ -17,8 +16,7 @@ const ELEMENT_RECT_JS: &str = r#"function() {
   return { x: r.x, y: r.y, width: r.width, height: r.height };
 }"#;
 
-/// Official `chromium.ts` iframe owner box: border offset (`clientLeft`/`clientTop`) scaled by CSS
-/// transform scale (`r.width / offsetWidth`, `r.height / offsetHeight`).
+/// Scale the iframe owner's border offsets by the ratio of its transformed to its layout dimensions.
 const IFRAME_BOX_JS: &str = r#"function() {
   const r = this.getBoundingClientRect();
   const sx = this.offsetWidth ? r.width / this.offsetWidth : 1;
@@ -35,7 +33,7 @@ enum Stage {
     OwnerFrame { cdp_req: u64, parent_frame: String, parent_session: Option<String> },
     ResolveOwner { cdp_req: u64, parent_session: Option<String> },
     MeasureOwner { cdp_req: u64, object_id: String, parent_session: Option<String> },
-    /// Mobile device emulation visual-viewport pan offset (`chromium.ts:2487-2492`).
+    /// Mobile device emulation visual-viewport pan offset.
     MobileVisualOffset { cdp_req: u64, scale: f64 },
 }
 

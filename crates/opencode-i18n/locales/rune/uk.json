@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "Це не експорт сесії",
   "rune.home.noServer.checking": "Пошук сервера",
   "rune.home.noServer.copyCommand": "Копіювати команду",
-  "rune.home.noServer.description": "Запустіть OpenCode Desktop або виконайте:",
+  "rune.home.noServer.description": "Щоб запустити локальний сервер, виконайте:",
   "rune.home.noServer.remoteDescription": "За адресою {{address}} ніхто не відповів.",
   "rune.home.noServer.remoteTitle": "Не вдається підключитися до OpenCode",
   "rune.home.noServer.retry": "Повторити підключення",

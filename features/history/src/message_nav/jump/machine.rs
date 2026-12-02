@@ -1,16 +1,15 @@
-//! Desktop's jump-to-message machine (`session/commands/jump-to-message-machine.ts`): the dialog
-//! browses the loaded timeline's prompts at once while older ones load, and opens a prompt that
-//! isn't loaded by paging the timeline back to it. `Failed` is a history that didn't load;
-//! `Retry` loads it again. A failed open returns to `Ready` with `failed` set, and choosing the
-//! prompt again tries again.
+//! The dialog browses the loaded timeline's prompts while older ones load. To open a prompt that
+//! isn't loaded, it pages the timeline back to it. `Failed` means the history didn't load;
+//! `Retry` loads it again. A failed open returns to `Ready` with `failed` set. Choosing the
+//! prompt again retries the open.
 //!
-//! Beyond Desktop's: attempts keep counting across openings (`Closed` keeps the last), so a read
-//! from a dialog already closed can't land in the next one; and an open's 60 s bound
-//! (`AbortSignal.timeout(60_000)` in `reveal`) is the `Opening` state's own `due`.
+//! Attempts keep counting across openings (`Closed` keeps the last), so a read from a closed
+//! dialog can't land in the next one. The `Opening` state's `due` sets a 60 s deadline for the
+//! open.
 
 use rune::machine::Effects;
 
-/// How long an open may page back before it fails (`dialog-jump-to-message.tsx`).
+/// How long an open may page back before it fails.
 pub const OPEN_SECS: f64 = 60.0;
 
 /// A sent prompt (`JumpPrompt`): its words and when it was sent, in Unix ms.

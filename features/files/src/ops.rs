@@ -220,13 +220,11 @@ pub fn ensure_file_loaded(host: &mut dyn FilesHost, session_id: &str, path: &str
         || host.files().video_auth_failed(session_id, path);
     if video::is_video(path) && !failed {
         // `session_physical_directory` resolves aliased workspaces via `pinned_local_root`, which
-        // enforces the browser HTML preview scope (`is_safe_workspace_root`, official
-        // `packages/gui-plugins/src/browser/disk/preview-scope.ts`) and returns `None` for broad
-        // physical folders such as `$HOME` or `$HOME/Downloads`. Official streams videos in any
-        // workspace directory (`packages/app/src/workspaces/files/model.tsx`), so fall back to
-        // `directory` (matching `boot.rs`'s markdown image fetch); `video::source` still enforces
-        // strict `browser_policy::verify_within_root` (`O_NOFOLLOW`/non-reparse, local fixed
-        // drive, existing regular file strictly inside `video_dir`), so refused symlink/junction,
+        // enforces the browser HTML preview scope (`is_safe_workspace_root`) and returns `None` for
+        // broad physical folders such as `$HOME` or `$HOME/Downloads`. To stream videos in those
+        // workspaces, fall back to `directory` (matching `boot.rs`'s markdown image fetch).
+        // `video::source` still enforces `browser_policy::verify_within_root` (`O_NOFOLLOW`/non-reparse,
+        // local fixed drive, existing regular file strictly inside `video_dir`), so refused symlink/junction,
         // UNC/autofs, and missing paths remain rejected.
         let video_dir = if server.is_local() {
             host.session_physical_directory(session_id)
@@ -335,7 +333,7 @@ pub fn open_html_in_browser(host: &mut dyn FilesHost, sid: &str, path: &str, tx:
 }
 
 /// Opens `path` from the Files sidebar tree/filter: routes workspace HTML files to the browser
-/// pane when [`FilesHost::opens_as_page`] is true (`packages/gui-plugins/src/file/renderer.tsx`),
+/// pane when [`FilesHost::opens_as_page`] is true,
 /// otherwise opens the file in the Files viewer.
 pub fn open_workspace_file_or_page(host: &mut dyn FilesHost, path: &str, preview: bool, tx: &mut Tx) {
     let Some(sid) = host.active_session_id().map(str::to_owned) else { return };
@@ -444,7 +442,7 @@ fn open_workspace_file_in_viewer(
     }
     // Last, after `scroll_to_lines`'s `tx.instant()`: a side region this opens flies on
     // `SIDE_SPRING` (`show_pane_tab`). Removes the transient `file:open` tab once a concrete
-    // file is picked (`file/renderer.tsx:128`).
+    // file is picked.
     host.open_side_tab(sid, &file_tab_key(path), preview, steal_focus, true, tx);
 }
 

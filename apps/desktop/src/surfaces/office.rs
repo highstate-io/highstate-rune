@@ -53,7 +53,7 @@ pub mod registry {
 
 impl highstate_feature_office::OfficeHost for App {}
 
-/// Wires desktop's cache directory and wall clock into the Office feature crate once at startup.
+/// Configure Office with the desktop cache directory and wall clock at startup.
 pub fn init() {
     configure(OfficeEnv {
         cache_dir: crate::dirs::cache,

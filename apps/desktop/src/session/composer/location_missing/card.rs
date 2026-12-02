@@ -1,8 +1,7 @@
-//! Recovering a session whose folder is gone: OpenCode Desktop's
-//! `packages/app/src/session/composer/location-missing-machine.ts`. `Picking`: the directory
-//! picker is open. `Moving`: the worktree or move request runs. `Moved`: the server moved the
-//! session and the card waits for the session's new folder to take it away. `restore_focus`: a
-//! cancelled or failed move returns focus to Choose directory once the dialog over it closes.
+//! Tracks recovery when a session’s folder is missing. `Picking` waits for a directory choice;
+//! `Moving` waits for the worktree or move request. After the server accepts the move, `Moved`
+//! waits for the session’s folder to update. On cancellation or failure, `restore_focus`
+//! returns focus to Choose directory once the dialog closes.
 
 use rune::machine::{Attempt, Effects, Seq};
 
@@ -64,7 +63,8 @@ impl Default for Card {
 }
 
 impl Card {
-    /// One move at a time: the desktop's native picker leaves the window usable while it is open.
+    /// Prevent a second move while the native picker is open or a move is pending. The picker
+    /// leaves the main window interactive.
     pub fn disabled(&self) -> bool {
         !matches!(self.state, State::Idle { .. })
     }

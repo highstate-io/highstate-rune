@@ -45,13 +45,11 @@ fn retire<T: Send + 'static>(x: T) {
 /// What a surface searches in.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Scope {
-    /// The ordinary command palette's title source (`palette.ts:localSessions`); unlike
-    /// the dedicated fuzzy picker it offers only titles containing the search string.
+    /// Command palette sessions whose titles contain the query.
     CommandTitles,
     /// The palette's sessions, or its archived ones.
     Palette { archived: bool },
-    /// A typed session search: its sessions, the archived ones among them
-    /// (`session-search.tsx:30` `includeArchived`).
+    /// Typed session search, including archived sessions.
     Sessions,
     /// Home: unarchived roots, in the project picked (none: all).
     Home { project: Option<String> },
@@ -66,10 +64,8 @@ struct Row {
     project: u32,
 }
 
-/// The sessions as the UI thread copied them: each root's `title\0project`, end to end, and its id.
-/// An id is never matched: official matches a palette query against titles (`shell/commands/palette.ts:439-440`,
-/// and the server's `title LIKE`, `core/src/session/store.ts:162`) and Home's against title and project
-/// (`home/sessions/search.ts:80`); only Home looks a whole typed id up (`lookup`).
+/// Snapshot of root sessions copied from the UI thread, with packed `title\0project` records and separate IDs.
+/// Palette queries match titles; Home also matches projects and supports exact ID lookup.
 struct Snapshot {
     version: Version,
     text: String,
@@ -122,7 +118,7 @@ impl Built {
     /// Up to `limit` session ids for `q` in `scope`, best first (newest first for an empty query).
     fn query(&self, scope: &Scope, q: &str, limit: usize) -> Vec<(i32, i64, Box<str>)> {
         if q.trim().is_empty() {
-            // Recent rows never list an archived session (`palette.ts:435-441`).
+            // Recent rows never list an archived session.
             let archived = match scope {
                 Scope::CommandTitles | Scope::Sessions => false,
                 Scope::Palette { archived } => *archived,

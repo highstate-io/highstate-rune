@@ -1,8 +1,8 @@
 --!strict
--- Add SSH server and Connect to <host> (Desktop's `dialog.tsx`, `dialog-machine.ts`): the target
--- and an optional name, then each sign-in prompt the connect raises (a password, a key's
--- passphrase, a host's fingerprint to trust), until the server is up. The dialog follows the app
--- half's state for its server; closing it while its attempt runs cancels it.
+-- Add SSH server and Connect to <host>: the target and an optional name, then each
+-- sign-in prompt the connect raises (a password, a key's passphrase, a host's fingerprint
+-- to trust), until the server is up. The dialog follows the app half's state for its
+-- server; closing it while its attempt runs cancels it.
 
 local ui = require("@opencode/ui")
 local command = require("./command")

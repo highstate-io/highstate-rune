@@ -698,7 +698,7 @@ string_enum! {
 }
 
 string_enum! {
-    /// A dialog's size: one of Desktop's four presets, each clamped to the window.
+    /// Dialog size preset, clamped to the window.
     pub enum DialogSize {
         /// Confirmations, sign-ins and small forms: 480 points wide, as tall as its content. The default.
         Normal = "normal",

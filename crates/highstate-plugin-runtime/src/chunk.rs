@@ -1,11 +1,6 @@
-//! The host's own Luau, compiled once per process. Every plugin VM loads the same short pieces
-//! of host Luau at its start (the `@opencode/plugin` module, `I18n`'s remembered answers, the
-//! wrappers around native calls): about forty a VM, each parsed and compiled again from its text
-//! by `Lua::load`. Several VMs start before a launch's first frame and the rest one per turn
-//! after it, all on the app's thread, where compiling that text was 2.2 ms of the 7.4 ms five
-//! starts took (strobe `rec_0e9acd`, Windows). [`load`] keeps each piece's bytecode after its
-//! first compile, so the next VM loads it as it loads a built-in plugin's own modules.
-
+//! Cache compiled host Luau per process. Plugin VMs share the same source for
+//! modules such as `@opencode/plugin` and the native-call wrappers. [`load`]
+//! reuses their bytecode instead of compiling the source for each new VM.
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 

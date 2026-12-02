@@ -1,6 +1,4 @@
-//! Forking a session from a user message, and the `"Fork from message"` picker dialog, matching
-//! OpenCode Desktop (`packages/app/src/session/fork.ts`,
-//! `packages/app/src/session/commands/fork-dialog.tsx`).
+//! Forking a session from a user message and the `"Fork from message"` picker dialog.
 //!
 //! `POST /api/session/:id/fork` with `{"before": messageID}` creates a new root session holding
 //! the settled history strictly before `messageID`. Once created, it opens as a tab with that
@@ -54,7 +52,7 @@ pub enum ForkModal {
 pub struct ForkState {
     pub modal: ForkModal,
     pub search: TextEdit,
-    /// The fork on its way (`machine.rs`, `session/fork-machine.ts`).
+    /// Tracks the current fork operation.
     machine: machine::Fork,
     /// Fixture forks made so far, for their ids.
     made: u32,
@@ -159,7 +157,7 @@ pub trait ForkHost: highstate_kernel::AppEnv + highstate_kernel::AppFeedback + h
     }
 }
 
-/// Server-style fork title (`projector.ts` `forkTitle`): `"Title (fork #1)"` → `"Title (fork #2)"`.
+/// Server-style fork title: `"Title (fork #1)"` → `"Title (fork #2)"`.
 pub fn fork_title(title: &str) -> String {
     let base = if title.trim().is_empty() { "Untitled session" } else { title.trim() };
     if let Some((stem, rest)) = base.rsplit_once(" (fork #")
@@ -302,7 +300,7 @@ fn create_fixture_fork(host: &mut dyn ForkHost, session: &str, before_message: &
     forked_id
 }
 
-/// Opens Desktop's `"Fork from message"` dialog for the open session.
+/// Open the “Fork from message” dialog for the active session.
 pub fn open(host: &mut dyn ForkHost, tx: &mut Tx) -> bool {
     if !can_fork_session(host) {
         return false;
@@ -341,7 +339,7 @@ pub fn close(host: &mut dyn ForkHost, restore_focus: bool) {
     };
     {
         let f = host.fork_mut();
-        // The picker's fork goes with it (`fork-machine.ts` `disposed`).
+        // Closing the picker ends tracking for a fork started from that dialog.
         if matches!(f.machine.state, machine::State::Forking { surface: Surface::Dialog, .. }) {
             drop(f.machine.step(Event::Left));
         }
@@ -355,7 +353,7 @@ pub fn close(host: &mut dyn ForkHost, restore_focus: bool) {
     }
 }
 
-/// All non-empty user messages of the open session, newest first (`fork-dialog.tsx`).
+/// All non-empty user messages of the open session, newest first.
 pub fn messages(host: &dyn ForkHost) -> Vec<ForkableMessage> {
     let Some(session) = host.active_session_id() else { return Vec::new() };
     let revert = host.session(session).and_then(|i| i.revert.as_deref());
@@ -402,7 +400,7 @@ pub fn key(host: &mut dyn ForkHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
             close(host, true);
             true
         }
-        // While a fork runs the list holds still (`fork-dialog.tsx:97-103`).
+        // While a fork runs the list holds still.
         Key::Down | Key::Up | Key::Enter if host.fork().pending().is_some() => true,
         Key::Down | Key::Up if !ev.mods.shift && !ev.mods.ctrl && !ev.mods.cmd && !ev.mods.alt => {
             tx.instant();
@@ -502,7 +500,7 @@ pub fn poll(host: &mut dyn ForkHost, tx: &mut Tx) -> bool {
 }
 
 /// When a prompt was sent, as `toLocaleTimeString(undefined, { timeStyle: "short" })` reads it:
-/// "6:03 AM" in the system's locale rather than the chosen language (`fork-dialog.tsx`).
+/// "6:03 AM" in the system's locale rather than the chosen language.
 fn short_time(id: &str) -> String {
     let ms = mention::user_created(id).or_else(|| {
         let hex = id.strip_prefix("msg_")?.get(..12)?;
@@ -556,18 +554,16 @@ fn on_row_press(host: &mut dyn ForkHost, sid: &str, mid: &str, tx: &mut Tx) {
     fork_from(host, sid, mid, tx);
 }
 
-/// The search block (`.command-palette-compact [data-slot="search-list-search"]`,
-/// `shell/commands/dialog.css:145-158`): 6 above the 28-tall field, 6 to its 1 pt `::after`
-/// hairline, 2 under it.
+/// Search block: 6 above the 28-tall field, 6 between the field and the 1 pt hairline, and 2 below the hairline.
 const HEAD_H: f32 = 6.0 + 28.0 + 6.0 + 1.0 + 2.0;
-/// `fork-dialog-section` (`shell/search-list.css:249-263`): 10 above and 2 below its 18-tall line.
+/// Section heading: 10 above and 2 below its 18-tall line.
 const SECTION_H: f32 = 10.0 + 18.0 + 2.0;
-/// A row (`.fork-dialog [data-slot="search-list-row"]`, 32 tall), and the 2 between rows.
+/// Rows are 32 tall with 2 between them.
 const ROW_H: f32 = 32.0;
 const ROW_GAP: f32 = 2.0;
 /// `fork-dialog-section`'s words: 12 at 440 on an 18 line, `text-faint`.
 const SECTION: rune::TextStyle = rune::TextStyle::new(12.0, 440.0).lh(18.0).tracking(0.05);
-/// `.fork-dialog .search-list-trailing`: 11, tabular.
+/// Timestamps use 11 pt text with tabular digits.
 const TIME: rune::TextStyle = rune::TextStyle::new(11.0, 440.0).lh(16.0).tracking(0.05).features("'tnum' 1");
 /// `search-list-empty`.
 const EMPTY_H: f32 = 120.0;
@@ -600,14 +596,15 @@ fn clear_button_shell(p: &Pal) -> El {
 
 fn row_shell(p: &Pal, item: &ForkableMessage, is_active: bool, is_pending: bool, slow: bool) -> El {
     let trailing = if is_pending {
-        // Past `SLOW` the wait says what it waits for (Desktop's loader says nothing).
+        // After `SLOW`, the pending row says what it is waiting for.
         let words = slow.then(|| text(highstate_i18n::t!("rune.fork.slow")).key("slow").font(UI).color(p.muted));
         Some(row().key("pending").gap(6.0).center_y().children(words).child(activity_ring_sized(p, 12.0)))
     } else {
         (!item.time.is_empty()).then(|| text(item.time.clone()).key("time").font(TIME).color(p.muted))
     };
-    // `search-list-row`: 8 in, 12 between the text and the time, 6 pt corners, the hover
-    // overlay while lit; the text 13 at 440 in `text-base`, the time in `text-muted`.
+    // Rows have an 8 pt inset, 12 between the text and the time, 6 pt corners, and a
+    // hover overlay when highlighted. The text uses the base color at size 13 and weight
+    // 440; the time is muted.
     row()
         .key(format!("fork-row-{}", item.id))
         .role("option")
@@ -640,8 +637,7 @@ fn dialog_shell(p: &Pal, w: f32, scroll_h: f32, search: El, scroll: El) -> El {
         .transition(Transition::none())
         .motion(Spring::NONE)
         .child(col().key("fork-search").w_full().pt(6.0).px(6.0).child(search))
-        // `::after`: a 1 pt rule drawn at half its height (`scaleY(0.5)`) across the dialog, 6
-        // under the field and 2 above the section (`commands/dialog.css:152-158`).
+        // A 1 pt rule drawn at half height spans the dialog, 6 below the field and 2 above the section.
         .child(rune::hairline(p.border).key("fork-divider").w_full().mt(6.0).mb(2.0))
         .child(
             row()
@@ -657,9 +653,8 @@ fn dialog_shell(p: &Pal, w: f32, scroll_h: f32, search: El, scroll: El) -> El {
         .child(scroll)
 }
 
-/// Desktop's `DialogFork` (`fork-dialog.tsx`, `search-list.css:243-289`) in
-/// `<Dialog size="large" fit>`: large on bg-base with `--v2-elevation-overlay` and 12 pt corners,
-/// as tall as its rows up to the size's height, growing down from its top edge.
+/// The large fork dialog uses the base background, an overlay shadow, and 12 pt corners. It grows
+/// down from its top edge to fit its rows, up to the large dialog's height limit.
 pub fn view<H: ForkHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> [El; 2] {
     let host: &dyn ForkHost = s;
     let [win_w, win_h] = dialog_window(cx, host.zoom());
@@ -678,9 +673,9 @@ pub fn view<H: ForkHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> [El; 2] {
     let session = host.active_session_id().unwrap_or_default().to_owned();
     let typed = !host.fork().search.text.is_empty();
 
-    // `text-input-v2` (base) in the fork dialog: 28 tall and transparent, the glyph 8 in and 8
-    // from the text, the placeholder in `text-base` at half strength, and the clear button
-    // (`circle-xmark`) once something is typed.
+    // The fork search field is 28 tall and transparent, with the glyph 8 in and 8 from the
+    // text. The placeholder uses the base text color at half strength. The clear button
+    // (`circle-xmark`) appears once something is typed.
     let search_input = search_input_shell(host, p)
         .on_edit(|s: &mut H| &mut s.fork_mut().search)
         .on_input_change(|s: &mut H, tx: &mut Tx| on_query_change(s, tx))
@@ -703,8 +698,7 @@ pub fn view<H: ForkHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> [El; 2] {
         let el = col().key("fork-results").w_full().child(col().key("fork-empty").w_full().h(EMPTY_H).center().child(text(empty).font(UI).color(p.muted)));
         (el, EMPTY_H)
     } else {
-        // While a fork runs the rows hold still, and its row shows a loader for its time
-        // (`fork-dialog.tsx:164-189`, `Loader class="size-3"`).
+        // While a fork runs, the rows stay in place and the pending row shows a loader instead of its time.
         let pending = host.fork().pending();
         let mut el = col().key("fork-results").w_full().px(6.0).pb(6.0).gap(ROW_GAP);
         for item in &list_items {
@@ -719,7 +713,7 @@ pub fn view<H: ForkHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> [El; 2] {
         (el, list_items.len() as f32 * (ROW_H + ROW_GAP) - ROW_GAP + 6.0)
     };
     let scroll_h = content_h.min(max_h - HEAD_H - SECTION_H).max(0.0);
-    // A `MenuScroll` with the app's `.search-list-scroll` (`fork-dialog.tsx:152`): no edge fades.
+    // Use the menu scrollbar without edge fades.
     let scroll = scroller("fork-scroll").bar(Bar::MenuScroll).build::<H>(p, col().role("listbox").w_full().h(scroll_h), list);
     let dialog = dialog_shell(p, w, scroll_h, search, scroll).modal(true, |s: &mut H| close(s, true));
     let scrim = el().key("fork-scrim").absolute(0.0, 0.0).w_full().h_full().fill(p.scrim).transition(Transition::none());

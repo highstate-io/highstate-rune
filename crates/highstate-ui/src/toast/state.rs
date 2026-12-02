@@ -12,9 +12,8 @@ use super::{DURATION, Entry, FailureNotice, MOVE, STACK, Shown, ToastAction, Toa
 const PULSE_SECS: f32 = 0.16;
 const PULSE_PEAK: f32 = 1.025;
 
-/// Desktop's `pulseToast`: a toast shown again while it's in front grows 2.5% and back over
-/// 160 ms on one ease-out (`element.animate([{ scale: 1 }, { scale: 1.025 }, { scale: 1 }], {
-/// duration: 160, easing: "ease-out" })`), as two tweens that meet at the peak.
+/// Tracks the pulse when the front toast is shown again. Two tweens form a 160 ms ease-out
+/// animation: the toast grows to 102.5% of its size, then returns to its original size.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) enum Pulse {
     #[default]
@@ -166,8 +165,7 @@ pub fn say<S: ToastHost>(s: &mut S, title: impl Into<String>, description: impl 
     show(s, Entry::new(title, description, false), Some(DURATION));
 }
 
-/// A success (`variant: "success"`): a message that leaves after [`DURATION`] s, after Desktop's
-/// `circle-check`.
+/// Shows a success toast with a check-circle icon for [`DURATION`] seconds.
 pub fn succeed<S: ToastHost>(s: &mut S, title: impl Into<String>, description: impl Into<String>) {
     let (title, description) = noted(s, title.into(), description.into());
     let e = Entry { icon: Some(&rune_theme_opencode::icons::CIRCLE_CHECK), ..Entry::new(title, description, false) };
@@ -200,7 +198,7 @@ pub fn fail_details<S: ToastHost>(s: &mut S, notice: FailureNotice<'_>) -> u64 {
     id
 }
 
-/// Desktop's titles for a failed write (`prompt.toast.*`, `session.delete.failed.title`…).
+/// Returns the localized failure title for a write request based on its HTTP method and path.
 pub fn write_title(method: &str, path: &str) -> &'static str {
     let path = path.split('?').next().unwrap_or(path);
     let last = path.rsplit('/').next().unwrap_or("");
@@ -213,7 +211,7 @@ pub fn write_title(method: &str, path: &str) -> &'static str {
         ("POST", "reload") => highstate_i18n::t!("command.config.reload.failed"),
         ("PATCH", _) if session_only => highstate_i18n::t!("rune.toast.renameFailed"),
         ("DELETE", _) if session_only => highstate_i18n::t!("session.delete.failed.title"),
-        // Desktop's ⌃B move, and anything else, says only this.
+        // The Ctrl+B move command and other unmatched requests use the generic failure title.
         _ => highstate_i18n::t!("common.requestFailed"),
     }
 }

@@ -1,7 +1,6 @@
-//! Typing or pasting on a page with a composer when nothing that takes text has focus goes to the
-//! composer, as Desktop's `session/composer/region.tsx` does: a printable key focuses it and lands
-//! at the end, and ⌘V pastes there (files and images attach). Every other handler sees the key
-//! first, so shortcuts, focused fields and open menus keep theirs.
+//! Routes unhandled typing and paste events to the page’s composer when no text field has focus.
+//! Printable text goes at the end of the prompt; pasted files and images become attachments.
+//! Shortcuts, focused fields and open menus handle keys first.
 
 use rune::{ClipboardContent, Key, KeyEvent, Tx};
 use session_view::composer::ComposerHost;
@@ -18,7 +17,7 @@ pub(crate) fn key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
         tx.read_clipboard(|s: &mut App, content, tx| paste(s, content, tx));
         return true;
     }
-    // Space pages the timeline in Desktop; it never starts a prompt.
+    // Leave Space available to page through the timeline.
     let Key::Text(text) = &ev.key else { return false };
     if ev.mods.cmd || ev.mods.ctrl || ev.mods.logo {
         return false;

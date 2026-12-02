@@ -110,9 +110,8 @@ fn last_usage<'a>(app: &'a App, id: &str) -> Option<(&'a highstate_kit::model::A
     last_usage_for(app, info, t)
 }
 
-/// Session `info`'s project ID as Desktop's `MountedSession.project` resolves it
-/// (`mounted-session.ts:297-301`, `session/model.ts:129-137`): a listed project matching the
-/// session (`project_for_session`), else a non-`"global"` raw `projectID`.
+/// Resolve the project as `MountedSession.project` does: prefer the matching listed project,
+/// then fall back to `projectID` if it is neither empty nor `"global"`.
 fn session_project_id<'a>(app: &'a App, info: &'a highstate_kit::model::SessionInfo) -> Option<&'a str> {
     app.project_for_session(info)
         .map(|p| p.id.as_str())
@@ -156,7 +155,7 @@ pub(super) fn session_version_for(app: &App, info: &highstate_kit::model::Sessio
     h.finish()
 }
 
-/// What moves when session `id`'s newest messages or its inbox do, and not as Rune reads older
+/// What moves when session `id`'s newest messages or its inbox do, and not as the client reads older
 /// pages or the reader scrolls: its newest message and whether it finished, the inbox's waiting
 /// input, and the server's last change.
 fn messages_version(app: &App, id: &str) -> u64 {

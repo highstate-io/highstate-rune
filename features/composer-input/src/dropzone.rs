@@ -1,8 +1,6 @@
-//! Desktop's drop overlay (`composer/dropzone.tsx`) over the page while a file drag is over it:
-//! the page frosts under a 1.5 pt blur that fades out toward the edges, then a wash, faint
-//! diagonal stripes fading out from the centre, an upload badge, and a label for what the
-//! selected model reads (images, PDFs, both or neither), as `attach_path` sends them. It fades in
-//! and out over Desktop's 200 ms ease-out cubic, at once under Reduce Motion.
+//! Page overlay for file drags. A masked blur and diagonal stripes frame an upload badge and a
+//! label reflecting the selected model’s image and PDF support. The overlay fades over 200 ms, or
+//! appears and disappears immediately with Reduce Motion.
 
 use std::path::{Path, PathBuf};
 
@@ -21,11 +19,9 @@ pub fn fade() -> Curve {
     Curve::tween(0.2, Easing::cubic(0.215, 0.61, 0.355, 1.0))
 }
 
-/// The page's file drag, Desktop's `drag` half of the composer machine (`ComposerInteractionState`
-/// `drag: "idle" | "active"`, `suggestions/machine.ts`) with the overlay's presence
-/// (`createAnimatedPresence`, `runtime/presence-machine.ts`): files that just landed keep the
-/// overlay up through the instant commit that attaches them, and once the drag has gone the
-/// overlay stays for its 200 ms exit, its label as it was.
+/// Tracks a file drag and the lifetime of its overlay. After a drop, the overlay stays visible
+/// while the files are attached. During the exit animation it keeps the label shown during the
+/// drag.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Dropzone {
     #[default]
@@ -153,7 +149,7 @@ pub fn poll(host: &mut dyn DropzoneHost, tx: &mut Tx) -> bool {
     apply(step(host.dropzone_mut(), event), tx)
 }
 
-/// The overlay's words for what the model reads (`dropzone.tsx:15-23`).
+/// The overlay's words for what the model reads.
 pub fn label(input: AttachmentInput) -> &'static str {
     match (input.image, input.pdf) {
         (false, false) => highstate_i18n::t!("ui.promptInput.dropFiles"),
@@ -196,11 +192,11 @@ pub fn layer(p: &Pal, (w, h): (f32, f32), zone: Dropzone, label: &str, reduced: 
         .size(40.0, 40.0)
         .radius(20.0)
         .fill(card)
-        // `shadow-[var(--v2-elevation-floating)]` (`dropzone.tsx:66`).
         .elevate(p.floating)
         .center()
         .child(icon(&ic::ARROW_UP, 20.0).color(p.icon_muted));
-    // Desktop's mask: 0→1 over the outer 25% across and 28% down, the two multiplied.
+    // The horizontal and vertical fades multiply: the frost reaches full opacity 25%
+    // in from the sides and 28% in from the top and bottom.
     let frost = el()
         .key("drop-frost")
         .absolute(0.0, 0.0)
@@ -235,9 +231,10 @@ pub fn layer(p: &Pal, (w, h): (f32, f32), zone: Dropzone, label: &str, reduced: 
     layer.child(frost).child(content)
 }
 
-/// `repeating-linear-gradient(135deg, …12px, ink 12px 24px)` across the session column,
-/// masked by Desktop's horizontal fade (12%–88%) and centred ellipse (59%×40%: full, 0.72 at
-/// 58%, gone at the rim). Each stripe is cut into short quads that take the mask at their centre.
+/// Stripes run at 135° across the session column, alternating 12 px of space with 12 px of ink
+/// every 24 px. A horizontal fade (12%–88%) and a centred ellipse (59%×40%: full opacity at the
+/// centre, 0.72 at 58%, gone at the rim) mask the stripes. Each stripe is cut into short quads
+/// that take the mask at their centre.
 fn stripes(w: f32, h: f32, ink: Color) -> rune::Shape {
     const PERIOD: f32 = 24.0;
     const STEP: f32 = 12.0;

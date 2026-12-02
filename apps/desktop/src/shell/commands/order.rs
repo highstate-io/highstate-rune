@@ -2,10 +2,8 @@
 //! `App::catalog`).
 //!
 //! Every [`highstate_kernel::CommandEntry`] constructor requires an explicit `order` value so no
-//! built-in command can silently default to the end of the palette. Values are kept in one table,
-//! spaced by 10, matching the pre-refactor `rune_register::collect` sequence at `31a59a9` (where
-//! registration blocks sorted by module path: `add_selection`, `commands`, `connect`, `egg`,
-//! `export_logs`, `mcp`, `text_rendering`, `usage`).
+//! built-in command can silently default to the end of the palette. Leave gaps for new commands.
+//! Plugin commands with an explicit order share the same scale.
 //!
 //! # Placing a new built-in command
 //!

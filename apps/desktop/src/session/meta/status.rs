@@ -1,14 +1,11 @@
-//! What every list shows for a session, from the one session store (`App::running`, `inboxes`,
-//! `requests` and `pending`, and the sessions' read marks): Desktop's `sessionRequests`,
-//! `sessionBusy` and `useSessionTabAvatarState` (`shell/layout/project-avatar-state.ts`). Tabs,
-//! the palette, Home's rows and the Inbox all read it here.
+//! Tabs, the palette, Home's rows and the Inbox read session status from the same store:
+//! `App::running`, `inboxes`, `requests`, `pending` and the sessions' read marks.
 //!
-//! Pending permissions and forms load as Desktop's data store syncs them
-//! (`session.permission.sync`, `session.form.sync`): each session's once per connection, for the
-//! open session and what runs below it (`session/requests/model.ts`), an inactive tab whose family
-//! runs (`tab-strip.tsx`) and a root that works, for the Inbox (`inbox-settle-machine.ts`) and
-//! for Home's rows, so a row waiting on a person shows its unread dot as Desktop's does. The
-//! `permission.*` and `form.*` events keep them current (`session::events`).
+//! Pending permissions and forms sync once per session per connection (`session.permission.sync`,
+//! `session.form.sync`) for the open session and its running descendants, an inactive tab whose
+//! family is running, and a running root shown in the Inbox or Home. A row waiting on a person
+//! shows its unread dot. The `permission.*` and `form.*` events keep requests current
+//! (`session::events`).
 
 use std::collections::HashMap;
 use std::time::Duration;
@@ -20,7 +17,7 @@ use rune::Tx;
 use crate::layout_state::TabLayout;
 use crate::{App, Route, Source};
 
-/// A tab's requests load this long after it shows, the next tab's 50 ms later (`tab-strip.tsx`).
+/// A tab's requests load this long after it shows, the next tab's 50 ms later.
 const TAB_DELAY: f64 = 0.3;
 const TAB_STEP: f64 = 0.05;
 
@@ -248,9 +245,7 @@ impl App {
         self.running.iter().any(|id| self.root_of(id) == root)
     }
 
-    /// Whether any direct child session of `session_id` is currently running (`hasRunningChild` in
-    /// `packages/app/src/shell/notifications/notification.tsx:33-43`): only direct children count
-    /// (a grandchild reports to its own parent, and running shells do not count).
+    /// Returns whether a direct child session is running. Grandchildren and running shells do not count.
     pub(crate) fn has_running_child(&self, session_id: &str) -> bool {
         self.running
             .iter()
@@ -286,7 +281,7 @@ impl App {
 
     /// Every session id that may currently hold a pending permission or form: running sessions
     /// plus sessions with cached permissions/forms (so reconnect clears requests answered while
-    /// offline without booting cold idle subagent locations; `UP-115` `#65120`).
+    /// offline without booting cold idle subagent locations).
     fn request_candidates(&self) -> impl Iterator<Item = &str> {
         self.running
             .iter()
@@ -312,8 +307,7 @@ impl App {
     }
 
     /// Session ids whose pending requests the Inbox reads and waits on before settling: each
-    /// working or request-holding root plus every running or request-holding descendant
-    /// (`inbox-model.ts:278-287`, `UP-115`).
+    /// working or request-holding root plus every running or request-holding descendant.
     pub(crate) fn inbox_request_ids(&self) -> Vec<String> {
         let mut ids = Vec::new();
         for root in self.sessions.iter().filter(|i| i.parent.is_none()) {
@@ -391,7 +385,7 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
         return false;
     }
     // Keep the open session's running and request-holding family synced once `Active` or
-    // `Sessions` arrives after open/reconnect (`session/requests/model.ts:65-81`, `UP-115`).
+    // `Sessions` arrives after open/reconnect.
     let active_open = match &*s.route {
         Route::Session { id, server }
             if server == crate::servers::runtime::active(s) && !s.queue.starts.has(id) =>
@@ -405,7 +399,7 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     }
     let layout = s.tab_layout();
     // The tab strip (top or side tabs): every session in an inactive tab's family that is running
-    // or holds cached requests (`tab-strip.tsx:516-528`, `UP-115`).
+    // or holds cached requests.
     let shown = match &*s.route {
         Route::Session { id, server } if server == crate::servers::runtime::active(s) => Some(s.root_of(id).to_owned()),
         _ => None,
@@ -431,7 +425,7 @@ pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     }
     // A live run or cached-request family may be waiting on a person. A saved busy timestamp is
     // not a live run: asking for its permissions/forms can boot a cold location just to draw the
-    // Inbox (`inbox-model.ts:278-287`, `UP-115`).
+    // Inbox.
     if layout == TabLayout::Inbox || s.settings_open() {
         for id in s.inbox_request_ids() {
             if !s.request_reads.is_read_or_active(&id) {

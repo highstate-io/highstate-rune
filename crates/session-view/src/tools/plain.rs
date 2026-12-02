@@ -1,5 +1,5 @@
-//! A tool's text as Desktop shows it: ANSI escapes stripped (`tools/ansi.ts`), line ends made
-//! `\n`, URLs made links (`LinkedText`), and a one-line subtitle's whitespace collapsed.
+//! Helpers for displaying tool output: clean terminal text, condense subtitles to one line,
+//! and render HTTP and HTTPS URLs as links.
 
 use std::borrow::Cow;
 use std::ops::Range;
@@ -9,9 +9,9 @@ use rune::{El, Link, LinkPaint, Span, Tx, text};
 use crate::TimelineHost;
 use crate::palette::Pal;
 
-/// `text` without ANSI escapes, as Desktop's `stripAnsi` (ansi-regex 6.3) removes them: an OSC
-/// sequence through its BEL, `ESC \` or 0x9c terminator, and CSI and related escapes. An `ESC ]`
-/// whose terminator hasn't streamed in yet is only an escape, so the text after it stays.
+/// Strip recognized ANSI escape sequences. An OSC string starting with `ESC ]` is removed
+/// through its terminator (BEL, ESC followed by a backslash, or U+009C). Without a matching
+/// terminator, the scanner tries a shorter escape instead of discarding the rest of the text.
 pub fn strip_ansi(text: &str) -> Cow<'_, str> {
     if !text.contains(['\u{1b}', '\u{9b}']) {
         return Cow::Borrowed(text);
@@ -76,8 +76,7 @@ fn escape_len(s: &str) -> Option<usize> {
     (i > start && b[i - 1].is_ascii_digit()).then_some(lead + i)
 }
 
-/// A shell's output as Desktop shows it: no ANSI escapes, `\n` line ends. Borrowed when there
-/// is nothing to change.
+/// Strip recognized escapes, then normalize both CRLF and lone CR to LF.
 pub fn clean(out: &str) -> Cow<'_, str> {
     let stripped = strip_ansi(out);
     if !stripped.contains('\r') {
@@ -86,13 +85,13 @@ pub fn clean(out: &str) -> Cow<'_, str> {
     Cow::Owned(stripped.replace("\r\n", "\n").replace('\r', "\n"))
 }
 
-/// `s` on one line, its runs of whitespace one space each, as a `nowrap` subtitle shows it.
+/// Trim outer whitespace and replace each internal run of whitespace with one space.
 pub fn one_line(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// The byte ranges of the http(s) URLs in `text`, without the sentence punctuation or closing
-/// brackets after them (Desktop's `linkSegments`).
+/// Find byte ranges starting with lowercase `http://` or `https://`. Stop at whitespace,
+/// angle brackets, quotes or backticks. Trim trailing punctuation and skip bare schemes.
 pub fn urls(text: &str) -> Vec<Range<usize>> {
     let mut out = Vec::new();
     let mut from = 0;
@@ -113,10 +112,8 @@ pub fn urls(text: &str) -> Vec<Range<usize>> {
     out
 }
 
-/// `body` in `font` and `ink`, wrapping anywhere, its URLs underlined links that open in the
-/// browser (`linked-text-link`: an underline at 40% of the text's colour, the base text colour
-/// and a full underline under the pointer). The pointer keeps the arrow over them: official's is
-/// a plain `<a>`, and `packages/ui/src/styles/base.css:84` gives every `a` `cursor: default`.
+/// Wrap tool output and underline URLs that open in the browser. Hover strengthens
+/// the underline while keeping the default arrow over the text.
 pub fn linked<S: TimelineHost>(p: &Pal, body: &str, font: rune::TextStyle, ink: rune::Color) -> El {
     let ranges = urls(body);
     let mut t = text(body.to_owned()).font(font).color(ink).wrap_anywhere();

@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "Sessiya ixracı deyil",
   "rune.home.noServer.checking": "Server yoxlanılır",
   "rune.home.noServer.copyCommand": "Əmri kopyala",
-  "rune.home.noServer.description": "OpenCode Desktop-u başladın və ya icra edin:",
+  "rune.home.noServer.description": "Yerli serveri başlatmaq üçün bu əmri icra edin:",
   "rune.home.noServer.remoteDescription": "{{address}} ünvanından cavab gəlmədi.",
   "rune.home.noServer.remoteTitle": "OpenCode-a çatmaq olmur",
   "rune.home.noServer.retry": "Bağlantını təkrarla",

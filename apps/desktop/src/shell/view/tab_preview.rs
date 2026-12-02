@@ -1,14 +1,12 @@
-//! Desktop's tab hover preview (`tab-popover.tsx`, `tab-popover-machine.ts`, `tab-popover.css`):
-//! resting on a session tab for 750 ms shows a card with its project, its whole title, its
-//! folder, and (when multiple servers are listed and the tab isn't on the built-in server) its
-//! server name; once one has shown, the next tab's card shows at once while the pointer hops
-//! across tabs within 500 ms. It comes and goes without animating, snapped under a top tab
-//! (`bottom-start`, 6 away) or beside a side tab (`right-start` / `left-start` in RTL, 6 away,
-//! `#63074`). A drag, a press, a rename or the tab's menu keeps it away.
+//! Resting on a session tab for 750 ms shows a card with its project, full title, and folder.
+//! It also shows the server name when multiple servers are listed and the tab isn't on the built-in
+//! server. Once a card has shown, the next tab's card shows at once if the pointer moves to it
+//! within 500 ms. The card appears and disappears without animation, 6 pt below a top tab at its
+//! start edge or 6 pt beside a side tab at its top edge (right in LTR, left in RTL). A drag, a
+//! press, a rename or the tab's menu keeps it away.
 //!
-//! Two machines, as in Desktop: [`Card`] is Kobalte's `HoverCard` on the hovered tab with the
-//! tab's `popoverOpen` (`tab-nav.tsx:182-185, 535-550`), and [`State`] is the preview shared by
-//! every strip (`TabPreviewState`), which hears the card open and close.
+//! [`Card`] tracks the hovered tab's card. [`State`] is shared across strips and tracks when a
+//! card opens or closes.
 
 use rune::machine::Attempt;
 
@@ -23,12 +21,12 @@ const W: f32 = 256.0;
 // The card's `font-variant-numeric: tabular-nums` reaches every line.
 const PROJECT: TextStyle = TextStyle::new(13.0, 440.0).lh(19.5).tracking(-0.04).features("\"tnum\"");
 const TITLE: TextStyle = TextStyle::new(13.0, 530.0).lh(19.5).tracking(-0.04).features("\"tnum\"");
-/// The server's line (`[data-slot="server"]`: 13 at 440 on `--line-height-compact`, 16).
+/// Server name in the tab preview card.
 const SERVER: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0).tracking(-0.04).features("\"tnum\"");
 
-/// `TabPreviewState`: `cold` waits the full open delay; `open` and `warm` (just closed) open the
-/// next preview at once. `instant` marks a preview opened during such a streak (Desktop's card
-/// has no entrance either way, `tab-popover.css:28-45`).
+/// `Cold` waits the full open delay. While a preview is `Open` or still `Warm` after closing,
+/// the next preview opens immediately. `instant` records that it opened without waiting; neither
+/// path animates the card's entrance.
 #[derive(Clone, Debug, PartialEq)]
 pub enum State {
     Cold { attempt: Attempt },
@@ -87,20 +85,19 @@ fn attempt(state: &State) -> Attempt {
     }
 }
 
-/// `selectTabPreviewOpenDelay`: Kobalte reads it as the pointer enters a tab.
+/// On pointer entry, delay opening only when the preview state is cold.
 fn open_delay(state: &State) -> f64 {
     if matches!(state, State::Cold { .. }) { OPEN_DELAY } else { 0.0 }
 }
 
-/// Kobalte's `HoverCard` on the hovered tab, with that tab's `popoverOpen`.
+/// Tracks the hovered tab's `HoverCard`, from pointer entry through its `popoverOpen` request.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum Card {
     /// The pointer is on no tab.
     #[default]
     Away,
-    /// The pointer rests on `tab` and its card is closed, refused or shut by its menu: it asks
-    /// again only when the pointer comes back (Kobalte opens on `pointerenter`), however often
-    /// the tab says the pointer is on it.
+    /// The pointer is over a tab whose card closed or whose open request was refused. Only a
+    /// new pointer entry can request it again.
     Resting { tab: String, anchor: String },
     /// The pointer entered `tab`: its card asks to open at `at` (`openWithDelay`), unless the
     /// pointer leaves first (`cancelOpening`).
@@ -187,7 +184,7 @@ impl App {
     }
 
     /// Whether tab `id`'s card shows once it has it (`open() && !previewBlocked()`): a narrow
-    /// window's tabs show none (`tab-popover.tsx:61`).
+    /// window's tabs show none.
     fn preview_open(&self, id: &str) -> bool {
         !self.preview_blocked(id) && !self.narrow()
     }
@@ -264,7 +261,7 @@ pub(crate) fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     changed
 }
 
-/// The card, at the window's root (`tab-popover.tsx`, `tab-popover.css`).
+/// The card, at the window's root.
 pub(crate) fn view(s: &App, p: &Pal) -> Option<El> {
     let (id, anchor) = s.previewed()?;
     let tab = s.tab(id)?;
@@ -277,7 +274,8 @@ pub(crate) fn view(s: &App, p: &Pal) -> Option<El> {
     let project = project_or_dir(face.project, dir);
     // Paths break after their separators, not inside a folder's name (`<wbr>`).
     let detail = breakable(&s.tilde(&tab.server, dir));
-    // The server, only while several are listed in the registry and it isn't the app's own (`servers.tag`, `tab-nav.tsx:202-207`).
+    // Show the tab's server tag only when the registry lists multiple servers and the tab belongs to a different
+    // server than the window.
     let server = crate::servers::registry::tag_of(s, &tab.server);
     let max_w = rune::memo::layout_with("zoom", |r| (r[2] - 24.0).max(0.0)).unwrap_or(W);
     // Beside a side tab, its top is the row's as drawn (`right-start` of the 28 tall trigger),

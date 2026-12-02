@@ -1,5 +1,4 @@
-//! Native OS message boxes for the app menu's Check for Updates… on non-beta channels
-//! (`packages/gui-plugins/src/updater/main.ts:69-114`): error alert, up-to-date alert, and
+//! Native OS message boxes for the app menu's Check for Updates… on non-beta channels: error alert, up-to-date alert, and
 //! Update Ready Restart/Later confirmation. Always called off the UI thread, and skipped in
 //! headless runs.
 #![cfg_attr(windows, allow(unsafe_code))]

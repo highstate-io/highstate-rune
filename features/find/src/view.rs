@@ -33,7 +33,7 @@ fn close_button_shell(p: &Pal) -> El {
     row()
         .key("find-close")
         .role("button")
-        // Desktop names it after the field and gives it no tooltip (`search-bar.tsx`).
+        // Use the search field’s placeholder as the button’s accessible name, without a tooltip.
         .label_static(highstate_i18n::t!("session.search.placeholder"))
         .size(20.0, 20.0)
         .center()
@@ -45,9 +45,9 @@ fn close_button_shell(p: &Pal) -> El {
         .child(icon(&ic::XMARK_SMALL, 16.0).color(p.icon_muted))
 }
 
-/// Previous (`up`) or next match (`search-bar.tsx`, anomalyco/opencode#64865): a 20 square like
-/// Close, its chevron rotated 180 deg for Previous, at 40% and disabled while nothing matches,
-/// keeping focus in the search field when clicked (`onMouseDown -> preventDefault`).
+/// Previous and Next use the same 20-point square as Close. Previous rotates the chevron 180°.
+/// With no matches, both buttons are disabled at 40% opacity. Clicking either button keeps
+/// focus in the search field.
 fn step_button_shell(p: &Pal, up: bool, enabled: bool) -> El {
     let (key, label) = if up {
         ("find-prev", highstate_i18n::t!("ui.fileSearch.previousMatch"))
@@ -85,8 +85,7 @@ fn build_bar(s: &dyn FindHost, p: &Pal, input: El, steps: [El; 2], close_btn: El
     // `text-input-v2`: its input elevation at rest, the focus outline (and no shadow) while focused.
     let bar = row().key("find-bar");
     let bar = match highstate_ui::palette::kit(p).forced {
-        // A contrast theme draws the edge in its text colour and focus as the field's own ring
-        // (`search-bar.css`, opencode#65100).
+        // A contrast theme draws the edge in its text colour and focus as the field's own ring.
         Some(highlight) => {
             let bar = bar.border(1.0, p.text);
             if find.input.focused { bar.outline(2.0, 2.0, highlight) } else { bar }

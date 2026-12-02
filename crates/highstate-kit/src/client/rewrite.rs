@@ -1,9 +1,7 @@
-//! Rewriting a session's queued prompts, as Desktop's `session/composer/queue.ts` does. The
-//! server's inbox can't reorder, so a reorder or a queued edit re-admits the changed suffix under
-//! new ids and only then cancels the originals (`rewrite`, `queue.ts:318-419`); a steered edit
-//! admits its replacement and then cancels the original (`sendEdit`, `queue.ts:275-314`). Each
-//! step reports its progress, so the app's queue machine knows how far a failed or timed-out
-//! change got.
+//! Rewriting a session's queued prompts. The server's inbox can't reorder, so a reorder or a
+//! queued edit re-admits the changed suffix under new ids and only then cancels the originals;
+//! a steered edit admits its replacement and then cancels the original. Each step reports its
+//! progress, so the app's queue machine knows how far a failed or timed-out change got.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -276,7 +274,7 @@ pub fn readmission(session: &str, payload: &Value, delivery: &str) -> Value {
     body
 }
 
-/// A queued prompt re-admitted as it is (`queue.ts:375-393`).
+/// A queued prompt re-admitted as it is.
 fn copy(session: &str, payload: &Value) -> Value {
     let mut body = json!({ "sessionID": session, "text": payload["text"], "delivery": "queue", "resume": false });
     if let Some(files) = payload["files"].as_array() {
@@ -329,10 +327,9 @@ pub fn queued_text(payload: &Value) -> String {
     }
 }
 
-/// The admission that replaces a queued prompt with what the composer holds (`editedPromptInput`,
-/// `queue.ts:524-608`). Removed attachments drop and added ones join; stored mentions and context
-/// files the composer can't show stay while their mention text does, and the comment notes
-/// appended to the original's model-visible text survive.
+/// Builds a replacement queue submission from the edited prompt. It applies attachment additions
+/// and removals, retains stored mentions and context files while their mention text remains, and
+/// preserves comment notes appended to the original model-visible text.
 pub fn edited_admission(session: &str, payload: &Value, prompt: &Prompt) -> Value {
     let request = prompt.body();
     let text = prompt.display_text.clone().unwrap_or_else(|| prompt.text.clone());

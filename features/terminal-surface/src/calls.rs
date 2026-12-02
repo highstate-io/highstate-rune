@@ -1,10 +1,7 @@
-//! The terminal's server calls that used to hold the window: listing a session's terminals and
-//! starting one. Each is a [`TerminalJob`] run off the UI thread; its answer lands as a
-//! [`TerminalReply`] on a later frame. A server that takes seconds to answer (a remote one, a
-//! slow link) no longer stops the window from answering for that long.
+//! Lists and creates session terminals off the UI thread. Each [`TerminalJob`] delivers a
+//! [`TerminalReply`] on a later frame so a slow server does not block the window.
 //!
-//! As Desktop (`packages/gui-plugins/src/terminal/machine.ts`): no tab shows while a create is
-//! out, the tab is added when it succeeds, and a second ask joins the one in flight.
+//! Concurrent create requests share the pending job. Its tab appears only after creation succeeds.
 
 use std::path::{Path, PathBuf};
 

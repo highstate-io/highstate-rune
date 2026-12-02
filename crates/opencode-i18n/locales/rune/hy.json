@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "Նիստի արտահանում չէ",
   "rune.home.noServer.checking": "Սերվերը ստուգվում է",
   "rune.home.noServer.copyCommand": "Պատճենել հրամանը",
-  "rune.home.noServer.description": "Գործարկեք OpenCode Desktop-ը կամ կատարեք՝",
+  "rune.home.noServer.description": "Տեղային սերվերը գործարկելու համար կատարեք հետևյալ հրամանը․",
   "rune.home.noServer.remoteDescription": "{{address}} հասցեից պատասխան չեկավ։",
   "rune.home.noServer.remoteTitle": "Հնարավոր չէ կապվել OpenCode-ի հետ",
   "rune.home.noServer.retry": "Կրկին փորձել միանալ",

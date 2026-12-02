@@ -1,19 +1,15 @@
-//! Links opened with the app (`App::on_open_url`), on the app's own scheme (`highstate-rune://`,
-//! see `launch::product`). OpenCode Desktop's `opencode://` stays OpenCode Desktop's: Rune never
-//! registers it, so such a link opens OpenCode Desktop, or nothing when only Rune is installed.
+//! Handles URLs delivered to `App::on_open_url`. Rune registers `highstate-rune://`;
+//! `opencode://` belongs to OpenCode Desktop.
 //!
-//! - `open-project?directory=<folder>` (and the older `open?project=<folder>`) asks the user to
-//!   confirm opening `<folder>` before adding it as a project (`opencode#65803`,
-//!   `packages/app/src/shell/deep-links/{machine.ts,deep-links.tsx}`);
-//!   `new-session?directory=<folder>&prompt=<text>` does the same with the prompt typed in, not
-//!   sent. Links are asked about one at a time in arrival order and only local absolute folders
-//!   (no UNC/network shares, no `.`/`..`, no control/bidi characters) are accepted.
-//! - `notification/<id>?…` is a clicked notification (`rune_notify::click_from_url`): its
-//!   session opens, the app coming forward, also when the click started it.
-//! - `console/authorized?window=<id>` is the OpenCode Console's return link after a sign-in:
-//!   the window that started it comes forward (Desktop's `consoleReturnWindow`).
-//! - `new-window`, `new-session` and `session?id=<id>` are the jump list's (`jump_list`): a new
-//!   window, a new session in the window in front, a session on the app's own server.
+//! - `open-project?directory=<folder>` and the legacy `open?project=<folder>` ask before adding
+//!   a local project. `new-session?directory=<folder>&prompt=<text>` also fills the composer
+//!   without sending the prompt. Confirmations appear in arrival order. Only absolute local
+//!   paths without dot segments, control characters, or bidirectional formatting characters are
+//!   accepted.
+//! - `notification/<id>?…` brings the app forward and opens the notification's session, including on launch.
+//! - `console/authorized?window=<id>` focuses the window that started Console sign-in.
+//! - The jump list uses `new-window`, `new-session`, and `session?id=<id>` to open a window,
+//!   start a session in the front window, or open a session on the app's own server.
 
 use highstate_i18n::t;
 use highstate_ui::palette::{Elevate as _, Pal, kit};
@@ -42,7 +38,7 @@ pub struct Queued {
     pub prompt: Option<String>,
 }
 
-/// Explicit confirmation phase for incoming project deep links (`deep-links/machine.ts:11-18`).
+/// Explicit confirmation phase for incoming project deep links.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DeepLinkConfirm {
     Idle { attempt: u64 },
@@ -56,7 +52,7 @@ impl Default for DeepLinkConfirm {
 }
 
 /// Links the system handed the app: confirmed one at a time, then held until their server can
-/// open them (`packages/app/src/shell/deep-links/machine.ts`, `opencode#65803`).
+/// open them.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct DeepLinks {
     confirm: DeepLinkConfirm,
@@ -87,7 +83,7 @@ pub enum DeepLinkEvent {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum DeepLinkEffect {
-    /// The window comes forward, as Desktop's `window.focus` command.
+    /// Brings the window to the foreground.
     Focus,
     /// Opens `dir` as a project with a new session on `server`, `prompt` typed into it.
     Open { server: ServerId, dir: String, prompt: Option<String> },
@@ -184,7 +180,7 @@ pub(crate) fn accept(s: &mut App, attempt: u64, tx: &mut Tx) {
         .deep_links
         .step(DeepLinkEvent::Accepted { attempt }, |server| ready.iter().any(|r| r == server));
     let _ = run(s, effects, tx);
-    // Reset focus to Cancel whenever advancing directly to a queued confirmation (`deep-links.tsx:129`, opencode#65803).
+    // Reset focus to Cancel whenever advancing directly to a queued confirmation.
     if asking(s) {
         tx.focus("deep-link-cancel", false);
     }
@@ -216,7 +212,7 @@ pub(crate) fn key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     false
 }
 
-/// `DialogOpenDeepLink` (`packages/app/src/shell/deep-links/deep-links.tsx:96-139`, `opencode#65803`):
+/// `DialogOpenDeepLink`:
 /// asks before opening a folder from an `highstate-rune://` link, with Cancel focused by default so
 /// a stray Enter can never open an untrusted folder.
 pub(crate) fn dialog(s: &App, p: &Pal, cx: &Cx<App>) -> Vec<El> {
@@ -226,7 +222,7 @@ pub(crate) fn dialog(s: &App, p: &Pal, cx: &Cx<App>) -> Vec<El> {
     let dir = link.dir.clone();
     let name = folder_name(&dir);
     let k = kit(p);
-    // Cancel has autofocus so a link cannot open a folder on a stray Enter (`deep-links.tsx:129`).
+    // Cancel has autofocus so a link cannot open a folder on a stray Enter.
     let cancel = button(t!("common.cancel"), ButtonVariant::Neutral)
         .on_press_tx(move |s: &mut App, tx: &mut Tx| decline(s, attempt, tx))
         .build(k)
@@ -409,9 +405,9 @@ fn type_prompt(s: &mut App) -> bool {
     true
 }
 
-/// An absolute folder on this computer: `/…` or `C:\…`. Rejects relative paths, `.`/`..`
-/// segments, UNC/network shares (`\\host\share`, `//host/share`, `/net/<host>`), and control or
-/// bidirectional characters (`packages/app/src/shell/deep-links/machine.ts:117-131`).
+/// An absolute folder on this computer: `/…` or `C:\…`. Rejects relative paths, `.`/`..` segments,
+/// UNC/network shares (`\\host\share`, `//host/share`, `/net/<host>`), and control or bidirectional
+/// characters.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn is_local_directory(directory: &str) -> bool {
     if directory.is_empty() {

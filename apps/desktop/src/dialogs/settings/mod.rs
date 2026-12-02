@@ -23,7 +23,7 @@ use crate::App;
 use crate::jobs::Apply;
 use crate::pickers::PickerHost as _;
 
-/// Configures the extracted settings crate with desktop's build metadata.
+/// Passes Highstate's build channel and version to Settings.
 pub fn init() {
     highstate_feature_settings::configure(SettingsConfig {
         build_channel: crate::updater::build_channel(),
@@ -293,8 +293,7 @@ impl SettingsHost for App {
     }
 
     fn commands_catalog(&self) -> Vec<CommandItem> {
-        // Desktop registers the speed command only for a model that has speeds
-        // (`composer/commands.tsx`): no row for it while the server offers none.
+        // Show the cycle-speed command when at least one model offers speed selection.
         let speeds = self.composer_ext.pickers.models.iter().any(|m| m.speed.is_some());
         self.catalog()
             .into_iter()
@@ -374,8 +373,7 @@ impl SettingsHost for App {
         App::list_worktrees(self, project_id);
     }
 
-    /// Settings > Worktrees lists the worktrees OpenCode made, not every checkout Git knows
-    /// (`managedWorkspaceDirectories`, `app/src/workspaces/paths.ts:26-31`).
+    /// Settings > Worktrees lists the worktrees OpenCode made, not every checkout Git knows.
     fn project_worktrees(&self, project_id: &str, _directory: &str) -> Vec<String> {
         App::managed_worktrees(self, project_id)
     }

@@ -1,5 +1,5 @@
 --!strict
--- View usage (`composer/commands.tsx:90-130`, `usage/dialog.tsx`, `usage/machine.ts`): the
+-- View usage: the
 -- location's OpenCode Go allowance and Console budgets, read from the server each time the
 -- dialog opens. Limits read before show while the new read runs; a read that fails, or takes
 -- longer than 15 s, offers Try again; a server not signed in to Console says so.
@@ -9,7 +9,7 @@ local limits = require("@self/limits")
 local machine = require("@self/machine")
 local view = require("@self/view")
 
--- Canonical palette slot matching the former `commands::order::USAGE_VIEW`.
+-- List View usage after the text-rendering command and before commands without an explicit order.
 local PALETTE_ORDER = 560
 
 return plugin.defineWindow(function(ctx)

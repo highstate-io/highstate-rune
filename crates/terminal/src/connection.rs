@@ -1,8 +1,7 @@
-//! One attachment to a persistent PTY, and the size its pane asks for, as explicit machines:
-//! Desktop's `gui-plugins/src/terminal/connection-machine.ts` (`ConnectionState`) and the
-//! sizing half of `pane-machine.ts` (`PaneSizing`). The worker (`persistent_pty.rs`) feeds them
-//! the socket's messages, the pane's measurements and the user's input, and carries out what
-//! they return; an attachment never reconnects (the panel mounts a new one, `surface-machine.ts`).
+//! Separate state machines track an attachment to a persistent PTY and the size its pane requests.
+//! The worker (`persistent_pty.rs`) feeds them the socket's messages, the pane's measurements and
+//! the user's input, and carries out the effects they return. An attachment never reconnects;
+//! the panel mounts a new one.
 
 use std::time::Duration;
 use rune::time::Instant;
@@ -12,8 +11,7 @@ use rune::machine::Effects;
 /// Columns and rows.
 pub(crate) type Size = (u16, u16);
 
-/// Desktop waits this long after the pane's last size change before it asks for the size
-/// (`TERMINAL_SIZE_DEBOUNCE_MS`).
+/// Time to wait after the pane's last size change before requesting the new PTY size.
 pub(crate) const SIZE_DEBOUNCE: Duration = Duration::from_millis(100);
 
 /// Why an attachment ended (`TerminalFailure`).
@@ -185,9 +183,9 @@ fn fail(failure: Failure) -> (Connection, Effects<Effect>) {
     (Connection::Failed(failure), Effects::one(Effect::Fail(failure)))
 }
 
-/// The size the pane asks its PTY for (`pane-machine.ts` `PaneSizing`): the first measurement
-/// applies at once; a later one waits out [`SIZE_DEBOUNCE`], and coming back to the size
-/// already asked for drops it.
+/// Tracks the PTY size requested by the pane. The first measurement applies immediately.
+/// Later changes wait for [`SIZE_DEBOUNCE`]; returning to the applied size cancels a pending
+/// change.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Sizing {
     Unmeasured,

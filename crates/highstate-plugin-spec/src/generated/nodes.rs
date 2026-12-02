@@ -38,7 +38,7 @@ string_enum! {
         IconButton = "iconButton",
         /// The app's own switch.
         Switch = "switch",
-        /// Desktop's compact checkbox with its label.
+        /// Compact checkbox with a label.
         Checkbox = "checkbox",
         /// A radio row.
         Radio = "radio",
@@ -48,7 +48,7 @@ string_enum! {
         Listbox = "listbox",
         /// One selectable option row (`role="option"`) inside a `ui.listbox`.
         Option = "option",
-        /// Desktop's select dropdown control.
+        /// Dropdown for choosing a single option.
         Select = "select",
         /// The app's segmented control.
         Segmented = "segmented",
@@ -60,7 +60,7 @@ string_enum! {
         ServerIndicator = "serverIndicator",
         /// A status capsule.
         Pill = "pill",
-        /// Desktop's compact badge.
+        /// Compact badge for a short label.
         Badge = "badge",
         /// A settings row: title and description beside a control.
         SettingsRow = "settingsRow",

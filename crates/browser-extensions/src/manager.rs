@@ -1,5 +1,5 @@
 //! High-level extension staging, atomic swap-with-rollback, startup integrity verification, and
-//! managed-directory lifecycle (`profile/index.ts` + `profile/install.ts`).
+//! managed-directory lifecycle.
 //!
 //! Persisted `StoredExtension` lists are passed in and returned by value so the caller stores them
 //! through `highstate-storage` (never direct UI-thread JSON writes, honoring `holds_profile()`).
@@ -109,7 +109,7 @@ impl ExtensionManager {
         &self.root
     }
 
-    /// Removes leftover `.staging-*` directories from earlier crashes (`install.ts:123-131`).
+    /// Removes leftover `.staging-*` directories from earlier crashes.
     pub fn sweep_staging(&self) {
         if !is_real_dir(&self.root) {
             return;
@@ -129,7 +129,7 @@ impl ExtensionManager {
     }
 
     /// Verifies every enabled extension on disk before passing `--extension <id>:<sha256>:<dir>`
-    /// to `opencode-browser-engine` (`profile/index.ts:228-246`).
+    /// to `opencode-browser-engine`.
     pub fn verify_enabled_for_startup(&self, stored: &[StoredExtension]) -> StartupVerification {
         let mut out = StartupVerification::default();
         let canon_root = if is_real_dir(&self.root) {
@@ -217,7 +217,7 @@ impl ExtensionManager {
     }
 
     /// Downloads, verifies CRX3 signatures, unpacks into staging, checks downgrade, and builds a
-    /// single-use review token (`profile/index.ts:588-602`).
+    /// single-use review token.
     pub fn stage_store_install(
         &self,
         url_or_id: &str,
@@ -263,7 +263,7 @@ impl ExtensionManager {
     }
 
     /// Copies an extension from an installed Chromium browser profile into staging with a private
-    /// profile-local ECDSA P-256 key (`profile/index.ts:561-586`).
+    /// profile-local ECDSA P-256 key.
     pub fn stage_browser_install(
         &self,
         dirs: &PlatformDirs,
@@ -286,7 +286,7 @@ impl ExtensionManager {
     }
 
     /// Copies a developer unpacked folder into staging with a private profile-local ECDSA P-256
-    /// key (`profile/index.ts:561-586`).
+    /// key.
     pub fn stage_folder_install(
         &self,
         folder: &Path,
@@ -577,7 +577,7 @@ impl ExtensionManager {
         }
     }
 
-    /// Rolls back a swapped install if Chromium fails to load it (`profile/index.ts:404-410`).
+    /// Rolls back a swapped install if Chromium fails to load it.
     /// Strictly validates `swap.record.id` and non-symlink `self.root` containment before deleting.
     pub fn rollback_swap(&self, swap: &SwappedInstall) {
         if !is_valid_ext_id(&swap.record.id) || !is_real_dir(&self.root) {
@@ -604,7 +604,7 @@ impl ExtensionManager {
         }
     }
 
-    /// Deletes a managed extension directory strictly inside non-symlink `self.root` (`profile/index.ts:617`).
+    /// Deletes a managed extension directory strictly inside non-symlink `self.root`.
     /// Never deletes a user's source folder outside `self.root`.
     pub fn remove_managed_dir(&self, record: &StoredExtension) {
         if !is_valid_ext_id(&record.id) || !is_real_dir(&self.root) {

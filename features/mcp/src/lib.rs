@@ -1,7 +1,6 @@
-//! A location's MCP servers (Desktop's `providers/connect/mcp.tsx` and `mcp-machine.ts`): their
-//! connects, disconnects and sign-ins in flight, one per server at a time, and the MCPs dialog
-//! (`/mcp`, mod+;) with its inline error view. Settings › Extensions toggles through the same
-//! state, so a server connecting from the dialog stays busy there.
+//! Per-location MCP server connections, disconnections, and sign-ins. The MCPs dialog (`/mcp`,
+//! Mod+;) shows errors inline and shares pending operations with Settings › Extensions. Both
+//! views allow only one operation per server at a time.
 
 #![forbid(unsafe_code)]
 
@@ -135,9 +134,8 @@ pub trait McpHost: highstate_kernel::AppEnv + highstate_kernel::AppFeedback + hi
     }
 }
 
-/// The MCP servers and their machine (Desktop's `McpState`, `mcp-machine.ts`): the toggles in
-/// flight and the dialog's error view. Toggles and error views take attempts from `issued`, so
-/// a result whose attempt the state no longer holds is stale.
+/// MCP server lists, pending toggles, and dialog error state. Toggles and error views draw
+/// attempt IDs from `issued`; a result is stale once the state no longer holds its ID.
 #[derive(Default)]
 pub struct Mcp {
     pub open: Option<Dialog>,
@@ -191,7 +189,6 @@ impl Mcp {
     }
 }
 
-/// `McpEvent`, less the mounts, which only tell Desktop when to drop the state.
 enum Event<'a> {
     /// A row's switch or sign-in button, or the error view's Disable or Try again.
     ToggleRequested { dir: &'a str, name: &'a str, enabled: bool, status: Option<&'a McpStatus> },
@@ -428,8 +425,9 @@ pub fn mark_copied(host: &mut dyn McpHost, error: String) {
     let _ = step(host.mcp_mut(), Event::DetailCopied { error });
 }
 
-/// Connects (`enabled`) or disconnects a server, or starts its sign-in when it needs one
-/// (`mcp.tsx` `toggle`). One toggle per server at a time; a connecting server takes none.
+/// Connects a server when `enabled` is true, starting sign-in if needed, or disconnects
+/// it when false. Ignores requests while the server is connecting or already has a toggle
+/// in flight.
 pub fn toggle_server(host: &mut dyn McpHost, dir: &str, name: &str, enabled: bool) {
     let status = servers(host, dir).and_then(|l| l.iter().find(|s| s.name == name)).map(|s| s.status.clone());
     let effects = step(host.mcp_mut(), Event::ToggleRequested { dir, name, enabled, status: status.as_ref() });

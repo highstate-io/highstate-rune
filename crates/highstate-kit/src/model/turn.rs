@@ -1,11 +1,9 @@
-//! A turn's measurements, as OpenCode's `SessionTurn` takes them
-//! (`packages/util/src/session-turn.ts`), the TUI's and Desktop's reply footers read them.
+//! Measure token throughput and elapsed time for a turn.
 
 use super::{Message, Notice, NoticeKind};
 
 /// Output and reasoning tokens per second while the provider streamed them, over the steps of
-/// the turn up to message `index`; `None` until every one of those steps has streamed
-/// (`SessionTurn.tokensPerSecond`, `session-turn.ts:43-56`).
+/// the turn up to message `index`; return `None` until every one of those steps has streamed.
 ///
 /// Each step counts from its first streamed token (`time.firstToken`, else its start for steps
 /// recorded before that existed) to the end of its response body (`time.streamed`), so neither
@@ -29,18 +27,15 @@ pub fn tokens_per_second(messages: &[Message], index: usize) -> Option<f64> {
     Some(output as f64 / (total as f64 / 1000.0))
 }
 
-/// Whether the session has no idle markers, so a turn starts at its nearest prompt
-/// (`SessionTurn.legacy`).
+/// Sessions without idle markers use the nearest input as the start of a turn.
 fn legacy(messages: &[Message]) -> bool {
     !messages.iter().any(idle)
 }
 
-/// Where the turn ending before `end` starts (`inputIndex`, `session-turn.ts:69-82`): the nearest
+/// Where the turn ending before `end` starts: the nearest
 /// input in legacy sessions, otherwise the first input after the previous idle marker.
 ///
-/// The transcript drops synthetic messages Desktop shows nothing for (a quiet shell's report),
-/// so a turn one of those started finds no input after its idle marker: the marker bounds it
-/// instead, where the dropped message sat, rather than reaching back over the whole session.
+/// If no input survived in the transcript after the last idle marker, use the marker itself.
 fn input_index(messages: &[Message], end: usize, legacy: bool) -> Option<usize> {
     let mut found = None;
     for i in (0..end).rev() {

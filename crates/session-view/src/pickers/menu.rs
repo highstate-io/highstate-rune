@@ -1,32 +1,20 @@
-//! Explicit state machine for the picker overlays: the model dialog (`DialogSelectModel`) and the
-//! dropdown menus (`ComposerEditorSelect` in `packages/app/src/composer/editor/editor.tsx:1038-1184`,
-//! `packages/ui/src/navigation/menu/machine.ts`, `packages/ui/src/navigation/menu/menu.tsx:455-531`,
-//! and `@kobalte/core` `DropdownMenu`).
+//! Focus transitions for the model dialog and the agent, effort, speed and project menus.
 //!
-//! In Official Desktop:
-//! - Opening `#agent` or `#effort` by keyboard (`Enter`, `Space`, `ArrowDown`) transitions the menu
-//!   to `open(modality: "keyboard")` and focuses the first `menuitemradio` (`ArrowUp` focuses the
-//!   last), with `:focus-visible` on (`@kobalte/core` `MenuTrigger.onKeyDown`, `createSelectableList`).
-//! - Opening by mouse (`pointerdown`) transitions to `open(modality: "pointer")` and focuses the
-//!   `role="menu"` surface itself with no highlighted option until hover or an arrow key.
-//! - Hovering an option moves focus onto that `menuitemradio` without a focus ring.
-//! - Closing by picking an option, `Escape`, or `Tab` returns focus to the trigger (`#agent` or
-//!   `#effort`), with a focus ring only when `modality == Modality::Keyboard`
-//!   (`selectMenuRestoreTriggerWithoutRing` in `machine.ts:105-108`, `pointerFocusReturn` in
-//!   `editor.tsx:1054-1062`).
-//! - Dismissing a non-modal menu (`modal={false}`, `editor.tsx:1152`) by an outside press leaves
-//!   focus where that press landed (`outside.interacted` in `machine.ts:88-94`).
+//! Keyboard opening focuses the first or last option with a ring; pointer opening focuses
+//! the menu until an option is hovered. Picking an option, Escape and Tab return focus to
+//! the trigger (the composer for Project). An outside press leaves focus where it landed.
+//! The model dialog focuses its search field on open and returns to the composer on dismissal.
 
 use super::Kind;
 
-/// How a dropdown menu opened (`MenuOpenModality` in `packages/ui/src/navigation/menu/machine.ts:8`).
+/// Input method that opened the dropdown.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Modality {
     Pointer,
     Keyboard,
 }
 
-/// Which row a keyboard open highlights (`MenuTrigger.onKeyDown` in `@kobalte/core`).
+/// Option to focus when the keyboard opens a dropdown.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EntryFocus {
     First,
@@ -107,7 +95,7 @@ pub enum CloseReason {
     Picked,
     Escape,
     Tab,
-    /// Press on the scrim outside the overlay (`outside.interacted` for menus; modal backdrop for Model).
+    /// Press on the scrim outside the overlay.
     Outside,
     /// Another surface (palette, settings, session switch) replaced it.
     Replaced,
@@ -142,7 +130,7 @@ pub enum Effect {
         ring: bool,
         scroll_option: Option<String>,
     },
-    /// Return focus to a menu trigger via `Tx::return_focus` (`onCloseAutoFocus`).
+    /// Return focus to a menu trigger via `Tx::return_focus`.
     ReturnTrigger {
         key: &'static str,
         ring: bool,

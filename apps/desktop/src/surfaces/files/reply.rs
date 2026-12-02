@@ -1,7 +1,6 @@
-//! Native actions for links in assistant Markdown. Follow the file plugin's resolve-link.ts
-//! and browser policy; never reinterpret a remote session's paths on the client, never probe
-//! UNC/mapped/subst/reparse paths before showing a menu, and never execute local files via the OS
-//! default handler.
+//! Native actions for links in assistant Markdown. Follow browser policy: never reinterpret a
+//! remote session's paths on the client, never probe UNC/mapped/subst/reparse paths before
+//! showing a menu, and never execute local files via the OS default handler.
 use crate::App;
 use crate::files::{FilesHost, Link, links, video};
 use crate::popup::{self, Item, Menu};
@@ -193,14 +192,9 @@ pub(crate) fn menu(app: &mut App, href: &str, press: PointerPress, tx: &mut Tx) 
     if !app.can_reveal_outside() { return false; }
     let Some((dir, link)) = target(app, href) else { return false };
     let (inside, path) = match link {
-        // `target` gives the pinned physical root, or the session's own directory where
-        // `pinned_local_root` refused it: that pin enforces the browser HTML preview scope
-        // (`is_safe_workspace_root`, official `packages/gui-plugins/src/browser/disk/preview-scope.ts`)
-        // and refuses broad folders such as `$HOME`, where official still opens and reveals a
-        // linked file (`packages/app/src/workspaces/files/model.tsx`), as `ops::ensure_file_loaded`
-        // does for videos. `verify_local_path` below still walks every component of the file's
-        // path (`O_NOFOLLOW`, local fixed drive / `MNT_LOCAL`), so a symlinked, UNC or network
-        // root shows no file menu.
+        // Resolve workspace links against the pinned root when available, otherwise against the session
+        // directory. Local file actions can use broad directories such as `$HOME` that are ineligible
+        // for HTML previews; each resolved path still requires local-path verification.
         Link::Inside { path, .. } => (true, highstate_kit::path::absolute(&dir, &path)),
         Link::Outside { path } => (false, path),
         _ => return false,

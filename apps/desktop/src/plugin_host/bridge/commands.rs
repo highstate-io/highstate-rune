@@ -34,7 +34,7 @@ pub struct Cmd {
     pub hidden: bool,
     /// `follows`: the command whose keybind it shares.
     pub follows: Option<&'static str>,
-    /// Among the palette's opening rows (`featured`, `palette.ts:160-165`).
+    /// Whether to show the command in the palette's initial list.
     pub featured: bool,
     pub editable: bool,
     pub needs_session: bool,
@@ -253,10 +253,9 @@ pub fn key(app: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     hit.is_some_and(|c| run(app, c.id, None, tx))
 }
 
-/// Whether `ev` is the chord (with Ctrl, Alt or the primary key) of a command a plugin offers
-/// here: a focused terminal lets it go to the app (New terminal, Toggle terminal), as Desktop's
-/// keymap takes a modified chord on the document's capture phase before the terminal sees it
-/// (`command.tsx` `handleKeyDown`).
+/// Returns true when a currently available plugin command matches a chord with Ctrl, Alt, or
+/// the primary modifier. A focused terminal yields these chords so app commands such as New
+/// terminal still work.
 pub fn takes_chord(app: &App, ev: &KeyEvent, tx: &Tx) -> bool {
     (ev.mods.cmd || ev.mods.ctrl || ev.mods.alt) && all(app).iter().any(|c| offered(app, c) && c.keybind.as_ref().is_some_and(|k| k.matches_tx(ev, tx)))
 }

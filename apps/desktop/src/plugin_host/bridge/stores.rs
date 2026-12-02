@@ -1,14 +1,11 @@
-//! Each plugin's own values (the `Store` service): rows of `plugin.<id>` in the app's database,
-//! as Desktop's main process keeps them (`plugin/storage.ts`), one copy for both halves and every
-//! window. Reads come from memory: the storage's cache once the plugin's namespace is loaded,
-//! which happens before the plugin starts ([`load`]); the boot record for the plugins the first
-//! frame starts, before anything else is read. Writes go behind with the rest of the app's state
-//! (250 ms, and on hide, close and quit); an unchanged value writes nothing.
+//! The `Store` service shares each plugin's `plugin.<id>` database namespace across both halves
+//! of the plugin and all windows. Reads use the in-memory cache populated by [`load`] before
+//! plugin startup. Plugins started on the first frame read their initial values from the boot
+//! record. Changed values are flushed with app state after 250 ms and on hide, close, or quit.
 //!
-//! Per-session values keep the [`MAX_SESSIONS`] sessions used last, per store (Desktop's
-//! `MAX_SESSION_KEYS`): the order is a host row, `rune.recent:<name>`, written only when it
-//! changes; a read of a session's value (once per change of it, as the value's memo reads) or a
-//! write moves the session first, and the session that falls off the end goes with its value.
+//! Each store retains values for the [`MAX_SESSIONS`] most recently used sessions. Writing a
+//! value or reevaluating its memoized read moves the session to the front. The host writes the
+//! order to `rune.recent:<name>` only when it changes. Evicting a session also removes its value.
 
 use std::cell::RefCell;
 use std::collections::HashMap;

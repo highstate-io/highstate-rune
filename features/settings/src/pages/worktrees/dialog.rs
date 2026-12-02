@@ -1,6 +1,4 @@
-//! Settings › Worktrees' confirmations (`workspaces.tsx`): `DialogDeleteWorkspace`, which
-//! checks the worktree before Delete, and `DialogDeleteWorkspaces` for Delete all and Delete
-//! without sessions. Both are Desktop's `<Dialog fit>` over its scrim.
+//! Confirmation dialogs for a single worktree, all worktrees or those without sessions.
 
 use highstate_i18n::t;
 use highstate_kit::path;

@@ -1,5 +1,4 @@
-//! Canonical page keys, bounds, and URL normalization for browser history
-//! (`packages/gui-plugins/src/browser/history/page.ts`).
+//! Canonical page keys, bounds, and URL normalization for browser history.
 
 /// Maximum pages kept in `history.sqlite` and imported in one pass.
 pub const MAX_PAGES: usize = 50_000;

@@ -1,14 +1,9 @@
-//! Native Rune UI for the 500 ms guarded app-scheme link review bar matching official
-//! `origin/dev` `b9a60d9d` (`packages/gui-plugins/src/browser/{refusal-bar.tsx,notice-actions.ts}`):
+//! Host-rendered review bar for app-scheme links. Only a press in the native UI can confirm a link;
+//! plugins and MCP tools cannot invoke confirmation.
 //!
-//! - Drawn natively by the host above the built-in browser panel (`plugin_host/ui/panels.rs`),
-//!   with `.on_press_tx` wired directly to `App::confirm_app_link_review` (never hover, never
-//!   Luau, never reachable from plugins or MCP tools).
-//! - Live `fits()` check (`refusal-bar.tsx:18-61`): compares the wrapped target text rect against
-//!   the `max_h(80.0)` target viewport box (`on_drawn_layout_tx`); whenever any part of the URL is
-//!   clipped (or the 60 s token TTL expires), the action downgrades to Copy-only.
-//! - 500 ms activation delay (`refusal-bar.tsx:63`) starts ONLY once the bar is visible and
-//!   stationary in the focused window (and restarts if `fits()` transitions).
+//! The 500 ms activation delay starts when the bar is visible and stationary in the focused window.
+//! It restarts when the target’s fit changes. If any of the wrapped URL is clipped or the 60 s token
+//! expires, only Copy is available.
 
 use browser_policy::{AppSchemeAction, AppSchemeSource};
 use highstate_i18n::t;
@@ -22,7 +17,7 @@ use crate::palette::{Pal, kit};
 use crate::view::UI_SMALL;
 
 const MONO_SMALL: TextStyle = TextStyle::new(12.0, 400.0).family(Family::Mono).lh(16.0);
-/// Matches official `refusal-bar.tsx:92` `max-h-20` (80 px = 5 lines at 16 px line height).
+/// Caps the destination at 80 px (5 lines at 16 px line height).
 const TARGET_MAX_H: f32 = 80.0;
 
 /// Renders the active app-link review bar for browser tab `tab_id` when the window is focused and

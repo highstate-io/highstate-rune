@@ -1,7 +1,5 @@
-//! The egg's sound in a browser: Desktop's own Web Audio graph (`pin-sound.ts`), node for node,
-//! so the page plays exactly what Desktop's Chromium plays, with the random numbers each sound drew
-//! from the egg's stream (`sound::ask`) where Desktop's call `Math.random`. The context is made on the first
-//! sound after the page has had a person's input, and never while the page is hidden.
+//! Browser audio playback uses Web Audio and the random state captured by `sound::ask`.
+//! Create the context on the first sound after user input, while the page is visible.
 
 use std::cell::{Cell, RefCell};
 

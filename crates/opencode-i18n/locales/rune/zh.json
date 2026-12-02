@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "不是会话导出文件",
   "rune.home.noServer.checking": "正在检查服务器",
   "rune.home.noServer.copyCommand": "复制命令",
-  "rune.home.noServer.description": "启动 OpenCode Desktop，或运行：",
+  "rune.home.noServer.description": "要启动本地服务器，请运行：",
   "rune.home.noServer.remoteDescription": "{{address}} 没有响应。",
   "rune.home.noServer.remoteTitle": "无法连接到 OpenCode",
   "rune.home.noServer.retry": "重试连接",

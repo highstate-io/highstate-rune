@@ -1,8 +1,5 @@
-//! The installed application of each browser `sources::list_sources` names, and its icon as the
-//! OS draws it (official `profile/sources.ts:183-233` `applications`, `:535-605` `windowsIcons` /
-//! `windowsAppPaths`, `profile/index.ts:693-712` `applicationIcons`): the executable's own 64 px
-//! icon on Windows, the bundle's icon on macOS. Linux has no single file that carries a browser's
-//! icon, so it has none there and the row keeps the globe, as official's does.
+//! Finds native icons for browsers listed by `sources::list_sources`: the executable’s 64-pixel
+//! icon on Windows or the application bundle icon on macOS. Linux rows use the default globe.
 
 use std::path::{Path, PathBuf};
 
@@ -112,7 +109,7 @@ fn local_disk(path: &Path) -> bool {
     }
 }
 
-/// The program names Windows registers an install path under (`sources.ts:567-577`).
+/// The program names Windows registers an install path under.
 #[cfg(windows)]
 fn app_path_name(id: &str) -> Option<&'static str> {
     Some(match id {
@@ -129,10 +126,9 @@ fn app_path_name(id: &str) -> Option<&'static str> {
     })
 }
 
-/// The program's "App Paths" entry, the user's first, then the machine's, as official reads them
-/// (`sources.ts:583-605`: `foreach($h in 'HKCU:','HKLM:')`; per-user installs such as Chrome's
-/// register under HKCU). It counts only when it names `name` on a local drive (`local_disk`): the
-/// user-writable HKCU key could otherwise point at `\\host\share\chrome.exe`.
+/// Looks up `name` in Windows App Paths, checking the current user before the machine. Accepts
+/// only a matching executable on a local drive because a user-writable entry can point to a
+/// network share.
 #[cfg(windows)]
 #[allow(unsafe_code)]
 fn windows_app_path(name: &str) -> Option<PathBuf> {
@@ -160,7 +156,7 @@ fn windows_app_path(name: &str) -> Option<PathBuf> {
 }
 
 /// The executable's own 64 px icon (`PrivateExtractIcons`), which a row draws at 20 px and stays
-/// sharp at 2x (`sources.ts:538-553`).
+/// sharp at 2x.
 #[cfg(windows)]
 #[allow(unsafe_code)]
 fn windows_icon(path: &Path) -> Option<AppIcon> {
@@ -247,12 +243,12 @@ fn windows_icon(path: &Path) -> Option<AppIcon> {
     pixels.flatten()
 }
 
-/// The bundle's own icon: the `.icns` its `Info.plist` names (`CFBundleIconFile`, a plain file name
-/// in `Contents/Resources`, else `AppIcon` or the only `.icns` there), as the PNG it holds closest to
-/// 64 px. The bundle is read through its real path, as official reads Safari's
-/// (`/Applications/Safari.app` is a symlink); every file in it through a bounded, non-symlink,
-/// non-blocking regular-file read (`database::read_regular_bounded`): `Info.plist` at most 1 MiB, the
-/// `.icns` at most 16 MiB.
+/// Resolves the app bundle's real path so symlinked bundles such as Safari work. Looks in
+/// `Contents/Resources` for the plain filename named by `CFBundleIconFile`, falling back to
+/// `AppIcon.icns` or a lone `.icns` file. Returns the embedded PNG closest to 64 px.
+///
+/// Reads only non-symlink regular files, without blocking on special files. Reads are capped at 1 MiB
+/// for `Info.plist` and 16 MiB for the icon.
 #[cfg(target_os = "macos")]
 fn bundle_icon(path: &Path) -> Option<AppIcon> {
     use super::database::read_regular_bounded;

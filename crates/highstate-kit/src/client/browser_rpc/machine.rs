@@ -1,9 +1,8 @@
-//! Explicit per-session `experimental.browser` v4 attachment state machine
-//! (`packages/gui-plugins/src/browser/{machine,pane-machine,model}.ts`, `#63500` `PRE-08`).
+//! Per-session attachment state machine for `experimental.browser` v4.
 //!
-//! All attachment phases, backoff timers, in-flight command tracking, and `PRE-08` retries on
-//! `plugin.updated` / `server.connected` flow through [`AttachMachine::step`], which returns
-//! [`AttachEffect`]s for the caller to execute.
+//! [`AttachMachine::step`] handles attachment transitions, retry timers, and in-flight
+//! commands. It also handles retries triggered by `plugin.updated` and `server.connected`,
+//! returning [`AttachEffect`]s for the caller to execute.
 
 use std::collections::{BTreeSet, VecDeque};
 use std::time::Duration;
@@ -22,7 +21,7 @@ const MAX_RECENT_REQUESTS: usize = 256;
 /// Minimum interval before an SSE-triggered retry (`plugin.updated` / `session.moved`) runs again.
 const MIN_EVENT_RETRY_INTERVAL: Duration = Duration::from_millis(1_000);
 /// How often, and for how long, the plugin list is asked while a Location the server has only
-/// just started loads its plugins (`pane.ts`, opencode#65720): ten seconds outlasts a server
+/// just started loads its plugins: ten seconds outlasts a server
 /// that starts every open project at once, as after an update.
 const PLUGINS_POLL: Duration = Duration::from_millis(100);
 const PLUGINS_WAIT: Duration = Duration::from_secs(10);
@@ -70,7 +69,7 @@ pub enum AttachState {
     /// The server refused a first attach with `rpc.unavailable`. A Location it has only just
     /// started lists no plugin until its plugins have loaded, the browser's among them, so the
     /// plugin list is asked until it names one, for at most ten seconds; then one more attach
-    /// decides (`pane.ts`, opencode#65720). Still connecting, as far as anything else can tell.
+    /// decides. Still connecting, as far as anything else can tell.
     Loading {
         attempt: u64,
         failures: u32,
@@ -82,8 +81,7 @@ pub enum AttachState {
         attempt: u64,
         connection_id: String,
         capabilities: Vec<String>,
-        /// True once a prewarmed binary WebSocket stream owns this attachment's liveness
-        /// (`packages/gui-plugins/src/browser/pane.ts:460-465`).
+        /// True once a prewarmed binary WebSocket stream owns this attachment's liveness.
         stream_active: bool,
         in_flight: BTreeSet<String>,
         recent: VecDeque<String>,
@@ -122,9 +120,9 @@ pub enum AttachEvent {
     Control { frame: ControlFrame },
     /// Held `attach` HTTP request ended with `outcome`.
     AttachEnded { attempt: u64, outcome: AttachOutcome },
-    /// Prewarmed binary WebSocket stream connected and now owns attachment liveness (`pane.ts:460`).
+    /// Prewarmed binary WebSocket stream connected and now owns attachment liveness.
     StreamActivated { attempt: u64 },
-    /// Liveness-owning binary WebSocket stream ended (`pane.ts:472`, `network.ts:154-165`).
+    /// Liveness-owning binary WebSocket stream ended.
     StreamEnded { attempt: u64, replaced: bool, reason: String },
     /// The plugin list asked for by `AttachEffect::ListPlugins` answered: `any` when it names a
     /// plugin (a failed request names none).
@@ -139,10 +137,10 @@ pub enum AttachEvent {
     SessionCreated,
     /// Session moved directory (`session.moved`): tear down and re-attach under the new location.
     SessionMoved,
-    /// The person came to the session in this window (its route, a prompt, opening its browser),
-    /// so one another window took comes back here (`machine.ts` `session.wake` with `takes`,
-    /// opencode#65969). Focus, a press, a key and an agent's edges are no such event: taking
-    /// the session would fail the commands an agent has in flight in the window that holds it.
+    /// The user navigated to the session, submitted a prompt, or opened its browser in this
+    /// window. These actions reclaim the attachment from another window. Focus changes, ordinary
+    /// pointer or key events, and agent activity must not trigger a take: it would interrupt
+    /// in-flight commands in the owning window.
     Take,
     /// No desktop holds the session's browser any more: the window that took it let it go
     /// (`machine.ts` `session.released`).
@@ -207,8 +205,7 @@ impl AttachMachine {
         self.is_attached()
     }
 
-    /// True when the prompt gate has nothing left to wait for (already attached, in backoff, or
-    /// will not attach; matches official `packages/gui-plugins/src/browser/machine.ts:507-509`).
+    /// Returns whether the prompt can proceed: the browser is attached, a retry is in backoff, or no attachment is expected.
     pub fn prompt_gate_settled(&self) -> bool {
         matches!(
             self.state,
@@ -512,7 +509,7 @@ impl AttachMachine {
     ) -> Vec<AttachEffect> {
         // Once a prewarmed binary WebSocket owns attachment liveness, a reverse-proxy idle
         // timeout or drop on the silent HTTP attach request must not tear down the attachment:
-        // the WebSocket's own outcome (`StreamEnded`) governs it (`pane.ts:460-465`).
+        // the WebSocket's own outcome (`StreamEnded`) governs it.
         if !from_stream
             && matches!(
                 &self.state,
@@ -555,7 +552,7 @@ impl AttachMachine {
                 return effects;
             }
             // A Location still loading its plugins has no browser RPC to call yet, so only one
-            // that lists its plugins and still refuses has no browser (`pane.ts`, opencode#65720).
+            // that lists its plugins and still refuses has no browser.
             // An attachment the server accepted and then dropped stays dropped.
             AttachOutcome::Unavailable if first_refusal => {
                 self.state = AttachState::Loading {

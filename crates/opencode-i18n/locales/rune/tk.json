@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "Sessiýa eksporty däl",
   "rune.home.noServer.checking": "Serwer barlanýar",
   "rune.home.noServer.copyCommand": "Buýrugy göçür",
-  "rune.home.noServer.description": "OpenCode Desktop-y başladyň ýa-da işlediň:",
+  "rune.home.noServer.description": "Ýerli serweri işletmek üçin şu buýrugy ýerine ýetiriň:",
   "rune.home.noServer.remoteDescription": "{{address}} salgysyndan jogap gelmedi.",
   "rune.home.noServer.remoteTitle": "OpenCode bilen baglanyşyp bolmaýar",
   "rune.home.noServer.retry": "Baglanyşygy gaýtadan synanyş",

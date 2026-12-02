@@ -1,10 +1,9 @@
-//! `ui.officeSheet`: a worksheet as Desktop's `SpreadsheetGrid` draws it (`spreadsheet.tsx`,
-//! `sheet-paint.ts`): Excel's light column and row headers along the edges, the cells under the
-//! scroll position as one frame the workbook's thread draws, and the selection over them, tinted
-//! and outlined in Excel's green with its headers lit, all on white paper in every theme. A frame
-//! drawn for another scroll position keeps its place under the headers until the next one
-//! arrives. Under the cells, the grid screen readers hear: the block of cells around the active
-//! cell, as text.
+//! Renders `ui.officeSheet` with row and column headers, a workbook-rendered cell frame, and a
+//! green selection overlay. The sheet uses the same white background and Excel colours in every
+//! theme.
+//!
+//! While a scroll request is pending, the previous frame stays at its original sheet coordinates
+//! beneath the headers. A text grid exposes cells around the active cell to screen readers.
 
 pub mod copy;
 mod input;
@@ -21,7 +20,7 @@ use super::worker::SheetFrame;
 pub use input::run;
 use select::{contains, cover_merges, hidden_at};
 
-/// `sheet-paint.ts`'s colours: Excel's, kept in every theme.
+/// Use spreadsheet colours independently of the app theme.
 fn ink_header() -> Color { rune::color::hex("#f5f5f5").unwrap_or(Color::BLACK) }
 fn ink_label() -> Color { rune::color::hex("#5c5c5c").unwrap_or(Color::BLACK) }
 fn ink_line() -> Color { rune::color::hex("#d4d4d4").unwrap_or(Color::BLACK) }
@@ -101,9 +100,8 @@ fn build_grid(id: u64, labels: &Labels, focus: Color, key: &str) -> El {
     grid.child(content).child(reader(&snap, range)).child(ring(v.size, header_w + content_w.max(1.0), focus))
 }
 
-/// The keyboard's ring, over the cells and headers as Desktop's overlay lies over its canvas
-/// (`peer-focus-visible:shadow-[inset_0_0_0_2px_var(--v2-border-border-focus)]`): 2 wide just
-/// inside the view, held there as the sheet scrolls. The pointer passes through it.
+/// Draw the keyboard focus ring just inside the sheet viewport. It stays in place
+/// while cells scroll and lets pointer input reach the sheet.
 fn ring(size: [f32; 2], content_w: f32, focus: Color) -> El {
     let frame = el().key("office-sheet-ring").absolute(0.0, 0.0).size(size[0], size[1]).sticky_left(0.0).focus_ring(2.0, -2.0, focus);
     el().key("office-sheet-ring-strip").absolute(0.0, 0.0).w(content_w).h(size[1]).sticky_top(0.0).paint_order(1).inert().child(frame)
@@ -166,7 +164,7 @@ fn column_headers(snap: &Snapshot, header_w: f32, content_w: f32, range: Range) 
     }
     // `paintHeaders` draws the edge along the cells over every header.
     paint = paint.line([0.0, HEADER_H], [width, HEADER_H], 1.0, LineCap::Butt, ink_edge());
-    // The canvas under the labels, as Desktop's draws its tints before its text.
+    // Draw cell backgrounds before their text labels.
     strip.child(canvas(paint).key("office-sheet-columns-paint").absolute(0.0, 0.0).size(width, HEADER_H + 1.0).inert()).children(labels).child(corner(header_w))
 }
 
@@ -200,11 +198,10 @@ fn corner(header_w: f32) -> El {
     el().key("office-sheet-corner").absolute(0.0, 0.0).size(header_w, HEADER_H).fill(ink_header()).sticky_left(0.0).child(canvas(paint).absolute(0.0, 0.0).size(header_w + 1.0, HEADER_H + 1.0))
 }
 
-/// One header's paint, after `paint`, as `paintHeader` draws it on Desktop's canvas, at its exact
-/// place: tinted with a bar toward the cells when selected, then the 1 px line after it, centred
-/// on its edge where the gridline meets it. Like the canvas, it lands between device pixels at
-/// any scale (a 1.5 px line at 1.5x), and the next header's tint covers this line's far half.
-/// `clip` is the strip's run along the headers, which the tint stays inside.
+/// Paints a header within the strip's `clip` range. Selected headers have a tinted background and
+/// a bar facing the cells. The trailing gridline is one CSS pixel wide and centred on the edge,
+/// so it scales fractionally with the display. The next header's tint can cover the outer half of
+/// the line.
 fn header_paint(paint: Shape, [x, y, w, h]: [f32; 4], selected: bool, columns: bool, clip: std::ops::Range<f32>) -> Shape {
     if w <= 0.0 || h <= 0.0 {
         return paint;

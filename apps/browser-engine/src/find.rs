@@ -1,4 +1,4 @@
-//! CEF `FindHandler` forwarding in-page search match updates to the host (`find-machine.ts`).
+//! CEF `FindHandler` forwarding in-page search match updates to the host.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI32, Ordering};

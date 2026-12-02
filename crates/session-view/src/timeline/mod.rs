@@ -80,7 +80,7 @@ pub enum RowContent {
     ToolImages { start: usize, end: usize, tool: String },
     /// Changed files: the run that ended at message `idle` (its idle marker), from prompt
     /// `from`, which changed `files`.
-    /// `pt`: the room over Changed files (`pt-4`, less what the reply's footer leaves under it).
+    /// `pt`: the space to add above Changed files after accounting for the space below the reply's footer.
     TurnDiff { idle: usize, from: String, files: Vec<String>, pt: f32 },
 }
 
@@ -479,18 +479,14 @@ pub fn timeline_row_builds() -> usize {
     ROW_BUILDS.get()
 }
 
-/// Desktop's `tailSize`, the room under the timeline's last row (`virtualizer.tsx:156-160`, its
-/// `paddingEnd`): 36 pt Working lane, 14 pt gap, 32 pt activity pill (44 on touch) and 10 pt
-/// composer gap. The run's turn's tail (`tail::turn_tail`) holds the Working lane, and
-/// activity pills float inside the rest so they never push rows above or double-count the lane.
+/// The timeline's end padding includes the 36 pt Working lane, a 14 pt gap, the 32 pt activity pill
+/// (44 pt on touch), and a 10 pt composer gap. `tail::turn_tail` supplies the Working lane;
+/// the pills float in the remaining space.
 const TAIL: f32 = 92.0;
 
-/// The timeline, running down to the composer under the pills' `lane` (`jump::over`): at its end
-/// its last row stands over the lane, clear of the fade into the composer. A session `header`
-/// scrolls with it and sticks over its top, as Desktop's (`virtualizer.tsx:1157-1177`, the
-/// scroll view, then the header, then the rows): rows scroll under it and fade out over the
-/// 16 points below it (`session-identity-header.tsx:50-66`), and the rows' own headers stick
-/// under it.
+/// Scrolls the timeline above the composer, leaving `lane` clear for the activity pills at the
+/// end. The optional session header scrolls with the rows until it sticks at the top. Rows fade
+/// over the 16 pt below it, and row headers stick beneath it.
 pub fn timeline<S: TimelineHost>(s: &S, p: &Pal, id: &str, t: Option<&Transcript>, lane: f32, header: Option<El>) -> El {
     // A place coming back (`crate::returning`) lands in the commit whose transcript has its row,
     // the one that first draws the rows: until then the timeline keeps its loading look rather
@@ -521,12 +517,10 @@ pub fn timeline<S: TimelineHost>(s: &S, p: &Pal, id: &str, t: Option<&Transcript
         .selection_group(true)
         .tab_index(-1).no_focus_ring()
         .on_selection_change(S::on_timeline_selection_change)
-        // While a panel's spring moves the timeline's edge, rows take the width they land at,
-        // so their text wraps once, and glide from where the first in view was
-        // (`virtualizer.tsx:254-268`, `panel-motion.ts` `holdLandingWidth`).
+        // While a panel's spring moves the timeline's edge, rows take their final width so their text wraps once.
+        // They glide from the first visible row's previous position.
         .hold_landing_width()
-        // Rows stack on whole points, as Desktop's virtualizer rounds each row's measured
-        // height and places it at the running total (`virtualizer.tsx:362,370,1081`).
+        // Round each measured row height before accumulating offsets.
         .whole_rows()
         .growth(GrowthSpec { spring: crate::knobs::growth(s.knobs()), edge: e });
     let eager = EAGER_ROWS.get();
@@ -561,10 +555,8 @@ pub fn timeline<S: TimelineHost>(s: &S, p: &Pal, id: &str, t: Option<&Transcript
                 // Rows build after this returns, maybe beside another timeline's.
                 crate::style::set_sticky_top(sticky);
                 let Some(r) = specs.get(i) else { return col() };
-                // A row that leaves the mounted range takes its focused control with it: the
-                // viewport takes focus then, without scrolling, so the scroll keys keep working
-                // (official `session/timeline/virtualizer.tsx`, opencode#65921), not a control
-                // somewhere else.
+                // If virtualization unmounts the focused control, return focus to the viewport
+                // without scrolling so keyboard scrolling continues.
                 marks.row(&r.key, s.with_transcript(&id, |t| r.build(s, &p, t, e.word_fade, latest_copy)).unwrap_or_else(col)).focus_return(format!("scroll-{id}"))
             },
         ).virtual_rows_version(version);
@@ -580,8 +572,8 @@ pub fn timeline<S: TimelineHost>(s: &S, p: &Pal, id: &str, t: Option<&Transcript
                     .on_press_tx(move |s:&mut S,tx|{if let Some(part)=s.partial_output(&session){tx.copy(part.to_owned());}})
                     .child(text(copy_label).font(UI).color(p.text))));
         }
-        // Official's session page shows only its header while the messages load: no spinner, no
-        // words, at any delay (`session/screen.tsx:451-454`). A read that failed says why, with Retry.
+        // While messages load, show only the session header regardless of the delay. On failure,
+        // show the error and a Retry action.
         if let Some(why) = s.loading_error(id) {
             let session = id.to_owned();
             stack = stack.child(
@@ -601,13 +593,12 @@ pub fn timeline<S: TimelineHost>(s: &S, p: &Pal, id: &str, t: Option<&Transcript
             );
         }
     }
-    // Its edges fade only while rows are under them, and never over a stuck group header. Under
-    // a session header the top one is Desktop's `session-header-fade`: a 16 pt linear ramp of
-    // the page's colour under the header's bottom edge, whole as soon as rows go under it; the
-    // bottom one is Desktop's 20 px 4-stop piecewise-linear viewport mask (`packages/app/src/index.css:96-107`:
-    // 0 -> 0.16 @ 5px -> 0.50 @ 10px -> 0.84 @ 15px -> 1.0 @ 20px).
-    // Without a session header (narrow windows, `virtualizer.tsx:1182-1208`), official has only
-    // the bottom 20 px fade (`end_only`) and never fades rows under the narrow location bar.
+    // The viewport edges fade only while rows are under them, never over a stuck group header.
+    // Below a session header, the top fade is a 16 pt linear ramp of the page's colour, at full strength as
+    // soon as rows pass under it.
+    // The bottom fade is piecewise linear: 0 at the edge, 0.16 at 5 px, 0.50 at 10 px, 0.84 at 15 px, and 1.0 at 20 px.
+    // Without a session header (narrow windows), use only the bottom fade (`end_only`); rows under the narrow
+    // location bar never fade.
     let bottom_fade = rune::ScrollFade::strength(20.0).stops(&[(0.25, 0.16), (0.5, 0.5), (0.75, 0.84)]);
     let fade = match header {
         Some(_) => rune::ScrollFade::strength(16.0).linear().full_at(0.01).below_sticky().with_end(bottom_fade),
@@ -620,16 +611,15 @@ pub fn timeline<S: TimelineHost>(s: &S, p: &Pal, id: &str, t: Option<&Transcript
         .w_full()
         .scroll(ScrollSpec { stick_bottom: true })
         .scroll_fade(fade)
-        // It scrolls with the keys once a click focuses it but is no Tab stop, as Desktop's
-        // `ScrollView` (`tabIndex={-1}` and its own `onKeyDown`, `scroll-view.tsx`,
-        // opencode#65758), with no ring: the rows inside show focus (opencode#65690).
+        // Clicking the viewport enables keyboard scrolling without adding a Tab stop. Focus
+        // rings belong to controls within the rows.
         .focusable(true)
         .tab_index(-1)
         .role("region")
         .label_static(highstate_i18n::t!("ui.scrollView.ariaLabel"))
         .no_focus_ring()
         .on_key(S::on_timeline_key)
-        // `sticky top-0 z-30` (`session-identity-header.tsx:54`). It needs no fill of its own:
+        // `sticky top-0 z-30`. It needs no fill of its own:
         // rows under it clip at its bottom edge, where their fade starts (`below_sticky`), so
         // the panel's corners and ring show as they do without it.
         .children(header.map(|h| h.sticky_top(0.0)))
@@ -693,9 +683,8 @@ pub fn prompt_images(out: &mut Vec<RowSpec>, id: &str, older: bool, above: bool)
     if above { 4.0 } else if start || gallery { 8.0 } else { 16.0 }
 }
 
-/// Space above a turn's row (`rhythm` respaces it under a row it knows), as Desktop spaces assistant parts (`session-timeline-row.tsx:696-700`):
-/// none under the prompt but a text part's own 24 (`message-part.css:569-571`), 8 between two
-/// tools, 16 before anything else.
+/// Default gap above an assistant part, in points. After a prompt, text gets 24 and a tool gets 0. Consecutive
+/// tools get 8; other pairs get 16. `rhythm` adjusts the gap when it knows the preceding row.
 pub fn part_gap(prev: Option<bool>, tool: bool) -> f32 {
     match prev {
         None if !tool => 24.0,
@@ -749,9 +738,8 @@ pub fn turn_rows(out: &mut Vec<RowSpec>, steps: &[Entry], start: usize, end: usi
         }
         prev = Some(tool);
     }
-    // Like Desktop, only the turn's last step reports its error, 24 below the work above it. A
-    // running step's retry shows in the turn's tail (`tail::turn_tail`), so nothing mounts as it
-    // starts or clears.
+    // Only the turn's last step shows an error, 24 pt below its work. A live retry appears in
+    // `tail::turn_tail` so starting or clearing it does not add or remove a row.
     let Some((at, a)) = steps.iter().enumerate().rev().find_map(|(i, e)| match e {
         Entry::Step(a) => Some((i, *a)),
         _ => None,
@@ -761,12 +749,12 @@ pub fn turn_rows(out: &mut Vec<RowSpec>, steps: &[Entry], start: usize, end: usi
         return;
     }
     if a.error.is_some() && !a.failure.as_ref().is_some_and(|f| interrupted(&f.kind)) {
-        // 24 below what's above it (`pt-6`), until `rhythm` respaces it.
+        // Leave 24 pt above the error until `rhythm` adjusts the spacing.
         out.push(RowSpec { key: format!("e-{}", a.id), content: RowContent::Error { message, pt: 24.0 }, streaming: false, under: 0.0, divider: None });
     }
 }
 
-/// An abort or interruption, which Desktop doesn't report as an error: the turn's tail says
+/// An abort or interruption is not reported as an error: the turn's tail says
 /// Interrupted instead (`tail::turn_tail`).
 pub fn interrupted(kind: &str) -> bool {
     let k = kind.to_lowercase();

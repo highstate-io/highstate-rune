@@ -1,7 +1,7 @@
-//! Auto-accept permissions, as in Desktop (`session/requests/auto-approve.ts`, the `permissions.autoaccept`
-//! command on ⇧⌘A, Settings › General). One client-local switch covers every session and project: while
-//! it's on, each permission request is answered "once" the moment it's known, pending ones included,
-//! and the permission card stays hidden. Forms and questions still wait for a person.
+//! Auto-accept permissions with the `permissions.autoaccept` command (⇧⌘A) or in Settings › General.
+//! One client-local switch covers every session and project: while it's on, each permission request
+//! is answered "once" the moment it's known, pending ones included, and the permission card stays
+//! hidden. Forms and questions still wait for a person.
 
 use highstate_kit::model::Pending;
 use rune::Tx;
@@ -61,9 +61,8 @@ pub fn auto_accepting(host: &dyn AutoAcceptHost) -> bool {
     }
 }
 
-/// ⇧⌘A (`toggleAutoAccept`, `use-session-commands.tsx:439-467`): from a session it sets the
-/// project's own choice, back to the default when they match; elsewhere the default. A toast
-/// says what it did.
+/// Toggle auto-accept with ⇧⌘A and show the result in a toast. In a session, update the
+/// project override and clear it if it matches the default. Elsewhere, update the default.
 pub fn toggle_auto_accept(host: &mut dyn AutoAcceptHost, tx: &mut Tx) {
     use highstate_i18n::t;
     tx.instant();

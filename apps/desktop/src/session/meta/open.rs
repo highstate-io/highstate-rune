@@ -31,9 +31,8 @@ impl App {
         }
     }
 
-    /// Opens a session as a tab behind the page that shows (Desktop's `open` with `background`,
-    /// `home/sessions/controller.tsx:567-586`): the page stays, its messages aren't read yet and
-    /// its project isn't touched.
+    /// Opens the root session in a background tab without navigating, marking messages as read,
+    /// or changing the active project. Has no effect in the Inbox layout.
     pub fn open_in_background(&mut self, id: &str) {
         if self.tab_layout() == crate::layout_state::TabLayout::Inbox {
             return;
@@ -48,8 +47,7 @@ impl App {
         self.save_tabs();
     }
 
-    /// Leaving the Inbox layout opens a tab for the currently routed session's root
-    /// (`packages/app/src/shell/titlebar/route-machine.ts:136`, `opencode#66496`).
+    /// Leaving the Inbox layout opens a tab for the currently routed session's root.
     pub(crate) fn ensure_routed_session_tab(&mut self) {
         let Route::Session { id, server } = (*self.route).clone() else { return };
         let root = crate::servers::runtime::with_server(self, &server, |s| s.root_of(&id).to_owned())
@@ -93,11 +91,9 @@ impl App {
         // Its own draft is in the composer on the first frame.
         let _ = self.show_draft();
         let root = self.root_of(id).to_owned();
-        // As in Desktop, you can type straight away, handing focus on from whatever control held it
-        // when the session opened (including a titlebar button or side panel via a tab shortcut,
-        // `session/composer/focus.tsx` #64418/#64504). A subagent's page waits for a click into its
-        // composer, so its keys (E in the inbox, Esc) stay with the page, and a story's keys stay
-        // with the storybook.
+        // Move focus to the root session's composer so the user can type immediately after opening
+        // it. Subagents require a click to focus the composer, leaving page shortcuts available.
+        // Stories retain focus for their own shortcuts.
         if !crate::auto_focus_composer(tx) {
             self.composer.focused = false;
         } else if root == id && self.fixture_run.stage.is_none() && !self.dock_shown() {
@@ -111,8 +107,7 @@ impl App {
         // Reading it, and reporting it read, waits for a focused window (`session_viewed::poll`).
         crate::notifications::seen(self, &root);
         crate::windows::peer::touch(self);
-        // The Inbox layout lists sessions in place of tabs, so routing to a session opens no tab
-        // (`packages/app/src/shell/titlebar/route-sync.ts:186`, `opencode#66496`).
+        // The Inbox layout lists sessions in place of tabs, so routing to a session opens no tab.
         let here = crate::servers::runtime::active(self);
         if self.tab_layout() != crate::layout_state::TabLayout::Inbox && !self.tabs.iter().any(|t| t.is(here, &root) && !t.is_draft()) {
             let (title, directory) = self.session(&root).map(|s| (s.title.clone(), s.directory.clone())).unwrap_or_default();
@@ -155,8 +150,8 @@ impl App {
         r.send(Request::Sessions).ok();
         r.send(Request::Projects).ok();
         r.send(Request::DefaultDirectory).ok();
-        // Requests asked while the stream was down never arrive as events: read again what shows
-        // them, as Desktop's store invalidates its syncs on a disconnect.
+        // Refresh pending permissions and forms: requests made or answered during the disconnect
+        // may have no corresponding event on this client.
         self.forget_request_reads();
         let mut asked: Vec<String> = self
             .pending

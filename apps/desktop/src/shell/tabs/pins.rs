@@ -1,9 +1,8 @@
-//! Pinned sessions and pin groups for Consolidated navigation (`packages/app/src/shell/tabs/pins.ts`,
-//! `pinned-area.tsx`, #64668).
+//! Pinned sessions and pin groups for Consolidated navigation.
 //!
-//! Groups exist only among pins (Arc's folders): grouping a session pins it, and unpinning removes
-//! it from its group (pruning empty groups). Persisted globally in `opencode.global.dat` under
-//! `"navigation.pins"` in Desktop's exact JSON shape.
+//! Groups exist only among pins: grouping a session pins it, and unpinning removes it from its group
+//! (pruning empty groups). Persisted globally in `opencode.global.dat` under `"navigation.pins"` in
+//! the exact OpenCode Desktop JSON shape.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -205,7 +204,7 @@ impl PinsDoc {
         })
     }
 
-    /// Every pinned session in the pins' order, a group's among them (`pins.ts` `pinnedRefs`).
+    /// Every pinned session in the pins' order, a group's among them.
     pub fn refs(&self) -> impl Iterator<Item = &PinRef> {
         self.items.iter().flat_map(|item| match item {
             PinItem::Session(r) => std::slice::from_ref(r),
@@ -488,8 +487,7 @@ pub fn open_pin(s: &mut App, r: &PinRef, tx: &mut Tx) {
     s.open(&r.session_id, tx);
 }
 
-/// A middle click on a pinned session (`pinned-area.tsx`'s `close`, opencode#66265): unpins it
-/// and closes its tab, if one is open.
+/// Handles a middle click on a pinned session: unpins the session and closes its tab if open.
 pub fn close(s: &mut App, r: &PinRef, tx: &mut Tx) {
     tx.instant();
     update(s, |d| d.unpin(r));
@@ -523,7 +521,7 @@ pub enum HiddenMark {
     Unread,
 }
 
-/// What a collapsed pin group's hidden sessions need (`hiddenMark`, `pinned-area.tsx`).
+/// Returns the status indicator for sessions hidden inside a collapsed pin group.
 pub fn hidden_mark(s: &App, group: &PinGroup) -> Option<HiddenMark> {
     if !state(s).doc.collapsed.get(&group.id).copied().unwrap_or(false) {
         return None;
@@ -554,7 +552,7 @@ pub fn status_of(s: &App, r: &PinRef) -> Option<crate::TabStatus> {
     None
 }
 
-/// Pin, Unpin, and Add to group submenu rows (`PinMenuItems`, `pinned-area.tsx`).
+/// Builds the session menu's Pin or Unpin action and Add to group submenu.
 pub fn menu_lines(s: &App, server: &ServerKey, session_id: &str) -> Vec<Line> {
     let r = PinRef::new(server.clone(), session_id);
     let doc = &state(s).doc;

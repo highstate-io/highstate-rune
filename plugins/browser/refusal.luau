@@ -1,6 +1,5 @@
 --!strict
--- Refused-navigation notices and 500 ms input activation guard matching upstream
--- `packages/gui-plugins/src/browser/activation-delay.ts`, `refusal-notice.ts`, and `refusal-bar.tsx`.
+-- Refused-navigation notices and their 500 ms input activation guard.
 
 local ui = require("@opencode/ui")
 local hostDisplay = require("./host_display")
@@ -23,7 +22,7 @@ export type Notice = {
     shownAtMs: number,
 }
 
--- Schemes permitted to offer Open from any source (`refusal-notice.ts` `apps`).
+-- Schemes permitted to offer Open from any source.
 local APPS: { [string]: boolean } = {
     mailto = true,
     tel = true,
@@ -55,7 +54,7 @@ local PAGE_ONLY: { [string]: boolean } = {
     jetbrains = true,
 }
 
--- Never offered as external app schemes (`refusal-notice.ts` `denied`).
+-- Never offered as external app schemes.
 local DENIED: { [string]: boolean } = {
     http = true,
     https = true,
@@ -221,7 +220,7 @@ local function mailtoQueryAllowed(value: string): boolean
     return true
 end
 
--- Validates an external app URL (`refusal-notice.ts::externalTarget`), returning `"open"`,
+-- Validates an external app URL, returning `"open"`,
 -- `"copy"`, or `nil` when denied. Never trims away bad characters.
 function refusal.externalTarget(value: string, source: Source?): ExternalAction?
     local src: Source = source or "page"
@@ -258,8 +257,8 @@ function refusal.allowed(shownAtMs: number, nowMs: number, held: boolean): boole
     return not held and nowMs >= shownAtMs + refusal.ACTIVATION_DELAY_MS
 end
 
--- Renders the refusal notice bar (`refusal-bar.tsx::RefusalBar`). Buttons stay visually normal
--- during the 500 ms activation delay while ignoring early clicks so pages cannot trick users.
+-- Ignore clicks for the first 500 ms so a page cannot induce an accidental action. The buttons
+-- keep their normal appearance during the delay.
 function refusal.renderBar(
     view: View,
     i18n: I18nService,

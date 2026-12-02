@@ -1,9 +1,6 @@
-//! OpenCode Console-managed MCP server and skill detection and link builders
-//! (`packages/app/src/settings/providers/console-extensions.ts`, `anomalyco/opencode#63125`).
-//!
-//! Recognizes Console's managed integration-gateway MCP entries from `/api/config` documents,
-//! detects when a user's local/project config replaces a same-named Console MCP server, and builds
-//! safe `http(s)` links to manage or connect Console MCPs and virtual `skill://` Console skills.
+//! Detects Console-managed integration-gateway MCP servers in `/api/config` and identifies
+//! same-name overrides in local or project config. Builds HTTP(S) management and connection links
+//! for Console MCP servers and virtual `skill://` skills.
 
 use std::collections::HashMap;
 

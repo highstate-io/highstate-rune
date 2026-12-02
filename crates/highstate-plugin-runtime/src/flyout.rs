@@ -1,9 +1,7 @@
-//! The nested popover a popover's `ui.flyoutRow` opens beside its row (Session details'
-//! Extensions lists), as Desktop's `flyout-machine.ts`: the pointer coming onto a row opens a
-//! closed flyout, and moving across the rows switches the list at once, except while the
-//! pointer heads for the open list across another row (inside the safe triangle from its last
-//! step to the list's near edge): then the row under it takes over only once the pointer rests
-//! there for [`AIM_TIMEOUT`].
+//! Controls the nested popover opened by `ui.flyoutRow`. Hovering a row opens its list or
+//! switches to it immediately. To let the pointer reach an open list across another row,
+//! switching is delayed while the pointer stays inside the triangle from its previous position
+//! to the list's near edge. Resting on the new row for [`AIM_TIMEOUT`] switches lists.
 
 use rune_luau::Data;
 

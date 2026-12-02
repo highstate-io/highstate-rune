@@ -62,9 +62,8 @@ notarize() {
   xcrun notarytool submit "$1" --key "$SEER_NOTARY_KEY" --key-id "$SEER_NOTARY_KEY_ID" --issuer "$SEER_NOTARY_ISSUER" --wait --timeout 45m
 }
 
-# Inside out: every dylib first (no entitlements: they belong to the app), then the bundled Bun CLI
-# (matching official desktop-cli.plist: allow-jit + disable-library-validation for bun-pty), then
-# the app.
+# Sign from the inside out: dylibs without entitlements, then the bundled Bun CLI, then the app.
+# The CLI needs JIT for Bun and disabled library validation for bun-pty.
 for lib in ${dylibs[@]+"${dylibs[@]}"}; do
   sign "$app/$lib"
 done

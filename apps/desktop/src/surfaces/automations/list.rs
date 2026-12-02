@@ -1,5 +1,4 @@
-//! The list beside the inspector: every automation under its status, Completed folded away
-//! until asked for (packages/app/src/automations/route.tsx, view.tsx:AutomationListRow).
+//! Automation list grouped by status. The Completed group is collapsed by default.
 
 use highstate_i18n::t;
 use highstate_kit::model::{AutomationOutcome, AutomationStatus, AutomationTrigger};
@@ -119,8 +118,7 @@ fn group_header(p: &Pal, label: &'static str, count: usize, fold: Option<bool>) 
         .child(el().size(12.0, 12.0).ml(-5.0).center().a11y_hidden().child(triangle))
 }
 
-/// The chip at a row's end (view.tsx:AutomationListRow `note`): when an active one next runs,
-/// Live while it watches for an event, Failed when a failure paused it, Ended when it timed out.
+/// Row chip showing the next scheduled run, a live event trigger, a failure that paused the automation, or a timeout.
 enum Note {
     Due(String),
     Live,
@@ -138,8 +136,7 @@ fn note(s: &App, info: &highstate_kit::model::AutomationInfo) -> Option<Note> {
     }
 }
 
-/// `h-6 min-w-10 rounded-full border px-2 gap-1`, 12 px medium tabular text, no fill. Official's
-/// Live dot pulses (`motion-safe:animate-pulse`); here it holds still.
+/// Render an outlined status chip with tabular text. The Live indicator is a static dot.
 fn chip(p: &Pal, note: Note) -> El {
     let (ink, border, label) = match &note {
         Note::Due(text) => (p.muted, p.border, text.clone()),
@@ -168,7 +165,7 @@ fn chip(p: &Pal, note: Note) -> El {
 
 fn list_row(s: &App, p: &Pal, entry: &Entry, selected: bool, context: Vec<String>) -> El {
     let info = &entry.row;
-    // The trigger leads, then the project when there are several (view.tsx:AutomationListRow).
+    // Show the trigger first and append the project name in a multi-project list.
     let sub = std::iter::once(entry.trigger.clone()).chain(context).collect::<Vec<_>>().join(" · ");
     // A finished automation steps back: its name in the muted ink.
     let name_ink = if info.status == AutomationStatus::Done { p.muted } else { p.text };

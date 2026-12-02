@@ -14,7 +14,7 @@ use crate::TimelineHost;
 use crate::focus::FocusExt as _;
 use crate::palette::Pal;
 
-/// `attachment-card.css`: 11/14, with room for Inter's descenders where it truncates.
+/// Attachment card titles and subtitles use 11 pt Inter on a 14 pt line so truncation leaves room for descenders.
 pub const CARD_TITLE: TextStyle = TextStyle::new(11.0, 530.0).lh(14.0).tracking(0.05);
 pub const CARD_SUBTITLE: TextStyle = TextStyle::new(11.0, 440.0).lh(14.0).tracking(0.05);
 
@@ -62,7 +62,7 @@ pub fn mention_ink(p: &Pal) -> MentionInk {
     }
 }
 
-/// A mention's badge: a chip and label, no icon, as Desktop draws mentions as text alone.
+/// Mentions use text-only badges; the colors distinguish mention kinds.
 pub fn mention_style(p: &Pal, kind: MentionKind) -> PillStyle {
     let k = mention_ink(p);
     let tinted = |c: Color| PillStyle::new().bg(c.alpha(mention_tint(p.dark))).fg(c);
@@ -125,9 +125,8 @@ pub fn quote_preview(text: &str) -> String {
     one_line(&text.chars().take(PREVIEW).collect::<String>())
 }
 
-/// A card's line as Desktop's `white-space: nowrap` draws it: every run of spaces and line
-/// breaks one space. A one-line text keeps its hard breaks, so a quote of two paragraphs
-/// would stack three lines in its 14 pt row, over the line above it.
+/// Collapse whitespace to a single line. Hard paragraph breaks would otherwise overflow the
+/// card's 14 pt row.
 fn one_line(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -142,7 +141,7 @@ fn tooltip(q: &Quote) -> String {
 }
 
 /// A comment's two-line card (`CommentCard`): a quote's, or a file comment's, whose title is
-/// the comment over the file's icon and its name with the lines (`format.ts:3`).
+/// the comment over the file's icon and its name with the lines.
 pub fn comment_card(p: &Pal, c: &PromptComment, hint: bool, active: bool, wide: bool) -> El {
     match c {
         PromptComment::Quote(q) => quote_card(p, q, hint, active, wide),
@@ -232,9 +231,8 @@ fn file_card(p: &Pal, f: &FileComment, active: bool, wide: bool) -> El {
     c.help(f.comment.clone()).help_above()
 }
 
-/// The icon of the source a quote came from (`source.icon`, an icon name of Desktop's). Ours
-/// knows the terminal's by name; a quote from the conversation, or from a source whose icon
-/// ours doesn't have, has none.
+/// Maps a quote source icon to a local glyph. Only `terminal` has a mapping;
+/// conversation quotes and unknown icons return `None`.
 pub fn source_glyph(q: &Quote) -> Option<&'static Icon> {
     match q.source_icon() {
         Some("terminal") => Some(&rune_theme_opencode::icons::TERMINAL),
@@ -247,13 +245,11 @@ pub fn quote_card(p: &Pal, q: &Quote, hint: bool, active: bool, wide: bool) -> E
     let comment = q.comment();
     let quote = quote_preview(&q.text);
     let title = comment.map_or_else(|| quote.clone(), one_line);
-    // A quote from outside the timeline names its source (`comment-card.tsx:135-137`): the
+    // A quote from outside the timeline names its source: the
     // source's icon in place of the quote glyph, and its label while there's no comment.
     let glyph: &Icon = source_glyph(q).unwrap_or(&OUTLINE_QUOTE);
     let label = if comment.is_some() { quote } else { q.source_label().unwrap_or(highstate_i18n::t!("ui.commentCard.quote")).to_owned() };
-    // The quoted text starts as it is, whatever its first letter: official's card draws it as
-    // plain text (`packages/session-ui/src/message/attachment-card.css`,
-    // `attachment-card-title`; `comment-card.tsx:54`), with nothing over its start.
+    // Render the title as plain text, preserving the quote's initial capitalization.
     let mut title = text(title).key("title").font(CARD_TITLE).color(p.text).truncate().w_full();
     let tip = tooltip(q);
     if comment.is_none() {

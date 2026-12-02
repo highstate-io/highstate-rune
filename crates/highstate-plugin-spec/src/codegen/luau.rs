@@ -8,7 +8,7 @@ use super::{GENERATED, Out};
 
 pub fn definitions(c: &Contract) -> Result<String, String> {
     let mut o = Out::default();
-    o.line(&format!("-- OpenCode plugin contract {}: global types for luau-lsp.", c.contract));
+    o.line(&format!("-- Highstate plugin contract {}: global types for luau-lsp.", c.contract));
     o.line(&format!("-- {GENERATED}"));
     o.line("-- Load it with `luau-lsp analyze --definitions=@opencode=plugins/highstate.d.luau`.");
     o.blank();
@@ -116,7 +116,7 @@ pub fn definitions(c: &Contract) -> Result<String, String> {
 }
 
 fn record(o: &mut Out, c: &Contract, t: &TypeDef) {
-    let official = t.official.as_ref().map(|n| format!(" Desktop's plugin API calls it `{n}`.")).unwrap_or_default();
+    let official = t.official.as_ref().map(|n| format!(" OpenCode plugin API name: `{n}`.")).unwrap_or_default();
     doc(o, 0, &format!("{}{official}", t.doc), None);
     o.line(&format!("export type {} = {{", t.name));
     for f in c.fields_of(t) {

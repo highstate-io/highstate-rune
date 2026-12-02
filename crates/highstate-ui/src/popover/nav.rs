@@ -3,10 +3,9 @@
 
 use rune::{Key, KeyEvent};
 
-/// The lit row of a list under a search field, as Desktop's typeahead keeps it
-/// (`ui/src/forms/typeahead/controller.ts:14-22`, `ui/src/hooks/list-machine.ts:20-21`): until
-/// a row is chosen the first row is lit; a chosen row holds while it's listed, and a new query
-/// starts from the first row again (`search-list.tsx:261-265`), whatever was chosen before.
+/// Tracks the highlighted search result. The first row is highlighted by default. A chosen row
+/// stays highlighted while it remains in the results; changing the query resets the highlight
+/// to the first row.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Highlight {
     #[default]
@@ -15,7 +14,7 @@ pub enum Highlight {
 }
 
 /// What chose the lit row (`ListHighlight.mode`): the pointer's row never scrolls the list
-/// (`listScrollTarget`), and late results leave the list where it is for it (`search-list.tsx:189-207`).
+/// (`listScrollTarget`), and late results leave the list where it is for it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lit {
     Keys,
@@ -29,8 +28,7 @@ pub enum HighlightEvent<'a> {
     Keys(String),
     /// The pointer moved on `key` (`onMouseMove` with movement).
     Pointer(String),
-    /// The list now holds `keys`: a chosen row that left it lets the first row light
-    /// (`controller.ts:17-20`).
+    /// The list now holds `keys`: a chosen row that left it lets the first row light.
     Rows(&'a [&'a str]),
     /// The list opened, or the host starts it over.
     Reset,

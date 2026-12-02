@@ -1,14 +1,11 @@
-//! Settings > Browser's "Import cookie file" (official `settings.tsx:56-61,230-255`,
-//! `profile/index.ts:503-516`): the app opens the OS file picker itself, so a plugin never names a
-//! path. `#286`'s `read_cookie_file` reads and parses it (regular files only, at most 32 MiB,
-//! Netscape `cookies.txt`, Chrome JSON or Playwright storage state) on a worker thread, and
-//! `prepare_for_import` drops what no browser would send (expired, nameless, or a host that is not a
-//! plain hostname or IP literal: `valid_cookie_host`). The cookies go to the profile's store through
-//! `BrowserHost::import_profile_cookies` in batches of at most 1,000 cookies / 2 MiB (one wire line
-//! each, far under the engine's line cap), starting the engine if it is idle. Like official's
-//! `writeCookies` (`profile/import.ts:10-38`) it writes every cookie with no per-site cap; Chromium
-//! evicts past its own limits. One import runs at a time; it fails after 60 s without an answer
-//! (`jobs-machine.ts:87`; counted from the last batch answered), or at once when the engine goes away.
+//! Imports cookies into the browser profile. For file imports, the app's file picker supplies the
+//! path. A worker reads regular files up to 32 MiB in Netscape, Chrome JSON, or Playwright
+//! storage-state format. `prepare_for_import` filters out expired cookies, empty names, and invalid
+//! hosts.
+//!
+//! Only one import runs at a time. It starts the engine if needed and sends batches of at most 1,000
+//! cookies and 2 MiB each. Chromium enforces per-site limits. The import fails if the engine exits or
+//! goes 60 seconds without acknowledging a batch.
 
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
@@ -36,10 +33,8 @@ const MAX_TITLE: usize = 200;
 
 type Read = Result<CookieRead, ImportFailure>;
 
-/// Removes the working copies of another browser's databases that a read left in the app's own
-/// state folder when the app ended during it, as Desktop does once at its start
-/// (`packages/gui-plugins/src/browser/profile/index.ts:102`). On a thread of its own: it reads a
-/// folder and may delete files. Called once the launch is over (`launch::engine_fetch`).
+/// After launch, removes database snapshots left in the app's state directory by an interrupted
+/// browser import. Runs on a worker because cleanup involves filesystem I/O.
 pub(crate) fn sweep_left_copies() {
     let _ = std::thread::Builder::new().name("browser-import-sweep".into()).spawn(|| {
         browser_pane::cookies::database::sweep_snapshots(&SnapshotScratch::new(SnapshotScratch::default_dir()));
@@ -61,7 +56,7 @@ pub struct CookieJobs {
     count: CookieCount,
 }
 
-/// Clear browsing data's engine half (`profile/index.ts:523-540` `clear`): every cookie, HTTP sign-in,
+/// Clear browsing data through the engine: every cookie, HTTP sign-in,
 /// site's stored data and the HTTP cache, through `ClearProfileData`.
 /// First the profile's cookies are listed (`listed`), so the engine can check afterwards that none of
 /// those sites keeps stored data (`sites`); then the clear is asked (`asked`).
@@ -91,11 +86,9 @@ fn cookie_sites(cookies: &[browser_pane::protocol::WireCookie]) -> Vec<String> {
     sites
 }
 
-/// The profile's cookie count (`profile/index.ts:517-522` `summary`: every cookie of the shared
-/// profile, session cookies included, never a remote server's). While the engine runs it is asked,
-/// when Settings > Browser asks and the last read is older than `COUNT_FRESH` or an import or clear
-/// changed the store. While it is idle the count comes from the profile's own cookie store on disk
-/// (`disk`), read once and kept until the engine next runs or a clear. `None` until a read lands.
+/// Settings reads the live profile cookie count, including session cookies, when the cached count
+/// reaches `COUNT_FRESH` or an import or clear invalidates it. When the engine is idle, read the
+/// on-disk count once and keep it until the engine runs again or the store is cleared.
 #[derive(Default)]
 struct CookieCount {
     value: Option<usize>,
@@ -152,7 +145,7 @@ fn failure(reason: &str) -> Data {
     map([("error", Data::String(reason.into()))])
 }
 
-/// A browser's read failure as official names it (`ReadFailure`: `key`, `access`, `locked`, `read`).
+/// Maps browser import failures to the error strings returned to callers.
 fn browser_reason(f: ImportFailure) -> &'static str {
     match f {
         ImportFailure::Key => "key",
@@ -244,10 +237,9 @@ impl App {
         });
     }
 
-    /// Imports the sign-ins of browser `source`'s profile `profile` (ids from `list_sources`, never
-    /// a path), or with `sites` only those sites' (`profile/index.ts:478-486` `importBrowser`): `#286`'s
-    /// `read_source_cookies` reads it on a worker thread (it copies databases and may ask the OS key
-    /// store), then the cookies take the file's path: `prepare_for_import`, batches, the engine.
+    /// Import sign-ins from a profile returned by `list_sources`, optionally filtering to `sites`. The
+    /// worker reads the source databases and may query the OS key store. Cookies then pass through the
+    /// same preparation and batching as file imports.
     /// `done` gets what a file import's does, with `error` one of `key`, `access`, `locked`, `read`,
     /// `storage`, `busy`, `failed`.
     pub(crate) fn start_browser_import(&mut self, source: String, profile: String, sites: Option<Vec<String>>, done: Completer) {

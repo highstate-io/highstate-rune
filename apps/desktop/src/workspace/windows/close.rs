@@ -49,7 +49,7 @@ impl App {
 
     /// ⌘W and File › Close Tab.
     pub(crate) fn close_tab_key(&mut self, tx: &mut Tx) {
-        // The Inbox layout lists sessions in place of tabs, so ⌘W / ⌥⌘W do nothing there (`titlebar.tsx:597-600`, `opencode#66496`).
+        // The Inbox layout lists sessions in place of tabs, so ⌘W / ⌥⌘W do nothing there.
         if self.tab_layout() == crate::layout_state::TabLayout::Inbox {
             return;
         }

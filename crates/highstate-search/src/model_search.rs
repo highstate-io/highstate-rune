@@ -1,16 +1,13 @@
-//! The model list's search. Desktop's own (`providers/models/search.ts`) matches the query
-//! against a model's name, its provider and its id, ignoring case and punctuation: `gpt5` finds
-//! `GPT-5.5` as `gpt 5` does, and the picker lists what it finds by name.
+//! The model picker searches each model's name, provider and id, ignoring case and punctuation:
+//! `gpt5` and `gpt 5` both find `GPT-5.5`. The picker lists matches by name.
 //!
-//! That plain substring still misses a slip of the fingers: `gemiin` finds nothing (t1389).
-//! The letters of the query appearing in order count too, scored below every match Desktop
-//! would make, so a typo reaches the model it meant without reordering the rest.
+//! Subsequence and typo matches let queries such as `gemiin` find `Gemini`. They rank below every prefix or substring match.
 
-/// A field that starts with the query: Desktop's own best match.
+/// Base score for a query matching the start of a field, the highest-ranked match.
 const PREFIX: i64 = 20_000;
-/// The query inside a field: any other match Desktop makes.
+/// Base score for a substring match within a field, below a prefix match.
 const CONTAINS: i64 = 10_000;
-/// Letters in order, a slip of the fingers, stay under this, below every match Desktop makes.
+/// Score ceiling for subsequence and typo matches. Both rank below every prefix or substring match.
 const SCATTERED: i64 = 5_000;
 /// Fields after the name (the provider, the id) rank a little lower than the name.
 const FIELD: i64 = 100;

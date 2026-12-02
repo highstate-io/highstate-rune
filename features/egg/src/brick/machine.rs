@@ -1,6 +1,5 @@
-//! Brick Breaker's phases, Desktop's `new-session/brick-breaker-machine.ts` state for state. Each
-//! timed phase counts from `started_at`, on the frame loop's clock (seconds). `landed` marks the
-//! ball resting on the paddle, which it must before it can be served.
+//! Timed phases use seconds from `started_at` on the frame clock.
+//! The ball can be served once `landed` marks it resting on the paddle.
 
 pub const LIVES: u8 = 3;
 

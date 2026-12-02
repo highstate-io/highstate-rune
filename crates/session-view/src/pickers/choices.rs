@@ -1,33 +1,27 @@
-//! The model each agent last had, so switching back to an agent brings its model back. Desktop
-//! reference: an open session's `choices` (`providers/models/selection-machine.ts`
-//! `editSelection`) and a new session's draft's `remembered` (`composer/selection.ts`), which
-//! the draft hands to the session it starts (`new-session/composer-adapter.ts`
-//! `choices: model.remembered()`, `selection.tsx` `promote`).
+//! Remembers model choices per agent. When a session switches agents, it saves the outgoing
+//! agent's current model and effort so switching back restores both.
 //!
-//! The two remember differently. A session keeps what the agent it leaves showed, with the
-//! effort it showed. A draft keeps only a model that was picked for the agent, with no effort
-//! of its own: an agent nobody picked a model for comes back to its own model, the config's, a
-//! recent one or the first, as they are then.
+//! A draft remembers only models explicitly picked for an agent and inherits effort. For an
+//! agent without a pick, it resolves the model again from the agent, configuration, recent
+//! models, or first available model, in that order. Starting a session transfers the draft's
+//! remembered choices.
 
 use highstate_kit::model::ModelRef;
 use serde_json::{Map, Value, json};
 
 use super::{Effort, Pickers, Selection};
 
-/// The scope of the picks of a page that is neither a session nor a draft tab
-/// ([`super::PickerHost::picker_scope`]). Each draft tab keeps its own picks under its own id,
-/// as Desktop's drafts do (`composer/persistence.tsx`: the tab's own composer state;
-/// `selection.tsx`: "A draft's selection is this provider's own, so two drafts on one workspace
-/// choose independently").
+/// Fallback picker scope for pages that are neither sessions nor draft tabs (see
+/// [`super::PickerHost::picker_scope`]). Each draft tab uses its own ID so tabs in the same
+/// workspace can choose models independently.
 pub const DRAFT: &str = "draft";
 
-/// A model an agent had, and whether its effort was chosen (`selection-machine.ts`
-/// `ModelChoice`).
+/// An agent's remembered model and whether its effort was chosen or inherited.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Choice { pub model: ModelRef, pub effort: Effort }
 
 impl Choice {
-    /// Desktop's stored `ModelChoice` (`selection.tsx` `ModelChoiceSchema`).
+    /// Serializes the choice in Desktop's `ModelChoice` format, distinguishing inherited, default, and named effort.
     fn to_json(&self) -> Value {
         let variant = match (self.effort, self.model.variant.as_str()) {
             (Effort::Inherited, _) => json!({ "type": "inherit" }),
@@ -49,9 +43,9 @@ impl Choice {
 }
 
 impl Pickers {
-    /// What the session `scope` keeps across a relaunch, in Desktop's shape (`selection.tsx`
-    /// `writeStored`, `selection-machine.ts` `persistedSelection`): its pick while the server
-    /// does not run with it, and the model each agent last had. None when it holds neither.
+    /// Serializes the session's local selection, if the server has not adopted it, and each
+    /// agent's remembered model choice in Desktop's storage format. Returns `None` if there
+    /// is nothing to persist.
     pub fn stored(&self, scope: &str) -> Option<Value> {
         let pick = self.selections.get(scope);
         let choices: Map<String, Value> = self.choices.get(scope).into_iter().flatten().map(|(agent, c)| (agent.clone(), c.to_json())).collect();
@@ -67,7 +61,7 @@ impl Pickers {
         Some(Value::Object(entry))
     }
 
-    /// Takes what [`Self::stored`] kept for the session `scope` (`selection.tsx` `readStored`).
+    /// Restores the session's selection and per-agent choices from an entry produced by [`Self::stored`].
     pub fn restore(&mut self, scope: &str, entry: &Value) {
         let choices: std::collections::HashMap<String, Choice> = entry["choices"].as_object().into_iter().flatten()
             .filter_map(|(agent, c)| Some((agent.clone(), Choice::from_json(c)?))).collect();
@@ -79,14 +73,14 @@ impl Pickers {
         }
     }
 
-    /// The session `scope` is deleted: its picks go (`selection-machine.ts` `session.deleted`).
+    /// Clears the selection and remembered agent choices for a deleted session.
     pub fn forget_session(&mut self, scope: &str) {
         self.selections.remove(scope);
         self.choices.remove(scope);
     }
 
-    /// A model was picked for the draft's agent: the draft remembers it, with no effort of its
-    /// own (`composer/selection.ts` `remembered`: `variant: INHERIT_VARIANT`).
+    /// Remembers the model explicitly picked for this draft's agent. The draft inherits effort
+    /// rather than storing the pick's variant.
     pub(crate) fn remember_draft_pick(&mut self, draft: &str, pick: &Selection) {
         let choice = Choice { model: ModelRef { variant: String::new(), ..pick.model.clone() }, effort: Effort::Inherited };
         self.choices.entry(draft.to_owned()).or_default().insert(pick.agent.clone(), choice);
@@ -99,9 +93,7 @@ impl Pickers {
         self.selections.insert(scope, pick);
     }
 
-    /// The draft `draft` became the session `id`: the models picked for its agents go with the
-    /// session (`selection.tsx` `promote`; official's test "new-session drafts remember each
-    /// agent's model and hand off inactive choices").
+    /// Moves the draft's remembered model choices to the new session, including choices for inactive agents.
     pub fn promote_draft(&mut self, draft: &str, id: &str) {
         if let Some(choices) = self.choices.remove(draft).filter(|c| !c.is_empty()) {
             self.choices.insert(id.to_owned(), choices);

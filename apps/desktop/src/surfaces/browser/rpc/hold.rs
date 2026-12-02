@@ -1,8 +1,6 @@
-//! Explicit per-tab agent RPC unthrottle hold state machine with 30 s cooldown
-//! (matching official `packages/gui-plugins/src/browser/agent-rendering.ts`).
-//!
-//! Decouples background rendering unthrottle from security-sticky `agent_driven` so idle
-//! agent tabs return to 1 FPS + `was_hidden(1)` + released GPU textures once work finishes.
+//! Keep background tabs rendering during agent RPC work and for a 30-second cooldown
+//! afterward. Tracking this independently of the persistent `agent_driven` security flag
+//! lets idle tabs return to 1 FPS, report themselves hidden, and release GPU textures.
 
 use std::collections::{BTreeMap, HashSet};
 use std::time::Duration;
@@ -13,7 +11,7 @@ use rune::time::Instant;
 use super::session::SessionAttachment;
 use crate::App;
 
-/// Official agent rendering cooldown (`packages/gui-plugins/src/browser/agent-rendering.ts`).
+/// How long a tab stays unthrottled after agent RPC work finishes.
 pub const COOLDOWN: Duration = Duration::from_secs(30);
 
 /// Explicit hold lifecycle for one browser tab driven by agent RPC.

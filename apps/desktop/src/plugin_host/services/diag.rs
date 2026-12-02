@@ -21,7 +21,7 @@ use crate::plugin_host::plugin::Half;
 use crate::plugin_host::vm::Vmx;
 
 /// How long the server may take to write its heap snapshot before the manifest records it as
-/// failed (`main.ts`).
+/// failed.
 const SNAPSHOT_TIMEOUT: Duration = Duration::from_secs(5 * 60);
 const DEFAULT_INTERVAL: Duration = Duration::from_secs(30);
 
@@ -124,7 +124,7 @@ pub fn apply(app: &mut App, name: &str, value: Data, tx: &mut rune::Tx) {
 
 // ---- Memory diagnostics -----------------------------------------------------------------------
 
-/// Memory diagnostics (`memory-machine.ts`): off, or writing a sample every interval to one
+/// Memory diagnostics: off, or writing a sample every interval to one
 /// file, until stopped. The environment's interval keeps them on for the launch.
 enum MemoryLog {
     Off,
@@ -194,8 +194,7 @@ pub fn memory_log(enabled: bool, now_ms: i64) {
     });
 }
 
-/// One sample: what the OS counts for the app's process and what its allocator holds (Desktop
-/// records Electron's per-process metrics and each renderer's JavaScript heap).
+/// One sample: what the OS counts for the app's process and what its allocator holds.
 fn append(file: &Path, now: i64) -> std::io::Result<()> {
     use std::io::Write as _;
     if let Some(dir) = file.parent() {
@@ -209,7 +208,7 @@ fn append(file: &Path, now: i64) -> std::io::Result<()> {
 
 // ---- Heap snapshots ---------------------------------------------------------------------------
 
-/// `Diagnostics:HeapSnapshotAsync()` (`main.ts`, `server-heap.ts`): a new
+/// `Diagnostics:HeapSnapshotAsync()` creates a new
 /// `opencode-heap-<time>` folder in Downloads holding the app's own server's heap snapshot,
 /// `memory.json` and `manifest.json`, written last so a script can wait for it. The app is
 /// native, so its own process is measured rather than snapshotted.

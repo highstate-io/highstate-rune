@@ -11,7 +11,7 @@ use highstate_i18n::t;
 use rune::{Drag, Key};
 use rune_kit::shell::TabItemStatus;
 
-/// `text-[11.5px] font-medium`, a touch open: quieter than a tab's title.
+/// An 11.5 pt medium-weight section label with slightly open spacing: quieter than a tab's title.
 const LABEL: TextStyle = TextStyle::new(11.5, 520.0).lh(16.0).tracking(0.12);
 /// A folded section's count, in even figures.
 const COUNT: TextStyle = TextStyle::new(11.5, 500.0).lh(16.0).features("\"tnum\"");

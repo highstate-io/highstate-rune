@@ -10,7 +10,7 @@ use KeyPlatform::{Linux, Mac, Windows};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Bind {
-    /// The question dock's previous question (`session-question-dock-classic.tsx:455`).
+    /// The question dock's previous question.
     QuestionBack,
     /// The question dock's Next or Submit.
     QuestionAdvance,
@@ -110,8 +110,8 @@ static TABLE: LazyLock<[Keybind; 17]> = LazyLock::new(|| {
         // ⌃↩ also moves on, on macOS.
         Keybind::new("mod+enter, ctrl+enter, mod+shift+enter, ctrl+shift+enter"),
         Keybind::new("escape, ctrl+g"),
-        // Emacs-style rows on macOS only: off macOS Ctrl+N and Ctrl+P are the app's New session
-        // and Open file, which Desktop's window-wide keymap takes before a popover sees them.
+        // Enable Emacs-style row navigation only on macOS. On Windows and Linux, the window
+        // handles Ctrl+N (New session) and Ctrl+P (Open file) before the popover receives them.
         Keybind::new("ctrl+n, ctrl+shift+n").on(Windows, "none").on(Linux, "none"),
         Keybind::new("ctrl+p, ctrl+shift+p").on(Windows, "none").on(Linux, "none"),
         Keybind::new("ctrl+alt+n, ctrl+alt+shift+n").on(Windows, "none").on(Linux, "none"),
@@ -131,7 +131,7 @@ static TABLE: LazyLock<[Keybind; 17]> = LazyLock::new(|| {
 });
 
 /// A chord's label here: "⇧⌘T" on macOS, "Ctrl+Shift+T" elsewhere (`Chord::label`), with Enter
-/// as ⏎ on every platform, as Desktop's submit hints draw it ("⌘⏎", "Ctrl+⏎").
+/// as ⏎ on every platform ("⌘⏎", "Ctrl+⏎").
 pub fn label(chord: Chord) -> String {
     caps(chord).join(if KeyPlatform::current() == Mac { "" } else { "+" })
 }
@@ -148,15 +148,15 @@ pub fn caps(chord: Chord) -> Vec<String> {
     caps
 }
 
-/// A chord as Desktop's `formatKeybind` writes it in a sentence: the keys' words in the current
-/// language, Enter as a word ("Strg+Eingabe"), joined with "+" off macOS.
+/// Formats a shortcut for inline text using localized key names, including Enter. Outside
+/// macOS, joins the keys with `+` (for example, `Strg+Eingabe`).
 pub fn sentence(chord: Chord) -> String {
     let platform = KeyPlatform::current();
     let caps: Vec<String> = chord.keycaps_on(platform).into_iter().map(|cap| localized(&cap).map_or(cap, str::to_owned)).collect();
     caps.join(if platform == Mac { "" } else { "+" })
 }
 
-/// A keycap word Desktop translates (`displayKeybindParts`), in the current language.
+/// A keycap word in the current language, if it has a translation.
 fn localized(cap: &str) -> Option<&'static str> {
     use highstate_i18n::t;
     Some(match cap {

@@ -1,6 +1,4 @@
-//! Process-wide local OpenCode background service manager
-//! (packages/desktop/src/main/service/background-service.ts,
-//! background-service-machine.ts, sidecar-probe.ts).
+//! Process-wide local OpenCode background service manager.
 //!
 //! Driven by the explicit highstate_servers::sidecar state machine:
 //! - On launch, probes service.json for an already-running compatible service; if found, adopts
@@ -58,8 +56,7 @@ pub fn managed() -> bool {
     !explicit_env
 }
 
-/// Starts the background service machine at process boot (before the first window opens),
-/// matching startSidecarProbe + BackgroundServiceMachine.make in official Desktop.
+/// Starts the background service machine at process boot (before the first window opens).
 pub fn start() {
     if !managed() {
         return;
@@ -77,10 +74,8 @@ pub fn reconnect() -> Result<Server, String> {
     request(true)
 }
 
-/// Resolves the OpenCode CLI command and service environment identically to [`ensure_service`]:
-/// bundled/staged `opencode-cli` first, then login-shell `PATH`, standard install locations, and
-/// official Desktop's CLI (mirroring official Desktop's `ctx.cli` in
-/// `packages/gui-plugins/src/pairing/main.ts:76-81`).
+/// Returns the CLI command and environment used by [`ensure_service`]. The environment is
+/// available even if CLI resolution fails.
 pub fn resolve_cli_command() -> (Option<Vec<String>>, BTreeMap<String, String>) {
     let (_, isolated) = server_flags();
     let env = shell_env::service_env(isolated);
@@ -118,8 +113,7 @@ pub fn register_wake(wake: rune::Waker) {
     inner.wakers.push(wake);
 }
 
-/// Disposes waiters on app quit without stopping the detached background service daemon
-/// (matching official background-service-machine.ts:346).
+/// Releases pending callers on app quit and leaves the detached service running.
 pub fn dispose() {
     let Some(m) = MANAGER.get() else { return };
     m.disposed.store(true, Ordering::Relaxed);
@@ -127,15 +121,14 @@ pub fn dispose() {
 }
 
 /// Disposes waiters on app quit and stops the local background service when the user
-/// turned off "Keep running in the background" (`packages/desktop/src/main/service/background-service.ts:48-57`,
-/// `opencode#66499`). Never stops a reused development server.
+/// turned off "Keep running in the background". Never stops a reused development server.
 pub fn shutdown_on_quit(stop_service: bool) {
     dispose();
     if !stop_service || !managed() {
         return;
     }
     let (reuse, isolated) = server_flags();
-    // A reused development server belongs to whoever started it (`background-service.ts:123`).
+    // A reused development server belongs to whoever started it.
     if reuse {
         return;
     }
@@ -286,8 +279,7 @@ fn spawn_verify(attempt: Attempt) {
     });
 }
 
-/// Fast non-spawning initial probe (packages/desktop/src/main/service/sidecar-probe.ts,
-/// background-service.ts:44-50).
+/// Probe the registered service without starting a process.
 fn probe_initial() -> Option<HttpBase> {
     let (reuse, isolated) = server_flags();
     let file = registration_file(reuse, isolated)?;
@@ -319,7 +311,7 @@ fn registration_file(reuse: bool, isolated: bool) -> Option<PathBuf> {
     Some(state.join("opencode").join(name))
 }
 
-/// BackgroundService.ensure (packages/desktop/src/main/service/background-service.ts:52-156).
+/// Resolve the CLI and connect to a usable service for the requested mode.
 fn ensure_service(mode: ConnectMode, disposed: &AtomicBool) -> Result<HttpBase, String> {
     let (reuse, isolated) = server_flags();
     let env = shell_env::service_env(isolated);
@@ -336,7 +328,7 @@ fn ensure_service(mode: ConnectMode, disposed: &AtomicBool) -> Result<HttpBase, 
     command.push("serve".into());
     command.push("--service".into());
     if isolated {
-        // 0x0c0c = 3084 (background-service.ts:67): fixed port prevents two isolated servers
+        // 0x0c0c = 3084: fixed port prevents two isolated servers
         // from booting against the same database.
         command.push("--hostname".into());
         command.push("0.0.0.0".into());

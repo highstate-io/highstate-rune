@@ -1,9 +1,9 @@
-//! The faces documents draw with, as Desktop's `fonts.ts` picks them: BetterOffice's bundled
-//! faces, metric-compatible ones first (Carlito for Calibri, Caladea for Cambria, Liberation for
-//! Arial, Times New Roman and Courier New), then the Office application's own fallbacks. The Latin
-//! and international packs are compiled in. The Chinese, Japanese and Korean pack (27 MB) is not:
-//! it is installed on first need (`cjk.rs`), and until then those scripts fall back to the Latin
-//! faces, as Desktop's do (it ships no CJK faces at all).
+//! Selects bundled BetterOffice faces: metric-compatible substitutes first, then the Office
+//! application’s fallbacks. Carlito substitutes for Calibri, Caladea for Cambria, and Liberation
+//! faces for Arial, Times New Roman and Courier New.
+//!
+//! The Latin and international packs are compiled in. `cjk.rs` installs the 27 MB Chinese,
+//! Japanese and Korean pack on first use. Until then, those scripts use the Latin fallback.
 
 use std::path::Path;
 use std::sync::Arc;

@@ -57,16 +57,13 @@ pub struct Again {
     pub quiet: bool,
 }
 
-/// One server's launch: from the first reads to connected, or no answer and tries again. As
-/// OpenCode Desktop's server health settles `checking → settled` per server
-/// (`packages/app/src/runtime/server/health-machine.ts`), and its startup waits for the server
-/// before it mounts (`packages/desktop/src/renderer/startup/machine.ts`: `booting → hydrating`).
+/// Launch state for one server, from the initial probe and reads through connection or retry.
 #[derive(Debug, Default)]
 pub enum Phase {
-    /// A windowed run waits for `on_ready` before its first reads. `beta_tabs`: no tabs were
-    /// saved, so Desktop Beta's `drafts.sqlite` tabs are read too; without them a first launch
-    /// has none and shows Home, as Desktop's does. `fallback_fixture`: fall back to the built-in
-    /// fixture when the initial probe finds no server (sidecar only).
+    /// Wait for `on_ready` before starting a windowed launch's first reads. `beta_tabs` imports
+    /// tabs from Desktop Beta's `drafts.sqlite` when no tabs were saved; an empty first launch
+    /// shows Home. `fallback_fixture` allows a sidecar launch to use the built-in fixture if the
+    /// initial probe finds no server.
     Waiting { beta_tabs: bool, fallback_fixture: bool },
     /// The probe and first reads are on their way; `again` while the server didn't answer before.
     /// `accepted`: when the server took the probe's connection, so the reads that follow are
@@ -218,10 +215,8 @@ enum EngineFetch {
 #[cfg(not(target_arch = "wasm32"))]
 const ENGINE_FETCH_LATEST: Duration = Duration::from_secs(2);
 
-/// The saved first screen's write (`saved`): owed from `connect`, written once the window has
-/// shown the server's answer for [`SAVED_WRITE_AFTER`]. Building it in `connect` put it in the
-/// frame that draws that answer (1.2 ms of that frame's 21.8 on the main thread with 120
-/// sessions listed). A window that hides, closes or quits before then writes it at once.
+/// Defer writing the saved first screen until after the server response has rendered.
+/// Flush immediately if the window hides, closes or quits first.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 enum SavedWrite {
     #[default]
@@ -272,10 +267,7 @@ pub struct Launch {
     early: Option<Early>,
 }
 
-/// The probe and first reads started in `setup`, beside the window's creation and its first
-/// frame, with what they were started for. Started in `on_ready` they began after the first
-/// frame and took 12,300 µs of a warm launch (`input.ready` to `server.answered`, a loopback
-/// server); `on_ready` takes this thread up instead, with whatever it has already read.
+/// Probe and initial reads started alongside window creation. on_ready consumes their results.
 #[cfg(not(target_arch = "wasm32"))]
 struct Early {
     server: ServerId,
@@ -335,8 +327,7 @@ pub(crate) fn story_offline(s: &mut App, checking: bool) {
     s.launch.set_phase(&server, phase);
 }
 
-/// First-reads retry backoff: starts at official `reconnectDelay = 1_000` (1 s) and caps at
-/// `SERVER_HEALTH_POLL_MS` (10 s); `LaunchEvent::Answering` and `NetworkUp` retry immediately.
+/// Retry delay in seconds for the first reads: one second at attempt zero, doubling up to ten.
 fn retry_delay(attempt: u32) -> f64 {
     (1.0 * 2_f64.powi(attempt.min(4) as i32)).min(10.0)
 }
@@ -465,11 +456,8 @@ pub fn inbox_waker(handle: rune::AppHandle<App>) -> rune::Waker {
     })
 }
 
-/// What the browser engine's messages wake: a quiet poll that reads them and steps the agent's
-/// browser commands waiting on them, in the turn they arrive. Woken like any other thread, a
-/// shown window would poll only in its next frame, so each DevTools round trip of a command
-/// waited a frame (17-45 ms as measured); a frame now follows only when the pane changed. The
-/// server's announcements of an agent's commands wake it too (`rpc::express`).
+/// Poll incoming browser messages and pending commands without waiting for a frame.
+/// Redraw only when the pane changes. Server announcements also wake the poll.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn browser_waker(handle: rune::AppHandle<App>) -> rune::Waker {
     use std::sync::{
@@ -782,9 +770,8 @@ fn first_reads(s: &mut App, tx: &mut Tx) -> bool {
             s.pump_outbox();
             true
         }
-        // The tabs and the page stay, as Desktop never drops a tab while its server is away
-        // (`packages/app/src/shell/tabs/tabs.tsx`): Home shows the card, a session whose server
-        // hasn't answered the unavailable panel (`view::session_state`).
+        // Keep the current page and tabs when the server is unavailable. Home shows the setup
+        // card; a session shows the unavailable panel.
         Err(e) => {
             let shown = step(s, LaunchEvent::Landed { reached, now, health_version: crate::servers::health::version() }, tx);
             if shown {

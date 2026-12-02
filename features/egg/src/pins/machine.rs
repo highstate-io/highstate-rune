@@ -1,5 +1,4 @@
-//! What the pin board does with input, Desktop's `new-session/pin-board-machine.ts`: where each
-//! pin is, and the board's own phase.
+//! Pin and board state transitions in response to input.
 
 /// Where a pin is: in its socket, flying, piled on the composer or floor, flying home, or knocked
 /// off the panel by the Brick Breaker ball (its socket stays empty until the game ends).

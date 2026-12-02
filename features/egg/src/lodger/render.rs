@@ -1,6 +1,5 @@
-//! What the lodger's SVG holds after `render` (`wordmark.tsx` `render`): each part's transform
-//! and opacity, in logo units. The compositor draws it (`gpu.rs`), with the blink, which Desktop
-//! runs as its own animation, applied on top.
+//! Transforms in logo units and opacity for each part of the lodger. The compositor
+//! applies the blink when it draws the eyes.
 
 use super::{GROUND, HOLE, LETTER_CX, Lodger};
 

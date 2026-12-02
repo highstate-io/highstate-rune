@@ -1,5 +1,4 @@
-//! Trigger, date, relative-time, status and ordering formatters for Automations
-//! (packages/app/src/automations/format.ts, opencode#66393).
+//! Trigger, date, relative-time, status and ordering formatters for Automations.
 
 use std::cmp::Ordering;
 
@@ -7,7 +6,7 @@ use highstate_i18n::date::{self, Moment, Style, Unit, Width};
 use highstate_i18n::{list, t};
 use highstate_kit::model::{AutomationInfo, AutomationOutcome, AutomationStatus, AutomationTrigger};
 
-/// Human-readable description of row.trigger (format.ts:triggerLabel).
+/// Describe the automation's trigger in the user's language.
 pub fn trigger_label(row: &AutomationInfo) -> String {
     match &row.trigger {
         AutomationTrigger::At { at, .. } => {
@@ -35,8 +34,8 @@ pub fn described_cron(row: &AutomationInfo) -> Option<&str> {
     }
 }
 
-/// Covers the common cron shapes ("every weekday at 9"); anything else keeps its raw cron text
-/// (packages/app/src/automations/format.ts:describeCron). This also reads a day of the month.
+/// Covers the common cron shapes ("every weekday at 9"); anything else keeps its raw cron text.
+/// This also reads a day of the month.
 fn describe_cron(cron: &str) -> Option<String> {
     let fields: Vec<&str> = cron.split_whitespace().collect();
     if fields.len() != 5 {
@@ -81,7 +80,7 @@ fn describe_cron(cron: &str) -> Option<String> {
     }
 
     // Evenly spaced hours that fill the day (`30 */6 * * *`); `0 9-17 * * *` and `0 0-12/6 * * *`
-    // keep their cron text (opencode#66900). Every hour of the day parses as `*`, the hourly label.
+    // keep their cron text. Every hour of the day parses as `*`, the hourly label.
     if !hours.is_empty() {
         let [minute] = minutes[..] else { return None };
         let step = hours.get(1)?.checked_sub(hours[0]).filter(|step| *step > 0)?;
@@ -194,7 +193,7 @@ fn parse_iso_wall_clock(s: &str) -> Option<Moment> {
     Some(Moment { year, month, day, hour, minute, offset: 0 })
 }
 
-/// Formats Unix milliseconds as medium date + short time (format.ts:formatDate).
+/// Formats Unix milliseconds as medium date + short time.
 pub fn format_date(at_ms: i64, _tz: &str) -> String {
     let secs = at_ms.div_euclid(1000);
     let days = secs.div_euclid(86_400);
@@ -225,8 +224,7 @@ fn civil_from_days(z: i64) -> (i32, u32, u32) {
     (y as i32, m, d)
 }
 
-/// Relative time matching Intl.RelativeTimeFormat(locale, { numeric: "auto" })
-/// (format.ts:relativeTime).
+/// Relative time matching Intl.RelativeTimeFormat(locale, { numeric: "auto" }).
 pub fn relative_time(at_ms: i64, now_ms: i64) -> String {
     let seconds = (at_ms - now_ms) as f64 / 1000.0;
     let minutes = seconds / 60.0;
@@ -246,9 +244,8 @@ pub fn relative_time(at_ms: i64, now_ms: i64) -> String {
         .unwrap_or_else(|| date::relative(days, Unit::Day))
 }
 
-/// How long until `at` in the list's chip: "5m", "2h", "3d", at least 1 (format.ts:shortDuration).
-/// Official writes it with `Intl.NumberFormat`'s narrow units; the sidebar's elapsed times are
-/// the same narrow forms, translated.
+/// Format the time remaining for the list chip using the sidebar's localized narrow units (e.g.
+/// “5m”, “2h”, “3d”), with a minimum of one minute.
 pub fn short_duration(at_ms: i64, now_ms: i64) -> String {
     let minutes = (((at_ms - now_ms) as f64 / 60_000.0).round() as i64).max(1);
     let count = |per: f64| ((minutes as f64 / per).round() as u64).max(1);
@@ -261,7 +258,7 @@ pub fn short_duration(at_ms: i64, now_ms: i64) -> String {
     highstate_i18n::plural!("sidebar.inbox.elapsed.days", count(1440.0))
 }
 
-/// Status string for the inspector subtitle (format.ts:statusLabel).
+/// Status string for the inspector subtitle.
 pub fn status_label(row: &AutomationInfo) -> &'static str {
     match (row.status, row.last_outcome) {
         (AutomationStatus::Paused, Some(AutomationOutcome::Failed)) => t!("automations.status.failed"),
@@ -299,10 +296,8 @@ impl<'a> Delivery<'a> {
     }
 }
 
-/// A run's output as the session it woke and what it logged after: the server writes
-/// `Prompted <session>` or `Started subagent <session>` as the first line
-/// (packages/core/src/automation.ts:217 `deliverySummary`). Output that starts any other way is
-/// all log.
+/// Recognize a first line of `Prompted <id>` or `Started subagent <id>` when the ID starts
+/// with `ses_` and contains no whitespace. Otherwise keep the entire output as log text.
 pub fn split_output(output: &str) -> (Option<Delivery<'_>>, &str) {
     let (first, rest) = output.split_once('\n').unwrap_or((output, ""));
     let session = |id: &'_ str| id.starts_with("ses_") && !id.contains(char::is_whitespace);
@@ -317,8 +312,8 @@ pub fn split_output(output: &str) -> (Option<Delivery<'_>>, &str) {
     }
 }
 
-/// Row sort order: Active (earliest next_due_at first), then Paused, then Done; ties broken by
-/// time.updated descending (format.ts:compareAutomations).
+/// Sort active automations by earliest due time, followed by paused and then completed
+/// automations. Break ties by most recent update.
 pub fn compare_automations(a: &AutomationInfo, b: &AutomationInfo) -> Ordering {
     let rank = |s: AutomationStatus| match s {
         AutomationStatus::Active => 0u8,

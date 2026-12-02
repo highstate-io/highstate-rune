@@ -1,7 +1,5 @@
-//! Find in a diff (⌘F in Review): Pierre's `createFileFind` over the diff's rendered lines
-//! (`session-ui/src/pierre/file-find.ts`), as Desktop finds in its Review diffs. It searches the
-//! lines the diff shows, once each (a context line in both columns of a split diff counts once),
-//! folded as every Rune search folds, and lights them in place.
+//! Search the displayed diff lines. Count a context line once even when both columns
+//! of a split diff show it, and highlight matches in place.
 
 use std::collections::HashMap;
 use std::ops::Range;

@@ -14,8 +14,7 @@ pub use session_view::knobs::*;
 #[allow(unused_imports)]
 pub use highstate_feature_subagents::{CAPSULE_FILL, CAPSULE_RING};
 
-/// The window's animation clock (Desktop's `motionGlobals.speed`): below 1 every animation runs
-/// slower. The debug bar's SPEED cell steps it through 0.5x and 0.25x.
+/// Window-wide animation speed multiplier. The debug bar’s SPEED cell offers 0.5× and 0.25× playback.
 pub const SPEED: Knob = Knob::new("Speed", 0.25, 4.0, 1.0).step(0.05).about("Global animation speed");
 /// Every animation at a quarter of its speed, on top of Speed (`motionGlobals.slow`).
 pub const SLOW: Knob = Knob::choice("Slow motion (0.25x)", &["Off", "On"], 0).about("Run every animation at a quarter speed")

@@ -1,4 +1,4 @@
-//! `ComposerEditorTouchBar` (editor.tsx): the action bar belongs to the active editor, but is
+//! `ComposerEditorTouchBar`: the action bar belongs to the active editor, but is
 //! laid out at the shell's foot, below the panel and bottom navigation. No second editor or
 //! duplicate submit path. Its actions keep the field's focus so the keyboard doesn't collapse.
 use super::*;
@@ -34,7 +34,8 @@ impl Delivery {
 pub(in crate::shell::view) fn bar(s: &App, p: &Pal) -> Option<El> {
     if !mounted(s) { return None; }
     let shell = s.kernel.slots.get(&crate::add_menu::ADD_MENU).shell();
-    // `h-14` under its 1 pt rule, `px-2`; the page's `p-px` root (`view::shell`) keeps it 1 pt in.
+    // The touch bar is 56 pt tall below its 1 pt top rule, with 8 pt of horizontal padding. The
+    // page keeps the bar 1 pt inside its edge.
     let mut bar = row().key("composer-touch-bar").w_full().min_h(57.0).h(57.0).pt(1.0).px(8.0).gap(4.0).center_y()
         .fill(p.bg_base).border_sides([1.0, 0.0, 0.0, 0.0], p.border);
     if shell {

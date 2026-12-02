@@ -1,9 +1,8 @@
 --!strict
--- Settings > Browser matching upstream `packages/gui-plugins/src/browser/settings.tsx`,
--- `settings-view.ts`, `UP-108` (#65095), and `UP-111` (#65101):
+-- Browser settings:
 -- - Persists user preferences under `plugin.browser/preferences` without altering existing keys
 --   (`history`, `rune.siteZoom`, `rune.sitePermissions`).
--- - Capability-gates sections whose engine side is owned by WS-1 / WS-9 (`import`, `extensions`,
+-- - Shows sections only when supported by the engine (`import`, `extensions`,
 --   `remoteSignIns`, `cookieFile`) so nothing broken or stubbed is ever shown.
 -- - Collapsible `Advanced` section automatically expands when Settings search targets an entry
 --   inside it, without mutating the stored `advanced` preference.
@@ -18,7 +17,7 @@ export type Preferences = {
     agentPages: boolean,
     advanced: boolean,
     welcomed: boolean,
-    -- `profile/index.ts:118` `remote-sign-ins`: off until the person turns it on.
+    -- Sharing sign-ins with remote partitions is off by default.
     remoteSignIns: boolean,
 }
 
@@ -48,7 +47,7 @@ export type ImportBrowser = {
     profiles: { ImportProfile },
 }
 
--- How the last import from one browser profile ended, shown in its row (`settings.tsx` `Identity`).
+-- Result of the latest import from a profile, displayed in that profile's settings row.
 export type ImportMessage = {
     text: string,
     error: boolean,
@@ -79,10 +78,10 @@ export type Env = {
     openImport: (browserId: string, profileId: string) -> (),
     importIcon: (browserId: string) -> ImageId?,
     Menu: MenuService,
-    -- Optional contract-backed sections provided by WS-9 (extensions) or WS-1 (cookies/remote).
+    -- Optional sections for extension management, cookies and remote sign-ins.
     renderImport: ((view: View) -> ui.Node?)?,
     renderExtensions: ((view: View) -> ui.Node?)?,
-    -- nil while the engine's cookie store is unknown (`settings.tsx:208-209`).
+    -- nil while the engine's cookie store is unknown.
     remoteSignInsEnabled: (() -> boolean?)?,
     setRemoteSignIns: ((enabled: boolean) -> ())?,
     pickCookieFile: (() -> ())?,
@@ -90,7 +89,7 @@ export type Env = {
     cookieFileBusy: (() -> boolean)?,
 }
 
--- Search entries whose rows live inside the collapsible Advanced disclosure (`settings-view.ts`).
+-- Search entries whose rows live inside the collapsible Advanced disclosure.
 local ADVANCED_ENTRIES: { [string]: boolean } = {
     ["settings-browser-remote"] = true,
     ["settings-browser-agent-pages"] = true,
@@ -180,17 +179,17 @@ function settings.entries(i18n: I18nService, caps: Capabilities): { SettingEntry
     return out
 end
 
--- `settings.tsx` `Note`: 12 / 16 in the faint ink, under a section's card.
+-- Style for the note below a settings card.
 local NOTE: UiTextProps = table.freeze({ size = 12, weight = "regular", lineHeight = 16, color = "text-faint", wrap = true } :: UiTextProps)
 local MUTED: UiTextProps = table.freeze({ size = 13, weight = "regular", lineHeight = 20, color = "text-muted", wrap = true } :: UiTextProps)
--- `.settings-section-title`, as the Advanced heading's text.
+-- Text style for the Advanced heading.
 local HEADING: UiTextProps = table.freeze({ size = 13, weight = "medium", lineHeight = 16, color = "text-chrome", noWrap = true } :: UiTextProps)
 -- A settings row's title (`SettingsRow`), for rows that draw their own subject.
 local ROW_TITLE: UiTextProps = table.freeze({ size = 13, weight = "medium", lineHeight = 16, tracking = -0.04, color = "text-chrome", truncate = true } :: UiTextProps)
 
 local SUBLINE: UiTextProps = table.freeze({ size = 13, weight = "regular", lineHeight = 20, color = "text-muted", wrap = true } :: UiTextProps)
 
--- Official's summary names the remote-server and cookie-file rows too; it is shown only once both exist.
+-- The full summary mentions both remote sign-ins and cookie-file import. Use it only when both rows are available.
 local function advancedSummary(i18n: I18nService, caps: Capabilities): string
     if caps.remoteSignIns and caps.cookieFile then
         return i18n:T("settings.advanced.summary")
@@ -198,8 +197,7 @@ local function advancedSummary(i18n: I18nService, caps: Capabilities): string
     return i18n:T("settings.advanced.summary.local")
 end
 
--- `choices.tsx` `Glyph`: the browser's own icon at 20 pt (`size-5`, square), or a 20 pt box holding
--- a muted 16 pt icon where it has none.
+-- Reserve the same 20-point square for browser images and smaller fallback icons so row labels align.
 local function glyph(name: string, image: ImageId?): ui.Node
     if image ~= nil then
         return ui.image({ image = image, w = 20, h = 20, fit = "contain", shrink = false })
@@ -209,9 +207,8 @@ local function glyph(name: string, image: ImageId?): ui.Node
     })
 end
 
--- `settings.tsx` `Identity` in a row of its own: the icon, the name with an optional aside as a
--- badge on its line (`settings.tsx:887-895`), and under them a detail or what the last action did.
--- Search reveals it by `id`.
+-- Show the optional badge beside the name and the latest action result in place of the usual
+-- detail. Search uses the optional ID to reveal the row.
 local function identityRow(
     key: string,
     id: string?,
@@ -245,7 +242,7 @@ local function identityRow(
     return ui.row({ key = if id then `setting-{id}` else key, w = "full", gap = 16, py = 20, align = "center" }, items)
 end
 
--- A row holding only muted words, as official's empty states (`Muted` titles).
+-- Text-only row for settings lists with no entries.
 local function mutedRow(id: string, words: string): ui.Node
     return ui.row({ key = `setting-{id}`, w = "full", py = 20 }, {
         ui.text(words, MUTED),
@@ -280,13 +277,13 @@ function settings.create(env: Env, refresh: () -> ())
         local isAdvanced = settings.advancedOpen(prefs.advanced, target, closedOver)
         local sections: { ui.Node } = {}
 
-        -- 1. Import from another browser (user-explicit read-only history import + optional WS-1 cookie import)
+        -- 1. Import from another browser (user-explicit read-only history import + optional cookie import)
         if caps.import then
             local customImport = if env.renderImport then env.renderImport(view) else nil
             if customImport then
                 table.insert(sections, customImport)
             else
-                -- `settings.tsx:88-129`: one row per detected browser profile, the browser used last first.
+                -- Keep the detected browser order (most recently used first) and give each profile its own import row.
                 local rows: { ui.Node } = {}
                 for _, browser in env.importSources() do
                     for _, prof in browser.profiles do
@@ -312,7 +309,7 @@ function settings.create(env: Env, refresh: () -> ())
                         ))
                     end
                 end
-                -- `settings.tsx:151`: said only once the browsers are listed, not while they are.
+                -- Wait for profile discovery to finish before showing the empty state.
                 if #rows == 0 and env.importSourcesLoaded() then
                     table.insert(rows, mutedRow("settings-browser-import", i18n:T("settings.import.none")))
                 end
@@ -323,7 +320,7 @@ function settings.create(env: Env, refresh: () -> ())
             end
         end
 
-        -- 2. Extensions (shown when WS-9's extensions capability is active)
+        -- 2. Extensions (shown when the engine’s extensions capability is active)
         if caps.extensions and env.renderExtensions then
             local extNode = env.renderExtensions(view)
             if extNode then
@@ -350,7 +347,7 @@ function settings.create(env: Env, refresh: () -> ())
             ),
         }))
 
-        -- 4. Collapsible Advanced disclosure heading (`settings.tsx:172-198`)
+        -- 4. Collapsible Advanced disclosure heading
         local disclosureItems: { ui.Node } = {
             ui.text(i18n:T("settings.advanced"), HEADING),
         }
@@ -372,7 +369,7 @@ function settings.create(env: Env, refresh: () -> ())
             color = "text-chrome",
             opacity = 0.4,
         }))
-        -- `settings.tsx:171-197`: a section heading with no card and no fill that is a button.
+        -- The heading itself toggles Advanced and sits outside the settings card.
         table.insert(sections, ui.row({
             key = "settings-browser-advanced",
             role = "button",
@@ -393,7 +390,7 @@ function settings.create(env: Env, refresh: () -> ())
             -- 4a. Behavior rows (Remote sign-in sharing if capable + Agent pages toggle)
             local advRows: { ui.Node } = {}
             if caps.remoteSignIns and env.remoteSignInsEnabled and env.setRemoteSignIns then
-                -- `settings.tsx:200-212`: first row of the Advanced card.
+                -- Remote sign-ins are the first row of the Advanced card.
                 local shared = env.remoteSignInsEnabled()
                 table.insert(advRows, ui.settingsRow(
                     {
@@ -431,7 +428,7 @@ function settings.create(env: Env, refresh: () -> ())
             ))
             table.insert(sections, ui.settingsList({ key = "settings-browser-behavior-section" }, advRows))
 
-            -- 4b. Import cookie file (`settings.tsx:230-255`): how the last import ended takes the
+            -- 4b. Import cookie file: how the last import ended takes the
             -- description's place, in the danger ink when it failed.
             if caps.cookieFile and env.pickCookieFile then
                 local message = if env.cookieFileMessage then env.cookieFileMessage() else nil
@@ -481,8 +478,7 @@ function settings.create(env: Env, refresh: () -> ())
                     local blockLabel = i18n:T("settings.sites.block")
                     local selectKey = `site-perm-setting-{idx}`
                     local selectLabel = i18n:T("settings.sites.setting", { permission = permLabel, site = host })
-                    -- `settings.tsx:339-351`: an inline `Select` (`SETTING_COLUMN`, 112 wide) of Allowed and
-                    -- Blocked, drawn as the kit's inline trigger (24 tall, 8 / 4 in, value then chevron).
+                    -- Keep the Allowed/Blocked selector in the standard 112-point control column.
                     local controls = ui.row({ gap = 8, align = "center" }, {
                         ui.row({ w = 112, justify = "end" }, {
                             ui.row({
@@ -542,7 +538,7 @@ function settings.create(env: Env, refresh: () -> ())
                             end),
                         }),
                     })
-                    -- `settings.tsx:326-336`: the globe, the site, and the feature under it.
+                    -- Show the permission beneath the site name. The first row is the search target for site permissions.
                     table.insert(siteRows, identityRow(
                         `site-perm-{idx}`,
                         if idx == 1 then "settings-browser-sites" else nil,
@@ -565,8 +561,7 @@ function settings.create(env: Env, refresh: () -> ())
                 ui.col({ w = "full", gap = 4 }, notes),
             }))
 
-            -- 4d. Browser data section (`settings-browser-cookies`, UP-117 #65124 confirm before clearing):
-            -- how the last clear went, else the cookie count (`settings.tsx:259-268`).
+            -- Show the latest clear result if available; otherwise show the cookie count once known.
             local count = env.cookieCount()
             local dataDesc = env.clearNotice()
                 or (if count == nil then nil else i18n:T(if count == 1 then "settings.cookies.count.one" else "settings.cookies.count.other", { count = count }))
@@ -603,7 +598,7 @@ end
 
 local DIALOG_TITLE: UiTextProps = table.freeze({ size = 15, weight = "medium", lineHeight = 20, color = "text-chrome", noWrap = true } :: UiTextProps)
 
--- Confirmation dialog body for Clear browsing data (`UP-117` `#65124`).
+-- Ask for confirmation before clearing browsing data.
 function settings.renderClearConfirm(i18n: I18nService, view: View, onCancel: () -> (), onConfirm: () -> ()): ui.Node
     return ui.col({ key = "settings-browser-clear-confirm", w = "full", pad = 20, gap = 12 }, {
         ui.text(i18n:T("settings.clear.confirm.title"), DIALOG_TITLE),
@@ -632,18 +627,18 @@ function settings.renderClearConfirm(i18n: I18nService, view: View, onCancel: ()
     })
 end
 
--- What the import dialog brings: both boxes ticked until the person unticks one (`site-chooser.tsx:86-87`).
+-- What the import dialog brings: both boxes ticked until the person unticks one.
 export type ImportBoxes = { signins: boolean, history: boolean }
 
--- One registrable domain the browser profile has cookies for (`profile/ipc.ts` `ProfileSite`).
+-- One registrable domain the browser profile has cookies for.
 export type ProfileSite = { site: string, cookies: number }
 
--- The dialog's title (`site-chooser.tsx:358-373`): with one profile to offer, "Import from <browser>"
+-- The dialog's title: with one profile to offer, "Import from <browser>"
 -- and, for a browser that has several, the profile's name as a badge; with a profile picker, which
 -- names the browser itself, "Import from another browser".
 export type ImportTitle = { text: string, badge: string? }
 
--- The "Sites" group (`site-chooser.tsx:443-660`) as init.luau keeps it for the open dialog: the
+-- The "Sites" group as init.luau keeps it for the open dialog: the
 -- choice between every site and the ticked ones, and under the second the search, the box that
 -- ticks every shown site with the count, and the list.
 export type SiteChooser = {
@@ -678,22 +673,20 @@ export type SiteChooser = {
     onClearShown: () -> (),
     onRetry: () -> (),
     onProfile: (value: string) -> (),
-    -- Opened for one site's sign-in, from a page's passkey notice: no boxes and no choice, only the
-    -- list, and sign-ins only (`site-chooser.tsx:404`, `:447`, `:259-261`).
+    -- Single-site mode opens from a passkey notice. It shows only the site list and imports sign-ins for that site.
     single: boolean,
-    -- Searched for that site, which this profile has no cookies for: what the count line says while
-    -- sites that only contain its name show (`site-chooser.tsx:138-145`, `:539-556`).
+    -- Count-line message when the profile has no cookies for the requested site but the search finds partial matches.
     missing: string?,
 }
 
--- `site-chooser.tsx:27` `ROW_HEIGHT`.
+-- Site row height in pixels.
 local SITE_ROW = 32
--- `site-chooser.tsx:24` `HEADING`: a group's heading, 12 at 440 on a 20 line, muted.
+-- Shared style for import section headings.
 local GROUP_HEADING: UiTextProps = table.freeze({ size = 12, weight = "regular", lineHeight = 20, color = "text-muted", noWrap = true } :: UiTextProps)
 -- Set below the import dialog, which draws it.
 local siteList: (i18n: I18nService, view: View, chooser: SiteChooser, busy: boolean, onImport: () -> ()) -> ui.Node
 
--- "Import from <browser>" (`site-chooser.tsx:354-697`), in two groups: what comes over, as two boxes,
+-- "Import from <browser>", in two groups: what comes over, as two boxes,
 -- "Sign-ins" and "Browsing history", and from which sites, "All sites" or "Only sites I choose"; the
 -- second shows the sites under it, none ticked, and the button then names how many sites it brings.
 -- Then Cancel and Import. Import needs at least one box; while it runs nothing can change and Import
@@ -713,7 +706,7 @@ function settings.renderImportDialog(
     chooser: SiteChooser?
 ): ui.Node
     local function box(which: string, label: string, checked: boolean): ui.Node
-        -- `site-chooser.tsx:417-438`: each box in a 28 row, on the dialog's bg-base.
+        -- Each checkbox sits in a 28-pixel row on the dialog background.
         return ui.row({ key = `settings-import-{which}-row`, w = "full", h = 28, align = "center" }, {
             ui.checkbox({
                 key = `settings-import-{which}`,
@@ -734,7 +727,7 @@ function settings.renderImportDialog(
             onImport()
         end
     end
-    -- The body's groups, 16 apart (`site-chooser.tsx:378`): where it comes from, what comes over,
+    -- The body's groups, 16 apart: where it comes from, what comes over,
     -- which sites, then how the last import went.
     local body: { ui.Node } = {}
     local profiles = if chooser then chooser.profiles else nil
@@ -744,7 +737,7 @@ function settings.renderImportDialog(
         for _, option in profiles do
             table.insert(selectOptions, { value = option.value, label = option.label })
         end
-        -- `site-chooser.tsx:380-402`: "From", then the profile in Desktop's `Select` control.
+        -- “From” is followed by the profile selector.
         table.insert(body, ui.row({ key = "settings-import-from", w = "full", gap = 8, align = "center" }, {
             ui.text(i18n:T("import.from"), { size = 13, weight = "regular", lineHeight = 20, color = "text-muted", noWrap = true }),
             ui.select({
@@ -764,8 +757,7 @@ function settings.renderImportDialog(
         }))
     end
     if not single then
-        -- `site-chooser.tsx:405-439`: the heading and the two boxes, 4 apart; Return on a box
-        -- imports, as it does on the list.
+        -- Enter on a data-type checkbox submits the import, as it does in the site list.
         table.insert(body, ui.frame({
             key = "settings-import-what",
             w = "full",
@@ -781,11 +773,8 @@ function settings.renderImportDialog(
         local group: { ui.Node } = {}
         if not single then
             table.insert(group, ui.text(i18n:T("import.sites"), GROUP_HEADING, { key = "settings-import-sites-title", role = "heading" }))
-            -- `site-chooser.tsx:451-469`: the two choices 8 apart, 4 above and under them; "All
-            -- sites" names how many once the list is read. Each choice is as wide as its words
-            -- (`radio.css`: the item is a row of its control and label), so the row beside it
-            -- takes no press. Each stands in a row of its own: a choice set straight into this
-            -- column is laid out as wide as its ring, its words drawn outside its box.
+            -- Wrap each radio in its own row so its hit area includes the label and ends there.
+            -- A radio placed directly in the column gets only the width of its ring.
             table.insert(group, ui.col({ key = "settings-import-scope", w = "full", py = 4, gap = 8, align = "start" }, {
                 ui.row({ key = "settings-import-scope-all-row", gap = 6, align = "start" }, {
                     ui.radio({
@@ -820,7 +809,7 @@ function settings.renderImportDialog(
         table.insert(body, ui.col({ key = "settings-import-sites-group", w = "full", gap = 4, shrink = true, minH = 0 }, group))
     end
     if message ~= nil then
-        -- `site-chooser.tsx:661-674`: 13 on a 20 line, 4 above and under.
+        -- Status text uses a 13-pixel font, 20-pixel line height, and 4 pixels of padding above and below.
         table.insert(body, ui.text(message.text, MUTED, {
             key = "settings-import-status",
             role = if message.error then "alert" else "status",
@@ -828,12 +817,12 @@ function settings.renderImportDialog(
             py = 4,
         }))
     end
-    -- `site-chooser.tsx:691-693`: how many sites, once some but not all are chosen.
+    -- Include the site count in the Import button label only for a nonempty partial selection.
     local action = if chooser == nil or chooser.everything or chooser.chosen == 0
         then i18n:T("signins.action")
         else i18n:T(if chooser.chosen == 1 then "import.some.one" else "import.some.other", { number = i18n:Number(chooser.chosen) })
     -- The dialog's frame (`Dialog size="tall" fit`): the header with its close button, the body 16
-    -- in and 4 under the header, the footer's buttons 16 in on every side (`dialog.css:134-143`).
+    -- in and 4 under the header, the footer's buttons 16 in on every side.
     -- The body and what holds the list may shrink, so at the size's height the list gives way.
     return ui.col({ key = "settings-browser-import-dialog", w = "full", shrink = true, minH = 0 }, {
         ui.dialogHeader({
@@ -864,7 +853,7 @@ function settings.renderImportDialog(
     })
 end
 
--- The sites under "Only sites I choose" (`site-chooser.tsx:471-659`): the search, then in one frame
+-- The sites under "Only sites I choose": the search, then in one frame
 -- the box that ticks or clears every shown site beside the count, and the list, one row per site
 -- with its box, or in its place what is going on (loading, failed, empty, unmatched). Under the
 -- choice it starts at the choice's label, 24 in; opened for one site it starts at the body's edge.
@@ -876,9 +865,8 @@ siteList = function(i18n: I18nService, view: View, chooser: SiteChooser, busy: b
         elseif searching
         then i18n:T("sites.selected.shown", { shown = i18n:Number(#shown), selected = i18n:Number(chooser.chosen) })
         else i18n:T("sites.selected", { selected = i18n:Number(chooser.chosen), total = i18n:Number(chooser.total) })
-    -- `site-chooser.tsx:347-348`, `:523-533`: ticked when every shown site is, a dash when some are;
-    -- a press ticks every shown site, or clears them when all are ticked. It is named by what it
-    -- does, so the count beside it, which alone is announced, is not its name.
+    -- The bulk checkbox applies only to visible sites and is indeterminate for a partial selection.
+    -- Give it an action label; the adjacent count is announced separately.
     local allChosen = #shown > 0 and chooser.shownChosen == #shown
     local someChosen = chooser.shownChosen > 0 and not allChosen
     local header = ui.row({ key = "settings-import-counts", w = "full", h = 36, px = 12, gap = 8, align = "center", opacity = if chooser.ready then 1 else 0 }, {
@@ -927,10 +915,10 @@ siteList = function(i18n: I18nService, view: View, chooser: SiteChooser, busy: b
                 })
                 else nil,
         } :: { any })
-        -- One Tab stop, as official's listbox (`site-chooser.tsx:309-343`): Up and Down move between the
-        -- sites' boxes and stop at the ends, Home and End go to the ends, a typed name moves to its site,
-        -- Space ticks or unticks the focused one, and Return imports. The list is as tall as its
-        -- rows (`:576`, the virtualizer's total with 4 above and under) and gives way from there.
+        -- The site list is one Tab stop. Up and Down move between checkboxes and stop at the ends. Home
+        -- and End go to the ends, a typed name moves focus to its site, Space toggles the focused
+        -- checkbox, and Return imports. The list fits its rows with 4 pixels above and below and shrinks
+        -- when space is limited.
         else ui.listbox({
             key = "settings-import-sites",
             label = i18n:T("sites.list"),
@@ -989,15 +977,14 @@ siteList = function(i18n: I18nService, view: View, chooser: SiteChooser, busy: b
             placeholder = i18n:T("sites.search"),
             icon = "magnifying-glass",
             clearable = searching,
-            -- Down goes on to the list, once it shows sites (`site-chooser.tsx:507-512`).
+            -- Down goes on to the list, once it shows sites.
             focusDown = if chooser.status == nil and #shown > 0 then "settings-import-sites" else nil,
             size = "large",
             w = "full",
             mt = 4,
             keys = if searching then { "Escape" } else nil,
         }),
-        -- `site-chooser.tsx:516-518`: the frame on layer-01 with a hairline, its header 36 over a
-        -- hairline of its own.
+        -- The frame has a surface-1 background and a hairline border. Its 36 px header has its own hairline divider.
         ui.col({
             key = "settings-import-sites-frame",
             w = "full",

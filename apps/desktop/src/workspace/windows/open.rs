@@ -1,5 +1,4 @@
-//! Opening windows: every window saved at the last quit at launch (Desktop's `restore`), and a
-//! new one in the running app (`window.new`, a torn-out tab).
+//! Restores windows saved at quit and opens additional windows for New Window or a tab dragged off the strip.
 
 use std::collections::HashMap;
 
@@ -132,13 +131,8 @@ fn display_scale(frame: Option<&Frame>) -> Option<f32> {
 #[cfg(not(target_arch = "wasm32"))]
 static REST: std::sync::Mutex<Vec<(String, Option<Frame>)>> = std::sync::Mutex::new(Vec::new());
 
-/// Opens the launch's next saved window after the first, once the loop has waited for input
-/// (`input.ready`): one per turn. Rune builds every window it is given at launch, and draws each
-/// one's first frame, before the first of them takes a key (two saved windows: input 65-76 ms
-/// after `main`, against 42-50 with one; strobe `rec_74d5a1`, `rec_4b5e43`, `rec_b46005`), so the launch gives
-/// it the first window alone. Answers when to look again while one is left to open: a moment
-/// later while the loop hasn't waited yet (a wake at once would keep it from waiting), else at
-/// the next turn.
+/// Restore one additional saved window per turn after the first window can take input.
+/// Return a delay while waiting for input readiness, then wake for the next window.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn open_rest(s: &App) -> Option<std::time::Duration> {
     let next = {
@@ -167,15 +161,14 @@ pub fn launch(diagnostics: crate::diagnostics::Diagnostics) {
         *DISPLAYS.lock().unwrap_or_else(|e| e.into_inner()) = displays.to_vec();
         let (ids, fresh) = store::launch_ids();
         OPENED.store(ids.len(), std::sync::atomic::Ordering::Relaxed);
-        // Nothing saved (a new profile): where Desktop's first window opens.
+        // Fit each saved frame to the available displays. If no usable frame exists, use the default first-window placement.
         let frame = |id: &str| store::load_frame(id).and_then(|f| super::placement::fit(f, displays)).or_else(|| super::placement::first(displays));
         *REST.lock().unwrap_or_else(|e| e.into_inner()) = ids.iter().skip(1).map(|id| (id.clone(), frame(id))).collect();
         vec![window(Window::new(ids[0].clone(), fresh), frame(&ids[0]), &diagnostics).boxed()]
     });
 }
 
-/// New Window: another window of this app, on the same server, showing Home (Desktop's
-/// `window.new`, a fresh window id with nothing saved).
+/// Opens Home in a new window on the current server. A fresh window ID starts it without saved state.
 pub fn new_window(s: &App) -> Option<WindowHandle> {
     open(s, Window::new(store::new_id(), false), None, false)
 }
@@ -280,7 +273,7 @@ fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics:
             }
         })
         // On non-macOS, closing the last window quits the app: hold the first quit once to tell
-        // the user that the background service keeps running (`opencode#66499`).
+        // the user that the background service keeps running.
         .on_close_request(|s, tx| {
             #[cfg(not(target_arch = "wasm32"))]
             if !cfg!(target_os = "macos") && !s.other_windows() && crate::background_notice::holds_quit(s, tx) {

@@ -1,7 +1,5 @@
 --!strict
--- Browsing history helpers, omnibox suggestion merging, completion suffix, and multi-word
--- match highlighting matching upstream `UP-106` (`#65073`,
--- `packages/gui-plugins/src/browser/history/{page.ts,match.ts,suggest.ts}`).
+-- Browsing history helpers, omnibox suggestion merging, completion suffix, and multi-word match highlighting.
 
 local history = {}
 
@@ -86,13 +84,13 @@ local function hostOnly(url: string): string
     return (string.gsub(url, "^([%a][%w+.-]*://[^/?#]+)/$", "%1"))
 end
 
--- What a chosen history row fills into the address field (`page.ts::filled`):
--- strips `http://` and trailing slash on a bare host; keeps `https://`.
+-- Formats a selected history URL for the address field. Drops the trailing
+-- slash on a bare host and omits `http://`, but preserves `https://`.
 function history.filled(url: string): string
     return (string.gsub(hostOnly(url), "^[Hh][Tt][Tt][Pp]://", ""))
 end
 
--- Inline completion suffix after `text`, when `url` begins with `text` (`page.ts::completion`).
+-- Inline completion suffix after `text`, when `url` begins with `text`.
 -- Returns `""` when `text` is the whole address, `nil` when `url` doesn't begin with `text` or
 -- `text` contains spaces.
 function history.completion(text: string, url: string): string?
@@ -128,7 +126,8 @@ local function queryWords(query: string): { string }
     return out
 end
 
--- Quality matching `match.ts::matchQuality`: 2 = all words at word start, 1 = inside, 0 = miss.
+-- Score matches against the URL and title: 2 when every term starts a word, 1 for a match inside a
+-- word, 0 if any term is missing.
 local function matchQuality(words: { string }, url: string, title: string): number
     if #words == 0 then
         return 0
@@ -161,8 +160,8 @@ local function matchQuality(words: { string }, url: string, title: string): numb
     return quality
 end
 
--- Merges SQLite `answer` pages (frecency-scored) with the window's recent `visits` list
--- (`suggest.ts::suggestPages`), returning up to `limit` suggestions with completion suffixes.
+-- Merges SQLite `answer` pages (frecency-scored) with the window's recent `visits` list,
+-- returning up to `limit` suggestions with completion suffixes.
 function history.suggestMerged(text: string, visits: { Visit }, answer: { HistoryPage }, limit: number): { Suggestion }
     local words = queryWords(text)
     if #words == 0 then
@@ -248,7 +247,7 @@ function history.completes(visit: Visit, query: string): boolean
     return history.completion(string.gsub(query, "^%s+", ""), visit.url) ~= nil
 end
 
--- Splits `text` around all case-insensitive occurrences of the query's words (`match.ts::markMatches`).
+-- Splits `text` around all case-insensitive occurrences of the query's words.
 function history.highlight(text: string, query: string): { Part }
     local words = queryWords(query)
     if #words == 0 or text == "" then

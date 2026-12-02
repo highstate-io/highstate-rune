@@ -1,7 +1,6 @@
-// The egg's drawing in its slots (`gpu.rs`): a pin layer composited as Desktop's canvas is
-// (`blit_*`), and the lodger, the flat wordmark, its shimmer and the paddle (`shape_*`), in device
-// pixels. Colours arrive premultiplied and sRGB-encoded, as Desktop's 8-bit canvas and SVG colours
-// are; a frame that blends in linear light gets them decoded here. Prepended: `rune::render::CLIP_WGSL`.
+// blit_* composites the offscreen pin layers; shape_* draws the lodger and paddle in device pixels.
+// Colours arrive as premultiplied sRGB and are decoded for passes that blend in linear light.
+// The host prepends rune::render::CLIP_WGSL.
 
 struct Slot {
     // x, y: the pass's window origin in device px; z, w: the pass's size.
@@ -221,8 +220,7 @@ fn shape_fs(i: ShapeOut) -> @location(0) vec4<f32> {
         let h = clamp(dot(screen - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
         col = i.color * clamp(i.size.w - length(screen - a - ab * h) + 0.5, 0.0, 1.0);
     } else if (kind == PIN) {
-        // Desktop's pin: two side parallelograms under a 3.8-unit face with 0.45 corners, as one
-        // group, so its opacity (color2.a) takes the whole once.
+        // Composite the two sides and the rounded face as a group so color2.a applies once.
         let face = cover(sd_box(local, vec2<f32>(1.9), 0.45), i.m);
         let s1 = cover(sd_para(local, vec2<f32>(-1.9, -1.9), vec2<f32>(3.8, 0.0), vec2<f32>(1.7, 2.4)), i.m);
         let s2 = cover(sd_para(local, vec2<f32>(1.9, -1.9), vec2<f32>(1.7, 2.4), vec2<f32>(0.0, 3.8)), i.m);

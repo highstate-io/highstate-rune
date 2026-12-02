@@ -1,6 +1,5 @@
-//! The radio cards of Settings › General's layout and navigation rows (`interface-mode.tsx`'s
-//! `ModeSketch` and `ModeCheck`, `interface-mode.css`; one style for both since opencode#65800):
-//! a 120 pt card whose window shows only its navigation and fades into the card's name.
+//! Radio cards shared by the layout and navigation pickers. Each card previews the
+//! window’s navigation above the option name.
 
 use highstate_ui::palette::{Pal, kit};
 use rune::{Color, Direction, El, col, el, row, text};
@@ -39,9 +38,9 @@ const INBOX_ROWS: [Line; 6] = [Line::Heading, Line::Approval, Line::Done, Line::
 
 const LIST_ROWS: [Line; 6] = [Line::Heading, Line::Session, Line::Session, Line::Heading, Line::Session, Line::Session];
 
-/// `interface-mode-option`, `navigation-mode-option`: a 120 pt `bg-base` card with 8 pt corners
-/// and a 1 pt border that takes its room, 78 pt tall. The chosen card has a 2 pt neutral border
-/// and a check outside its corner, so it never reads as the blue keyboard ring.
+/// A 120 pt wide, 78 pt tall card with a base background, 8 pt corners and a 1 pt border that
+/// occupies layout space. The chosen card has a 2 pt neutral border and a check outside its
+/// corner to distinguish selection from the blue keyboard focus ring.
 pub(crate) fn card(p: &Pal, key: &'static str, label: &'static str, sketch: Sketch, checked: bool) -> El {
     let c = &kit(p).c;
     let ease = rune::Curve::tween(0.12, rune::Easing::cubic(0.25, 0.1, 0.25, 1.0));
@@ -85,7 +84,7 @@ pub(crate) fn card(p: &Pal, key: &'static str, label: &'static str, sketch: Sket
         .min_w(0.0)
         .radius(8.0)
         .fill(c.bg_base)
-        // `cursor: pointer` (`interface-mode.css:23`), which Desktop's cursor reset does not name.
+        // The whole card selects the mode, including its preview.
         .cursor(rune::Cursor::Pointer)
         .hover_group()
         .hover_motion(ease, ease)
@@ -96,9 +95,7 @@ pub(crate) fn card(p: &Pal, key: &'static str, label: &'static str, sketch: Sket
         .children(checked.then(|| check_badge(p)))
 }
 
-/// `mode-option-check`: the chosen card's 16 pt check outside its top end corner, the accent blue
-/// with `text-contrast` inked, in a 2 pt ring of `layer-01` (opencode#65757). Official's `-7px` counts from
-/// inside the card's 1 px border, so the badge sits 6 pt outside the card's edge (measured in both apps).
+/// Mark the selected card with a check just outside its top end corner.
 fn check_badge(p: &Pal) -> El {
     let c = &kit(p).c;
     el().key("check")
@@ -119,7 +116,7 @@ fn window(p: &Pal, sketch: Sketch, checked: bool) -> El {
     let c = &kit(p).c;
     let accent = |f: f32| c.bg_accent.alpha(f * c.bg_accent.a);
     let frame = |inner: El| inner.key("sketch").corners([5.0, 5.0, 0.0, 0.0]).clip_corners([5.0, 5.0, 0.0, 0.0]).fill(c.layer_01).box_shadow(Pal::ring_in(c.border_muted));
-    // `[data-active]`: its own fill in a hairline, or 40% accent and no hairline on the chosen card.
+    // Accent the active item in the selected card; outline it in the other previews.
     let active = |e: El, fill: Color| if checked { e.fill(accent(0.4)) } else { e.fill(fill).box_shadow(Pal::ring_in(c.border_base)) };
     if sketch == Sketch::Top {
         let tab = |on: bool| {
@@ -142,8 +139,7 @@ fn window(p: &Pal, sketch: Sketch, checked: bool) -> El {
         }
         r.px(2.0).gap(3.0).child(el().size(4.0, 4.0).radius(1.0).fill(c.layer_04)).child(el().h(2.0).grow(1.0).radius(1.0).fill(c.layer_04))
     };
-    // `sketch-row[data-detail]`: a title and a shorter detail line beside the session's mark,
-    // round where it is a status.
+    // Draw a title and detail line beside the session marker.
     let detail = |line: Line, after_heading: bool| {
         let (ink, radius) = match line {
             Line::Approval => (accent(1.0), 2.0),

@@ -1,7 +1,6 @@
-//! Quoting timeline text into the composer, as Desktop does (`session/timeline/quote.tsx`): a
-//! Quote button over a settled timeline selection adds it to the composer as a card, where it
-//! can carry a comment (`cards`). It goes out as lines in the prompt's text and an entry
-//! in `metadata.comments` (`highstate_kit::quote`).
+//! Quote selected text from the timeline or terminal and attach it to the composer.
+//! A quote can carry a comment; the prompt includes the quoted text and a
+//! corresponding entry in `metadata.comments`.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
@@ -65,14 +64,12 @@ pub trait QuoteHost: highstate_kernel::AppEnv {
         self.quote_session().is_some()
     }
 
-    /// Whether a browser, file, or review comment can be sent straight to the session right now
-    /// (`mounted-session.ts:298`, `UP-137`): disabled on subagent/child sessions, shell mode,
-    /// Settings, in-flight uploads, or while opening a session.
+    /// Whether the host can send a standalone browser, file or review comment.
     fn can_send_comment(&self) -> bool {
         self.quote_session().is_some() && self.can_send_quote()
     }
 
-    /// Sends a standalone prompt carrying only quote `key` (Desktop's `quote.send`).
+    /// Sends a standalone prompt carrying only quote `key`.
     ///
     /// Returns:
     /// - `None` when nothing went (immediate failure),
@@ -84,7 +81,7 @@ pub trait QuoteHost: highstate_kernel::AppEnv {
     }
 
     /// Sends a standalone browser, file, or review comment using the composer's default delivery
-    /// (Send when idle; Steer or Queue matching the user's follow-up setting when busy; `UP-137`).
+    /// (Send when idle; Steer or Queue according to the follow-up setting when busy).
     fn send_comment(&mut self, key: u64, tx: &mut Tx) -> Option<Option<String>> {
         let _ = (key, tx);
         None
@@ -101,7 +98,7 @@ pub trait QuoteHost: highstate_kernel::AppEnv {
         let _ = id;
     }
 
-    /// Whether the window is below Desktop's narrow (768 px) breakpoint.
+    /// Whether to use the narrow window layout.
     fn narrow(&self) -> bool {
         false
     }
@@ -253,7 +250,7 @@ impl Quotes {
 
     pub fn remove(&mut self, key: u64) {
         self.items.retain(|q| q.key != key);
-        // An editor whose quote is gone closes (`retained`).
+        // Close an editor whose quote was removed.
         if self.comment.key() == Some(key) {
             self.comment = machine::Comment::Closed;
         }
@@ -342,7 +339,7 @@ pub fn poll(host: &mut dyn QuoteHost, now: f64, tx: &mut Tx) -> bool {
     changed
 }
 
-/// The settled selection becomes what the toolbar offers (`quote.read`, then `quote.measured`).
+/// Read the settled selection and update the toolbar offer.
 fn read_selection(host: &mut dyn QuoteHost, session: Option<&str>, tx: &mut Tx) {
     let Some(heard) = host.quotes().selection.clone() else {
         return host.quotes_mut().step(machine::Event::Read { offer: None, ident: &Vec::new() }, tx);
@@ -353,8 +350,8 @@ fn read_selection(host: &mut dyn QuoteHost, session: Option<&str>, tx: &mut Tx) 
     host.quotes_mut().step(machine::Event::Read { offer, ident: &heard.ident }, tx);
 }
 
-/// The selection as a quote (Desktop's `quoteText`): lines without trailing spaces, no more than
-/// one blank line in a row, trimmed, and cut at `MAX_LEN` (true when cut).
+/// Limit the input to `MAX_LEN` characters, then trim trailing whitespace from lines,
+/// collapse consecutive blank lines and trim the result. Return whether the input was cut.
 pub fn quote_text(selected: &str) -> (String, bool) {
     let truncated = selected.chars().count() > MAX_LEN;
     let cut: String = if truncated { selected.chars().take(MAX_LEN).collect() } else { selected.to_owned() };
@@ -383,17 +380,14 @@ pub fn dismiss(host: &mut dyn QuoteHost, tx: &mut Tx) -> bool {
     true
 }
 
-/// The timeline text the open comment editor's quote came from, lit in the timeline's
-/// selection colour while the editor is open and the composer can take quotes
-/// (`createTimelineQuoteHighlight`, `selectQuoteHighlightKey`).
+/// Highlight the open quote editor’s source text while the composer can accept quotes.
 pub fn marks(host: &dyn QuoteHost) -> Vec<rune::TextMark> {
     let q = host.quotes();
     let key = q.comment.key().filter(|_| host.quote_session().is_some());
     key.and_then(|k| q.items.iter().find(|item| item.key == k)).map(|item| item.source.clone()).unwrap_or_default()
 }
 
-/// Typing in the composer leaves the timeline's selection behind, as a page's selection moves
-/// into the field typed in.
+/// Clear the timeline selection when typing in the composer.
 pub fn typed(host: &mut dyn QuoteHost, tx: &mut Tx) {
     if host.quotes().offered() || host.quotes().selection.is_some() {
         let q = host.quotes_mut();
@@ -403,9 +397,7 @@ pub fn typed(host: &mut dyn QuoteHost, tx: &mut Tx) {
     }
 }
 
-/// The toolbar's click: the selection becomes a quote in the composer and its comment editor
-/// opens where the toolbar stood; with Alt held it skips the comment and the prompt takes focus
-/// (`quote.tsx:343-395`).
+/// Add the selection as a quote. Open its editor at the toolbar when a comment is requested.
 pub fn add(host: &mut dyn QuoteHost, comment: bool, tx: &mut Tx) {
     let Some(text) = host.quotes().offer().filter(|o| !o.truncated).map(|o| o.text.clone()) else { return };
     add_text(host, text, None, comment, None, tx);
@@ -438,10 +430,8 @@ pub fn quote_selected(host: &mut dyn QuoteHost, selected: &str, tx: &mut Tx) {
     add_text(host, text, None, false, None, tx);
 }
 
-/// [`quote_selected`] for text from outside the timeline, such as a terminal's output: the
-/// quote keeps `source` (`highstate_kit::quote::source`), which its card and the model name.
-/// With `comment` its comment editor opens, beside its source at `anchor` (`quote.tsx`'s
-/// anchor), else at the composer.
+/// Like [`quote_selected`], but retain source metadata for text outside the timeline.
+/// When a comment is requested, open its editor at the anchor or by the card if no anchor is available.
 pub fn quote_selected_from(host: &mut dyn QuoteHost, selected: &str, source: serde_json::Value, comment: bool, anchor: Option<comment::Anchor>, tx: &mut Tx) {
     let (text, truncated) = quote_text(selected);
     if host.quote_session().is_none() || truncated || text.is_empty() {
@@ -455,7 +445,6 @@ fn add_text(host: &mut dyn QuoteHost, text: String, from: Option<serde_json::Val
     let outside = from.is_some();
     let quote = Quote { text, comment: None, source: from };
     tx.clear_text_selection();
-    // The card lands in the click, with nothing moving, as in Desktop.
     tx.instant();
     let (key, anchor) = {
         let q = host.quotes_mut();
@@ -607,7 +596,6 @@ fn bar_frame_shell(p: &Pal, truncated: bool, button: El) -> El {
         .center_y()
         .radius(8.0)
         .fill(composer_fill(p))
-        // --v2-elevation-raised.
         .box_shadow(Pal::ring_out(p.ring))
         .shadow(2.0, 4.0, p.shadow_far)
         .shadow(1.0, 2.0, p.shadow)

@@ -96,7 +96,7 @@ pub enum ExtEffect {
     NotificationClear { ext_id: String, notif_id: String },
     /// Wakes a Chromium-suspended MV3 service worker via `ServiceWorker.startWorker` so queued
     /// user-initiated events (`action.onClicked`, `contextMenus.onClicked`, `notifications.*`)
-    /// deliver reliably after >30 s idle (`worker-events.ts:48`).
+    /// deliver reliably after >30 s idle.
     WakeExtensionWorker { ext_id: String },
 }
 
@@ -181,10 +181,10 @@ pub(super) struct AttachedSession {
     pub pending_shim_eval_id: Option<i64>,
     pub was_paused: bool,
     /// True when this `FileGuardOnly` session is an extension `iframe` (so crash-reload re-applies
-    /// `Page.enable` + `IFRAME_LOCKDOWN_JS`, READER-7 #592 R2).
+    /// `Page.enable` + `IFRAME_LOCKDOWN_JS`).
     pub is_iframe: bool,
     /// Set to `true` if ANY pre-resume setup command replies with an error; forces fail-closed
-    /// hold even if `Fetch.enable` succeeds (READER-7 #592 R1).
+    /// hold even if `Fetch.enable` succeeds.
     pub setup_failed: bool,
     /// Number of pre-resume setup commands still awaiting Chromium's reply for this session.
     pub setup_pending: u8,
@@ -305,7 +305,7 @@ pub struct ExtensionHost {
     pub(super) seed_probe_started: bool,
     pub(super) seed_eval_id: Option<i64>,
     /// Per-extension `engine_tab_id -> chromium_tab_id` map so one low-privilege extension can
-    /// never poison another extension's Chromium tab ID mappings (READER-12 #6).
+    /// never poison another extension's Chromium tab ID mappings.
     pub(super) ext_tab_ids: HashMap<String, HashMap<u64, i32>>,
     pub(super) ext_last_known_session_id: HashMap<String, i32>,
     /// Per extension, the Chromium id of the tab last announced through `tabs.onActivated`.
@@ -323,14 +323,14 @@ pub struct ExtensionHost {
     pub(super) pending_uninstall_cmd: HashMap<i64, String>,
     pub(super) pending_reload_cmd: HashMap<i64, String>,
     /// Pre-resume setup CDP command IDs mapped to their session ID so any setup error marks
-    /// `sess.setup_failed = true` and blocks resume when `Fetch.enable` replies (READER-7 R1).
+    /// `sess.setup_failed = true` and blocks resume when `Fetch.enable` replies.
     pub(super) pending_setup_cmds: HashMap<i64, String>,
     /// Tracks `Fetch.enable` command IDs waiting for Chromium's reply (`UpdateSubresourceLoaderFactories`
-    /// completed) before sending `Runtime.runIfWaitingForDebugger` (`review-rd274.md` Round-2 §1c).
+    /// completed) before sending `Runtime.runIfWaitingForDebugger`.
     /// Value is `(session_id, send_resume_when_confirmed)`.
     pub(super) pending_fetch_resume: HashMap<i64, (String, bool)>,
     /// Sessions whose `Fetch.enable` confirmed cleanly while their extension was still awaiting
-    /// post-load `verify_extension_file_access_disabled` (`ext.loaded == false`, READER-7 F2).
+    /// post-load `verify_extension_file_access_disabled` (`ext.loaded == false`).
     /// Value is `(session_id, send_resume_when_loaded)`. Resumed strictly after
     /// `verify_extension_file_access_disabled` passes and `ext.loaded = true`.
     pub(super) pending_loaded_resume: Vec<(String, bool)>,
@@ -483,7 +483,7 @@ impl ExtensionHost {
                 continue;
             };
             // Fail closed if Chromium refuses to revoke `ALLOW_FILE_ACCESS` before load
-            // (hashes the exact single `path_str` passed to `loadUnpacked`; `review-rd274.md` Round-3 §1).
+            // (hashes the exact single `path_str` passed to `loadUnpacked`).
             if !crate::context::disallow_extension_file_access(&id, &path_str) {
                 if let Some(ref staged) = staged_dir {
                     integrity::cleanup_staged_dir(staged);
@@ -602,8 +602,7 @@ impl ExtensionHost {
             }
             return Vec::new();
         }
-        // As official's `click`: the tab the click is about counts as activated before the popup
-        // opens or the extension hears the click.
+        // Announce the active tab before opening the popup or delivering the action click.
         self.announce_active_tab_for(ext_id);
         let Some(snap) = self.action_snapshot(ext_id) else {
             return Vec::new();
@@ -624,7 +623,7 @@ impl ExtensionHost {
             && let Some(ext) = self.extensions.get(ext_id).cloned()
         {
             // Reveal active tab URL/title on toolbar click ONLY if the extension has `activeTab`
-            // (and never reveal another extension's `chrome-extension://` page; `review-rd274.md` §6).
+            // (and never reveal another extension's `chrome-extension://` page).
             let reveal_via_active_tab =
                 ext.manifest.has_permission("activeTab") && !is_extension_scheme(&tab.url);
             let info = self.tab_json(ext_id, &tab, &ext.manifest, reveal_via_active_tab);
@@ -704,7 +703,7 @@ impl ExtensionHost {
     /// Runtime reload / re-enable of a previously verified startup-exempt extension by ID.
     /// Re-verifies SHA-256 tree digest & parses manifest from hashed bytes, pre-registers
     /// `ext_id` BEFORE `Extensions.loadUnpacked` so `Target.attachedToTarget` never detaches the
-    /// reloaded service worker unshimmed (`review-rd274.md` §7).
+    /// reloaded service worker unshimmed.
     pub fn reload_extension(&mut self, ext_id: &str) -> Vec<ExtEffect> {
         let Some(item) = self.verified_startup.get(ext_id).cloned() else {
             return vec![ExtEffect::ExtensionReloaded {
@@ -927,13 +926,9 @@ impl ExtensionHost {
         }
     }
 
-    /// Tells `ext_id` which visible tab is the active one, once per activation, through
-    /// `tabs.onActivated`: official does when a pane tab takes focus and when the user picks the
-    /// extension in the toolbar menu (`extension-api/tabs.ts` `activate`), the first tab included.
-    /// A tab's Chromium id is known here only after a probe bound it, and the extension may start
-    /// listening after that, so the announcement waits for both instead of being dropped: an
-    /// extension that tracks the selected tab from this event (PayPal Honey) otherwise never learns
-    /// it and its popup stays blank.
+    /// Sends `tabs.onActivated` once per activation, including the first visible tab. Focus changes
+    /// and toolbar selection can precede either the tab ID probe or listener registration. Wait for
+    /// both so extensions that rely on the event can initialize their popups.
     pub(super) fn announce_active_tab_for(&mut self, ext_id: &str) {
         let Some(cid) = self.active_chromium_tab_id_for(ext_id) else {
             return;
@@ -1073,7 +1068,7 @@ impl ExtensionHost {
     }
 
     /// Processes a CEF frame navigation signal and emits full `chrome.webNavigation` events
-    /// (main frame + subframes) to subscribed extensions (`web-navigation.ts:28-126`).
+    /// (main frame + subframes) to subscribed extensions.
     pub fn on_web_navigation(&mut self, sig: web_nav::WebNavSignal) {
         let tab_id = sig.tab_id;
         let Some(tab) = self.tabs.iter().find(|t| t.engine_tab_id == tab_id && !t.agent_driven) else {
@@ -1283,7 +1278,7 @@ impl ExtensionHost {
         self.context_menus.clone()
     }
 
-    /// Dispatches a user click on a page context-menu extension item (`context-menus.ts:206-233`).
+    /// Dispatches a user click on a page context-menu extension item.
     pub fn on_context_menu_clicked(
         &mut self,
         engine_tab_id: u64,
@@ -1364,8 +1359,7 @@ impl ExtensionHost {
             .collect()
     }
 
-    /// Delivers a desktop OS notification click or dismissal back to the owning extension
-    /// (`extension-api/notifications.ts:43-48`).
+    /// Delivers a desktop OS notification click or dismissal back to the owning extension.
     pub fn on_notification_event(&mut self, ext_id: &str, notif_id: &str, clicked: bool, by_user: bool) -> Vec<ExtEffect> {
         if !self.is_loaded_extension(ext_id) {
             return Vec::new();

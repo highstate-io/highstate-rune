@@ -1,8 +1,8 @@
 --!strict
--- The Files tab (browser.tsx, SessionFilePanelV2): the sidebar with the folder's name, Open in,
--- a filter and the workspace tree (or the files the filter finds), its change letters from the
--- review; beside it the open file. With the sidebar shut, a toolbar with the name and Open in;
--- the Open file launcher keeps the sidebar open and shows what to do in place of a file.
+-- The Files sidebar shows the workspace tree or filter results, with change indicators from the
+-- review. The selected file appears beside it. When the sidebar is hidden, the toolbar keeps
+-- the folder name and Open in action. The launcher keeps the sidebar visible and shows
+-- instructions in the file area.
 
 local ui = require("@opencode/ui")
 
@@ -104,10 +104,10 @@ local function title(env: Env, directory: string): ui.Node
     return ui.text(name, { size = 13, weight = "medium", lineHeight = 16, tracking = -0.04, color = "text-strong", fadeOut = true, shrink = true, minW = 0 })
 end
 
--- `session-review-v2-sidebar`: its header 48 tall, 54 in past the toggle (gap 10), Open in at its
--- end for a file (not the launcher), the filter, then the tree or what the filter finds. With the
--- sidebar on the end edge the toggle is at the header's end (`data-sidebar-side="end"`: `8px 54px`,
--- and the title, no select, 8 further in).
+-- The sidebar header is 48 tall and leaves 54 points for the toggle (gap 10). Open in appears at
+-- the end for a file, not the launcher. Below are the filter and the tree or filter results. With
+-- the sidebar on the end edge, the header has 8 points of start padding and 54 at the end for the
+-- toggle; the nonselectable title sits 8 points further in.
 local function sidebar(env: Env, view: View, props: PanelProps, tree: FileTreeModel, path: string?, side: PanelSidebarSide): ui.Node
     local locale = env.I18n:Locale().id
     local look = `{locale}:{tostring(view.dark)}`
@@ -162,8 +162,9 @@ function panel.wide(env: Env, view: View, props: PanelProps): ui.Node
     local opened = bar.opened or launcher
     local atEnd = bar.side == "end"
     local main: { ui.Node } = {}
-    -- `session-review-v2-toolbar` while the sidebar is shut: the name and Open in, 54 in past the
-    -- toggle, which is at its end with the sidebar on the end edge (`8px 54px`).
+    -- While the sidebar is shut, the toolbar shows the name and Open in, leaving 54 points for
+    -- the toggle. With the sidebar on the end edge, the toggle is at the end and the toolbar has
+    -- 8 points of start padding.
     if not opened then
         local look = `{env.I18n:Locale().id}:{tostring(view.dark)}`
         table.insert(main, view:Memo("files-shut-toolbar-slot", `{props.directory}:{path or ""}:{bar.side}:{look}`, function()

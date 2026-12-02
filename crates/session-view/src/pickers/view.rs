@@ -13,7 +13,7 @@ use crate::style::UI;
 
 /// The open picker over everything: the model dialog, or a menu over a scrim that closes it.
 pub fn layer<S: PickerHost>(s: &S, p: &Pal) -> Vec<El> {
-    // A narrow window picks from drawers (`composer.tsx:192`, `editor.tsx:1126`); a project
+    // A narrow window picks from drawers; a project
     // keeps its menu.
     if crate::style::narrow() && s.pickers().open().is_some_and(|k| k != Kind::Project) {
         let win_h = rune::memo::layout_with("zoom", |r| r[3]).unwrap_or(800.0);
@@ -22,8 +22,7 @@ pub fn layer<S: PickerHost>(s: &S, p: &Pal) -> Vec<El> {
     match s.pickers().open() {
         None => super::manage::layer(s, p),
         Some(Kind::Model) => super::dialog::layer(s, p),
-        // Kobalte's non-modal menu (`modal={false}`, `editor.tsx:1152`) dismisses on an outside
-        // `pointerdown` and leaves focus where that press landed (`outside.interacted`).
+        // Dismiss the non-modal menu on an outside pointer press and let the pressed control receive focus.
         Some(_) => vec![
             pop::scrim::<S>("picker-dismiss", |s: &mut S, tx| s.close_picker_with(super::menu::CloseReason::Outside, tx))
                 .press_on_down()
@@ -33,8 +32,7 @@ pub fn layer<S: PickerHost>(s: &S, p: &Pal) -> Vec<El> {
     }
 }
 
-/// A toolbar button's words: `button-v2` sets figures at one width (`button.css:21`), which in
-/// Inter moves some letters too (`Simulated Model` 102.375 against 102.469).
+/// Use tabular figures for toolbar labels. In Inter, this changes the measured width even of labels without digits.
 const BUTTON: rune::TextStyle = UI.features("\"tnum\"");
 
 /// A toolbar button that opens the `kind` list, labelled with what's picked.
@@ -44,9 +42,8 @@ pub fn trigger<S: PickerHost>(s: &S, p: &Pal, kind: Kind, label: &str, color: Co
     wrap(s, p, kind, crate::composer::ghost_with(p, kind.key(), label, chevron, open))
 }
 
-/// The model's button, as Desktop's chip (`composer.tsx:158-176`): its provider in
-/// `text-faint`, a slash, then the model, unless the model needs no provider (OpenCode's own).
-/// It opens a dialog rather than a menu, so it never shows as pressed (`composer.tsx:106-111`).
+/// Shows the model name with a faint provider prefix and slash when a provider is supplied.
+/// OpenCode models omit the prefix. The chip opens a dialog, so it has no pressed state.
 pub fn model_trigger<S: PickerHost>(s: &S, p: &Pal, provider: Option<&str>, model: &str, chevron: bool) -> El {
     let name = text(model.to_owned()).key("model-name").font(BUTTON).color(p.muted).shrink().truncate_fade();
     let label = row().key("model-label").shrink().min_w(0.0).center_y().children(provider.map(|provider| {
@@ -56,9 +53,7 @@ pub fn model_trigger<S: PickerHost>(s: &S, p: &Pal, provider: Option<&str>, mode
     wrap(s, p, Kind::Model, crate::composer::ghost_with(p, Kind::Model.key(), label.child(name), chevron, false))
 }
 
-/// A trigger's states: pressed while its list is open (the
-/// ghost's `[data-expanded]`, `button.css:259-278`, which drops the hover), and opening its
-/// list on a press.
+/// Connects a toolbar trigger to its picker. Menu triggers stay pressed and suppress hover styling while expanded.
 fn wrap<S: PickerHost>(s: &S, p: &Pal, kind: Kind, button: El) -> El {
     // A new label resizes it and moves its neighbours in the choice, with no glide.
     let open_here = s.pickers().open() == Some(kind);
@@ -69,8 +64,8 @@ fn wrap<S: PickerHost>(s: &S, p: &Pal, kind: Kind, button: El) -> El {
     if open_here && kind != Kind::Model {
         button = button.fill(p.pressed).hover(Color::TRANSPARENT);
     }
-    // Official wraps toolbar pickers in `<Tooltip placement="top">` with their shortcut keycaps,
-    // inactive while the menu is open or in narrow mobile drawers (`editor.tsx:498-524,1158-1166`).
+    // Show the tooltip above the trigger with its shortcut, if assigned. Hide it while this picker
+    // is open or uses a narrow-window drawer.
     if !open_here && !(crate::style::narrow() && kind != Kind::Project) {
         button = button.help(kind.choose_label()).help_above();
         if let Some(bind) = match kind {
@@ -81,8 +76,7 @@ fn wrap<S: PickerHost>(s: &S, p: &Pal, kind: Kind, button: El) -> El {
         } {
             button = button.help_keys(bind.keycaps());
         }
-        // The speed's command has no key until Settings > Shortcuts gives it one
-        // (`composer/model.ts` `speed.keybind`).
+        // Cycle speed has no default shortcut. Show keycaps only if a shortcut is assigned in Settings > Shortcuts.
         if kind == Kind::Speed {
             use highstate_ui::keymap::{overrides, sequence};
             let strokes = sequence::first(super::speed::CYCLE_COMMAND)
@@ -93,8 +87,7 @@ fn wrap<S: PickerHost>(s: &S, p: &Pal, kind: Kind, button: El) -> El {
         }
     }
     let button = button.on_press_tx(move |s: &mut S, tx: &mut Tx| open::<S>(s, kind, tx));
-    // A Kobalte `Menu.Trigger` (`editor.tsx:1153`) opens on the mouse's `pointerdown`; the model's
-    // dialog opens on the click.
+    // Menu triggers open on pointer down; the model dialog opens on click.
     if kind == Kind::Model { button } else { button.press_on_down() }
 }
 
@@ -128,7 +121,7 @@ fn open<S: PickerHost>(s: &mut S, kind: Kind, tx: &mut Tx) {
     // Real mouse press queued `Action::FocusControl` right before `Action::Press`, so
     // `tx.focused() == Some(kind.key())` with `!tx.focus_visible()` and `!tx.by_keys()`.
     // Keyboard (`Enter` / `Space`) and assistive presses (`AXPress` / UIA `Invoke`) open with
-    // keyboard modality and focus the first `menuitemradio` (`editor.tsx:1152-1183`).
+    // keyboard modality and focus the first `menuitemradio`.
     let pointer = !tx.by_keys() && !tx.focus_visible() && tx.focused() == Some(kind.key());
     let gesture = if pointer {
         super::menu::Gesture::Pointer
@@ -137,7 +130,7 @@ fn open<S: PickerHost>(s: &mut S, kind: Kind, tx: &mut Tx) {
     };
     s.open_picker_with(kind, gesture, tx);
     match s.pickers().open() {
-        // Desktop's dialog is whole in the frame it opens (`context/dialog.tsx`).
+        // Show the model dialog fully on its first frame.
         Some(Kind::Model) => tx.instant(),
         Some(_) => pop::motion::opening(s.knobs(), tx),
         None => {}
@@ -166,15 +159,15 @@ pub fn triggers<S: PickerHost>(s: &S, p: &Pal) -> Vec<El> {
     out
 }
 
-/// The speed's button, after the effort's (`editor.tsx`): shown only away from the standard
+/// The speed's button, after the effort's: shown only away from the standard
 /// speed, so a host asks [`PickerHost::speed_shown`] first.
 pub fn speed_trigger<S: PickerHost>(s: &S, p: &Pal, chevron: bool) -> El {
     trigger(s, p, Kind::Speed, &capitalize(&s.picker_current(Kind::Speed)), p.muted, chevron)
 }
 
 /// The effort's button. "Default", the absence of a choice, shows only while the pointer is
-/// over the composer, keyboard focus is on the effort button itself, or its list is open
-/// (`editor.css:87`); it keeps its room meanwhile without leaking on prompt keyboard focus.
+/// over the composer, keyboard focus is on the effort button itself, or its list is open;
+/// it keeps its room meanwhile without leaking on prompt keyboard focus.
 pub fn effort_trigger<S: PickerHost>(s: &S, p: &Pal, variant: &str, chevron: bool) -> El {
     let default = variant.is_empty() || variant == "default";
     let label = if default { highstate_i18n::t!("common.default").to_owned() } else { capitalize(variant) };
@@ -197,10 +190,10 @@ pub fn picker<S: PickerHost>(s: &S, p: &Pal) -> El {
     };
     let width = match kind {
         Kind::Project => 240.0,
-        // `fitMenuToOptions` (`packages/app/src/composer/editor/editor.tsx`, opencode#60026): the
+        // `fitMenuToOptions`: the
         // agent menu is as wide as its longest option, with 24 pt before the check.
         Kind::Agent => hug(24.0),
-        // `min-width: 160px` (`packages/ui/src/navigation/menu/menu.css`), wider for a longer option.
+        // At least 160 px wide, wider for a longer option.
         Kind::Effort | Kind::Speed | Kind::Model => hug(MENU.gap).max(160.0),
     };
     let mut menu = pop::surface::<S>(p, MENU, format!("picker-{}", kind.key()), kind.choose_label())

@@ -1,5 +1,5 @@
 //! All entry points share one export per (server, session), from the first page to the save
-//! dialog's answer (`app/src/session/commands/export-machine.ts`). No write on cancellation.
+//! dialog's answer. No write on cancellation.
 
 use std::collections::HashMap;
 

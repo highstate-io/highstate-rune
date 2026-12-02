@@ -1,19 +1,12 @@
-//! Line comments on a code or diff view (Pierre's annotations and gutter utility, as Desktop's
-//! `createLineCommentController` drives them): the host says which lines carry a comment and
-//! what shows under a line, and hears the view's line selections and the gutter's `+`.
-//!
-//! The view draws a line's annotations as Pierre does: a row under it on `--diffs-comment-bg`
-//! (the accent at 6%) across the number column and the code, each annotation 12 in
-//! (`[data-annotation-slot] { padding: 12px }`); in a split diff the other half gets the same
-//! row, empty. The `+` sits 10 right of a hovered line's number cell, 20 square, centred on
-//! the row (`[data-gutter-utility-slot]`, `comment-hover.ts`).
+//! Line comments for file and diff views. The host supplies annotations and handles
+//! selections and gutter actions. Annotations span the number column and code; split
+//! views reserve matching space on the opposite side to keep subsequent lines aligned.
 
 use rune::{El, Icon, Tx, col, el, icon, row};
 use rune_kit::diff::Side;
 use highstate_ui::palette::Pal;
 
-/// Lines a selection or comment covers (Pierre's `SelectedLineRange`): from `start` to `end`,
-/// either way round; in a diff, the side each end is on (`end_side` only when it differs).
+/// Inclusive line selection in either direction. In a diff, the endpoints may be on different sides.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct LineRange {
     pub start: u32,
@@ -31,18 +24,17 @@ impl LineRange {
         (self.start.min(self.end), self.start.max(self.end))
     }
 
-    /// The side a comment on these lines shows under (`getSide`: `endSide ?? side ??
-    /// "additions"`).
+    /// Anchor on the ending side, falling back to the starting side and then the new file.
     pub fn anchor_side(self) -> Side {
         self.end_side.or(self.side).unwrap_or(Side::New)
     }
 
-    /// The line a comment on these lines shows under (`Math.max(start, end)`).
+    /// Place the comment after the higher-numbered endpoint.
     pub fn anchor_line(self) -> u32 {
         self.start.max(self.end)
     }
 
-    /// `sameSelectedRange`.
+    /// Compare endpoints and their effective sides without reversing the selection.
     pub fn same(self, other: LineRange) -> bool {
         self.start == other.start
             && self.end == other.end
@@ -50,7 +42,7 @@ impl LineRange {
             && self.end_side.or(self.side) == other.end_side.or(other.side)
     }
 
-    /// `lineInSelectedRange`: whether line `line` on `side` (`None` in a file) is among these.
+    /// Check whether the range includes this line and side. Single-file views omit the side.
     pub fn contains(self, line: u32, side: Option<Side>) -> bool {
         let (start, end) = self.ordered();
         if line < start || line > end {
@@ -74,7 +66,7 @@ impl LineRange {
         }
     }
 
-    /// `formatSelectedLineLabel`: "line 3" or "lines 3-5".
+    /// Format the localized label for one line or a range.
     pub fn label(self) -> String {
         match self.ordered() {
             (a, b) if a == b => highstate_i18n::t!("ui.sessionReview.selection.line", line = a),
@@ -83,14 +75,12 @@ impl LineRange {
     }
 }
 
-/// What a gesture on the view's lines told the host (Pierre's `onLineSelected` and
-/// `onLineSelectionEnd`).
+/// Notify the host of a line selection gesture.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Handoff {
     Selected(Option<LineRange>),
     Ended(Option<LineRange>),
-    /// A press on the one selected line's number let go without dragging (Pierre's
-    /// `pendingSingleLineUnselect`), which the view took to clear it.
+    /// Releasing a selected line number without dragging clears the single-line selection.
     Unselected(LineRange),
 }
 
@@ -99,16 +89,15 @@ pub trait LineNotes<S> {
     fn text_selection(&self, s: &mut S, viewer: &str, dragging: bool, selected: Option<(&str, LineRange, bool)>, tx: &mut Tx);
     /// Changes whenever anything the other reads show for `path` changes (the rows' memos).
     fn version(&self, s: &S, path: &str) -> u64;
-    /// Whether line `line` on `side` carries a saved comment (`commentedLines`).
+    /// Whether line `line` on `side` carries a saved comment.
     fn commented(&self, s: &S, path: &str, side: Side, line: u32) -> bool;
     /// What shows under line `line` on `side`: each annotation's content, in order.
     fn annotations(&self, s: &S, p: &Pal, path: &str, side: Side, line: u32) -> Vec<El>;
     /// The view's selection changed under a gesture, or the gesture ended.
     fn handoff(&self, s: &mut S, path: &str, h: Handoff, tx: &mut Tx);
-    /// The gutter's `+` on line `line` (`draft.opened`).
+    /// Open a comment draft for the given line.
     fn plus(&self, s: &mut S, path: &str, side: Option<Side>, line: u32, tx: &mut Tx);
-    /// Whether the `+` stays hidden under a pointer that hasn't moved since a box opened or
-    /// closed: Pierre redraws the lines then, and they lose `[data-hovered]` until the next move.
+    /// Keep the gutter plus hidden until the pointer moves after opening or closing a comment.
     fn plus_quiet(&self, s: &S) -> bool;
     /// The pointer moved over the view.
     fn pointer_moved(&self, s: &mut S, tx: &mut Tx);
@@ -159,14 +148,12 @@ fn decode(key: &str) -> Option<(usize, Option<Side>, u32)> {
     Some((file, side, parts.next()?.parse().ok()?))
 }
 
-/// `--diffs-comment-bg`: `background-bg-accent` at 6% over the code's background, laid as CSS
-/// lays it.
+/// Blend the accent at 6% over the code background for comment rows.
 pub fn comment_bg(p: &Pal) -> rune::Color {
     highstate_ui::palette::over(p.code_bg, p.bg_accent, 0.06)
 }
 
-/// A line's annotation row: the number column's width of comment background, then the
-/// annotations, each 12 in (`[data-line-annotation]`, `[data-gutter-buffer='annotation']`).
+/// Align annotations with the code after the number column and pad each annotation.
 pub fn annotation_row(p: &Pal, gutter_w: f32, items: Vec<El>) -> El {
     row()
         .key("annotation")
@@ -186,7 +173,7 @@ pub fn annotation_slots(items: Vec<El>) -> El {
         .children(items.into_iter().enumerate().map(|(i, item)| col().key(format!("slot-{i}")).w_full().padding(12.0).child(item)))
 }
 
-/// `comment-hover.ts`'s drawn plus.
+/// Plus glyph for the gutter comment button.
 static PLUS: Icon = Icon {
     name: "line-comment-plus",
     view: 12.0,
@@ -213,9 +200,7 @@ fn plus_button_shell(p: &Pal, cell_w: f32, label: &str) -> El {
         .child(icon(&PLUS, 12.0).color(rune::Color::WHITE))
 }
 
-/// The gutter's `+` for a line's number cell `cell_w` wide: 20 square, its left edge 10 past
-/// the cell's right one, on `--icon-interactive-base` with `--shadow-xs`, shown while the cell's
-/// row is under the pointer.
+/// Show the comment button beside the number cell while its row is hovered.
 pub fn plus_button<S: 'static>(p: &Pal, cell_w: f32, label: &str, on: impl Fn(&mut S, &mut Tx) + 'static) -> El {
     plus_button_shell(p, cell_w, label).on_press_tx(move |s: &mut S, tx: &mut Tx| {
         tx.instant();
@@ -223,7 +208,7 @@ pub fn plus_button<S: 'static>(p: &Pal, cell_w: f32, label: &str, on: impl Fn(&m
     })
 }
 
-/// `--shadow-xs` (`light-dark` alphas), in CSS order.
+/// Gutter button shadows, ordered front to back.
 fn shadow_xs(dark: bool) -> [rune::Shadow; 3] {
     let s = |y: f32, blur: f32, spread: f32, a: f32| rune::Shadow {
         y,

@@ -1,6 +1,5 @@
 //! Tracks the most recent workspace file dragged out of a Files/Review tree row so dropping it
-//! back onto the composer inserts an inline `@<rel>` mention pill (`file/drag.ts:29-31`,
-//! `composer/attachments/attachments.ts:217-223`) while external drops still attach as files.
+//! back onto the composer inserts an inline `@<rel>` mention pill while external drops still attach as files.
 
 use std::cell::RefCell;
 use std::path::Path;

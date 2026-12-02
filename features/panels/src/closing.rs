@@ -1,6 +1,6 @@
 //! Closing the side region's last tab: the tab stays drawn while the region slides shut on
 //! `SIDE_SPRING`, so the flight shows what it closes rather than an empty pane, and lets go once
-//! the flight has come to rest. The official app has no machine for this.
+//! the flight has come to rest.
 
 use std::time::Duration;
 

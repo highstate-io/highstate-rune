@@ -1,6 +1,6 @@
 --!strict
--- The latest turn's numbers, as the TUI's last assistant footer shows them (`bar.tsx`,
--- `util/session-turn.ts`, `util/duration.ts`): how long the turn took, and its tokens per second.
+-- The latest turn's numbers, as the TUI's last assistant footer shows them: how long the turn
+-- took, and its tokens per second.
 
 local turn = {}
 

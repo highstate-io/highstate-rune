@@ -1,6 +1,5 @@
-//! Floating element-comment spotlight + editor (`Comment on part of the page`) and whole-page
-//! note editor (`Add page to session`), matching official `packages/gui-plugins/src/browser/`
-//! (`panel.tsx:1525-1665`, `comment.ts`, `comment.css`, `overlay-machine.ts`).
+//! Browser annotation overlays: a spotlight and floating editor for a selected element, and a
+//! note editor for adding the whole page to a session.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -187,7 +186,7 @@ impl App {
             || self.workspace_panes.browser.overlay.commenting_for(tab_id)
     }
 
-    /// Opens the spotlight + floating comment editor for a picked element (`overlay-machine.ts`).
+    /// Opens the spotlight + floating comment editor for a picked element.
     pub fn open_browser_element_comment(&mut self, element: PickedElement) {
         let tab_id = element.tab_id;
         let backend_id = element.backend_node_id;
@@ -220,7 +219,7 @@ impl App {
         }
     }
 
-    /// Opens the floating `"Add page to session"` note editor (`overlay-machine.ts` `note.opened`).
+    /// Open the “Add page to session” note editor for the given browser tab.
     pub fn open_browser_page_note(&mut self, tab_id: u64) {
         if matches!(&self.workspace_panes.browser.overlay.state, Overlay::Noting { tab_id: id, .. } if *id == tab_id) {
             return;
@@ -255,7 +254,7 @@ impl App {
         self.workspace_panes.browser.overlay.state = Overlay::Idle;
     }
 
-    /// Reveals the browser tab named by a composer `NoteComment` chip (`renderer.tsx:359`).
+    /// Reveals the browser tab named by a composer `NoteComment` chip.
     pub fn reveal_browser_note_href(&mut self, href: &str, tx: &mut Tx) {
         let Some(tab_id) = href.split('#').next().and_then(|s| s.parse::<u64>().ok()) else {
             return;
@@ -329,8 +328,8 @@ fn field_config(app: &App) -> Config {
 }
 
 fn delivery_label(app: &App) -> &'static str {
-    // Matches official `host-apis.ts:690-693` (`UP-137` `#65264`): browser comments follow Enter's
-    // delivery (`send` when idle, user's follow-up setting `steer` or `queue` when working).
+    // Browser comments follow the same delivery rule as Enter: send when idle, or use the user's
+    // follow-up setting while working.
     match (app.quote_session_busy(), app.quote_follow_up()) {
         (false, _) => highstate_i18n::t!("rune.browser.comment.send"),
         (true, FollowUp::Steer) => highstate_i18n::t!("rune.browser.comment.steer"),

@@ -34,8 +34,7 @@ pub const LATEST: usize = 12;
 
 const SMALL: TextStyle = TextStyle::new(12.0, 440.0).lh(16.0);
 
-/// `outline-photo` (`icons/catalog.ts`), shown inside a failed image tile
-/// (`packages/session-ui/src/tools/tool-result-images.tsx:86-93`, `message-content.tsx`).
+/// `outline-photo`, shown inside a failed image tile.
 pub(crate) static OUTLINE_PHOTO: rune::Icon = rune::Icon {
     name: "outline-photo",
     view: 14.0,
@@ -190,8 +189,8 @@ pub enum Fetched {
     Decoded,
 }
 
-/// What the cache decodes (the image types Desktop's `<img>` shows, `util/src/artifact.ts`);
-/// other types show as a named chip. GIF, WebP and APNG animate.
+/// Returns whether the cache can decode this MIME type. GIF, WebP, and APNG support
+/// animation. Unsupported types appear as named chips.
 pub fn decodable(mime: &str) -> bool {
     matches!(
         mime,
@@ -567,8 +566,7 @@ impl MediaStore {
         }
     }
 
-    /// Forgets a ref's failed fetch, so the next `image` asks for its bytes again (Desktop's
-    /// `retry.requested`).
+    /// Clears a failed fetch so the next call to `image` requests the attachment again.
     pub fn retry(&self, a: &Attachment) {
         let Some(hash) = &a.media else { return };
         let mut state = self.media.state.lock().unwrap_or_else(|e| e.into_inner());
@@ -602,10 +600,9 @@ pub fn md_media<S: TimelineHost>(s: &S) -> markdown::MdMedia {
     }
 }
 
-/// `md` showing its images and link favicons from `m`, an image opening the viewer on a press
-/// as Desktop's markdown images do (`image-preview.tsx`): a button named by its alt text that
-/// flies into the viewer and back. Unreadable local images keep their inline alt text without
-/// appending an error line below the reply (`markdown-image.ts:81-86`).
+/// `md` shows images and link favicons from `m`. Each image is a button named by its alt text;
+/// a press opens the viewer, and the image flies into the viewer and back. Unreadable local
+/// images keep their inline alt text without appending an error line below the reply.
 pub fn markdown_pictures<S: TimelineHost>(p: &Pal, md: rune_kit::Markdown, m: markdown::MdMedia) -> rune_kit::Markdown {
     let pal = *p;
     let (images, favicons) = (m.clone(), m.store.clone());
@@ -687,7 +684,7 @@ pub fn gallery<S: TimelineHost>(s: &S, p: &Pal, key: &str, files: &[Attachment],
     let store = s.media_store();
     enum TileState { Ready(Image), Loading, Failed }
     // Pictures (ready, loading, or failed) go in the bento block; server-unavailable placeholders
-    // show as named chips (`tool-result-images.tsx:78-94`, `message-part.css:821`).
+    // show as named chips.
     let mut shown = Vec::new();
     let mut chips = Vec::new();
     for (i, f) in images.into_iter().enumerate() {
@@ -708,9 +705,8 @@ pub fn gallery<S: TimelineHost>(s: &S, p: &Pal, key: &str, files: &[Attachment],
         .collect();
     let ((bw, bh), tiles) = bento::tiles(&sizes, crate::genui::width(s) - inset);
     let mut block = el().key(key).size(bw, bh);
-    // Inset shadows paint beneath `pixels_fit`, so mirror official's `&::after` hairline overlay
-    // (`packages/session-ui/src/components/message-part.css:801-815`): 0.5 pt `border-base` at rest,
-    // fading to `border-strong` on hover (`transition: box-shadow 0.15s ease`).
+    // `pixels_fit` covers inset shadows on the tile itself. Draw the half-point border over the
+    // pixels so it stays visible and can fade to `border-strong` on hover.
     let ring = |name: &'static str, color: Color| {
         el().key(name).pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).radius(bento::RADIUS).box_shadow(Pal::ring_in(color)).inert().a11y_hidden()
     };
@@ -731,7 +727,7 @@ pub fn gallery<S: TimelineHost>(s: &S, p: &Pal, key: &str, files: &[Attachment],
                 let held = el().key(format!("{k}-held")).size(w, h).absolute(x, y);
                 // The tile crops to its slot rather than letterboxing inside it.
                 let thumb = bordered(tile.pixels_fit(img.pixels(), SurfaceFit::Fill).absolute(x, y), true);
-                // `[data-slot="tool-result-image"] { cursor: zoom-in }` (`message-part.css:772,799`).
+                // Click the thumbnail to open the full image.
                 opens(s, thumb, held, Strip::new(key, strip.clone(), i), img, message).cursor(rune::Cursor::ZoomIn)
             }
             TileState::Loading => bordered(tile.absolute(x, y), false),
@@ -743,7 +739,7 @@ pub fn gallery<S: TimelineHost>(s: &S, p: &Pal, key: &str, files: &[Attachment],
                     .child(rune::icon(&OUTLINE_PHOTO, 20.0).color(p.icon_faint));
                 if f.media.is_some() {
                     let retry = f.clone();
-                    // `[data-slot="tool-result-image"][data-retry] { cursor: pointer }` (`message-part.css:821`).
+                    // Click a failed image tile to retry loading it.
                     bordered(failed, true)
                         .role("button")
                         .label(err_label)

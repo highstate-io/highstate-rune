@@ -10,7 +10,6 @@ use crate::{FilesHost, markdown, view};
 
 const INSTANT: Anim = Anim::INSTANT;
 
-/// `artifact-view.css`'s `@container (max-width: 600px)`.
 pub(super) const META_MIN_W: f32 = 600.0;
 
 fn tool_shell(p: &Pal, key: &'static str, glyph: &'static Icon, on: bool, label: &'static str, help: &str) -> El {
@@ -90,8 +89,8 @@ pub(super) fn open_in_button<H: FilesHost + PopupHost + 'static>(
     key: &'static str,
     rel: &str,
 ) -> Option<El> {
-    // No app opens a file outside the session's folder; its menu still shows it in the file
-    // manager. A skill's virtual file is on no disk (official `gui-plugins/src/file/open-in-app.tsx:101-107`).
+    // No app opens a file outside the session's folder; its menu still shows it in the file manager. A skill's
+    // virtual file is not on disk.
     if !s.can_open_in() || crate::data::is_outside(rel) {
         return None;
     }
@@ -231,11 +230,8 @@ fn open_artifact_menu(
     );
 }
 
-/// Desktop's `ArtifactToolbar`: 44 tall on `layer-01`, 20 in and 12 from the end, with no rule
-/// under it. The file's name (13 / 16 at 530); then, 12 apart, a picture's size line and the
-/// actions 8 apart: for a previewable file (`text`) its source / preview toggle and Copy
-/// content, then the `...` menu (Download, the toggle, Reveal in the file manager, Copy path and
-/// Open in).
+/// Render the artifact toolbar with the filename, image dimensions when available, and actions
+/// appropriate to the file’s preview and source modes.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn artifact_toolbar<H: FilesHost + PopupHost + 'static>(
     p: &Pal,
@@ -302,8 +298,7 @@ pub(super) fn artifact_toolbar<H: FilesHost + PopupHost + 'static>(
         .pr(12.0)
         .gap(12.0)
         .center_y()
-        // Plain text and code sit on the code view's ground, not the artifact surface
-        // (`artifact-view.css`'s `[data-source-only]`, opencode#65976).
+        // Match the toolbar background to the code view for source-only files.
         .fill(if source && !previewable { p.code_bg } else { p.layer1 })
         .hover_group_focus()
         .hover_motion(INSTANT, INSTANT)

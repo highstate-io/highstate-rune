@@ -1,6 +1,4 @@
-//! Native/drawn page right-click context menus (`packages/gui-plugins/src/browser/{page-menu,
-//! native-page-menu}.ts`) and privacy-safe structured page diagnostics (`UP-110` `#65096`,
-//! `page-log.ts`).
+//! Native and app-drawn page context menus and privacy-safe structured page diagnostics.
 
 use std::fs::OpenOptions;
 use std::io::Write as _;
@@ -124,7 +122,7 @@ fn open_page_menu(app: &mut App, tab_id: u64, info: PageContextMenu, tx: &mut Tx
 
     let mut groups: Vec<Vec<Item>> = Vec::new();
 
-    // 1. Navigation (`page-menu.ts:81-86`)
+    // 1. Navigation
     groups.push(vec![
         Item::new("back", t!("rune.browser.menu.back")).enabled(can_back),
         Item::new("forward", t!("rune.browser.menu.forward")).enabled(can_forward),
@@ -132,14 +130,14 @@ fn open_page_menu(app: &mut App, tab_id: u64, info: PageContextMenu, tx: &mut Tx
         Item::new("hard-reload", t!("rune.browser.menu.hardReload")),
     ]);
 
-    // 2. Open page in default browser (`page-menu.ts:153`)
+    // 2. Open page in default browser
     groups.push(vec![if can_open_page {
         Item::new("open-page", t!("rune.browser.menu.openPage"))
     } else {
         Item::new("open-page-unavailable", t!("rune.browser.menu.pageUnavailable")).enabled(false)
     }]);
 
-    // 3. Link actions (`page-menu.ts:88-96`)
+    // 3. Link actions
     if let Some(link) = &info.link_url {
         let mut items = vec![Item::new("open-link", t!("rune.browser.menu.openLink"))];
         if app.external_url_allowed_for_tab(tab_id, link) {
@@ -149,7 +147,7 @@ fn open_page_menu(app: &mut App, tab_id: u64, info: PageContextMenu, tx: &mut Tx
         groups.push(items);
     }
 
-    // 4. Image actions (`page-menu.ts:98-105`)
+    // 4. Image actions
     if info.is_image && info.src_url.is_some() {
         let mut items = vec![
             Item::new("open-image", t!("rune.browser.menu.openImage")),
@@ -162,7 +160,7 @@ fn open_page_menu(app: &mut App, tab_id: u64, info: PageContextMenu, tx: &mut Tx
         groups.push(items);
     }
 
-    // 5. Spelling suggestions (`page-menu.ts:119-128`)
+    // 5. Spelling suggestions
     let show_spelling = !menu_extras || info.spellcheck;
     if info.is_editable && show_spelling && let Some(word) = &info.misspelled_word && !word.is_empty() {
         let mut items: Vec<Item> = info
@@ -175,7 +173,7 @@ fn open_page_menu(app: &mut App, tab_id: u64, info: PageContextMenu, tx: &mut Tx
         groups.push(items);
     }
 
-    // 6. Edit / selection (`page-menu.ts:107-117`)
+    // 6. Edit / selection
     // When CEF runs on X11 Ozone inside a Wayland session, its `can_paste` checks X11 rather than
     // Rune's Wayland clipboard, so keep Paste enabled on editable fields and read the host clipboard.
     let can_paste = info.can_paste || host_clipboard;
@@ -201,7 +199,6 @@ fn open_page_menu(app: &mut App, tab_id: u64, info: PageContextMenu, tx: &mut Tx
         }
     }
 
-    // 7. Spellcheck toggle & languages (`page-menu.ts:130-150`, gated on `Ready.menu_extras`)
     if menu_extras && info.is_editable {
         menu = menu
             .separator()
@@ -217,7 +214,7 @@ fn open_page_menu(app: &mut App, tab_id: u64, info: PageContextMenu, tx: &mut Tx
         }
     }
 
-    // 8. Extension context-menu items (`page-menu.ts:155`, `context-menus.ts:235-268`)
+    // 8. Extension context-menu items
     let mut ext_actions: Vec<(String, String)> = Vec::new();
     if allow_ext_menu && !info.extensions.is_empty() {
         menu = menu.separator();

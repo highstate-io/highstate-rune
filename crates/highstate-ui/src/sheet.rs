@@ -1,9 +1,9 @@
-//! Desktop's narrow-window drawer (`mobile-drawer.tsx`, `mobile-drawer.css`): a sheet from the
-//! window's bottom over a scrim, 16 pt top corners on the deep background with the overlay
-//! elevation, a 28 pt handle row with its 32 × 4 pill, 12 pt sides and foot. It slides up over
-//! 240 ms and back down over 200 on `cubic-bezier(0.2, 0.8, 0.2, 1)`; the scrim fades in over
-//! 240 ms ease-out and out over 200 ease-in. The host says whether it is `leaving` (sliding out
-//! by `travel`, its height at the last layout) and what a press on the scrim does.
+//! Bottom sheet for narrow windows. It uses the deep background, overlay elevation, 16-point top corners,
+//! and 12-point side and bottom padding. The 28-point handle row contains a 32 × 4-point pill.
+//!
+//! The sheet slides in over 240 ms and out over 200 ms using `cubic-bezier(0.2, 0.8, 0.2, 1)`.
+//! The scrim fades in with ease-out and out with ease-in over the same durations. The host sets
+//! `leaving`, supplies the last measured sheet height as `travel`, and handles scrim presses.
 
 use rune::{Curve, Easing, El, Spring, SpringPair, Transition, Tx, col, el};
 

@@ -1,11 +1,11 @@
-//! Discovers the local OpenCode background service when `OPENCODE_SERVER_PASSWORD` is unset, where
-//! OpenCode's own clients look (`@opencode/client` `service-probe.ts`, Desktop's
-//! `background-service.ts`): the service's registration `<state>/opencode/service.json` (`url`,
-//! `password`), with `<state>` = `XDG_STATE_HOME`, else `<home>/.local/state` on every platform
-//! and `<home>` = `USERPROFILE` on Windows; `service-local.json` there for Desktop's local channel
-//! (`OPENCODE_DESKTOP_SERVER_CHANNEL=local`). The CLI's own config (`hostname`, `port`,
-//! `password` in `OPENCODE_CONFIG_DIR`, else `<config>/opencode/service.json`) comes after, for a
-//! service that hasn't registered.
+//! Discovers the local OpenCode service when `OPENCODE_SERVER_PASSWORD` is unset.
+//!
+//! First reads `url` and `password` from `<state>/opencode/service.json`, using
+//! `service-local.json` when `OPENCODE_DESKTOP_SERVER_CHANNEL=local`. The state root is
+//! `XDG_STATE_HOME` or `<home>/.local/state`; on Windows, `<home>` is `USERPROFILE`.
+//!
+//! For an unregistered service, falls back to the CLI's `hostname`, `port`, and `password` in
+//! `service.json` under `OPENCODE_CONFIG_DIR` or `<config>/opencode`.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -150,14 +150,10 @@ fn discover_with_service(default: &Server, explicit_env_url: bool, svc: Option<L
     if explicit_env_url {
         return (default.clone(), None);
     }
-    // Official Desktop resolves its own server from `<state>/opencode/service.json`
-    // (`packages/desktop/src/main/service/background-service.ts:48-86,130-153`,
-    // `packages/client/src/service-probe.ts:39-90`), never preferring an unauthenticated or 401
-    // server on `:4096` ahead of a registered service that answers with its credentials.
+    // Prefer a registered service from `<state>/opencode/service.json` that answers with its
+    // credentials over an unauthenticated or unauthorized endpoint on port 4096.
     let reg = svc.as_ref().map(|s| candidate_for_service(s, default.media_refs));
-    // Each address is tried once. Where nothing listens a try costs its whole 250 ms on Windows
-    // (`Server::reachable`), and each address was tried twice here and once more by the caller:
-    // a launch with no server running learned so after three of them (790 ms).
+    // Reuse a known reachability result rather than probing the same address twice.
     let reg_up = reg.as_ref().is_some_and(|candidate| registered_up.unwrap_or_else(|| candidate.reachable()));
     if let Some(candidate) = &reg
         && reg_up

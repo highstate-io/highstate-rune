@@ -1,6 +1,5 @@
-//! Server addresses and pairing links (Desktop's `servers/connect/pairing.ts`,
-//! `normalizeServerUrl`): pure URL/link parsing lives in `highstate_runtime::pairing`, while this
-//! module handles HTTP redemption of a link's single-use code for the server token.
+//! Exchange a pairing link’s single-use code for a server token over HTTP. Address normalization
+//! and link parsing come from `highstate_runtime::pairing`.
 
 use std::time::Duration;
 

@@ -1,23 +1,9 @@
-//! Which of a session's messages Desktop holds. Desktop reads a session's context figure and its
-//! Context tab off the messages its timeline has loaded (`client/src/solid/usage.ts`
-//! `lastAssistantWithUsage`, `gui-plugins/src/context/tab.tsx` `data.session.message.list`), so
-//! both depend on how far the reader has scrolled back:
-//!
-//! - opening a session reads its newest 40 messages with the Compact timeline, else 20
-//!   (`app/src/runtime/server/runtime.tsx:211`, `client/src/solid/data.ts:92,1820-1856`);
-//! - while the first assistant message of that read comes before any prompt, one more page of 20,
-//!   three at most (`app/src/session/timeline/sync-machine.ts:6-8,138-173,221-229`);
-//! - one page of 20 each time the timeline comes within 200 px of its top
-//!   (`timeline/history-machine.ts:2,130,245-251`);
-//! - every message created after, and nothing older until the next page;
-//! - a disconnect forgets every session's pages: its next opening reads afresh (`data.ts:2150-2153`,
-//!   `sync.run` keeps a finished read until then, `data.ts:228-234`).
-//!
-//! Rune's timeline reads in its own steps (`session_pages`: 12, then 68, then 20 per approach),
-//! which paint the first screen sooner. So this keeps Desktop's arithmetic over the server's
-//! messages Rune has read (their ids, kinds and times, off each page), and finds the oldest message
-//! Desktop holds. The header's step and the Context tab both read from there.
-
+//! The header and Context tab count usage over a per-session message window. The
+//! initial window includes 40 messages for Compact timelines or 20 otherwise. If
+//! necessary, include up to three more pages to find the prompt for a leading
+//! assistant message. Each approach to the top adds 20 older messages. New messages
+//! count immediately. Keep this boundary separate from the pages fetched for rendering;
+//! after a disconnect, reset it the next time the session opens.
 use std::collections::HashMap;
 use std::time::Duration;
 use rune::time::Instant;
@@ -65,7 +51,7 @@ pub fn stubs(page: &Value) -> Vec<Stub> {
     }).collect()
 }
 
-/// Desktop's window of one session.
+/// Message window used for one session’s usage figures.
 #[derive(Debug)]
 pub struct Window {
     /// When it opened (ms since the epoch): every message created since is held.
@@ -83,7 +69,7 @@ pub struct Window {
     sync: Sync,
 }
 
-/// The oldest message Desktop holds.
+/// Lower bound of the message window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Start {
     /// Rune hasn't read far enough back to tell (its first read is still landing).
@@ -92,7 +78,7 @@ pub enum Start {
     At(usize),
 }
 
-/// Whether Desktop would read the session afresh at its next opening.
+/// Whether to reset this window when the session next opens.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Sync {
     Current,
@@ -110,14 +96,14 @@ pub enum Held<'a> {
 }
 
 impl Window {
-    /// Finds the oldest message Desktop holds.
+    /// Find the oldest included message among the pages received so far.
     fn locate(&mut self) {
         let complete = self.first_read;
         let before: Vec<usize> = (0..self.stubs.len()).filter(|&i| self.stubs[i].created <= self.opened).collect();
         let size = first_read(&self.stubs, &before, self.first as usize) + 20 * self.older as usize;
         let n = before.len();
         self.start = if self.stubs.is_empty() || (size >= n && !complete) {
-            // Desktop's read reaches as far back as Rune has read, and there may be more.
+            // The window reaches beyond the loaded history; wait for another page.
             Start::Unknown
         } else if size >= n {
             Start::At(0)
@@ -148,9 +134,9 @@ impl Window {
     }
 }
 
-/// Desktop's first read of `before` (indices into `stubs`, oldest first): `first` of the newest,
-/// then pages of 20, three at most, while the first assistant message it read comes before any
-/// prompt (`sync-machine.ts` `resolveLeadingAssistant`, `leadingTurnNeedsParent`).
+/// Compute the initial message count. `before` indexes pre-opening stubs, oldest
+/// first. Start with the newest `first` entries; if the first assistant precedes any loaded
+/// prompt, look back up to three pages of 20 for its prompt.
 fn first_read(stubs: &[Stub], before: &[usize], first: usize) -> usize {
     let n = before.len();
     let mut size = first.min(n);
@@ -194,9 +180,8 @@ enum Reader {
     Away,
     /// Within 200 px of session `0`'s top.
     Near(String),
-    /// A page of Rune's own landed above the reader (`session_pages` then asks again where the
-    /// reader stands): still near the top in the next moment is the same approach, as Desktop's
-    /// own page would have moved the reader down.
+    /// Rune inserted a history page above the reader. A near-top report immediately after
+    /// insertion still belongs to the same approach and must not count another page.
     Landed { id: String, at: Instant },
 }
 
@@ -218,8 +203,7 @@ impl Reader {
 }
 
 impl App {
-    /// Session `id` opened: its window starts now, unless this window holds it from an earlier
-    /// opening on the same connection, as Desktop's store keeps a session's pages.
+    /// Start the session's window on opening, or reuse its pages if it was already opened on this connection.
     pub(crate) fn window_opened(&mut self, id: &str) {
         let first = if self.settings.timeline_detail.preset() == Some(COMPACT) { 40 } else { 20 };
         let key = (server(self), id.to_owned());
@@ -242,15 +226,15 @@ impl App {
         w.locate();
     }
 
-    /// The connection came back: each session reads afresh at its next opening. The open one
-    /// keeps what it holds until then, as Desktop's open timeline does.
+    /// After reconnection, mark each window for a fresh read on its next opening. The
+    /// visible timeline keeps its current history until then.
     pub(crate) fn windows_forgotten(&mut self) {
         for w in self.context_windows.map.values_mut() {
             w.sync = Sync::Forgotten;
         }
     }
 
-    /// Each poll: the open session's timeline coming near its top reads Desktop's next page.
+    /// Extend the window once per approach to the top of the open timeline.
     pub(crate) fn poll_context_window(&mut self) -> bool {
         let (reader, approached) = self.context_windows.reader.step(&self.pages.near_top(), Instant::now());
         if reader == self.context_windows.reader {
@@ -277,7 +261,7 @@ impl App {
         self.context_windows.reader = Reader::Landed { id: id.to_owned(), at: Instant::now() };
     }
 
-    /// What Desktop holds of session `id`: none before this window opened it (all of it counts).
+    /// Oldest included message for session `id`. Until the session opens, all messages count.
     pub fn held(&self, id: &str) -> Option<Held<'_>> {
         let w = self.context_windows.map.get(&(server(self), id.to_owned()))?;
         Some(match w.start {
@@ -286,8 +270,7 @@ impl App {
         })
     }
 
-    /// Whether Desktop holds message `message` of session `id`. A message Rune hasn't read in a
-    /// page (one that arrived since) is held.
+    /// Whether this message counts toward session usage. Include new arrivals not yet recorded in a page.
     pub fn holds(&self, id: &str, message: &str) -> bool {
         self.context_windows.map.get(&(server(self), id.to_owned())).is_none_or(|w| w.holds(message))
     }

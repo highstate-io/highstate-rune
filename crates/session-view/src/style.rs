@@ -15,10 +15,10 @@ use crate::palette::Pal;
 
 pub use highstate_ui::style::*;
 
-/// A thought's Markdown: 13/20 at the body weight (`message-part.css:677-682`).
+/// A thought's Markdown: 13/20 at the body weight.
 const THOUGHT: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0);
 
-/// Between the thoughts of one row (`timeline-next.css:40-45`: `gap: 12px`).
+/// Vertical gap between thoughts grouped in one row.
 const THOUGHT_RUN_GAP: f32 = 12.0;
 
 /// One thought of a row of thoughts ([`reasoning`]): its words, and whether the model is still
@@ -28,32 +28,23 @@ pub struct ThoughtPart<'a> {
     pub streaming: bool,
 }
 
-/// A thought in a tool group, as Desktop's `AssistantReasoningContent` (`message-content.tsx`)
-/// draws it in a compact `BasicTool`: a 28 pt trigger reading "Thought" and how long it took
-/// ("0s", faint), or "Thinking" shimmering with its latest heading while it streams shut, the
-/// disclosure triangle 6 after them, shown under the pointer and while open
-/// (`collapsible.css:27-45`); open, the thought in 13/20 muted Markdown 4 below, 12 in
-/// (`basic-tool.css:350-354`, `message-part.css:672-709`). `secs` is `None` until it finishes;
-/// `live`, the turn still runs.
+/// Render consecutive thought parts as one disclosure, preserving their order. While `thinking`
+/// is true, the 28 pt header shows a shimmering “Thinking” label. Otherwise it shows “Thought”
+/// and the combined duration when `secs` is available.
 ///
-/// The New timeline's `ThoughtRow` (`timeline-next/tools/thought.tsx`) reads like a row of
-/// activity: "Thought" and how long it took, both muted at 440, or "Thinking" shimmering while it
-/// streams, and opening shows the thought hung from the nested rail ([`nested`]).
-///
-/// Thoughts one after another are one such row (anomalyco/opencode#66349): `parts` in order,
-/// `secs` what they took together, and opening shows each in turn, a paragraph (12) apart
-/// (`timeline-next.css:40-45`, `reasoning-part-run`). `thinking`: the row reads Thinking.
+/// Opening the disclosure shows the parts as muted Markdown along the [`nested`] rail, with a 12
+/// pt paragraph gap between parts.
 #[allow(clippy::too_many_arguments)]
 pub fn reasoning<S: TimelineHost>(s: &S, p: &Pal, key: &str, parts: &[ThoughtPart], secs: Option<i64>, thinking: bool, open: bool, fade: f32) -> El {
     reasoning_at(s, p, key, parts, secs, thinking, open, fade, sticky_top())
 }
 
-/// Like [`reasoning`], pinning an open header `sticky` points below the scroll viewport's top
-/// (`opencode#65246`, matching open tool groups in `turns::group` and `compaction::quiet_view`).
+/// Render [`reasoning`] with the open header pinned `sticky` points below the top of the scroll
+/// viewport, matching `turns::group` and `compaction::quiet_view` (#65246).
 #[allow(clippy::too_many_arguments)]
 pub fn reasoning_at<S: TimelineHost>(s: &S, p: &Pal, key: &str, parts: &[ThoughtPart], secs: Option<i64>, thinking: bool, open: bool, fade: f32, sticky: f32) -> El {
     let streaming = thinking;
-    // `hideDetails={props.parts.every((part) => !part.text.trim())}` (`thought.tsx:50`).
+    // `hideDetails={props.parts.every((part) => !part.text.trim())}`.
     let has_details = parts.iter().any(|part| !part.body.trim().is_empty());
     let title = if streaming { crate::working::shimmer(s, p, highstate_i18n::t!("ui.sessionTurn.status.thinking"), UI, 0.0) } else { text(highstate_i18n::t!("ui.message.thought")).font(UI).color(p.muted) };
     let subtitle = match (streaming, secs) {
@@ -67,8 +58,8 @@ pub fn reasoning_at<S: TimelineHost>(s: &S, p: &Pal, key: &str, parts: &[Thought
     };
     let trigger = row()
         .key("trigger")
-        // Its words as official's trigger names itself from them, "Thought 4s": the texts below
-        // are then nothing new for a reader, and the tree leaves them out.
+        // Give the trigger the combined accessible name (for example, “Thought 4s”) and omit
+        // the duplicate text children from the accessibility tree.
         .label(label)
         .busy(streaming)
         .w_full()
@@ -89,7 +80,7 @@ pub fn reasoning_at<S: TimelineHost>(s: &S, p: &Pal, key: &str, parts: &[Thought
             .expanded(open)
             .focus_default(p)
             .hover_group_focus()
-            // The triangle fades in under the pointer or keyboard focus (`collapsible.css:26-29`).
+            // The triangle fades in under the pointer or keyboard focus.
             .hover_motion(HOVER_FADE, HOVER_FADE)
             .on_press_tx(crate::disclosure::set::<S>(key.to_owned(), open, hold.clone()))
             .child(if open || hover_none() { a } else { a.group_opacity(0.0, 1.0) })
@@ -114,7 +105,7 @@ pub fn reasoning_at<S: TimelineHost>(s: &S, p: &Pal, key: &str, parts: &[Thought
             markdown_styled::<S, (&[Range<usize>], rune_kit::Highlight)>(p, part.body, fade, part.streaming, style, Vec::new(), Vec::new(), None, &[], None, None)
         };
         // One thought is its words; several stand a paragraph apart, an empty one left out unless
-        // the model is writing it (`thought.tsx:73-83`).
+        // the model is writing it.
         let body = match parts {
             [one] => col().key("thought").w_full().child(md(one)),
             _ => col().key("thought").w_full().gap(THOUGHT_RUN_GAP).children(
@@ -208,15 +199,13 @@ pub fn markdown_styled_wrap<S: TimelineHost, H: rune_kit::markdown::HighlightIte
         .streaming(streaming)
         .selectable(true)
         .scroll_wide(true)
-        // Official Markdown sets `overflow-wrap: break-word` (`packages/session-ui/src/components/markdown.css:54`)
-        // so long URLs wrap inside the column while `scroll_wide(true)` keeps code and tables scrolling.
+        // Long URLs wrap inside the column while `scroll_wide(true)` keeps code and tables scrolling.
         .wrap_anywhere(true)
         .wrap_code(wrap_default)
         .diagram_frame(move |card, d| crate::diagram::frame::<S>(&pal, card, d, &full))
         .code_frame(move |card, c| code_card::<S>(&pal, card, c, &copied, wrap_default, &wrap_scope))
         .on_link_tx(move |s: &mut S, url: &str, tx: &mut Tx| match session_of_link(url) {
-            // A session's chip is the app's own address: a middle click opens nothing (Desktop's
-            // window-open handler refuses its own pages).
+            // Ignore middle clicks on internal session links.
             Some(_) if tx.button() == rune::PointerButton::Middle => {}
             Some(id) => s.open_session(id, tx),
             None if session_of_raw_link(url).is_some() => {}
@@ -269,7 +258,7 @@ pub fn markdown_styled_wrap<S: TimelineHost, H: rune_kit::markdown::HighlightIte
         }
     });
     // A path a finished reply names that the host found is a link in `text-code-path`, without
-    // its chip (`markdown.css:443-450`), underlined under the pointer; a press opens it.
+    // its chip, underlined under the pointer; a press opens it.
     if let Some(found) = code_links {
         md = md.code_link(p.v2.text_code_path, move |code| found.contains(code).then(|| format!("{CODE_LINK}{code}")));
     }
@@ -285,19 +274,17 @@ pub fn markdown_styled_wrap<S: TimelineHost, H: rune_kit::markdown::HighlightIte
     }.build(crate::palette::kit(p)).selection_group(false)
 }
 
-/// A code block with Desktop's hover toolbar (`markdown.css`'s `markdown-code-toolbar`): optional
-/// plugin actions, per-block Wrap button (when the block overflows), and Copy button, sitting 4 pt
-/// in from the top right over an opaque background fade that stops 1 pt inside the block's 0.5 pt
-/// border (`anomalyco/opencode#64545`, `#64576`).
+/// Render a code block with a hover toolbar inset 4 pt from the top right. The toolbar
+/// includes Copy, optional plugin actions, and a per-block Wrap control for overflowing code.
 fn code_card<S: TimelineHost>(p: &Pal, card: El, c: &rune_kit::CodeFrame<'_>, copied: &[String], wrap_default: bool, scope: &str) -> El {
     let key = copy_key("code-copy", &(c.index, c.source));
     let copy = copy_button::<S>(p, c.source, key, highstate_i18n::t!("ui.message.copy"), copied);
     let actions = if c.open { Vec::new() } else { S::code_block_actions(p, c.language, c.source) };
     let wrap = (!c.open && c.overflows_at(crate::scroller::device_scale()))
         .then(|| wrap_button::<S>(p, format!("{scope}:{}", c.index), c.wrapped, wrap_default));
-    // `markdown.css:421-432` (UP-065 #64576): opaque code background behind the hover buttons,
-    // fading 24 pt left and 8 pt down so lines soften instead of cutting, stopping 1 pt inside
-    // the block's 0.5 pt hairline border (`inset: -3px -3px -8px -24px` around the 4 pt-inset buttons).
+    // The opaque code background behind the hover buttons fades 24 pt left and 8 pt down so lines
+    // soften instead of cutting off. It extends 3 pt above and to the right of the 4 pt-inset
+    // buttons, stopping 1 pt inside the block's 0.5 pt hairline border.
     let backdrop = el()
         .key("code-actions-bg")
         .pin(Some(-24.0), Some(-3.0), Some(-3.0), Some(-8.0))
@@ -312,9 +299,8 @@ fn code_card<S: TimelineHost>(p: &Pal, card: El, c: &rune_kit::CodeFrame<'_>, co
         .children(actions)
         .children(wrap)
         .child(copy);
-    // It also shows while the keyboard is on it or a plugin's action beside it
-    // (`markdown.css:379-382`'s `:focus-within`), and always where nothing hovers: its
-    // `opacity: 0` is `@media (hover: hover)` only (`markdown.css:359`).
+    // Show the actions on hover or while any action in the group has keyboard focus,
+    // including plugin actions. Keep them visible on devices without hover.
     let idle = if hover_none() { 1.0 } else { 0.0 };
     col()
         .w_full()
@@ -324,7 +310,7 @@ fn code_card<S: TimelineHost>(p: &Pal, card: El, c: &rune_kit::CodeFrame<'_>, co
         .child(buttons.group_opacity(idle, 1.0))
 }
 
-/// The 24 pt ghost button that toggles soft-wrapping for one code block (`markdown.tsx:240-264`).
+/// The 24 pt ghost button that toggles soft-wrapping for one code block.
 fn wrap_button<S: TimelineHost>(p: &Pal, key: String, wrapped: bool, wrap_default: bool) -> El {
     let label = if wrapped { highstate_i18n::t!("ui.message.unwrapLines") } else { highstate_i18n::t!("ui.message.wrapLines") };
     row()
@@ -407,9 +393,7 @@ pub fn markdown_with_highlights<S: TimelineHost>(
     markdown_styled::<S, _>(p, src, fade, streaming, markdown_style(p, color, width), highlights, copied, media, chips, tentative, code_links)
 }
 
-/// A stopped turn's tail: Desktop's quiet Interrupted, the last item of its reply footer
-/// (`text-part-meta`: 12/18 at 440, tracking 0.05, faint; `message-part.css:608-623`). It rises
-/// out of Working's place as Working goes, so the stop reads as the run settling (Kit's).
+/// The Interrupted label ends the reply footer. It rises from the departing Working label's text position.
 pub fn interrupted_label(p: &Pal) -> El {
     use crate::working::{COPY, COPY_AT, H, LANE_PAD};
     use rune::{Spring, SpringPair, Transition};

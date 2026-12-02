@@ -1,5 +1,4 @@
-//! Privacy-safe structured page diagnostics for renderer crashes and load failures (`UP-110`
-//! `#65096`, `packages/gui-plugins/src/browser/page-log.ts`).
+//! Privacy-safe structured page diagnostics for renderer crashes and load failures.
 //!
 //! Never logs URL paths, queries, fragments, credentials, page titles, or page text — only the
 //! normalized origin (or non-web scheme category), termination status, exit code (plus hex
@@ -98,7 +97,7 @@ impl TabDiagnostics {
     }
 }
 
-/// Maps a CEF `TerminationStatus` to the upstream `page-log.ts` reason vocabulary.
+/// Map a CEF termination status to its diagnostic reason.
 pub fn termination_reason(status: TerminationStatus) -> &'static str {
     use sys::cef_termination_status_t as T;
     match *status.as_ref() {
@@ -112,7 +111,7 @@ pub fn termination_reason(status: TerminationStatus) -> &'static str {
     }
 }
 
-/// Windows NTSTATUS / exit code formatted as `0xC0000005` (`page-log.ts:99`).
+/// Windows NTSTATUS / exit code formatted as `0xC0000005`.
 pub fn exit_code_hex(code: i32) -> String {
     format!("0x{:08X}", code as u32)
 }
@@ -130,7 +129,7 @@ fn sanitize_error_token(raw: &str) -> Option<&str> {
     }
 }
 
-/// Privacy-safe origin classifier matching upstream `page-log.ts:58-96`.
+/// Classify the origin for diagnostic logs.
 /// Never preserves credentials, path, query, or fragment.
 pub fn log_origin(address: &str) -> String {
     let trimmed = address.trim();

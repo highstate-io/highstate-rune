@@ -1,10 +1,7 @@
-//! Where the preferences are kept: what Desktop has too in Desktop's `settings.v3` shape
-//! (`packages/app/src/settings/model.tsx`, the `opencode.global.dat` namespace) and the language
-//! in Desktop's `language` (`runtime/i18n/language.tsx`), so a profile seeded from Desktop, and
-//! Desktop's plugins reading `settings.v3`, see the same values; the rest, Rune's own, under
-//! `rune.settings`. `Settings::{to_json, from_json}` stay the one flat form in memory; this
-//! translates it. Fields of `settings.v3` the app doesn't know (`general.releaseNotes`,
-//! `sessionSummary`, …) are kept as they are.
+//! Translate the flat settings model to records in `opencode.global.dat`. Keep shared
+//! preferences in `settings.v3` and the locale in `language` so imported OpenCode
+//! profiles and plugins can read them. App-specific fields go in `rune.settings`.
+//! Updating a shared field preserves unknown fields in the same record.
 
 use highstate_platform::storage;
 use serde_json::{Map, Value, json};
@@ -78,7 +75,7 @@ pub fn save(settings: &Settings) {
             let target = if section.is_empty() { &mut *v3 } else { object(v3, section) };
             target.insert(key.to_owned(), value);
         }
-        // Desktop's required fields that the app doesn't set: its defaults.
+        // Supply the required font size only when the shared record has no value.
         object(v3, "appearance").entry("fontSize").or_insert(json!(14));
     });
     if let Some(Value::Object(p)) = rune.get("permissions")
@@ -104,7 +101,7 @@ fn flat(mut rune: Value, v3: Option<&Value>, language: Option<&Value>) -> Value 
                 Some((outer, inner)) => {
                     object(map, outer).insert(inner.to_owned(), value.clone());
                 }
-                // Desktop's "" is its default font: the flat form's default is no name.
+                // An empty shared font name means use the default.
                 None if matches!(flat, "uiFont" | "codeFont") && value.as_str() == Some("") => {}
                 None => {
                     map.insert(flat.to_owned(), value.clone());
@@ -126,7 +123,7 @@ fn take(rune: &mut Map<String, Value>, flat: &str) -> Option<Value> {
     }
 }
 
-/// The value as Desktop keeps it: its default fonts are "".
+/// Represent default fonts as empty strings in the shared settings record.
 fn shared_value(flat: &str, value: Value) -> Value {
     let default = match flat {
         "uiFont" => UI_FONTS[0].name,

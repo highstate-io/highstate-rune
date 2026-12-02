@@ -1,17 +1,7 @@
-//! Explicit state machine for checking and installing server plugin package updates in
-//! Settings › Extensions (`packages/app/src/settings/providers/plugin-update-machine.ts`,
-//! `anomalyco/opencode#64511`, `#64525`, `#64527`).
-//!
-//! - `findings` holds what checks and updates learned per package target. Because the server
-//!   reloads plugins asynchronously after check/update returns, an intermediate `GET /api/plugin`
-//!   can still report old `outdated` flags; each finding stays until a settled list read agrees
-//!   with it (`#64525`).
-//! - Never reads the removed `ready` flag (`#64527`).
-//! - Older OpenCode servers (`v2.2.6`, `v2.3.0`) returning `404`/`405`/`501` transition cleanly
-//!   to [`State::Unsupported`] with zero error toasts, hiding update controls quietly until the
-//!   selected server changes or reconnects.
-//! - Nothing ever checks or installs without an explicit user click (`Event::CheckRequested` /
-//!   `Event::UpdateRequested`).
+//! State machine for user-requested plugin update checks and installs. Server reloads are
+//! asynchronous: keep per-target findings until a settled inventory read agrees.
+//! A 404, 405 or 501 response marks updates unsupported for the selected connection
+//! and hides the controls without showing an error toast.
 
 use std::collections::HashMap;
 
@@ -123,7 +113,7 @@ pub enum Effect {
     MarkServerUnsupported,
 }
 
-/// Pure transition function (`transitionPluginUpdate` in `plugin-update-machine.ts`).
+/// Apply an update event and return the effects for the caller.
 pub fn step(state: &mut State, event: Event) -> Vec<Effect> {
     if matches!(state, State::Disposed) {
         return Vec::new();
@@ -281,7 +271,7 @@ pub fn supported(state: &State) -> bool {
     !matches!(state, State::Unsupported { .. } | State::Disposed)
 }
 
-/// Extracts `target -> outdated` flags from a plugin inventory (`packageFlags` in `extensions.tsx`).
+/// Read the outdated flag for each package target in the plugin inventory.
 pub fn package_flags(plugins: &[PluginInfo]) -> HashMap<String, bool> {
     plugins
         .iter()

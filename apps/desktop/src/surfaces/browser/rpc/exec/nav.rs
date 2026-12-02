@@ -187,18 +187,12 @@ fn start_tabs_open(
     }))
 }
 
-/// Whether an agent's show request (`tabs.open` with `focus`, `tabs.focus`) selects its tab. Not
-/// while the strip is on the page for another session of its family (the person reads the parent,
-/// or a sibling subagent): Desktop shows for the routed session only (`presentation.onScreen`,
-/// `packages/gui-plugins/src/browser/model.ts`), and the strip is the whole family's here.
+/// Honor a tab focus request unless the shared family strip is showing another session in the same family.
 fn shows_on_request(app: &App, sid: &str) -> bool {
     app.active_session_id() == Some(sid) || !app.panel_shows(sid)
 }
 
-/// `tabs.open` with `focus: false` keeps the new tab in the background (`agentTabShow`,
-/// `packages/gui-plugins/src/browser/policy.ts:146-150` at `b9a60d9d`): it joins the session's
-/// strip (its family's: `App::panel_root`), while the pane's open state, the tab it shows and the
-/// focused page stay as they were.
+/// Add the new tab to the family's strip without changing the pane's open state, selected tab, or page focus.
 fn open_in_background(app: &mut App, sid: &str, open: impl FnOnce(&mut App) -> Option<u64>) -> Option<u64> {
     let focused = app.workspace_panes.browser.host.focused_tab_id();
     let strip = app.panel_root(sid).to_owned();
@@ -471,7 +465,7 @@ fn start_preview(
         Ok(v) => v,
         Err(msg) => return StepOutcome::Done(Outcome::fail(failure_code::PREVIEW_UNAVAILABLE, msg)),
     };
-    // Reuse existing tab showing the same file in this session, matching `pane.ts:1053`.
+    // Reuse this session's tab for the same file, ignoring the query and fragment.
     let existing = att.host_to_wire.iter().find_map(|(&hid, wid)| {
         let t = app.workspace_panes.browser.host.tab(hid)?;
         let same = t.url.split(['?', '#']).next() == Some(display_url.as_str());
@@ -675,9 +669,8 @@ pub(super) fn step_wait_load(
     });
     let tab_now = settle::TabNow { url: &tab.url, loading: tab.loading, document: tab.prompts.document };
     if now >= st.deadline && tab.loading && tab.load_error.is_none() {
-        // `navigationProgressDeadline` (`opencode#66217`): if a document already committed while
-        // subresources keep loading, return the committed tab (`loading: true`) immediately so
-        // callers can proceed to `browser.wait`. Otherwise keep `UP-147` (`keepsOpenedTab`).
+        // At the deadline, return a committed tab even if its subresources are still loading so
+        // the caller can continue with `browser.wait`. A timeout leaves the tab open.
         if settle::deadline_outcome(&st.commit_base, tab_now, frames) == settle::DeadlineOutcome::TimedOut {
             let _ = att.sync_tabs(app);
             let msg = if st.close_on_fail {

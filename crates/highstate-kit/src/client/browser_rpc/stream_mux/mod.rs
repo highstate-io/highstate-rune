@@ -1,7 +1,7 @@
-//! Desktop-side multiplexed binary WebSocket stream client with fair round-robin scheduling,
-//! bounded per-stream and per-attachment credit flow control, half-close FIN, immediate RESET
-//! cancellation, heartbeats, and clean detach teardown
-//! (`packages/plugin-browser/src/stream-mux.ts`, opencode#66217).
+//! Multiplexes desktop streams over one binary WebSocket. Round-robin scheduling shares
+//! bandwidth across streams; per-stream and per-attachment credit limits bound outstanding
+//! data. FIN closes one direction, RESET cancels a stream immediately, and detaching closes
+//! all streams. Heartbeats monitor the connection.
 
 mod stream;
 mod worker;

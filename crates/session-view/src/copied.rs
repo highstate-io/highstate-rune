@@ -1,12 +1,7 @@
-//! A copy button's tick: pressing Copy turns its icon into a tick for a moment, as Desktop's
-//! does, so the press shows it worked. The tick grows in on a short spring; both swaps back are
-//! instant.
+//! Per-button clipboard feedback. A successful copy springs a checkmark into view, then restores
+//! the copy icon without animation.
 //!
-//! Each button has its own feedback, as each Desktop copy button has its own
-//! `CopyFeedbackState` (`session-ui/src/components/copy-machine.ts:7-10`): two buttons pressed
-//! one after the other both show their ticks. Desktop's `copying` has no counterpart: Rune writes
-//! the clipboard in the press, so a press goes straight to `copied`, and a press again restarts
-//! its time (`copy.requested` from `copied`).
+//! Clipboard writes are synchronous, so no pending state is needed. Copying again restarts only that button’s timer.
 
 use std::collections::HashMap;
 

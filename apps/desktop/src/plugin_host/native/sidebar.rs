@@ -1,9 +1,6 @@
-//! `ui.panelSidebar`: the frame Review and Files share (`SessionReviewV2`, `SessionFilePanelV2`):
-//! the file sidebar at the panel's start or end, resized by a handle on its inner edge (a double
-//! click resets it), the panel's content beside it, and the tree toggle pinned at the panel's
-//! top corner on the sidebar's side. Whether the sidebar shows, how wide it is and which edge it
-//! sits on are one preference every panel shares, as Desktop's `PanelSidebar`
-//! (`createPanelSidebar`, `review-panel-v2`), which ⌘\ toggles.
+//! `ui.panelSidebar` lays out the file sidebar beside the content in Review and Files. Both
+//! panels share its visibility, width, and side. Drag the inner edge to resize or double-click it
+//! to reset the width. The toggle stays in the corner on the sidebar's side; ⌘\ also toggles it.
 
 use highstate_i18n::t;
 use rune::{Align, Cursor, Drag, El, KeyEvent, Phase, PointerPress, PopupAnchor, Tx, col, el, row};
@@ -76,8 +73,8 @@ impl Default for PanelSidebar {
 }
 
 impl PanelSidebar {
-    /// The preference kept across launches (Desktop's `Persist.global("review-panel-v2")`:
-    /// `sidebarOpened`, `sidebarWidth` within its bounds, and `sidebarSide`).
+    /// Restore the shared sidebar visibility, width, and side from `review-panel-v2`,
+    /// clamping the saved width to the supported range.
     pub fn load() -> Self {
         let v = crate::storage::json("opencode.global.dat", "review-panel-v2").unwrap_or_default();
         Self {
@@ -144,10 +141,9 @@ fn toggle(s: &mut App, tx: &mut Tx) {
     crate::plugin_host::bump();
 }
 
-/// "Sidebar position" on a right-click of the sidebar or its toggle, or `Shift+F10` on the
-/// toggle (`SessionFilePanelV2SideMenu`, `packages/session-ui/src/v2/components/session-file-panel-v2.tsx:96-117`,
-/// `opencode#66372`): Left and Right, the physical edges, so right is the end edge left to right
-/// and the start edge right to left. A text field in the sidebar keeps its own menu.
+/// Right-click the sidebar or its toggle, or press `Shift+F10` on the toggle, to open "Sidebar position".
+/// Left and Right are physical edges: right is the end edge left to right and the start edge right to left.
+/// A text field in the sidebar keeps its own menu.
 fn open_side_menu(s: &mut App, at: PointerPress, tx: &mut Tx) {
     open_side_menu_at(s, at.into(), tx);
 }
@@ -202,17 +198,15 @@ pub fn view(a: &mut NodeArgs) -> Result<El, String> {
         let at = st.side;
         let mut body = row().key(format!("{id}-body")).w_full().grow(1.0).min_h(0.0);
         let main = col().key(format!("{id}-main")).grow(1.0).min_w(0.0).h_full().child(main);
-        // `session-review-v2-sidebar`: its width holds its 1 pt `border-base` inner edge, which takes
-        // its room from the contents (`border-inline-end`, border-box; `border-inline-start` on the
-        // end edge), so the tree ends inside it.
+        // The sidebar width includes its 1-point border. Put it on the edge facing the content so the
+        // tree stays inside the border.
         let edge = match at {
             Side::Start => [0.0, 1.0, 0.0, 0.0],
             Side::End => [0.0, 0.0, 0.0, 1.0],
         };
         let sidebar = opened.then(|| {
             // Only pointer right-clicks open the sidebar-position menu on the sidebar body;
-            // keyboard `Shift+F10` inside the sidebar (such as the filter field) keeps its own menu
-            // (`packages/session-ui/src/v2/components/session-file-panel-v2.tsx:35,96`, `opencode#66372`).
+            // keyboard `Shift+F10` inside the sidebar (such as the filter field) keeps its own menu.
             col()
                 .key(format!("{id}-sidebar"))
                 .w(w)
@@ -249,7 +243,7 @@ pub fn view(a: &mut NodeArgs) -> Result<El, String> {
             .child(
                 chrome::sidebar_toggle(&pal, toggle_key, opened, locked, at == Side::End, toggle)
                     // Keyboard `Shift+F10` / Menu key anchors directly to the toggle's start-bottom
-                    // corner (`opencode#66372`, `session-file-panel-v2.tsx:96-117`), while pointer
+                    // corner, while pointer
                     // right-click opens at the pointer.
                     .on_secondary_press(move |s: &mut App, at: PointerPress, tx: &mut Tx| {
                         let anchor = if tx.by_keys() { PopupAnchor::Key(toggle_key.to_owned()) } else { at.into() };
@@ -260,9 +254,8 @@ pub fn view(a: &mut NodeArgs) -> Result<El, String> {
     .ok_or_else(|| "ui.panelSidebar draws only in a render".into())
 }
 
-/// Desktop's `ResizeHandle` over the sidebar's inner edge (the one facing away from the panel's
-/// edge it sits on): 8 pt wide, centred on the edge, its 4 × 40 pill (`border-muted`, as the
-/// review sidebar colours it) showing under the pointer and while dragging.
+/// Drag the inner edge to resize the sidebar. The handle is wider than its visible pill,
+/// which appears on hover and stays visible during a drag.
 fn handle(p: &crate::palette::Pal, width: f32, min: f32, max: f32, dragging: bool, at: Side) -> El {
     let pill = el().key("pill").size(4.0, 40.0).radius(2.0).fill(p.border_muted);
     let pill = if dragging { pill } else { pill.group_opacity(0.0, 1.0) };

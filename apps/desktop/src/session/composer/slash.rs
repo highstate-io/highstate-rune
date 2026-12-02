@@ -45,7 +45,7 @@ impl SlashHost for App {
             .filter(|c| !matches!(c.run, crate::commands::Run::Plugin(_)))
             .filter_map(|c| {
                 let name = c.slash?;
-                // Desktop's `/new` is `session.new`, which has no keys of its own (`use-session-commands.tsx:446-451`).
+                // `/new` maps to `session.new` and has no shortcut of its own.
                 let keys = if name == "new" { Vec::new() } else { c.strokes() };
                 Some(BuiltinSlashCommand {
                     id: c.id,
@@ -53,18 +53,18 @@ impl SlashHost for App {
                     title: c.title.into(),
                     description: c.description.into(),
                     keys,
-                    // `/rename` takes a title (`message-timeline.tsx:306-307`).
+                    // `/rename` takes a title.
                     args: self.kernel.commands.get(c.id).is_some_and(|e| e.words.is_some()),
                 })
             })
             .collect();
-        // Plugin commands, hidden ones too (`/btw`), as Desktop's `slashCommands` lists them.
+        // Include hidden plugin commands such as `/btw`.
         own.extend(crate::plugin_host::slash_commands(self).into_iter().map(|c| BuiltinSlashCommand {
             id: c.id,
             name: c.name.into(),
             title: c.title.into(),
             description: c.description.into(),
-            // A plugin's keys show too, as Desktop's `/terminal` shows Ctrl+` (`editor.tsx:1400-1402`).
+            // Show the plugin command's shortcut in the slash menu.
             keys: crate::keymap::command_strokes(self, c.id),
             args: c.args,
         }));

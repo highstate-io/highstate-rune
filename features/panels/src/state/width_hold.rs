@@ -1,5 +1,4 @@
-//! Chrome-style tab-width hold while closing side panel tabs with the mouse
-//! (`packages/app/src/runtime/plugin/tab-strip-widths.ts`, `opencode#66887`):
+//! Chrome-style tab-width hold while closing side panel tabs with the mouse:
 //!
 //! Closing a non-last tab with the mouse holds end padding equal to the closed tab's width plus
 //! the strip gap so the next tab's close button slides directly under the pointer. Closing the
@@ -12,16 +11,15 @@ use std::cell::{Cell, RefCell};
 use crate::SessionPane;
 use crate::host::PanelsHost;
 
-/// A tab strip's scroll, as `tab-strip-scroll.ts` keeps it: the offset a wheel notch moves on
-/// from, and the session, width and lead tab it last laid out with, so a strip that grows glides
-/// to its new tab.
+/// Tracks the offset for wheel scrolling and the previous layout's session, width, and lead-tab
+/// state so the strip can scroll to a newly added tab.
 #[derive(Default)]
 pub struct StripScroll {
     pub x: Cell<f32>,
     pub laid: RefCell<Option<(String, f32, bool)>>,
 }
 
-/// Explicit state machine for one pane's tab-strip width hold (`tab-strip-widths.ts`).
+/// Explicit state machine for one pane's tab-strip width hold.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum StripWidthHold {
     #[default]
@@ -76,7 +74,7 @@ impl StripWidthHold {
                     _ => 0.0,
                 };
                 // Closing the last tab keeps the existing hold so tabs before it fill the freed
-                // space and the new last close button lands under the pointer (`tab-strip-widths.ts:46-49`).
+                // space and the new last close button lands under the pointer.
                 let freed = if m.is_last { 0.0 } else { m.closed_w + m.gap };
                 let hold = (prev_hold + freed).floor().max(0.0);
                 *self = if hold > 0.0 {
@@ -102,7 +100,7 @@ impl StripWidthHold {
     }
 }
 
-/// Releases held tab widths across all three panes (e.g. on window blur, `tab-strip-widths.ts:76`).
+/// Releases tab width holds in all three panes, for example when the window loses focus.
 pub fn release_strip_width_holds(host: &mut dyn PanelsHost) {
     let holds = &mut host.side_mut().width_holds;
     if holds.iter().any(|h| !matches!(h, StripWidthHold::Released)) {

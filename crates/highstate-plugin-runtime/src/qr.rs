@@ -1,8 +1,6 @@
-//! `Qr`: QR codes as Desktop's pairing dialog draws them (`@opencode/util/qr`): the text's UTF-8
-//! bytes in byte mode at error correction level L, in the smallest version that fits, with the
-//! mask whose penalty is lowest; and the code as an icon (`renderSVG(value, { border: 4 })`) of
-//! its dark modules inside a 4-module quiet zone, which `ui.icon` draws crisp at any size in the
-//! icon's color. Encoding keeps nothing: the icon is interned once per text.
+//! QR codes for plugin UI. Text is encoded as UTF-8 in byte mode at error correction level L,
+//! using the smallest version that fits and the lowest-penalty mask. Each distinct text gets
+//! an interned icon with a four-module quiet zone; `ui.icon` supplies its size and color.
 
 use mlua::{Lua, Table};
 use qrcode::bits::Bits;
@@ -45,7 +43,7 @@ pub fn encode(text: &str) -> Option<Encoded> {
     Some(Encoded { size, modules, icon })
 }
 
-/// Byte mode only, as Desktop's encoder writes it (the crate's own would mix in shorter modes).
+/// Forces byte mode. The crate's automatic encoder can choose more compact modes.
 pub fn encode_matrix(text: &str) -> Option<(usize, Vec<bool>)> {
     let code = (1..=40).find_map(|v| {
         let mut bits = Bits::new(Version::Normal(v));

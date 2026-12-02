@@ -55,7 +55,7 @@ pub use undo::{Kept as KeptUndo, poll_undo, undo_document};
 use persist::{closed_json, note_written, restore_stamp};
 use state::Written;
 
-/// The app-wide keys Desktop keeps the sidebar's and the inbox's state in.
+/// Desktop's app-wide storage namespace for shared sidebar and inbox state.
 pub const GLOBAL: &str = "opencode.global.dat";
 
 /// The shown session while its transcript is only the boot record's preview: the first frame
@@ -77,7 +77,7 @@ pub const SIDEBAR_MAX: f32 = 640.0;
 #[derive(Debug, PartialEq)]
 enum Saved {
     Route(RestoreRoute),
-    /// Settings on this tab, which closes to Home (Desktop's `source` without a saved one).
+    /// Settings on this tab, which closes to Home.
     Settings(String),
 }
 
@@ -244,9 +244,7 @@ pub fn tell_storage_notice(host: &mut dyn RestoreHost) -> bool {
     true
 }
 
-/// Takes saved drafts into the window: a draft is its text, or `{ text, mode }` for one in
-/// shell mode, as Desktop keeps the mode in the draft it persists (`ComposerPersistedState.mode`).
-/// A draft the window already holds keeps its own.
+/// Loads saved draft documents into the window, preserving any draft it already holds for the same key.
 fn take_drafts(host: &mut dyn RestoreHost, drafts: &[(TabKey, Value)]) {
     for (key, d) in drafts {
         let k = match key {

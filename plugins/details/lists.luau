@@ -1,5 +1,5 @@
 --!strict
--- The Extensions lists (`server-panel.tsx`): the location's MCP servers with their status dots
+-- The Extensions lists: the location's MCP servers with their status dots
 -- and switches, its plugins and its skills, each read from the server when the popover opens,
 -- and the footer under each: the setup row, the configuration file, Manage MCP servers.
 
@@ -281,10 +281,8 @@ local function label(words: string, color: Color?, name: boolean?): ui.Node
     return ui.text(words, props)
 end
 
--- `.session-service-dot`'s colour: Desktop's v1 `--icon-success-base`, `--icon-critical-base` and
--- `--icon-warning-base` on the default theme (the app's `widgets::status_dot`), a chosen theme's
--- state colours, else `icon-faint`.
--- The theme as a list's rows draw with it, read once per list (`body`).
+-- Read the theme once per list render. Status dots use the v1 palette in the default theme and
+-- the selected theme's status colors otherwise, with icon-faint as the fallback.
 local look = { v1 = false, dark = false, key = "" }
 
 local function readLook()
@@ -481,8 +479,8 @@ local function configAction(env: Env, service: Service, directory: string, setup
     end)
 end
 
--- `StatusDot` of an MCP row (`.session-mcp-name .session-service-dot`): the 6 dot alone. A failed
--- one shows its error on hover, and a press on it, 16 around, opens the full error.
+-- An MCP row shows a 6-point status dot. On failure, hover to see the error or press the 16-point
+-- target to open the full error.
 local function mcpDot(env: Env, view: View, item: Item, directory: string): ui.Node
     local failure = if item.status == "failed" then item.error else nil
     if failure == nil then
@@ -504,8 +502,9 @@ local function mcpDot(env: Env, view: View, item: Item, directory: string): ui.N
     }, { dot(item.status, nil) })
 end
 
--- `.session-mcp-sign-in`: a quiet small ghost-muted button in the switch's place, 20 tall, 5 in
--- and 5 out at the end, 11 on 16 at 440, tracking 0.05; Signing in while its toggle runs.
+-- A small, muted Sign in button replaces the switch: 20 tall, with 5 points of end padding and
+-- 5 of end margin. Text is 11 on 16 at weight 440, with 0.05 tracking. Shows Signing in while
+-- its toggle runs.
 local function signInButton(env: Env, item: Item, busy: boolean, pending: boolean, onPress: ui.Handler): ui.Node
     local words = env.I18n:T(if busy then "mcp.signingIn" else "mcp.signIn")
     return ui.row({
@@ -549,8 +548,8 @@ local function mcpRow(env: Env, view: View, item: Item, directory: string, key: 
         { key = key, mt = mt, hover = (if pending then nil else "surface-hover") :: Color?, onPress = follow }
     local trailing = if item.status == "needs_auth" and item.integrationID
         then signInButton(env, item, busy, pending, follow)
-        -- `ui.switch` keeps a settings row's 4 around it; here the 16 switch sits 6 from the
-        -- row's top, bottom and end (`.session-mcp-row`).
+        -- Cancel the switch's built-in 4-unit margin so the row padding leaves 6 units
+        -- above, below and at the end of the switch.
         else ui.box({ m = -4, opacity = if pending then 0.5 else nil }, {
             ui.switch({
                 key = `details-switch-{item.name}`,

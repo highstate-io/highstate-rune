@@ -32,7 +32,7 @@ pub(crate) struct UploadRunner {
     pub(crate) seq: Seq,
     pub(crate) uploads_tx: Sender<Copied>,
     pub(crate) uploads_rx: Receiver<Copied>,
-    /// Each running upload's stop (Desktop's `runs`, its `AbortController`) and the draft it lands in.
+    /// Maps each upload attempt to its cancellation flag and destination draft.
     pub(crate) runs: HashMap<Attempt, (Arc<AtomicBool>, Option<String>)>,
 }
 
@@ -212,7 +212,7 @@ pub trait AttachmentsHost: highstate_kernel::AppFeedback {
         None
     }
 
-    /// What the selected model reads natively besides text (images, PDFs; `attachments.ts:75`).
+    /// Whether the selected model accepts images and PDFs as input.
     fn attachment_input(&self) -> session_view::pickers::AttachmentInput {
         session_view::pickers::AttachmentInput { image: true, pdf: true }
     }
@@ -286,8 +286,8 @@ pub fn attach_path(host: &mut dyn AttachmentsHost, path: &Path) {
         }
         return;
     };
-    // Each upload is its own (`attachments.ts:132`, a fresh id), so the same file twice
-    // copies twice and lands once (`add_path` keeps one per path).
+    // Give each upload its own ID, even when the path repeats. The attachment list keeps one entry per
+    // path.
     let id = highstate_kit::client::message_id();
     let size = size as u64;
     let attempt = {
@@ -428,7 +428,7 @@ fn upload_effects(
                     (uploads::Reject::Failed, Some(f)) => highstate_ui::toast::plain(&f.error),
                     _ => highstate_i18n::t!("common.requestFailed").to_owned(),
                 };
-                // Desktop's `onUploadError` toast: no action, gone after the region's 5 s.
+                // Upload errors use the standard five-second toast without an action.
                 host.toast_say(highstate_i18n::t!("prompt.toast.uploadFailed.title").into(), line);
             }
         }

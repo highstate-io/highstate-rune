@@ -143,7 +143,7 @@ impl EngineManager {
             crate::permissions::scrub_legacy_content_settings(&global);
             crate::context::disable_non_proxied_udp(&global);
         }
-        // Chrome services official lacks, off on `Default` too; else `Default` tabs are refused (N9).
+        // Apply the service restrictions to the default context before accepting tabs.
         let default_locked = cef::request_context_get_global_context().is_some_and(|g| crate::context::lock_chrome_services(&g));
         let ext_clipboard_write_ids = Arc::new(Mutex::new(extensions.as_ref().map(|e| e.clipboard_write_ext_ids()).unwrap_or_default()));
         let registered_ext_ids = Arc::new(Mutex::new(extensions.as_ref().map(|e| e.registered_ext_ids()).unwrap_or_default()));
@@ -455,7 +455,7 @@ impl EngineManager {
             }
             HostMsg::Reload { tab_id, ignore_cache } => {
                 self.ensure_tab_unfrozen(tab_id);
-                // A reload while waiting on the initial sign-in copy lets the held URL satisfy it (`navigation-turn.ts:51`).
+                // A reload while waiting on the initial sign-in copy lets the held URL satisfy it.
                 if self.cookies.is_tab_gated(tab_id) { return true; }
                 if let Some(t) = self.tabs.get(&tab_id) {
                     if self.contexts.is_tab_ready(tab_id) {
@@ -530,8 +530,7 @@ impl EngineManager {
                 }
             }
             HostMsg::MouseButton { tab_id, x, y, button, up, clicks, mods } => {
-                // The person's press takes the tab back before the click reaches the page, so a
-                // file picker this click opens is theirs (official `policy.ts:121-125`).
+                // Reclaim the tab on button press so any file picker opened by the click belongs to the user.
                 if !up {
                     self.focused_tab = Some(tab_id);
                     self.set_user_reclaimed(tab_id, true);
@@ -693,9 +692,8 @@ impl EngineManager {
             }
             HostMsg::AnswerDownloadSave { tab_id, id, path } => {
                 let ready = self.tabs.contains_key(&tab_id) && self.contexts.is_tab_ready(tab_id);
-                // A tab whose first navigation became this download has nothing to show once the
-                // download has its place or was cancelled (official `chromium.ts:1076-1083`); the app
-                // closes it if a page opened it (`closesUnshown`, `window-open.ts`).
+                // After the save is answered, report a download-only tab with no document or history.
+                // The app closes it if a page opened it.
                 if self.downloads.answer_save(tab_id, id, path.as_deref(), ready)
                     && let Some(t) = self.tabs.get(&tab_id)
                     && !t.is_popup

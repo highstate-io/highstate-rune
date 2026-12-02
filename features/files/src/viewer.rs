@@ -29,7 +29,7 @@ static WRAP_ICON: Icon = Icon {
     body: r#"<path d="M2.5 4.5H13.5M2.5 8.5H11C12.38 8.5 13.5 9.62 13.5 11C13.5 12.38 12.38 13.5 11 13.5H8.5M10 11.75L8.25 13.5L10 15.25M2.5 12.5H6" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"#,
 };
 
-/// Desktop's `file-tree` icon: a folder with a pane inside.
+/// The file tree placeholder icon depicts a folder with a pane inside.
 static PLACEHOLDER_ICON: Icon = Icon {
     name: "files-placeholder-tree",
     view: 20.0,
@@ -229,7 +229,7 @@ pub fn view<H: FilesHost + PopupHost + 'static>(
 
 /// The open file under the panel's own header (`ui.codeView`): its find bar while open, then a
 /// plugin's viewer, the rendered Markdown or the code. `artifact` puts a Markdown file's
-/// source / preview toggle above it, as Desktop's artifact toolbar does.
+/// source / preview toggle above it.
 pub fn code_area<H: FilesHost + PopupHost + 'static>(
     s: &H,
     p: &Pal,
@@ -251,8 +251,7 @@ pub fn code_area<H: FilesHost + PopupHost + 'static>(
     let mut out = col().key("files-code-area").grow(1.0).min_w(0.0).min_h(0.0).w_full();
     // A plugin's file viewer (`FileViewer`) shows the kinds of file it takes.
     let plugin_view = s.plugin_file_viewer(p, session_id, &links::link_directory(s, session_id), path);
-    // `artifact-view-machine.ts` at 9ca3daec38: ordinary text has fixed source mode.
-    // It shares the artifact toolbar's content actions with switchable previews.
+    // Source-only text files still get the artifact toolbar’s content actions.
     let loaded = doc.is_some_and(|d| d.content().has_content());
     let toolbar = artifact && (loaded || picture.is_some() || clip.is_some() || plugin_view.is_some());
     if toolbar {
@@ -286,7 +285,7 @@ pub fn code_area<H: FilesHost + PopupHost + 'static>(
             artifact_toolbar::<H>(p, session_id, path, rendered, previewable, source, menu_open, meta)
         }));
     }
-    // Pierre's bar floats over the view it searches, rendered or source.
+    // Overlay find on the view it searches, including rendered Markdown.
     let bar = doc.filter(|d| d.find_open()).map(|d| {
         let (active, total) = ws.file_matches(path, d);
         let bar = FindBar {
@@ -338,7 +337,7 @@ pub fn code_area<H: FilesHost + PopupHost + 'static>(
     if let Some(img) = picture {
         return out.child(image::stage(s, p, img));
     }
-    // One that can't play shows as another binary file, as Desktop's `decode.failed` does.
+    // Let failed video playback fall through to the binary-file view.
     if let Some(v) = clip.filter(|v| !matches!(v.player.state(), rune::PlayerState::Failed(_))) {
         return out.child(video::stage(s, p, session_id, path, v));
     }
@@ -360,10 +359,8 @@ pub fn code_area<H: FilesHost + PopupHost + 'static>(
     if let Some(notes) = notes {
         viewer = viewer.notes(notes);
     }
-    // An artifact view draws its code on `bg-layer-01`, under the rows and past the last
-    // (`--opencode-diffs-bg`, `gui-plugins/src/file/artifact-view.css:3-7`). Plain text and code,
-    // which have no preview to switch to, stay on the code view's own ground with their toolbar
-    // (`[data-source-only]`, opencode#65976).
+    // Extend the source background below the last row: previewable artifacts use the artifact
+    // surface, while source-only files use the code background.
     let code_pal = match (artifact, previewable) {
         (true, true) => Pal { code_bg: p.layer1, bg_base: p.layer1, ..*p },
         // Under the rows and past the last too, not the panel's base.

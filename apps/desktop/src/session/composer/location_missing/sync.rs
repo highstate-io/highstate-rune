@@ -1,17 +1,13 @@
-//! Whether the open session's folder exists, as its server says: OpenCode Desktop's
-//! `packages/app/src/workspaces/location-machine.ts`. The app never looks at the disk itself (a
-//! remote server's folders aren't this computer's, and a dead network drive would hold the
-//! look): it asks `GET /api/location?location[directory]=…` on a worker thread
-//! (`App::job`), and only the server's typed `LocationNotFoundError` says the folder is gone. Any
-//! other failure is tried again twice and then leaves the composer as it was.
+//! Check the session's folder when its page opens and when the server stream reconnects. There is no polling
+//! or file watch.
 //!
-//! The folder is asked about when the session's page shows and each time the server's stream
-//! comes back; there is no timer and no file watch, as in Desktop.
+//! `App::job` queries `GET /api/location?location[directory]=…` on a worker thread. The server
+//! owns the filesystem check: the folder may be remote, and an unavailable drive could block a
+//! local check. Only `LocationNotFoundError` marks the folder missing. Other failures get two
+//! retries, then leave the previous state intact.
 //!
-//! Beyond Desktop: a folder its server last said was missing (`known_missing`) shows as missing
-//! at once when a session there is opened again or the app starts, while the server is asked
-//! again, as Desktop already does across a reconnect. So the card doesn't give way to the
-//! composer for one request's time, and a launch draws it in its first frame.
+//! `known_missing` preserves the last missing result across page changes and app restarts, so the
+//! card can appear in the first frame while the server rechecks the folder.
 
 use rune::machine::{Attempt, Effects, Seq};
 

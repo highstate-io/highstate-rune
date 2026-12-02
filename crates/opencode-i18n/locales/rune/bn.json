@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "এটি সেশন এক্সপোর্ট নয়",
   "rune.home.noServer.checking": "সার্ভার খোঁজা হচ্ছে",
   "rune.home.noServer.copyCommand": "কমান্ড কপি করুন",
-  "rune.home.noServer.description": "OpenCode Desktop চালু করুন, অথবা চালান:",
+  "rune.home.noServer.description": "স্থানীয় সার্ভার চালু করতে এই কমান্ডটি চালান:",
   "rune.home.noServer.remoteDescription": "{{address}}-এ কেউ সাড়া দেয়নি।",
   "rune.home.noServer.remoteTitle": "OpenCode-এ পৌঁছানো যাচ্ছে না",
   "rune.home.noServer.retry": "সংযোগ আবার চেষ্টা করুন",

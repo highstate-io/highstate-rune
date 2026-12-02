@@ -1,5 +1,5 @@
 //! Per-origin plain HTTP/1.1 keep-alive connection pool and response-framing forwarder for
-//! [`super::proxy::TunnelProxy`] (`packages/plugin-browser/src/proxy.ts:35-360`).
+//! [`super::proxy::TunnelProxy`].
 //!
 //! Strictly scoped to one attachment's proxy: sockets are keyed by canonicalized `host:port`,
 //! never shared across origins or attachments, and evicted immediately on error, abort, reset,

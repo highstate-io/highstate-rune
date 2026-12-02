@@ -23,8 +23,7 @@ pub(super) struct Tiles(HashMap<Key, Pixels>);
 fn color(c: Color) -> [u32; 4] { [c.r, c.g, c.b, c.a].map(f32::to_bits) }
 
 impl Icons {
-    /// Desktop's session badge (`project-avatar.css`, `[data-unread]`). Letter tiles of the
-    /// same colour share their notched face, independent of the letter. Logos keep their art.
+    /// Draws the unread session avatar. Letter tiles share a notched background by colour; logos retain their artwork.
     pub fn unread_face<'a>(&self, pal: &Palette, project: impl Into<Project<'a>>) -> El {
         const PT: f32 = 16.0;
         let p = project.into();

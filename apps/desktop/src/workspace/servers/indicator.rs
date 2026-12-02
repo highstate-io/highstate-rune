@@ -1,7 +1,6 @@
-//! Desktop's `ServerHealthIndicator` (`servers/registry/row.tsx`), drawn for a health
-//! ([`highstate_kit::servers::health::indicator`]): a 6-point dot (green once healthy, red when
-//! unreachable, faint while unknown), a 12-point lock while it waits for a sign-in, a 12-point
-//! spinner while it connects, the warning when it's incompatible.
+//! Server health marks: a green, red, or faint dot for healthy, unreachable, or unknown; a lock
+//! when authentication is required; a spinner while connecting; and a warning for an
+//! incompatible server.
 
 use highstate_servers::health::Indicator;
 use rune::{El, el, icon, row};
@@ -23,7 +22,7 @@ pub fn mark_ui(p: &Pal, indicator: highstate_ui::popup::Indicator) -> El {
 
 /// The mark itself, 6 wide and 14 tall but for the warning's 16.
 pub fn mark(p: &Pal, indicator: Indicator) -> El {
-    // `bg-icon-success-base` and `bg-icon-critical-base` are Desktop's v1 status colours.
+    // Healthy and unreachable dots use the success and critical icon colors, respectively.
     let dot = |color| el().size(6.0, 6.0).my(3.5).radius(3.0).fill(color);
     let slot = || row().w(6.0).h(14.0).center().role("status");
     match indicator {

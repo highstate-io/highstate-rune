@@ -1,4 +1,4 @@
-//! Full text's side of the storage contract (`notes/resilience-status.md`, "From SEARCH"): the
+//! Full text’s side of the storage contract: the
 //! storage lane answers a quoted `fts_query` with up to 250 newest matching rows; this ranks
 //! them, keeps at most two a session, and cuts each row's snippet with its marks.
 //! Integer scores only, so equal inputs always order the same.

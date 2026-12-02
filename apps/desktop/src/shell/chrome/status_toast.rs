@@ -24,8 +24,8 @@ pub enum NativeButton {
     ExportLogs,
 }
 
-/// A plugin toast's button (`ToastAction` with `run`): it closes the toast, then runs `run` in its
-/// plugin or opens `url`. `secondary` is Desktop's ghost button, the rest its neutral one.
+/// Pressing a plugin toast button dismisses the toast, then runs the callback in its plugin or
+/// opens the URL. Secondary buttons use the ghost style; other buttons use the neutral style.
 #[derive(Clone, Debug)]
 pub struct PluginButton {
     pub label: String,
@@ -270,8 +270,7 @@ pub fn undoable(s: &mut App, title: &str) -> u64 {
     show(s, e, Some(crate::undo::SECS))
 }
 
-/// Shows `tip` until the person closes it or presses Install (`tips/model.ts`: `persistent`,
-/// one action); its id.
+/// Show the tip until dismissed or its Install action is pressed; return the toast ID.
 pub fn tip(s: &mut App, tip: crate::tips::queue::Tip) -> u64 {
     let e = Entry {
         action: Some(ToastAction::Custom(DesktopToastAction::Tip(tip))),
@@ -287,8 +286,8 @@ pub fn failed_wire(s: &mut App, what: &str, wire: &highstate_kit::wire_error::Wi
     error(s, &crate::errors::UserError::from_wire(what, &server, wire));
 }
 
-/// A read or write that failed (`Incoming::Failed`): a write shows Desktop's toast for it, said
-/// from the typed error; a read stays in the debug bar, since the app retries those itself.
+/// Shows a toast for a failed write using the typed error. Failed reads appear only in the
+/// debug bar because the app retries them.
 pub fn from_wire(s: &mut App, e: highstate_kit::wire_error::WireError) {
     if e.method == "GET" {
         *s.diag.status = e.to_string();

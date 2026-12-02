@@ -1,6 +1,5 @@
-//! Camera / microphone gate matching official `packages/gui-plugins/src/browser/media-gate.ts`
-//! plus passive audio-playback detection (HTMLMediaElement & Web Audio API) for tab hibernation
-//! protection without hijacking speaker output via `CefAudioHandler`.
+//! Camera / microphone gate plus passive audio-playback detection (HTMLMediaElement & Web Audio API)
+//! for tab hibernation protection without hijacking speaker output via `CefAudioHandler`.
 //!
 //! Blink reads the capabilities of every microphone before it asks the browser for permission
 //! (`UserMediaProcessor::SetupAudioInput`), and on macOS reading them opens the device, so the
@@ -25,7 +24,7 @@ use crate::wire::PermissionKind;
 /// `cdp_ledger.rs`, below `frame_authority::INTERNAL_ID_BASE`).
 const MEDIA_GATE_ID_BASE: i32 = 1_550_000_000;
 
-/// The page-side wrapper (`media-gate.ts:31-66`) plus passive audio playback tracking.
+/// The page-side wrapper plus passive audio playback tracking.
 /// `binding` is taken from the page and deleted before any page script runs; `answer` is the
 /// function the engine releases held `getUserMedia` calls through.
 pub fn media_gate_script(binding: &str, answer: &str) -> String {

@@ -1,6 +1,5 @@
-//! Execute's View code dialog (`ExecuteDetails`): the script Code Mode ran, numbered and coloured
-//! as JavaScript, over its result (coloured as JSON when it is JSON) or its error (numbered
-//! too, in the danger colour), each with a copy button. Escape or a click outside closes it.
+//! The View code dialog shows the Execute script followed by its result or error.
+//! Each section has a copy button; large results use the shared output viewer.
 
 use highstate_kit::model::{Message, Part, ToolStatus};
 use rune::{Cx, El, Transition, Tx, col, el, icon, row, text};
@@ -30,16 +29,14 @@ pub fn overlay<S: TimelineHost>(s: &S, p: &Pal, cx: &Cx<S>) -> Vec<El> {
     let Some((session, id)) = open.trim_start_matches("execute-details:").split_once(':') else { return Vec::new() };
     let Some(d) = s.with_transcript(session, |t| find(t, id)).flatten() else { return Vec::new() };
     let [win_w, win_h] = cx.layout_size("window").unwrap_or([1280.0, 820.0]);
-    // `<Dialog size="large" fit>` (`tool-renderer.tsx`): as tall as its sections up to the large
-    // height, growing down from its top edge.
+    // Let the dialog fit its sections up to the large preset’s height limit.
     let size = crate::dialog::DialogSize::Large;
     let w = size.width(win_w);
     let close = move |s: &mut S| {
         s.expanded_mut().retain(|k| !k.starts_with("execute-details:"));
     };
     let lines = |t: &str| t.split('\n').count();
-    // Code and output or error share one number gutter, sized to the longer block, so their
-    // content starts on the same column (`numberDigits`, opencode#66295).
+    // Size the shared number gutter for the longer of the script and its output or error.
     let under = match &d.error {
         Some(e) => lines(e),
         None if !d.output.is_empty() => lines(&d.output),
@@ -50,8 +47,7 @@ pub fn overlay<S: TimelineHost>(s: &S, p: &Pal, cx: &Cx<S>) -> Vec<El> {
     sections = sections.child(section(s, p, &d.id, "code", highstate_i18n::t!("ui.tool.execute.code"), &d.code, highstate_i18n::t!("ui.tool.execute.copyCode"), super::diff::code(p, &d.code, Some("js"), digits, None)));
     match &d.error {
         Some(e) => {
-            // The error is a numbered text file like the code, its lines in the danger colour
-            // (`data-tone="danger"`, `--opencode-diffs-fg`; opencode#66295).
+            // Use the same line numbers for errors, with danger-coloured text.
             let view = super::diff::code(p, e, None, digits, Some(p.danger));
             sections = sections.child(section(s, p, &d.id, "error", highstate_i18n::t!("ui.tool.execute.error"), e, highstate_i18n::t!("ui.toolErrorCard.copyError"), view));
         }
@@ -78,7 +74,6 @@ pub fn overlay<S: TimelineHost>(s: &S, p: &Pal, cx: &Cx<S>) -> Vec<El> {
         .gap(8.0)
         .center_y()
         .child(text(highstate_i18n::t!("ui.tool.execute")).key("title").font(rune::TextStyle::new(15.0, 530.0).lh(20.0).tracking(-0.13)).color(p.text))
-        // The status is a `Badge`, danger for a failed run; the call count is gone (opencode#66295).
         .child(crate::activity::tag(p, status, d.error.is_some()))
         .child(el().grow(1.0))
         .child(
@@ -103,7 +98,6 @@ pub fn overlay<S: TimelineHost>(s: &S, p: &Pal, cx: &Cx<S>) -> Vec<El> {
         .label_static(highstate_i18n::t!("ui.tool.execute"))
         .w(w)
         .max_h(size.height(win_h))
-        // Large dialogs sit on bg-base with 12 pt corners (`dialog.css`).
         .radius(12.0)
         .fill(p.bg_base)
         .elevate(p.overlay)
@@ -111,7 +105,7 @@ pub fn overlay<S: TimelineHost>(s: &S, p: &Pal, cx: &Cx<S>) -> Vec<El> {
         .transition(Transition::none())
         .modal(true, close)
         .child(header)
-        // `DialogBody` with `overflow-y-auto`: a plain box's bar (`tool-renderer.tsx:2024`).
+        // Scroll the sections below the fixed header.
         .child(crate::scroller::scroller("body").build::<S>(p, col().w_full().shrink().min_h(0.0), sections));
     let scrim = el().key("execute-scrim").absolute(0.0, 0.0).w_full().h_full().fill(p.scrim).transition(Transition::none());
     let modal = col().key("execute-modal").absolute(0.0, 0.0).w_full().h_full().items_center().pt(size.top(win_h)).transition(Transition::none()).child(dialog).raise();
@@ -164,7 +158,7 @@ fn section<S: TimelineHost>(s: &S, p: &Pal, id: &str, part: &str, label: &'stati
         })
         .child(crate::copied::glyph(s, &copy_key, 14.0, p.icon_muted));
     let head = row().key("head").w_full().h(24.0).gap(8.0).center_y().child(text(label).font(UI_MED).color(p.muted)).child(el().grow(1.0)).child(button);
-    // `execute-details-source`: a plain `overflow: auto` box's bar (`message-part.css:1150-1153`).
+    // Scroll source that exceeds the section height.
     let boxed = crate::scroller::scroller("source").build::<S>(p, col().w_full().max_h(360.0).padding(0.5).radius(8.0).border(0.5, p.border).clip_rounded(8.0), source);
     col().key(part.to_owned()).w_full().gap(6.0).child(head).child(boxed)
 }

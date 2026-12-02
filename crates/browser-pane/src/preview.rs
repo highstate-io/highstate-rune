@@ -247,7 +247,7 @@ impl PreviewSpec {
 impl BrowserHost {
     /// Opens a new isolated preview tab (`local`, `remote`, or `artifact`).
     ///
-    /// Fail-closed capability gating (`notes/review-rd281.md` §9):
+    /// Fail-closed capability gating:
     /// - While the engine is not yet `Ready`, the tab waits in `pending_opens` until `Ready` arrives.
     /// - When `Ready.preview == true`, the engine opens an isolated `oc-preview://` context.
     /// - When connected to an older engine (`Ready.preview == false`), NEVER falls back to `file://`;
@@ -550,7 +550,7 @@ impl BrowserHost {
     }
 
     /// Inserts a locally refused tab (e.g., `browser.preview.unsupported` or policy refusal)
-    /// WITHOUT sending any `HostMsg::OpenTab` to the engine (`notes/review-rd281.md` PR 2 Blocker #4).
+    /// WITHOUT sending any `HostMsg::OpenTab` to the engine.
     pub fn open_refused_tab(&mut self, code: &str, context: ContextKind) -> u64 {
         let id = self.alloc_tab_id();
         let surface = TabSurface::new();

@@ -1,6 +1,5 @@
-//! Read-only browser history snapshot importer (`UP-106` `#65073`,
-//! `packages/gui-plugins/src/browser/profile/{history.ts,database.ts}`). Which browsers and
-//! profiles exist is `cookies::sources` (official `sources.ts`); this reads one profile's history.
+//! Import a read-only snapshot of one browser profile's history. Cookie source discovery supplies the
+//! browser and profile IDs.
 //!
 //! Safety invariants:
 //! - Called ONLY on explicit user action inside Settings > Browser, never on startup.

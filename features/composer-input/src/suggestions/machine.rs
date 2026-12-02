@@ -1,14 +1,12 @@
-//! The composer's suggestion lists and prompt recall as one machine, Desktop's
-//! `transitionComposer` (`packages/app/src/composer/suggestions/machine.ts`). At most one is
-//! open, and each carries only what it needs: the `@` context list, the `/` commands (inline
-//! under a draft that is `/` and a word, or as a menu with its own search over a written
-//! draft), the Shift+↑ history search, or plain ↑/↓ browsing of sent prompts, which shows no
-//! list. [`step`] returns what the composer does next; the caller carries it out
-//! (`super::apply_suggestion`).
+//! One machine handles the composer's suggestion lists and prompt recall. At most one is active:
+//! the `@` context list, the `/` commands (inline under a draft that is `/` and a word, or as a
+//! menu with its own search over a written draft), the Shift+↑ history search, or plain ↑/↓
+//! browsing of sent prompts, which shows no list. [`step`] returns what the composer does next;
+//! the caller carries it out (`super::apply_suggestion`).
 //!
 //! The draft's shell mode belongs to the shell machine (`session_view::composer::mode`); this one
-//! only hears that it changed ([`Event::ModeSynced`]). Its `drag` half is the dropzone
-//! ([`crate::dropzone`]), and its `focus` half is the composer's real focus, which Rune keeps.
+//! only hears that it changed ([`Event::ModeSynced`]). [`crate::dropzone`] handles drag events,
+//! and Rune tracks composer focus.
 
 use rune::machine::Effects;
 use session_view::composer::history::Entry;

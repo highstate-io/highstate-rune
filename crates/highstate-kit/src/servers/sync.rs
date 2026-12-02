@@ -1,6 +1,4 @@
-//! A server's event stream as its data sync sees it, and the endpoint its transport uses
-//! (`runtime/server/server-sync/machine.ts` and `endpoint-machine.ts`, ported transition for
-//! transition). Each live server runs one of each.
+//! Track stream readiness and transport endpoint changes separately for each live server.
 
 use rune::machine::{Attempt, Effects};
 
@@ -14,7 +12,7 @@ pub enum StreamStatus {
     Disconnected,
 }
 
-/// `ConnectionSyncState` (`server-sync/machine.ts:3-13`). A stream is live once the client
+/// A stream is live once the client
 /// reports it connected and its `server.connected` handshake has arrived, in either order.
 /// `stale`: an earlier stream already reported connected, so the bootstrap query may hold a fetch
 /// it started, and going live restarts it.
@@ -43,7 +41,6 @@ pub enum ConnectionEffect {
     Sync { restart: bool },
 }
 
-/// `transitionConnectionSync` (`server-sync/machine.ts:31-70`).
 pub fn step_connection(state: &mut Connection, event: ConnectionEvent) -> Effects<ConnectionEffect> {
     use Connection as S;
     if *state == S::Disposed {
@@ -94,7 +91,7 @@ pub fn step_connection(state: &mut Connection, event: ConnectionEvent) -> Effect
     }
 }
 
-/// `EndpointSyncState` (`endpoint-machine.ts:3-10`): the endpoint a server's transport uses. The
+/// `EndpointSyncState`: the endpoint a server's transport uses. The
 /// stream's reconnect resolves one and a plugin can report another at any time; a resolution the
 /// plugin overtook while it ran never replaces the newer endpoint.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -120,7 +117,7 @@ pub enum EndpointEffect {
 }
 
 impl Endpoint {
-    /// `createEndpointSyncState` (`endpoint-machine.ts:28-30`).
+    /// `createEndpointSyncState`.
     pub fn new(http: HttpBase) -> Endpoint {
         Endpoint::Idle { http, attempt: Attempt(0) }
     }
@@ -134,7 +131,7 @@ impl Endpoint {
     }
 }
 
-/// `transitionEndpointSync` (`endpoint-machine.ts:32-58`).
+/// `transitionEndpointSync`.
 pub fn step_endpoint(state: &mut Endpoint, event: EndpointEvent) -> Effects<EndpointEffect> {
     let (http, attempt) = match &*state {
         Endpoint::Disposed => return Effects::none(),

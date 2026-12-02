@@ -87,11 +87,9 @@ pub fn print_gate_info(gated: bool) -> Option<DictionaryValue> {
     Some(dict)
 }
 
-/// Chrome's own browser commands a key can reach (`cef_command_ids.h`). Official's Electron has none
-/// of them, so a key the pane passes to the page (Ctrl+P / S / U / O / H / J / D / T / W / R,
-/// Ctrl+1..9, F1, F5, F11, F12, Ctrl+Shift+I / J / C / M, Shift+Esc) reaches the page and nothing
-/// else: print (whose native dialog stops the whole engine), save page, view source, DevTools, help,
-/// fullscreen, reload, open file, history, downloads, bookmark, task manager, tab and location commands.
+/// Chrome command IDs from `cef_command_ids.h` to suppress when the pane forwards a shortcut to the
+/// page. Otherwise the shortcut can also trigger a browser action, such as opening a print dialog that
+/// blocks the engine.
 const REFUSED_COMMANDS: [i32; 36] = [
     33002, 33007, 33009, // IDC_RELOAD, _BYPASSING_CACHE, _CLEARING_CACHE
     34014, 34015, 34016, 34017, // IDC_NEW_TAB, IDC_CLOSE_TAB, IDC_SELECT_NEXT_TAB, IDC_SELECT_PREVIOUS_TAB
@@ -104,8 +102,8 @@ const REFUSED_COMMANDS: [i32; 36] = [
     40286, 40287, 40288, // IDC_TASK_MANAGER_SHORTCUT, _CONTEXT_MENU, _MAIN_MENU
 ];
 
-// Refuses `REFUSED_COMMANDS` on every tab (WS-6, #681: the pane keeps those chords with the page, as
-// official does). A page's own `window.print()` is not a command: it is gated per tab kind (#662).
+// Refuse native browser commands so the page keeps the corresponding key chords.
+// JavaScript `window.print()` is gated separately by tab kind.
 wrap_command_handler! {
     pub struct TabCommandHandler;
 

@@ -1,5 +1,4 @@
-//! The remote directory picker dialog view (`workspaces/selection/dialog.tsx:574-736`,
-//! `dialog.css`): `<Dialog size="large" fit>` (`DialogSize::Large`, `Fit::Content`), its title and
+//! The remote directory picker dialog view: `<Dialog size="large" fit>` (`DialogSize::Large`, `Fit::Content`), its title and
 //! the server's name, a hairline, then the path row, the recent projects, breadcrumbs and the
 //! folder tree, and the selection beside Cancel and Select folder.
 
@@ -169,7 +168,7 @@ pub fn view<H: ProjectsHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> Vec<El> {
         .child(cancel)
         .child(select);
 
-    // `<Dialog size="large" fit>` (`workspaces/selection/dialog.tsx`): large, on bg-base with
+    // `<Dialog size="large" fit>`: large, on bg-base with
     // 12 pt corners, as tall as its content up to the large height.
     let card = col()
         .w_full()
@@ -182,7 +181,7 @@ pub fn view<H: ProjectsHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> Vec<El> {
                 .w_full()
                 .clip_rounded(12.0)
                 .child(header)
-                // `divider-v2`: a 1 point rule drawn at half its height (`scaleY(0.5)`).
+                // Match `divider-v2`: a 1 pt rule drawn at half height (`scaleY(0.5)`).
                 .child(rune::hairline(p.q.border_strong).w_full())
                 .child(body)
                 .child(footer),
@@ -343,8 +342,7 @@ fn browser<H: ProjectsHost + 'static>(o: &Open, p: &Pal) -> El {
                 .on_press_tx(move |s: &mut H, tx: &mut Tx| super::toggle(s, &to, tx))
         })
         .collect();
-    // Desktop's Pierre tree scrolls itself with its own bar (`workspaces/selection/dialog.tsx:533`),
-    // its `--trees-fg` left at the tree's default, text-base on bg-base.
+    // Give the tree its own scrollbar, using the tree's default text and background colors.
     let bar = highstate_ui::scroller::Bar::Tree { fg: p.text, bg: p.bg_base };
     frame.child(highstate_ui::scroller::scroller("directory-picker-tree").bar(bar).build::<H>(
         p,

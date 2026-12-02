@@ -32,14 +32,14 @@ pub const VIEWPORT_KEY: &str = "terminal-viewport";
 /// tells the terminal it has the keyboard.
 pub const SCREEN_KEY: &str = "terminal-rows";
 
-/// Desktop's panel strip (`--tabs-bar-height`).
+/// Height of the terminal panel's tab strip.
 pub const BAR_H: f32 = 48.0;
-/// The terminal's inset in Desktop's panel (`px-[14px] py-3`).
+/// The terminal's inset in the panel: 14 pt horizontally and 12 pt vertically.
 pub const PAD_X: f32 = 14.0;
 pub const PAD_Y: f32 = 12.0;
 pub(super) const SCROLLBAR_W: f32 = 8.0;
 
-/// Desktop's `terminal` icon (`packages/ui/src/icons/catalog.ts:76-78`): 16x16 prompt in a box.
+/// The 16×16 terminal icon: a boxed shell prompt.
 pub static TERMINAL_ICON: rune::Icon = rune::Icon {
     name: "terminal-tab",
     view: 16.0,
@@ -86,7 +86,7 @@ pub fn terminal_font_style(knobs: &Knobs) -> (u8, TextStyle) {
     // A typed family measures apart from the knob's faces.
     let choice = if custom.is_some() { 200 } else { knobs.get(&TERM_FONT).round() as u8 };
     let size = knobs.get(&TERM_SIZE).clamp(10.0, 22.0);
-    // ghostty-web's cell: the face's ascent and descent, 18 px at Desktop's 14 px.
+    // At the default 14 px font size, the rounded line height is 18 px.
     let lh = (size * 1.3).round();
     let family = match choice {
         _ if custom.is_some() => Family::Named(custom.unwrap_or_default()),
@@ -107,10 +107,9 @@ pub fn cell_metrics(choice: u8, style: TextStyle) -> (f32, f32) {
     cell_metrics_at(choice, style, 1.0)
 }
 
-/// The cell at `scale` device pixels a point, as ghostty-web measures it (`renderer.ts`
-/// `measureFont`): the advance of "M" and the face's ascent plus descent, each rounded to whole
-/// device pixels, so the grid stays integral. At 14 pt on a 1x screen JetBrains Mono's 8.4 pt
-/// advance makes an 8 pt cell, 8.67 at 1.5x.
+/// Returns cell width and height in points at `scale` device pixels per point. Following
+/// ghostty-web's `measureFont`, the width uses the advance of “M”. Rounding the advance in
+/// device pixels gives an 8 pt cell for an 8.4 pt advance at 1×, or about 8.67 pt at 1.5×.
 pub fn cell_metrics_at(choice: u8, style: TextStyle, scale: f32) -> (f32, f32) {
     let (cw, ch, _) = measure(choice, style, scale);
     (cw, ch)
@@ -139,8 +138,8 @@ fn measure(choice: u8, style: TextStyle, scale: f32) -> (f32, f32, f32) {
         let advance = rune::text::advance("MMMMMMMMMM", style) / 10.0;
         let advance = if advance > 1.0 { advance } else { (style.size * 0.6).max(6.0) };
         let cw = (advance * scale).round().max(1.0) / scale;
-        // OpenMono's font box (hhea 965 up, 220 down at 1000 UPM, `opencode#64797`), each side
-        // rounded as the canvas reports it; another face keeps its line height.
+        // OpenMono's ascent and descent are 965 and 220 units per 1000 units per em.
+        // Round each separately in device pixels.
         let ch = if choice == 3 {
             let px = style.size * scale;
             ((px * 0.965).round() + (px * 0.22).round()).max(1.0) / scale
@@ -153,9 +152,9 @@ fn measure(choice: u8, style: TextStyle, scale: f32) -> (f32, f32, f32) {
     })
 }
 
-/// A terminal's view in its pane (Desktop's `TerminalPanel`): the selected terminal `tab_id` (the
-/// workspace's active one without it) inset 14 by 12, or the notice while the session's terminals
-/// load or failed to. Its tab lives in the side region's shared strip.
+/// Renders `tab_id`, or the workspace's active terminal if no ID is supplied. Shows a notice
+/// while terminals load or if loading fails. The tab itself lives in the side region's shared
+/// strip.
 #[allow(clippy::too_many_arguments)]
 pub fn render_terminal_pane<H: TerminalSurfaceHost + 'static>(
     s: &H,
@@ -231,8 +230,7 @@ pub fn render_terminal_pane<H: TerminalSurfaceHost + 'static>(
         focused,
     );
 
-    // A stopped attachment keeps its last screen under Desktop's notice (`text-12-regular
-    // text-text-danger-base`, `px-6 py-3` on the terminal's background).
+    // Keep the last terminal screen visible beneath the attachment failure notice.
     let failure = match tab.session.status() {
         terminal::SessionStatus::Failed(why) => Some(why),
         _ => None,
@@ -258,8 +256,7 @@ fn pane_shell(p: &Pal, viewport: El, find_bar: Option<El>, failure: Option<Strin
                 .py(12.0)
                 .fill(p.bg_base)
                 .inert()
-                // Desktop's `text-text-danger-base` names no token, so the notice keeps the pane's
-                // strong ink.
+                // The notice uses the pane's strong ink.
                 .child(text(why).font(UI_SMALL).color(p.text))
         }));
 
@@ -276,7 +273,7 @@ fn pane_shell(p: &Pal, viewport: El, find_bar: Option<El>, failure: Option<Strin
         .child(body)
 }
 
-/// Desktop's centred panel notice: a 13 px strong line over a 12 px weak one.
+/// Centered panel notice with a 13 px title and an optional 12 px secondary line.
 fn notice(p: &Pal, title: &str, detail: Option<&str>) -> El {
     col()
         .key("terminal-notice")
@@ -338,8 +335,8 @@ fn render_viewport<H: TerminalSurfaceHost + 'static>(
     let text_drag = |text: El| attach_text_drag::<H>(text, text_input);
     let mut canvas_layer = build_canvas_layer(s, p, tab, snap, style, rows, &hovered, cols, cell_w, cell_h, clip_w, avail_h, grid_h, focused, text_drag);
 
-    // Quote: a settled selection offers to go into the composer, under its last line (above
-    // when that's the screen's bottom), as Desktop's `TerminalQuote` does.
+    // Once the drag ends, show the quote button below the last selected row. Place it above
+    // that row if the button would extend past the viewport.
     if matches!(tab.drag, TextDrag::Idle)
         && let Some(selected) = tab.session.selected_text()
         && s.can_quote_terminal_selection(&selected)
@@ -353,7 +350,7 @@ fn render_viewport<H: TerminalSurfaceHost + 'static>(
         );
     }
     // The quote last taken: where its comment editor measures from, while its rows still hold;
-    // once they don't, its source is gone for good (`quote-machine.ts:258-270`).
+    // once they don't, its source is gone for good.
     let mark = tab.quote_source.get().and_then(|source| quote::origin(snap, source, cell_h));
     if mark.is_none() {
         tab.quote_source.set(None);
@@ -411,7 +408,7 @@ fn build_canvas_layer(
         .w(clip_w)
         .h(grid_h)
         .focusable(true)
-        // The caret shows focus, never a ring (`packages/gui-plugins/src/terminal/terminal.tsx`: `outline-none`).
+        // The caret indicates focus.
         .no_focus_ring()
         // A name that holds while a command runs: a shell retitles its window per command, and
         // each change of the focused element's name is said again. The tab shows the shell's.

@@ -1,16 +1,12 @@
 --!strict
--- Desktop's `SshCover` (`packages/gui-plugins/src/ssh/cover.tsx`): over a session or draft tab
--- of an SSH host that isn't connected, the lock, "SSH connection inactive", the host's name,
--- why to reconnect, the last error, and Reconnect (Authenticate while it waits for a sign-in;
--- a spinner and "Connecting to SSH server" while it connects). The tab stays mounted under it.
+-- Keep the session or draft tab mounted while its SSH host is disconnected. The cover shows
+-- the last error and offers Reconnect or Authenticate, then shows progress while connecting.
 
 local ui = require("@opencode/ui")
 local command = require("./command")
 
 local cover = {}
 
--- Desktop's panel text inherits 13/24 (`text-13-regular` is no utility class there), and its
--- heading draws 16 on 28.8 (measured over CDP).
 local MUTED = { size = 13, weight = "regular", lineHeight = 24, color = "text-muted", textAlign = "center", wrap = true }
 
 function cover.render(env: any, v: View, props: ServerCoverProps): UiNode?

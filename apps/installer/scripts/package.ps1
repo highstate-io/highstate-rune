@@ -61,19 +61,11 @@ if ($Payload) {
 } else {
     # A release app is the shipped build: its profile-guided optimisation profile comes with it.
     if ($Profile -eq 'release') {
-        # A pull request from a branch with "symbols" in its name (or OPENCODE_RUNE_SYMBOLS=1) builds
-        # the shipped code with line tables and leaves its PDB in -Out, for profilers that name the
-        # source (perf/README.md). Only the debug directory of the exe differs from a build without:
-        # release.ps1 asks for the line tables, in a way that keeps every symbol's name.
+        # Set OPENCODE_RUNE_SYMBOLS=1 to keep a PDB for profiling. GITHUB_HEAD_REF is
+        # a shortcut within the dev-targeted PR build; branch names do not trigger it on main.
         $symbols = $env:OPENCODE_RUNE_SYMBOLS -eq '1' -or $env:GITHUB_HEAD_REF -match 'symbols'
-        # The shipped app is two files: a thin highstate-desktop.exe (apps/desktop-thin) that loads the
-        # app from highstate-desktop.dll beside it (apps/desktop-library: the same code, allocator and
-        # profile as the one-file exe). Windows Defender checks a new exe before its first process
-        # exists at 30-36 ms per MiB of the exe, and does not check a library that way
-        # (apps/desktop-thin/src/main.rs has the numbers). A build that records a profile
-        # (release.ps1's `pgo-train/` branches) stays one file, as its training run drives it; so does a
-        # pull request from a branch with "one-file" in its name (or OPENCODE_RUNE_ONE_FILE=1): the same
-        # code in one exe, to time against.
+        # Normally a thin launcher loads highstate-desktop.dll beside it. Training builds
+        # and explicit one-file builds use a standalone executable instead.
         $thin = -not ($env:OPENCODE_RUNE_PGO_GENERATE -eq '1' -or $env:GITHUB_HEAD_REF -match '^pgo-train/' -or $env:OPENCODE_RUNE_ONE_FILE -eq '1' -or $env:GITHUB_HEAD_REF -match 'one-file')
         & (Join-Path $root 'apps/desktop/scripts/release.ps1') -Cargo $Cargo -Target $triple -Package $(if ($thin) { 'highstate-desktop-library' } else { 'highstate-desktop' })
         if ($LASTEXITCODE -ne 0) { throw 'the release build failed' }

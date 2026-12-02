@@ -1,5 +1,4 @@
-//! Input activation delay, prompt text sanitization, and persisted per-site permission store
-//! (`packages/gui-plugins/src/browser/{activation-delay,prompt-machine,site-permissions}.ts`).
+//! Prompt activation delays, display-text sanitization, and storage for per-site permission decisions.
 
 use std::time::Duration;
 
@@ -8,20 +7,20 @@ use serde::{Deserialize, Serialize};
 
 use crate::protocol::{ContextKind, PermissionKind};
 
-/// How long prompt buttons ignore presses after appearing (`activation-delay.ts`).
+/// How long prompt buttons ignore presses after appearing.
 pub const ACTIVATION_DELAY_MS: u64 = 500;
-/// Repeat scripted dialog threshold (`dialog-machine.ts` `REPEAT_DIALOG_MS`).
+/// Interval in milliseconds used to identify repeated scripted dialogs.
 pub const REPEAT_DIALOG_MS: u64 = 1_000;
-/// Maximum text shown from a page dialog (`ipc.ts` `PROMPT_TEXT_MAX`).
+/// Maximum length of page-provided dialog text shown to the user.
 pub const PROMPT_TEXT_MAX: usize = 2_000;
-/// Maximum realm length shown on an HTTP auth prompt (`page-prompts.ts:404`).
+/// Maximum realm length shown on an HTTP auth prompt.
 pub const REALM_TEXT_MAX: usize = 256;
-/// How long an agent-driven tab's permission prompt waits before auto-denying (`page-prompts.ts`).
+/// How long an agent-driven tab's permission prompt waits before auto-denying.
 pub const AGENT_PERMISSION_TIMEOUT_MS: u64 = 20_000;
-/// Maximum HTTP auth attempts per `(origin, scheme)` in a visit (`site-auth.ts`).
+/// Maximum HTTP auth attempts per (origin, scheme) in a visit.
 pub const MAX_SIGN_IN_ATTEMPTS: u8 = 3;
 
-/// Whether a prompt's buttons accept presses yet (`activation-delay.ts`).
+/// Whether a prompt's buttons accept presses yet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InputGuard {
     Guarded { until: Instant },
@@ -55,7 +54,7 @@ impl InputGuard {
     }
 }
 
-/// Strips control and bidirectional reordering characters and bounds length (`prompt-machine.ts`).
+/// Strips control and bidirectional reordering characters and bounds length.
 pub fn sanitize_prompt_text(text: &str, max: usize) -> String {
     text.chars()
         .filter(|&c| {
@@ -87,7 +86,7 @@ pub fn sanitize_single_line_prompt(text: &str, max: usize) -> String {
         .to_owned()
 }
 
-/// Saved per-site permission decision (`site-permissions.ts` `SiteDecision`).
+/// Saved per-site permission decision.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SiteSetting {
@@ -102,7 +101,7 @@ pub struct SiteDecision {
     pub setting: SiteSetting,
 }
 
-/// Whether `origin` is a secure context eligible for site permissions (`site-permissions.ts:57-65`):
+/// Whether `origin` is a secure context eligible for site permissions:
 /// `https:`, `oc-preview:`, or loopback `http:` (`localhost`, `<label>.localhost`, `127.*`, `[::1]`).
 /// Rejects userinfo (`@`), bare `".localhost"`, and non-loopback `http:` origins.
 pub fn trustworthy_origin(origin: &str) -> bool {
@@ -147,11 +146,10 @@ fn is_ipv4_loopback(host: &str) -> bool {
     count == 4
 }
 
-/// Partition scope for site permission decisions (`site-permissions.ts` `DecisionScope`):
-/// - `Profile`: persistent decisions for `ContextKind::Default` (`plugin.browser/rune.sitePermissions`).
-/// - `Session(server_id)`: in-memory decisions for one `ContextKind::RemoteServer` kept until app quit,
-///   never persisted to disk and never crossing into `Profile` or other remote servers.
-/// - `VisitOnly`: `Preview`, `Artifact`, and `Private` tabs never read or persist kept decisions.
+/// Determines where a tab can reuse permission decisions:
+/// - `Profile`: default tabs persist decisions under `plugin.browser/rune.sitePermissions`.
+/// - `Session(server_id)`: remote-server tabs share in-memory decisions only with the same server until the app quits.
+/// - `VisitOnly`: preview, artifact, and private tabs neither read nor save decisions across visits.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PermissionScope {
     Profile,
@@ -180,7 +178,7 @@ pub struct PermissionStore {
     pub write: Box<dyn Fn(String) + Send + Sync>,
 }
 
-/// Context-partitioned site permission decisions (`site-permissions.ts`).
+/// Site permission decisions partitioned by context.
 #[derive(Default)]
 pub struct SitePermissions {
     decisions: Vec<SiteDecision>,

@@ -1,14 +1,13 @@
-//! Desktop's four dialog sizes (`overlays/dialog/dialog.css`, `dialog.tsx`; anomalyco/opencode
-//! #63432, #64206, #64882, #66339). Every dialog takes one; none sets its own width or height (`scripts/dialog-size.sh`).
+//! Every dialog uses one of four sizes; none sets its own width or height (`scripts/dialog-size.sh`).
 //!
 //! - `Normal`: 480 wide, 368 tall, for confirmations, sign-ins and small forms.
-//! - `Tall`: 480 × 600, for a short form that reveals a list under a choice (`dialog.css:163-180`).
+//! - `Tall`: 480 × 600, for a short form that reveals a list under a choice.
 //! - `Large`: 680 × 600, for palettes, pickers and lists.
 //! - `XLarge`: 880 × 680, for long documents and settings-like panels.
 //!
-//! Each clamps to the window. A dialog that fits its content grows up to its size's height; a
-//! tall or larger one, or an anchored normal one, keeps its top edge where the full height would
-//! put it, so only its bottom edge moves as the content changes.
+//! Each preset clamps to the window. A content-fitting, unanchored `Normal` dialog can grow
+//! beyond 368 points, leaving 32 points for window margins. Anchored dialogs and larger presets
+//! stop at their clamped preset height and keep the same top edge as their content changes.
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum DialogSize {
@@ -20,7 +19,7 @@ pub enum DialogSize {
 }
 
 impl DialogSize {
-    /// `width: min(calc(100vw - 32px), …)`.
+    /// Preset width, reduced if necessary to leave 16 points on each side.
     pub fn width(self, win_w: f32) -> f32 {
         let w = match self {
             DialogSize::Normal | DialogSize::Tall => 480.0,
@@ -30,7 +29,7 @@ impl DialogSize {
         (win_w - 32.0).min(w).max(0.0)
     }
 
-    /// `--dialog-height`: the fixed height, and the most a fitting dialog grows to.
+    /// Preset height clamped to the available window height.
     pub fn height(self, win_h: f32) -> f32 {
         match self {
             DialogSize::Normal => (win_h - 32.0).min(368.0),
@@ -41,12 +40,12 @@ impl DialogSize {
     }
 
     /// The most a fitting dialog grows to: its height when it keeps its top edge, else the
-    /// window less 32 (`max-height: calc(100vh - 32px)`).
+    /// window less 32 points.
     pub fn max_height(self, win_h: f32, anchored: bool) -> f32 {
         if anchored || self != DialogSize::Normal { self.height(win_h) } else { (win_h - 32.0).max(0.0) }
     }
 
-    /// The kept top edge (`margin-top: calc((100vh - var(--dialog-height)) / 2)`).
+    /// Top edge when the full-height dialog is centred in the window.
     pub fn top(self, win_h: f32) -> f32 {
         ((win_h - self.height(win_h)) / 2.0).max(0.0)
     }

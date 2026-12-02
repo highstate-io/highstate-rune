@@ -1,5 +1,5 @@
 //! Per-session `BrowserTab` ownership enforcement for the Luau `Browser` service and
-//! `BrowserTab` methods (`notes/review-browser-policy.md` §4, `notes/for-dax.md` §0).
+//! `BrowserTab` methods.
 //!
 //! - Inside any MCP tool coroutine (`current_tool_scope` reports `Some(caller)`), every read,
 //!   mutation, lookup (`Browser:Get`/`Tabs`/`Active`/`Selected`), URL normalization, and tab open
@@ -129,8 +129,7 @@ impl TabScope {
     /// downloads/navigation/close; `false` for passive metadata reads).
     pub(super) fn check_tab(&self, app: &App, id: u64, mutate: bool) -> Result<(), String> {
         self.check_local_mcp_allowed(app)?;
-        // Third-party plugins may NEVER script, navigate, or attach DevTools to preview/artifact tabs
-        // (`notes/review-rd281.md` PR 2 Blocker #1).
+        // Third-party plugins may NEVER script, navigate, or attach DevTools to preview/artifact tabs.
         if mutate
             && !self.is_builtin_browser
             && app.workspace_panes.browser.host.tab(id).is_some_and(|t| t.preview.is_some())

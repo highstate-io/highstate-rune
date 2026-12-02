@@ -1,9 +1,8 @@
 --!strict
--- The SSH main side's state machine (Desktop's `main-machine.ts`): each server's connection,
--- fenced by the attempt that started it. An interactive attempt (a window asked) shows its
--- sign-in prompts; a background one (a saved server restored at launch) pauses in
--- `authentication` at its first. A saved server that fails for a reason another try can fix
--- reconnects by itself, five times, 3 s apart. `step` changes the state and returns the effects.
+-- Track each server by connection attempt so stale events cannot change a newer connection.
+-- Interactive attempts display prompts; restored connections pause at the first prompt. Saved
+-- servers retry recoverable failures up to five times at three-second intervals. `step` updates
+-- state and returns effects for the controller to run.
 
 local machine = {}
 

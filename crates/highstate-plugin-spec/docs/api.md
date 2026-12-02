@@ -1,4 +1,4 @@
-# OpenCode plugin API reference (contract 1.13)
+# Highstate plugin API reference (contract 1.13)
 
 > Generated from crates/highstate-plugin-spec/contract.json by `cargo run -p highstate-plugin-spec -- --write`. Do not edit. For a walkthrough, read [Writing a plugin](writing-a-plugin.md).
 
@@ -108,7 +108,7 @@ What a plugin half's setup function receives.
 
 Every `Add*` method returns a handle the host withdraws with the plugin half. Callbacks run on the UI thread; render callbacks (`render`, `label`, `show`, `match`) must not yield, and the rest run as coroutines that may.
 
-| Kind | Method | Halves | Spec | Desktop's name |
+| Kind | Method | Halves | Spec | OpenCode plugin API name |
 |---|---|---|---|---|
 | `command` | `AddCommand` | window | [`CommandSpec`](#commandspec) | Command |
 | `panel` | `AddPanel` | window | [`PanelSpec`](#panelspec) | Panel |
@@ -292,10 +292,10 @@ Panels, settings and drafts in this window. Halves: window.
 | `:PanelSidebar` | `() -> PanelSidebarInfo` | The file sidebar `ui.panelSidebar` draws. |
 | `:TogglePanelSidebar` | `() -> ()` | Shows or hides it. |
 | `:MovePanelSidebar` | `(side: PanelSidebarSide) -> ()` | Puts it on an edge of the panel, for every side panel. Since 1.9. |
-| `:OpenDrawerView` | `(title: string, data: { [string]: any }?) -> ()` | From a `drawer` kind panel's view in a narrow window's More drawer: shows a nested view in the drawer in its place (Desktop's `useDrawer().open`), with a back button named after the panel's view. The panel's render draws it, with `props.drawer` set to `data`. Does nothing elsewhere. |
+| `:OpenDrawerView` | `(title: string, data: { [string]: any }?) -> ()` | From a `drawer` panel in a narrow window’s More drawer, show a nested view with a back button named for the panel view. The panel renders it with `props.drawer` set to `data`. Does nothing elsewhere. |
 | `:RegionOpen` | `(sessionId: string?) -> boolean` | A session's side region is open. Defaults to the routed session. |
-| `:RegionFocused` | `() -> boolean` | The side region has the keyboard: the last focus, click or key was in it, as Desktop's side focus reads (`#review-panel[data-focused]`). Read it when a command runs: Desktop's Open browser shortcut focuses the new tab's address only from inside the region. |
-| `:Focus` | `(key: string) -> ()` | Moves the keyboard to the element with `key`, or to its first focusable control, and draws its focus ring: where a shortcut leaves the keyboard. Official's Toggle browser toolbar shortcut leaves it on the Options button. Since 1.7. |
+| `:RegionFocused` | `() -> boolean` | Whether the last focus, click or key event was in the side region. Read when a command runs to decide whether to focus its target there. |
+| `:Focus` | `(key: string) -> ()` | Moves the keyboard to the element with `key`, or to its first focusable control, and draws its focus ring: where a shortcut leaves the keyboard. Since 1.7. |
 
 ### Links
 
@@ -337,7 +337,7 @@ The running app. Halves: window, app.
 | `.Channel` | `Channel` | Its release channel. |
 | `.Platform` | `Platform` | The operating system. |
 | `.Commit` | `string?` | The commit this build was made from, when the build knows it. |
-| `.BetaNotes` | `any?` | The changes a local or beta build carries (Desktop's `OPENCODE_BETA_NOTES`): `{ sha, commits, notes }`, each note `{ type, summary, sha, pr?, author? }`, newest first; nil in other builds. |
+| `.BetaNotes` | `any?` | Changes included in a local or beta build: `{ sha, commits, notes }`, each note `{ type, summary, sha, pr?, author? }`, newest first. Nil in other builds. |
 | `:Locale` | `() -> string` | The interface language, such as `"en"`. |
 | `:Arg` | `(name: string) -> string?` | The value of command-line option `--name`. |
 | `:LogsDir` | `() -> string?` | The folder the app writes its logs to. |
@@ -454,7 +454,7 @@ Office documents laid out and drawn by the host, each on a thread of its own. Ha
 
 ### Updater
 
-The app's own updates (Desktop's `Updater` IPC). The host checks, downloads and verifies on its own schedule; a plugin draws where it stands and asks for a check or the install. Halves: window, app.
+App updates. The host checks, downloads and verifies on its own schedule. Plugins can show progress and request a check or installation. Halves: window, app.
 
 | Member | Type | Description |
 |---|---|---|
@@ -554,18 +554,18 @@ The plugin's own messages in the interface language, and numbers, dates and list
 | `ui.button(props: UiButtonProps) -> UiNode` | control | [`UiButtonProps`](#uibuttonprops) | The app's own button. |
 | `ui.iconButton(props: UiIconButtonProps) -> UiNode` | control | [`UiIconButtonProps`](#uiiconbuttonprops) | The app's own icon button. |
 | `ui.switch(props: UiSwitchProps) -> UiNode` | control | [`UiSwitchProps`](#uiswitchprops) | The app's own switch. |
-| `ui.checkbox(props: UiCheckboxProps) -> UiNode` | control | [`UiCheckboxProps`](#uicheckboxprops) | Desktop's compact checkbox with its label. Since 1.7. |
+| `ui.checkbox(props: UiCheckboxProps) -> UiNode` | control | [`UiCheckboxProps`](#uicheckboxprops) | Compact checkbox with a label. Since 1.7. |
 | `ui.radio(props: UiRadioProps) -> UiNode` | control | [`UiRadioProps`](#uiradioprops) | A radio row. |
 | `ui.field(props: UiFieldProps) -> UiNode` | control | [`UiFieldProps`](#uifieldprops) | The app's own text field. |
 | `ui.listbox(props: UiListboxProps?, children: { UiNode }?) -> UiNode` | layout | [`UiListboxProps`](#uilistboxprops) | A listbox container (`role="listbox"`) of selectable `ui.option` rows. Since 1.12. |
 | `ui.option(props: UiOptionProps?, children: { UiNode }?) -> UiNode` | layout | [`UiOptionProps`](#uioptionprops) | One selectable option row (`role="option"`) inside a `ui.listbox`. Since 1.12. |
-| `ui.select(props: UiSelectProps) -> UiNode` | control | [`UiSelectProps`](#uiselectprops) | Desktop's select dropdown control. Since 1.12. |
+| `ui.select(props: UiSelectProps) -> UiNode` | control | [`UiSelectProps`](#uiselectprops) | Dropdown for choosing a single option. Since 1.12. |
 | `ui.segmented(props: UiSegmentedProps) -> UiNode` | control | [`UiSegmentedProps`](#uisegmentedprops) | The app's segmented control. |
 | `ui.loader(props: UiLoaderProps?) -> UiNode` | control | [`UiLoaderProps`](#uiloaderprops) | The app's spinner. |
 | `ui.progressCircle(props: UiProgressCircleProps) -> UiNode` | content | [`UiProgressCircleProps`](#uiprogresscircleprops) | The app's progress ring: a track and an arc from twelve o'clock, clockwise. |
 | `ui.serverIndicator(props: UiServerIndicatorProps) -> UiNode` | control | [`UiServerIndicatorProps`](#uiserverindicatorprops) | A server's health indicator, for a server source's row. |
 | `ui.pill(props: UiPillProps) -> UiNode` | control | [`UiPillProps`](#uipillprops) | A status capsule. |
-| `ui.badge(props: UiBadgeProps) -> UiNode` | control | [`UiBadgeProps`](#uibadgeprops) | Desktop's compact badge. Since 1.11. |
+| `ui.badge(props: UiBadgeProps) -> UiNode` | control | [`UiBadgeProps`](#uibadgeprops) | Compact badge for a short label. Since 1.11. |
 | `ui.settingsRow(props: UiSettingsRowProps, control: UiNode?) -> UiNode` | control | [`UiSettingsRowProps`](#uisettingsrowprops) | A settings row: title and description beside a control. |
 | `ui.settingsList(props: UiSettingsListProps, rows: { UiNode }) -> UiNode` | control | [`UiSettingsListProps`](#uisettingslistprops) | A card of settings rows. |
 | `ui.flyoutRow(props: UiFlyoutRowProps) -> UiNode` | control | [`UiFlyoutRowProps`](#uiflyoutrowprops) | A popover row that opens a nested popover. |
@@ -1219,7 +1219,7 @@ A kind of menu entry.
 
 ### DialogSize
 
-A dialog's size: one of Desktop's four presets, each clamped to the window.
+Dialog size preset, clamped to the window.
 
 | Value | Meaning |
 |---|---|
@@ -1525,9 +1525,9 @@ Size, spacing, position and accessibility: every `ui.*` node takes these. A prop
 | `label` | `string?` | The accessible name. |
 | `help` | `string?` | A tooltip. |
 | `helpSide` | `Side?` | Where the tooltip shows. Defaults to below. |
-| `helpOpen` | `boolean?` | Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press. Since 1.7. |
+| `helpOpen` | `boolean?` | Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”. Since 1.7. |
 | `dir` | `("ltr" \| "rtl" \| "auto")?` | Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's. |
-| `cursor` | `("default" \| "pointer" \| "text" \| "grab" \| "grabbing" \| "not-allowed" \| "move" \| "col-resize" \| "row-resize" \| "ew-resize" \| "ns-resize" \| "nwse-resize" \| "nesw-resize" \| "crosshair" \| "cell" \| "zoom-in" \| "zoom-out")?` | The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`). Since 1.10. |
+| `cursor` | `("default" \| "pointer" \| "text" \| "grab" \| "grabbing" \| "not-allowed" \| "move" \| "col-resize" \| "row-resize" \| "ew-resize" \| "ns-resize" \| "nwse-resize" \| "nesw-resize" \| "crosshair" \| "cell" \| "zoom-in" \| "zoom-out")?` | Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`. Since 1.10. |
 
 ### UiPin
 
@@ -1748,7 +1748,7 @@ Also takes every field of [`UiLayoutProps`](#uilayoutprops).
 
 ### UiCheckboxProps
 
-`ui.checkbox` props: Desktop's compact checkbox (`Checkbox appearance="compact"`) with its label.
+`ui.checkbox` props: a compact checkbox with a label.
 
 Also takes every field of [`UiLayoutProps`](#uilayoutprops).
 
@@ -1757,9 +1757,9 @@ Also takes every field of [`UiLayoutProps`](#uilayoutprops).
 | `text` | `string` | The label, beside the box. |
 | `description` | `string?` | A line under the label. |
 | `checked` | `boolean` | Ticked. |
-| `indeterminate` | `boolean?` | Some of what it stands for is ticked: the box shows a dash, as Desktop's `indeterminate`. A press still reports the opposite of `checked`. Since 1.11. |
-| `surface` | `("base" \| "layer-1")?` | The background the box sits on: `base` (the default) or `layer-1`, as Desktop's `surface`; an unticked box takes its fill. |
-| `presentation` | `boolean?` | Draws only the checkbox box visually with no role, focus or click handler, for use inside an `option` row (Desktop's `Checkbox presentation`). Since 1.12. |
+| `indeterminate` | `boolean?` | Show a dash for a partially checked group. Pressing the box still reports the opposite of `checked`. Since 1.11. |
+| `surface` | `("base" \| "layer-1")?` | Background beneath the checkbox: `base` (default) or `layer-1`. The unchecked box uses this fill. |
+| `presentation` | `boolean?` | Draw just the box, without a role, focus or click handler. Use inside a row that handles selection. Since 1.12. |
 | `disabled` | `boolean?` | Cannot change; drawn at half opacity. |
 | `onChange` | `UiHandler?` | Runs with the new state in `event.checked`. |
 
@@ -1775,7 +1775,7 @@ Also takes every field of [`UiLayoutProps`](#uilayoutprops).
 | `description` | `string?` | A line under the label. |
 | `checked` | `boolean` | Selected. |
 | `tone` | `Tone?` | Colors the description, as a status line. |
-| `lineHeight` | `number?` | The label's line height: 20 by default, as Desktop's radio label; 16 for a list row whose label sets its own. |
+| `lineHeight` | `number?` | Label line height in points. Defaults to 20; use 16 for a compact list row. |
 | `disabled` | `boolean?` | Cannot change. |
 | `onChange` | `UiHandler?` | Runs as the user picks the row. |
 
@@ -1796,9 +1796,9 @@ Also takes every field of [`UiLayoutProps`](#uilayoutprops).
 | `readOnly` | `boolean?` | Takes no typing but looks as usual, such as while what was typed is sent. |
 | `multiline` | `boolean?` | Grows to more lines. Enter inserts a line break; Mod+Enter submits. |
 | `variant` | `FieldVariant?` | The look. Defaults to `default`. |
-| `icon` | `IconName?` | An icon in the box before the text, as Desktop's `TextInput` `leadingIcon`: a search field's magnifying glass. The `default` variant only. Since 1.7. |
-| `clearable` | `boolean?` | A Clear button at the box's end that empties the field, as Desktop's `TextInput` `showClearButton`: set it while the field has text. The `default` variant only. Since 1.7. |
-| `focusDown` | `string?` | The key of the element Down moves the keyboard to from this field, or that element's first focusable control: a list under its search field, as official's site chooser does. The `default` variant only. Since 1.7. |
+| `icon` | `IconName?` | Leading icon in a `default` field, such as a magnifying glass in a search field. Since 1.7. |
+| `clearable` | `boolean?` | Show a Clear button at the end of a `default` field. Set while the field has text; pressing it empties the field. Since 1.7. |
+| `focusDown` | `string?` | The key of the element Down moves the keyboard to from this field, or that element's first focusable control: for example, a list below its search field. The `default` variant only. Since 1.7. |
 | `keys` | `{ string }?` | Keys the field hands to its editor's `KeyPressed` instead of handling them: any of `ArrowUp`, `ArrowDown` and `Escape`. |
 | `onSubmit` | `UiHandler?` | Runs on Enter with the text in `event.text`. |
 
@@ -1840,7 +1840,7 @@ One option of `ui.select`.
 
 ### UiSelectProps
 
-`ui.select` props: Desktop's `Select` dropdown control (`select-v2`). Desktop's plugin API calls it `Select`.
+`ui.select` props: a dropdown for choosing one of the supplied options. OpenCode plugin API name: `Select`.
 
 Also takes every field of [`UiLayoutProps`](#uilayoutprops).
 
@@ -1876,7 +1876,7 @@ Also takes every field of [`UiLayoutProps`](#uilayoutprops).
 
 ### UiServerIndicatorProps
 
-`ui.serverIndicator` props: a server's health as Settings > Servers shows it (Desktop's `ServerRow.Indicator`).
+`ui.serverIndicator` props: the connection and health indicator used in Settings > Servers.
 
 Also takes every field of [`UiLayoutProps`](#uilayoutprops).
 
@@ -1932,7 +1932,7 @@ Also takes every field of [`UiLayoutProps`](#uilayoutprops).
 | Field | Type | Description |
 |---|---|---|
 | `title` | `string?` | A section title above the card. |
-| `catalog` | `boolean?` | Desktop's catalog list (`data-variant="catalog"`): rows 16 in from the card's sides, for lists of entries rather than controls. |
+| `catalog` | `boolean?` | Use list-entry spacing, with rows inset 16 points from the sides of the card. |
 
 ### UiFlyoutRowProps
 
@@ -1953,7 +1953,7 @@ Also takes every field of [`UiLayoutProps`](#uilayoutprops).
 
 ### UiBadgeProps
 
-`ui.badge` props: Desktop's compact badge, a short muted label in a 16-point tag. Desktop's plugin API calls it `Badge`.
+`ui.badge` props: a short muted label in a 16-point tag. OpenCode plugin API name: `Badge`.
 
 Also takes every field of [`UiLayoutProps`](#uilayoutprops).
 
@@ -1963,7 +1963,7 @@ Also takes every field of [`UiLayoutProps`](#uilayoutprops).
 
 ### UiDialogHeaderProps
 
-`ui.dialogHeader` props: the app's dialog header (`DialogHeader` with a `DialogTitleGroup`), 16 in from the frame, with its close button. Desktop's plugin API calls it `DialogHeader`.
+`ui.dialogHeader` props: dialog title, optional description, badge and close button. OpenCode plugin API name: `DialogHeader`.
 
 Also takes every field of [`UiLayoutProps`](#uilayoutprops).
 
@@ -2250,7 +2250,7 @@ A session as the app holds it.
 | `usageProviderId` | `string?` | The provider of the step `usage` came from. |
 | `usageModelId` | `string?` | The model of the step `usage` came from. |
 | `usageMessageId` | `string?` | The id of the message `usage` came from: the last step with tokens after the last finished compaction and before a staged revert. |
-| `windowStart` | `string?` | The oldest message Desktop's timeline would hold: its first read on opening the session, a page of 20 per approach of the top since, and every message after. `usage` and the Context tab's counts come from these messages, as Desktop's do. Empty while that is not known yet; nil before this window opened the session (every message counts). |
+| `windowStart` | `string?` | ID of the oldest message counted toward `usage` and the Context tab. Scrolling back through history extends this window. An empty string means the boundary is not known yet; nil means the session has not been opened in this window and all messages count. |
 | `usageCreated` | `number?` | When the message `usage` came from was created, in milliseconds since the Unix epoch. |
 | `providerId` | `string?` | The provider of the model the session runs with. |
 | `modelId` | `string?` | The model the session runs with. |
@@ -3083,7 +3083,7 @@ A command's slash form in the composer.
 
 ### CommandSpec
 
-A command in the palette, with an optional keybind and slash command. Published as `<plugin>.<id>`. Desktop's plugin API calls it `Command`.
+A command in the palette, with an optional keybind and slash command. Published as `<plugin>.<id>`. OpenCode plugin API name: `Command`.
 
 | Field | Type | Description |
 |---|---|---|
@@ -3095,12 +3095,12 @@ A command in the palette, with an optional keybind and slash command. Published 
 | `order` | `number?` | Palette order, ascending. Commands without an order are listed after ordered commands. Since 1.5. |
 | `section` | `CommandSection?` | The Settings › Shortcuts section. Defaults to `general`. |
 | `bind` | `string?` | The default keybind, such as `"mod+shift+t"`. |
-| `follows` | `string?` | The id of the command whose keybind this one shares, such as `"tab.close"`: Settings > Shortcuts lists that one and leaves this one out, unless the user has bound this one itself (Desktop's `follows`). Since 1.7. |
+| `follows` | `string?` | ID of the command whose keybind this one shares, such as `"tab.close"`. Settings > Shortcuts lists the shared binding unless this command has an explicit override. Since 1.7. |
 | `slash` | `CommandSlash?` | Also offers it as a slash command. |
 | `hidden` | `(boolean \| (() -> boolean))?` | Keeps it out of the palette. The keybind still works. A function makes it reactive: the host calls it as it lists commands, and again only once something it read changes. Keep it cheap, and don't yield. |
 | `suggested` | `boolean?` | Also lists it under Suggested. |
 | `featured` | `boolean?` | Lists it when the palette opens without a query. |
-| `enabled` | `(boolean \| (() -> boolean))?` | False takes it out of the palette and the slash list and turns its keybind off, and `Commands:Run` declines it. Defaults to true. A function makes it reactive, as Desktop's command accessor is: the host calls it as it lists commands or matches a key, and again only once something it read changes (`Layout:Narrow`, the routed session, a store value). Keep it cheap, and don't yield. |
+| `enabled` | `(boolean \| (() -> boolean))?` | When false, hide the command in the palette and slash list, disable its keybind, and decline `Commands:Run`. Defaults to true. A function is evaluated when listing commands or matching a key, then again when a value it read changes. Keep it cheap and do not yield. |
 | `editable` | `boolean?` | The keybind also fires while a text field has focus. |
 | `requiresSession` | `boolean?` | Offered only while a session is open. |
 | `run` | `(input: string?) -> ...any` | Runs it, as a coroutine. `input` is the slash command's arguments. Return `false` before the first yield to decline the key, so it reaches its target; any other return handles it. |
@@ -3162,7 +3162,7 @@ What Recently closed lists for a panel's closed tab.
 
 ### PanelMobileView
 
-A panel's view in a narrow window (below 768 points), where the side region folds into a Session / More switcher. Its render gets `placement` `"mobile"`. Desktop's plugin API calls it `MobileView`.
+A panel's view in a narrow window (below 768 points), where the side region folds into a Session / More switcher. Its render gets `placement` `"mobile"`. OpenCode plugin API name: `MobileView`.
 
 | Field | Type | Description |
 |---|---|---|
@@ -3174,7 +3174,7 @@ A panel's view in a narrow window (below 768 points), where the side region fold
 
 ### PanelSpec
 
-A panel: tabs in a session's side region. Desktop's plugin API calls it `Panel`.
+A panel: tabs in a session's side region. OpenCode plugin API name: `Panel`.
 
 | Field | Type | Description |
 |---|---|---|
@@ -3190,7 +3190,7 @@ A panel: tabs in a session's side region. Desktop's plugin API calls it `Panel`.
 | `first` | `boolean?` | Its tab sits at the front of the strip. |
 | `fallback` | `boolean?` | Its tab is selected when the selected tab closes. |
 | `mobile` | `PanelMobileView?` | Its view in a narrow window: a switcher tab or a More drawer row. Without one, a narrow window doesn't offer it. |
-| `enabled` | `(boolean \| ((sessionId: string) -> boolean))?` | False withdraws the panel: no tab, launcher or narrow view. Defaults to true. A function offers it per session, as Desktop's panel accessor does (`session.project` for Session details): the host calls it with the routed session as it lists panels, and again only once something it read changes. Keep it cheap, and don't yield. |
+| `enabled` | `(boolean \| ((sessionId: string) -> boolean))?` | When false, hide the panel’s tab, launcher and narrow view. Defaults to true. A function is evaluated per session when the host lists panels, then again when a value it read changes. Keep it cheap and do not yield. |
 | `pane` | `PanelPane?` | The pane a new tab opens in beside none of the plugin's others. Defaults to `side`. |
 | `closed` | `ClosedTab?` | What Recently closed lists for its closed tab. |
 | `isWide` | `(() -> boolean)?` | Asks for the wider session minimum while it returns true. Read on every layout: keep it cheap, and don't yield. |
@@ -3236,7 +3236,7 @@ What a settings page's render receives.
 
 ### SettingsPageSpec
 
-A settings page, or a section on a host page. Desktop's plugin API calls it `SettingsPage`.
+A settings page, or a section on a host page. OpenCode plugin API name: `SettingsPage`.
 
 | Field | Type | Description |
 |---|---|---|
@@ -3252,7 +3252,7 @@ A settings page, or a section on a host page. Desktop's plugin API calls it `Set
 
 ### MenuItemSpec
 
-An item of a host menu. Desktop's plugin API calls it `MenuItem`.
+An item of a host menu. OpenCode plugin API name: `MenuItem`.
 
 | Field | Type | Description |
 |---|---|---|
@@ -3273,7 +3273,7 @@ An item of a host menu. Desktop's plugin API calls it `MenuItem`.
 
 ### MenubarItemSpec
 
-An item of the app menu bar. Desktop's plugin API calls it `MenubarItem`.
+An item of the app menu bar. OpenCode plugin API name: `MenubarItem`.
 
 | Field | Type | Description |
 |---|---|---|
@@ -3287,7 +3287,7 @@ An item of the app menu bar. Desktop's plugin API calls it `MenubarItem`.
 
 ### LinkHandlerSpec
 
-Opens local links it matches. The matching handler with the highest priority wins. Desktop's plugin API calls it `LinkHandler`.
+Opens local links it matches. The matching handler with the highest priority wins. OpenCode plugin API name: `LinkHandler`.
 
 | Field | Type | Description |
 |---|---|---|
@@ -3311,7 +3311,7 @@ What a titlebar item shows.
 
 ### TitlebarItemSpec
 
-A pill at the titlebar's end. Desktop's plugin API calls it `TitlebarItem`.
+A pill at the titlebar's end. OpenCode plugin API name: `TitlebarItem`.
 
 | Field | Type | Description |
 |---|---|---|
@@ -3355,7 +3355,7 @@ What a composer pill shows above one session's composer.
 
 ### ComposerPillSpec
 
-A pill in the row above a session's composer. Desktop's plugin API calls it `ComposerPill`.
+A pill in the row above a session's composer. OpenCode plugin API name: `ComposerPill`.
 
 | Field | Type | Description |
 |---|---|---|
@@ -3378,7 +3378,7 @@ One complete fenced code block.
 
 ### CodeBlockSpec
 
-Renders the fenced code blocks of some languages as your own UI. Desktop's plugin API calls it `CodeBlock`.
+Renders the fenced code blocks of some languages as your own UI. OpenCode plugin API name: `CodeBlock`.
 
 | Field | Type | Description |
 |---|---|---|
@@ -3388,7 +3388,7 @@ Renders the fenced code blocks of some languages as your own UI. Desktop's plugi
 
 ### CodeBlockActionSpec
 
-A button beside a code block's Copy button. Desktop's plugin API calls it `CodeBlockAction`.
+A button beside a code block's Copy button. OpenCode plugin API name: `CodeBlockAction`.
 
 | Field | Type | Description |
 |---|---|---|
@@ -3416,7 +3416,7 @@ What a slot's render receives.
 
 ### SlotSpec
 
-Content for one of the shell's slots. Desktop's plugin API calls it `Slot`.
+Content for one of the shell's slots. OpenCode plugin API name: `Slot`.
 
 | Field | Type | Description |
 |---|---|---|
@@ -3452,7 +3452,7 @@ One color scheme of a theme.
 
 ### ThemeSpec
 
-A color theme, listed in Settings › Appearance as `<plugin>:<id>`. Desktop's plugin API calls it `Theme`.
+A color theme, listed in Settings › Appearance as `<plugin>:<id>`. OpenCode plugin API name: `Theme`.
 
 | Field | Type | Description |
 |---|---|---|
@@ -3473,7 +3473,7 @@ What a file viewer's render receives.
 
 ### FileViewerSpec
 
-Shows files with some extensions in the file panel. Desktop's plugin API calls it `FileViewer`.
+Shows files with some extensions in the file panel. OpenCode plugin API name: `FileViewer`.
 
 | Field | Type | Description |
 |---|---|---|
@@ -3501,12 +3501,12 @@ What a server source's cover render receives.
 | `id` | `string` | The entry's id. |
 | `key` | `string` | Its key: `<plugin>:<id>`. |
 | `tab` | `string` | The tab it covers: `<server>:<sessionId>` for a session, the draft's id for a draft. |
-| `visit` | `number` | The window's page visit: it changes whenever the window shows another page, so a cover can offer something once per visit, as Desktop's SSH cover offers its sign-in. |
+| `visit` | `number` | Changes when the window shows another page, so a cover can offer an action once per visit. |
 | `dialog` | `boolean` | A dialog shows over the window. A cover offers nothing that opens a dialog while one shows. |
 
 ### ServerSourceSpec
 
-A source of servers, such as SSH hosts or WSL distributions. Add it in the app half to list entries, and in each window half to draw them: the host runs a window half's `row`, `cover`, `connect`, `reconnect` and `remove`, else the app half's. Desktop's plugin API calls it `Server`.
+A source of servers, such as SSH hosts or WSL distributions. Add it in the app half to list entries, and in each window half to draw them: the host runs a window half's `row`, `cover`, `connect`, `reconnect` and `remove`, else the app half's. OpenCode plugin API name: `Server`.
 
 | Field | Type | Description |
 |---|---|---|
@@ -3547,8 +3547,8 @@ A modal dialog, opened with `Dialog:Open`.
 | `size` | `DialogSize?` | Its size preset. |
 | `layer` | `DialogLayer?` | Which modal overlay layer the dialog draws in (`"standard"` beneath elevated recovery/server dialogs, or `"elevated"` above them). Defaults to `"elevated"`. Since 1.5. |
 | `radius` | `number?` | Corner radius in points. Defaults to 6 for `normal` dialogs and 12 for `tall`, `large` and `x-large`. Since 1.5. |
-| `hideScrollbar` | `boolean?` | Hides the scroll bar when a `normal` dialog's content overflows, as Desktop's `dialog-content` does. Defaults to false. Since 1.5. |
-| `render` | `(view: View, props: DialogProps) -> UiNode?` | Draws its body inside the host's dialog frame: Desktop's dialog with the overlay elevation. A normal one is as tall as its content on layer-01 with 6-point corners; a tall one is as tall as its content up to its size's height on bg-base with 12-point corners, and what in it may shrink (`shrink = true`, `minH = 0`) gives way once it is that tall; a large or x-large one is its size's height on bg-base with 12-point corners, so its body can fill it (`h = "full"`). |
+| `hideScrollbar` | `boolean?` | Hide the scrollbar when content overflows a `normal` dialog. Defaults to false. Since 1.5. |
+| `render` | `(view: View, props: DialogProps) -> UiNode?` | Draws its body inside the host's dialog frame with overlay elevation. A normal one is as tall as its content on layer-01 with 6-point corners; a tall one is as tall as its content up to its size's height on bg-base with 12-point corners, and what in it may shrink (`shrink = true`, `minH = 0`) gives way once it is that tall; a large or x-large one is its size's height on bg-base with 12-point corners, so its body can fill it (`h = "full"`). |
 | `onDismiss` | `(() -> ())?` | Runs when Esc or a click outside closes it. |
 
 ### PopoverProps
@@ -3572,7 +3572,7 @@ Popover content, opened with `Popover:Open` or `ui.flyoutRow`. The host owns pla
 
 ### McpToolSpec
 
-A tool on the app's client MCP server, named `<plugin>_<name>`. Desktop's plugin API calls it `McpTool`.
+A tool on the app's client MCP server, named `<plugin>_<name>`. OpenCode plugin API name: `McpTool`.
 
 | Field | Type | Description |
 |---|---|---|

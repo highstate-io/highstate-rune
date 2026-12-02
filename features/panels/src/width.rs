@@ -1,12 +1,11 @@
-//! How the session row splits between the chat panel and the side region
-//! (`session/session-panel-width.ts`, `session/screen-layout.ts`). The side region has no width of
+//! How the session row splits between the chat panel and the side region. The side region has no width of
 //! its own: the chat panel keeps one (600 until the divider is dragged, then the session's own) and
 //! the side region takes the rest of the row, so it grows with the window rather than the chat.
 
 use crate::host::PanelsHost;
 use crate::state::{BOTTOM_DEFAULT_H, SPLIT_DEFAULT_RATIO, SessionSideState, all_panels};
 
-/// `DEFAULT_SESSION_WIDTH` (`shell/state/layout.tsx`).
+/// `DEFAULT_SESSION_WIDTH`.
 pub const SESSION_DEFAULT_W: f32 = 600.0;
 /// `SESSION_PANEL_WIDTH_MIN`: room for the session header's title beside its controls.
 pub const SESSION_MIN_W: f32 = 400.0;
@@ -18,7 +17,7 @@ const SESSION_FIT_W: f32 = 450.0;
 /// dragged, wider while a panel shows split diffs.
 const REVIEW_FIT_W: f32 = 480.0;
 const REVIEW_FIT_SPLIT_W: f32 = 800.0;
-/// The row's inline insets (`px-[var(--shell-inline-inset,8px)]`) and the gap between its panes.
+/// The row's 8-point inline insets and the 8-point gap between its panes.
 const ROW_INSET: f32 = 8.0;
 const ROW_GAP: f32 = 8.0;
 
@@ -36,8 +35,7 @@ pub fn clamp_session_width(width: f32, available: f32, split: bool, resized: boo
     width.max(SESSION_MIN_W).min(session_width_max(available, split, resized))
 }
 
-/// The session row's width less the gap between its panes (`available` in `screen-layout.ts`),
-/// for a window `zoomed_w` wide.
+/// Width available to the chat and side panes after subtracting the visible sidebar, row insets and gap from `zoomed_w`.
 pub fn session_row_available(host: &dyn PanelsHost, zoomed_w: f32) -> f32 {
     (zoomed_w - host.sidebar_shown_w() - ROW_INSET * 2.0 - ROW_GAP).max(0.0)
 }

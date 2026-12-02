@@ -1,6 +1,5 @@
 --!strict
--- Plain-language load and command failures matching upstream
--- `packages/gui-plugins/src/browser/failure.ts` and `failure-view.tsx`.
+-- Plain-language messages for load and command failures.
 
 local ui = require("@opencode/ui")
 
@@ -69,8 +68,9 @@ local function classifyChromium(code: string): LoadKind
     return "generic"
 end
 
--- Maps a tab's `loadError` to plain-language copy, reload eligibility, and optional developer code
--- (`failure.ts::loadFailure`). HTTP status lines keep ONLY the 3-digit number, never site text.
+-- Selects the message, reload availability, and optional diagnostic code for a load error. For
+-- HTTP status lines, retain only the three-digit status code so site-provided text is never
+-- displayed.
 function failure.load(errorText: string): LoadFailure
     if errorText == "browser.restore.outside" then
         return { kind = "unavailable", title = "failed.unavailable.title", description = "restore.outside", reload = false, code = nil }
@@ -97,7 +97,7 @@ function failure.load(errorText: string): LoadFailure
     return { kind = kind, title = c.title, description = c.description, reload = true, code = code }
 end
 
--- Plain-language sentence for an address refusal code (`failure.ts::refusalText`).
+-- Plain-language sentence for an address refusal code.
 function failure.refusalKey(code: string): string
     if code == "browser.address.credentials" then
         return "refused.credentials"
@@ -117,7 +117,7 @@ function failure.refusalKey(code: string): string
     return "refused.web"
 end
 
--- Renders the failed-load page where the document would sit (`failure-view.tsx::FailurePage`).
+-- Shows the load failure and available actions in place of the document.
 function failure.renderPage(view: View, i18n: I18nService, info: LoadFailure, actions: { Action }): ui.Node
     local iconName: IconName = if info.kind == "insecure" then "outline-hexagonal-warning" else "outline-globe"
     local children: { ui.Node } = {
@@ -168,7 +168,7 @@ function failure.renderPage(view: View, i18n: I18nService, info: LoadFailure, ac
     }, children)
 end
 
--- Renders a single-line notice bar above the page (`failure-view.tsx::FailureBar`).
+-- Shows a dismissible alert above the page, with a retry action when available.
 function failure.renderBar(view: View, i18n: I18nService, key: string, words: string, retry: (() -> ())?, dismiss: () -> ()): ui.Node
     local rowItems: { ui.Node } = {
         ui.text(words, {

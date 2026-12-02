@@ -45,17 +45,15 @@ pub trait AppEnv {
         None
     }
 
-    /// The session whose side panel strip the routed session shows. A child session (a
-    /// subagent) a tab routes to shares its root session's strip: its tabs, its selection, its
-    /// panes and whether it is open (official `packages/app/src/session/session-layout.ts`
-    /// `panelKey`, opencode#65957). What a panel shows of a session (a review's diff, the
-    /// context) still follows [`Self::active_session_id`].
+    /// Returns the session that owns the active session’s side panel. A child can share its
+    /// root’s tabs, selection, panes, and open state. Panel content such as diffs and context
+    /// still follows [`Self::active_session_id`].
     fn panel_session_id(&self) -> Option<&str> {
         self.active_session_id().map(|id| self.panel_root(id))
     }
 
-    /// The session `sid`'s side panel strip is kept under: its root session while a tab holds
-    /// that root, else `sid` itself (official `host-apis.tsx` `panelSessionID`).
+    /// Returns the session that owns `sid`’s side panel. The default is `sid`; hosts that
+    /// share panels use the root session while a tab holds that root.
     fn panel_root<'a>(&'a self, sid: &'a str) -> &'a str {
         sid
     }

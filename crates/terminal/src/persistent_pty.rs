@@ -1,14 +1,11 @@
-//! One attachment to an OpenCode session terminal (a persistent PTY), as Desktop's terminal pane
-//! makes it: the HTTP snapshot's checkpoint restores the screen, the socket replays what came
-//! after, then input and size frames go out at the pane's size. The server owns the grid: the
-//! emulator only takes the canonical size it announces (`attached`, `resized`), and it answers
-//! terminal queries itself, so the emulator's replies are dropped. An attachment never
-//! reconnects; a failure stays on screen until the pane mounts a new one.
+//! Worker for one persistent PTY attachment. It restores the HTTP checkpoint, replays subsequent
+//! socket output, and sends input and pane-size requests. The server answers terminal queries
+//! and sets the emulator's grid through `attached` and `resized` messages. The worker discards
+//! emulator replies to avoid answering twice.
 //!
-//! The attachment and the pane's size are explicit machines (`connection.rs`:
-//! `connection-machine.ts`, `pane-machine.ts`), and so is what the UI is owed (`publish.rs`);
-//! this worker feeds them and carries out what they return. It sleeps on the socket and its
-//! commands together (`inbox.rs`): an idle terminal's thread never runs.
+//! `connection.rs` tracks the attachment and requested size; `publish.rs` tracks updates due to
+//! the UI. The worker waits for socket activity and commands together via `inbox.rs`. A failure
+//! remains visible until the pane creates a new attachment.
 
 use std::io::ErrorKind;
 #[cfg(not(target_arch = "wasm32"))]
@@ -49,8 +46,8 @@ type Socket = WebSocket<MaybeTlsStream<TcpStream>>;
 #[path = "persistent_pty_web.rs"]
 pub(crate) mod web;
 
-/// Desktop opens its terminals with a blinking bar (`cursorStyle: "bar"`); a program's own
-/// DECSCUSR in the checkpoint or stream still wins.
+/// Terminals open with a blinking bar cursor; a program's own DECSCUSR in the checkpoint or
+/// stream still wins.
 const DEFAULT_CURSOR: &[u8] = b"\x1b[5 q";
 
 /// Ctrl+Break as win32-input-mode records (`CSI Vk;Sc;Uc;Kd;Cs;Rc _`): Ctrl down, `VK_CANCEL` on the
@@ -58,7 +55,7 @@ const DEFAULT_CURSOR: &[u8] = b"\x1b[5 q";
 /// raises `CTRL_BREAK_EVENT`; there is no VT sequence for it.
 const CTRL_BREAK: &[u8] = b"\x1b[17;29;0;1;8;1_\x1b[3;70;0;1;264;1_\x1b[3;70;0;0;264;1_\x1b[17;29;0;0;0;1_";
 
-/// Why an attachment stopped, as the pane words it (`terminal.tsx` `failureText`).
+/// User-facing attachment failure messages.
 pub const DISCONNECTED: &str = "Terminal disconnected";
 pub const CONNECTION_FAILED: &str = "Terminal connection failed";
 pub const OUTDATED: &str = "This server is too old for terminals; update OpenCode on it";
@@ -314,9 +311,9 @@ impl Worker<'_> {
                         dirty = true;
                         continue;
                     }
-                    // The title the shell set before this attached (a fresh cmd names itself at
-                    // once) comes only with the attach: Desktop reads it from the list it loads
-                    // after every create (`machine.ts` `create.succeeded` → `refresh`).
+                    // The title the shell set before attachment (a fresh cmd names itself at once)
+                    // comes only with the `attached` message. Emit `TitleChanged` if the title is
+                    // nonempty.
                     if msg["type"].as_str() == Some("attached")
                         && let Some(title) = msg["info"]["title"].as_str().filter(|t| !t.is_empty())
                     {
@@ -331,8 +328,7 @@ impl Worker<'_> {
                 Ok(_) => continue,
                 Err(tungstenite::Error::Io(e)) if e.kind() == ErrorKind::WouldBlock => break,
                 Err(tungstenite::Error::Io(e)) if e.kind() == ErrorKind::Interrupted => continue,
-                // A dropped connection (the server went away) is a close, as Chromium reports it:
-                // Desktop says "Terminal disconnected".
+                // Treat a dropped connection (the server went away) as a socket close.
                 Err(_) => Event::SocketClosed,
             };
             let ended = matches!(event, Event::Exited { .. } | Event::SocketClosed);

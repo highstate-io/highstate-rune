@@ -86,8 +86,7 @@ fn parse() -> Option<Args> {
 
 fn run(product: &win_install::Product) -> i32 {
     let Some(a) = parse() else { return 2 };
-    // Every line ends with the microseconds since this code began, so a slow update names its step
-    // (a real one took 4.5 s between the old app's exit and the new process, and the log had no times).
+    // Include elapsed microseconds in each log line to identify slow update steps.
     let began = rune::time::Instant::now();
     let log = |line: &str| {
         std::fs::create_dir_all(&a.updates).ok();

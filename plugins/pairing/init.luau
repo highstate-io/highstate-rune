@@ -1,17 +1,14 @@
 --!strict
--- Desktop's built-in Pairing plugin (`packages/gui-plugins/src/pairing`), the window half
--- (`renderer.tsx`, `page.tsx`): Settings › Pairing (Pair a device, Remote access, Keep screen
--- active) and the Pair device command. Pair a device turns remote access on, waits for this
--- machine's server to advertise its tunnel, then shows a code from it (`POST /api/pair`) as a QR
--- code and a link, replaced as it expires. Remote access and the display setting go through the
--- app half (`app.luau`) and its `pairing` contract; codes come from the local server itself.
+-- Registers Settings › Pairing and the Pair device command. Pairing enables remote access, waits
+-- for the local server to advertise its tunnel, then requests a code from `POST /api/pair`. The
+-- dialog shows a QR code and link and refreshes them at expiry. Remote access and Keep screen
+-- active use the app’s `pairing` contract.
 
 local plugin = require("@opencode/plugin")
 local ui = require("@opencode/ui")
 local machine = require("@self/machine")
 local copy = require("@self/copy")
 
--- `text-13-regular` as the page's alerts draw it.
 local ALERT: UiTextProps = { size = 13, weight = "regular", lineHeight = 20, color = "status-danger", role = "alert", wrap = true }
 local ALERT_CENTER: UiTextProps = { size = 13, weight = "regular", lineHeight = 20, color = "status-danger", role = "alert", wrap = true, textAlign = "center" }
 
@@ -49,7 +46,7 @@ return plugin.defineWindow(function(ctx)
         return live:Get()
     end
 
-    -- The page's state, made when the page first draws, as Desktop's page mounts.
+    -- Initialize the page state on first render.
     local state: machine.State? = nil
     local copyState = copy.create()
     -- Each attempt's timer, and the app half call it waits on with the event its answer makes.
@@ -385,7 +382,7 @@ return plugin.defineWindow(function(ctx)
         if d.status == "ready" then
             -- The QR code carries the remote address as `opencode pair --remote` prints it,
             -- {"code","urls"} JSON, which the app's scanner reads. Scanners expect dark modules on
-            -- a light quiet zone, so the code keeps black on white in every theme (`page.tsx`).
+            -- a light quiet zone, so the code keeps black on white in every theme.
             local qr = Qr:Encode(`\{"code":"{d.code}","urls":["{d.tunnel}"]\}`)
             table.insert(body, frame({ fill = "bg-base", role = "img", label = I18n:T("qr") }, {
                 ui.box({ w = 320, h = 320, fill = ui.hex("#ffffff") }, {
@@ -393,9 +390,8 @@ return plugin.defineWindow(function(ctx)
                 }),
             }))
             table.insert(body, ui.row({ w = "full", gap = 8, align = "center", wrap = true }, {
-                -- Desktop marks this countdown role="timer" (page.tsx), but Rune's Luau bridge rejects that
-                -- role until https://github.com/anomalyco/rune/pull/1089 is in the pin, and the dialog stopped
-                -- drawing as a code arrived. Plain text until then: read, never announced as it ticks.
+                -- Use plain text: an unsupported timer role can prevent the pairing dialog from
+                -- rendering when the code arrives. See https://github.com/anomalyco/rune/pull/1089.
                 ui.text(I18n:T("expires", { time = countdown(machine.remaining(s, System:Now())) }), { size = 12, weight = "regular", lineHeight = 16, tabular = true, color = "text-muted" }),
                 ui.spacer(),
                 ui.row({ gap = 8, align = "center" }, {

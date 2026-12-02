@@ -1,16 +1,13 @@
-//! The narrow window's machines, each one `enum` and a `step` that returns its effects:
+//! State machines for the narrow layout. Each `step` returns the effects of a transition.
 //!
-//! - [`Mode`]: wide or narrow, from the shell's width against Desktop's 768 px breakpoint
-//!   (`(max-width: 767px)`, `shell.tsx:44`, `session/model.ts:28`). Desktop has no machine of its
-//!   own here, only the media query; leaving narrow closes both drawers, as unmounting them does.
-//! - [`View`]: which view the routed session shows while narrow: the conversation or a panel's
-//!   (`host-layout-machine.ts` `MobileViewState`, `transitionMobileView`).
-//! - [`TabsDrawer`]: the titlebar's tabs drawer (`mobile-tabs-machine.ts`).
-//! - [`MoreDrawer`]: the session's More drawer (`mobile.tsx` `MobileViewTabs`' store).
-//! - [`Presence`]: a drawer sliding in and out (corvu's `data-transitioning`, 240 ms in, 200 out),
-//!   whose end is the tabs drawer's `content.present`.
+//! - [`Mode`] tracks whether the shell is below 768 CSS px. Leaving narrow mode closes both
+//!   drawers.
+//! - [`View`] selects the conversation or a panel for the routed session.
+//! - [`TabsDrawer`] controls the titlebar tabs drawer.
+//! - [`MoreDrawer`] controls the session's More drawer.
+//! - [`Presence`] tracks drawer transitions (240 ms in, 200 ms out) and determines when the tabs drawer content is present.
 
-/// Desktop's breakpoint: narrow below 768 CSS px.
+/// Viewport widths below this breakpoint are narrow, in CSS pixels.
 pub const BREAKPOINT: f32 = 768.0;
 
 /// How long a view picked for a session that isn't routed waits for its visit
@@ -21,7 +18,7 @@ pub const PENDING_TTL: f64 = 5.0;
 /// (`MOBILE_TABS_CLOSE_TIMEOUT_MS`).
 pub const TABS_CLOSE_TIMEOUT: f64 = 0.5;
 
-/// A drawer's slide out (`mobile-drawer.css`: `[data-closing] { transition-duration: 200ms }`).
+/// Duration of the drawer's closing transition, in seconds.
 pub const SLIDE_OUT: f64 = highstate_ui::sheet::SLIDE_OUT as f64;
 
 // ---------------------------------------------------------------------------------------------
@@ -49,7 +46,7 @@ pub enum ModeEffect {
 impl Mode {
     pub fn step(self, event: ModeEvent) -> (Mode, Option<ModeEffect>) {
         let ModeEvent::Measured { width } = event;
-        // No fractional width is both narrow and wide (`host-apis.tsx:135`).
+        // No fractional width is both narrow and wide.
         let next = if width < BREAKPOINT { Mode::Narrow } else { Mode::Wide };
         if next == self {
             return (self, None);
@@ -123,7 +120,7 @@ impl View {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Tabs drawer (`mobile-tabs-machine.ts`)
+// Tabs drawer
 
 /// `closing-to-settings` lets the drawer slide out before Settings opens, so the two don't
 /// fight over focus. `attempt` names the latest close timer, whose expiry (`due_at`) alone
@@ -194,10 +191,8 @@ impl TabsDrawer {
 // ---------------------------------------------------------------------------------------------
 // More drawer (`MobileViewTabs`)
 
-/// The More drawer: shut, its menu of views, or one `drawer` kind view inside it, which may show
-/// a nested view of its own in its place (`mobile-panel-drawer.tsx`'s `view`). Shut from a
-/// view, it keeps drawing that view while it slides away, as Desktop's store keeps `drawer`
-/// until the next open.
+/// The More drawer shows its menu or a panel, whose nested view can replace the panel's content.
+/// Closing from a panel retains the visible view for the slide-out animation.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum MoreDrawer {
     #[default]

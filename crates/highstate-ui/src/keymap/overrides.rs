@@ -1,8 +1,9 @@
-//! Settings › Shortcuts' changes over the table (Desktop's `settings.v3.keybinds`): a command id
-//! and the keybind it takes instead ("mod+shift+l", "none" for unbound). [`apply`] installs them
-//! for every key handler: the table's commands through [`get`] (so `Bind::keybind`, its labels
-//! and its matching follow), the session view's through its own override, and the palette's
-//! commands that have no row here through [`command`].
+//! Keyboard shortcut overrides from Settings › Shortcuts (Desktop's `settings.v3.keybinds`).
+//! Each command ID maps to a replacement shortcut such as `mod+shift+l`, or `none` to unbind it.
+//!
+//! [`apply`] installs overrides for all key handlers. Table bindings use [`get`] for
+//! `Bind::keybind`, shortcut labels, and key matching. The session view uses its own override,
+//! and palette commands without a table row use [`command`].
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicU64, Ordering};

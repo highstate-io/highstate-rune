@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "Nuk është eksport sesioni",
   "rune.home.noServer.checking": "Po kërkohet serveri",
   "rune.home.noServer.copyCommand": "Kopjo komandën",
-  "rune.home.noServer.description": "Nis OpenCode Desktop ose ekzekuto:",
+  "rune.home.noServer.description": "Për të nisur serverin lokal, ekzekutoni:",
   "rune.home.noServer.remoteDescription": "Asgjë nuk u përgjigj te {{address}}.",
   "rune.home.noServer.remoteTitle": "OpenCode nuk arrihet",
   "rune.home.noServer.retry": "Riprovo lidhjen",

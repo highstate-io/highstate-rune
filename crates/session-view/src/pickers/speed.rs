@@ -1,8 +1,6 @@
-//! A model's speeds. A provider's service tiers reach the app as models of their own
-//! ("gpt-5.5-fast"), each naming the model it is a speed of (`experimental.speed`): the lists show
-//! that model once, and the composer offers its speeds beside it. Desktop reference
-//! (opencode#65749): `providers/models/models.tsx` (`standard`, `speed`),
-//! `providers/models/speed.ts` and `composer/selection.ts`.
+//! A provider's service tiers reach the app as models of their own ("gpt-5.5-fast"), each naming
+//! the model it is a speed of (`experimental.speed`). The lists show that model once, and the
+//! composer offers its speeds beside it.
 
 use std::collections::HashSet;
 
@@ -11,17 +9,17 @@ use serde_json::Value;
 
 use super::Pickers;
 
-/// The speed picker's key for a model's own speed (`composer/model.ts` `speed.options`).
+/// The speed picker's key for a model's own speed.
 pub const STANDARD: &str = "standard";
 
-/// The command that moves to the next speed (`composer/commands.tsx` `model.speed.cycle`).
+/// The command that moves to the next speed.
 pub const CYCLE_COMMAND: &str = "model.speed.cycle";
 
 pub(super) fn parse(v: &Value) -> Option<Speed> {
     Some(Speed { base: v["base"].as_str()?.to_owned(), id: v["id"].as_str()?.to_owned(), faster: v["faster"].as_bool().unwrap_or(false) })
 }
 
-/// A speed whose model the list leaves out is a model of its own (`models.tsx` `standard`).
+/// Treats a speed tier as a standalone model when its provider does not list the base model.
 pub(super) fn settle(models: &mut [Model]) {
     let keys: HashSet<String> = models.iter().map(|m| m.key.clone()).collect();
     for m in models {
@@ -49,9 +47,9 @@ impl Pickers {
         }
     }
 
-    /// The speeds of the model `key` names (at any of them) as `(speed, model key)`, in
-    /// Desktop's order: the slower ones, [`STANDARD`], then the faster ones (`speed.ts`
-    /// `orderedSpeeds`). None for a model with no other speed.
+    /// Returns `(speed, model key)` options for a base model or any of its tiers:
+    /// slower tiers first, then [`STANDARD`], then faster tiers. Returns an empty list
+    /// if there are no alternate speeds.
     pub fn speeds(&self, key: &str) -> Vec<(String, String)> {
         let base = self.standard_key(key);
         let others: Vec<(&Model, &Speed)> = self.models.iter()
@@ -69,8 +67,8 @@ impl Pickers {
         self.model(key).and_then(|m| m.speed.as_ref()).map_or_else(|| STANDARD.to_owned(), |s| s.id.clone())
     }
 
-    /// The model to run when `key` is picked: itself, at the speed last used with it
-    /// (`models.tsx` `speed.remembered`).
+    /// Resolves a base model to its last selected speed if that tier is still
+    /// available. An explicit tier or unknown key passes through unchanged.
     pub fn remembered_speed(&self, key: &str) -> String {
         if self.model(key).is_none_or(|m| m.speed.is_some()) {
             return key.to_owned();
@@ -79,9 +77,9 @@ impl Pickers {
         self.speeds(key).into_iter().find(|(speed, _)| speed == last).map_or_else(|| key.to_owned(), |(_, model)| model)
     }
 
-    /// A session that moved from `previous` to `model` changed speed, not model: the speed it
-    /// moved to, none for the standard one (`timeline-next/row.tsx` `model-switched`). Both must
-    /// be models the provider lists.
+    /// Classifies a switch between listed models that share a base. `Some(Some(id))` identifies
+    /// the new speed; `Some(None)` means a return to standard. `None` means no speed switch was
+    /// recognized.
     pub fn speed_switch(&self, model: &ModelRef, previous: &ModelRef) -> Option<Option<String>> {
         if model.provider != previous.provider || model.id == previous.id {
             return None;
@@ -91,8 +89,7 @@ impl Pickers {
         (base(now) == base(before)).then(|| now.speed.as_ref().map(|s| s.id.clone()))
     }
 
-    /// The model's name in the composer: its speed shows beside it, so the name is the model's
-    /// own (`composer/composer.tsx` `selection.standard`, `model-label.ts`).
+    /// Uses the base model's name in the composer because the speed has its own label.
     pub fn composer_model_name(&self, m: &ModelRef) -> String {
         self.model_name(&self.standard_ref(m))
     }

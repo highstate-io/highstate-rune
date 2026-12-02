@@ -1,4 +1,4 @@
-//! The MCPs dialog (`providers/connect/mcp-dialog.tsx`): the compact command palette's frame,
+//! The MCPs dialog: the compact command palette's frame,
 //! sized via [`DialogSize::Large`] with its search field leading, each server's status dot, name
 //! and switch (or Sign in), and a failed server's error view with Copy details, Disable and Try
 //! again.
@@ -16,7 +16,7 @@ use crate::ui::{self, BODY, DIALOG_CLOSE, LABEL, TITLE, button, status_dot};
 use crate::{Detail, Dialog, McpHost};
 
 const ERROR: TextStyle = TextStyle::new(12.0, 440.0).mono().lh(18.0);
-/// `.mcp-status-action`: a small ghost-muted button at 11 on 16.
+/// Small, muted status action button: 11 pt type on a 16 pt line.
 const ACTION: TextStyle = TextStyle::new(11.0, 440.0).lh(16.0).tracking(0.05);
 
 /// The dialog's servers as listed: by name, a search narrowing them by name or status.
@@ -84,7 +84,7 @@ pub fn dialog<H: McpHost + 'static>(s: &H, p: &Pal, win: [f32; 2], hover_none: b
     let Some(open) = &s.mcp().open else { return Vec::new() };
     let body = match &open.detail {
         Detail::Open { name, error, copied, .. } => detail(s, p, &open.dir, name, error, copied.as_deref() == Some(error.as_str())),
-        // `max-width: 639px`: each row stands at least 44 tall, 8 in above and below (`search-list.css:291-297`).
+        // `max-width: 639px`: each row stands at least 44 tall, 8 in above and below.
         _ => list(s, p, open, win[0] < 640.0 || hover_none),
     };
     let (card, top) = build_dialog_card(p, win, body);
@@ -105,7 +105,7 @@ fn list<H: McpHost + 'static>(s: &H, p: &Pal, open: &Dialog, tall: bool) -> El {
         .map(|m| server_row(s, p, &open.dir, m, active.as_deref() == Some(m.name.as_str()), tall))
         .collect();
     let results = build_list_results(p, total, row_els);
-    // `SearchList`'s `MenuScroll` (`mcp-dialog.tsx:231`, `search-list.tsx:319`).
+    // `SearchList`'s `MenuScroll`.
     let scroll = scroller("mcp-scroll").bar(Bar::MenuScroll).build::<H>(p, col().w_full().shrink().min_h(0.0), results);
     build_list_frame(p, search_input, scroll)
 }
@@ -133,14 +133,13 @@ pub fn trailing<H: McpHost + 'static>(s: &H, p: &Pal, dir: &str, m: &McpServer) 
         if !busy {
             sign_in_btn = sign_in_btn.on_press_tx(move |s: &mut H, tx: &mut Tx| crate::toggle_from_ui(s, &dir, &name, true, tx));
         }
-        // `.mcp-status-action:last-child`: the label lines up with the switches above and below it.
+        // Offset the trailing sign-in button so its label aligns with switches in the other rows.
         return build_trailing(view_error, sign_in_btn.mr(-5.0));
     }
     let on = m.status != McpStatus::Disabled;
     let pending = busy || m.status == McpStatus::Pending;
-    // The switch's label holds only the name in an `sr-only` span, so it lays out empty, yet it
-    // is still a flex item 8 pt before the control (`switch.css` gap), and the switch stands 32
-    // wide (`mcp-dialog.tsx`, `extensions.tsx`).
+    // The server name labels the switch for screen readers. The visually hidden label still
+    // leaves an 8 pt gap before the 32 pt control.
     let switch = Switch::new(on)
         .web()
         .label(m.name.clone())
@@ -185,7 +184,7 @@ struct DetailButtons {
     retry_btn: El,
 }
 
-/// `<Dialog size="large" fit>` (`providers/connect/mcp-dialog.tsx`).
+/// `<Dialog size="large" fit>`.
 fn build_dialog_card(p: &Pal, win: [f32; 2], body: El) -> (El, f32) {
     let size = DialogSize::Large;
     let card = ui::overlay(p, col())
@@ -227,8 +226,7 @@ fn build_list_frame(p: &Pal, search_input: El, scroll: El) -> El {
         .center_y()
         .child(el().pl(6.0).child(icon(&ic::MAGNIFYING_GLASS, 16.0).color(p.icon_muted)))
         .child(search_input);
-    // `.command-palette-compact` (`commands/dialog.css:145-158`): 6 above, 6 to the 1 pt
-    // `scaleY(0.5)` hairline, 2 below.
+    // Compact search header spacing: 6 pt above the field, 6 pt between the field and the half-point divider, and 2 pt below.
     let search = col()
         .key("mcp-search-row")
         .w_full()
@@ -242,10 +240,8 @@ fn build_list_frame(p: &Pal, search_input: El, scroll: El) -> El {
 }
 
 fn build_list_results(p: &Pal, total_servers: usize, rows: Vec<El>) -> El {
-    // `search-list.tsx:335-380`, `search-list.css:105-108, 180-189`: when empty,
-    // `[data-slot="search-list-results"]` is hidden so its padding never sits below
-    // `[data-slot="search-list-empty"]` (`min-height: 120px`); populated rows use
-    // `.command-palette-compact` (`commands/dialog.css:184-190`: `padding: 0 6px 6px`, `gap: 2px`).
+    // Empty results show a centered message at least 120 pt tall, without list padding below it. A
+    // populated list has no top padding, 6 pt of side and bottom padding, and 2 pt between rows.
     if rows.is_empty() {
         let words = if total_servers > 0 { highstate_i18n::t!("dialog.mcp.search.empty") } else { highstate_i18n::t!("dialog.mcp.empty") };
         return row().key("mcp-empty").w_full().min_h(120.0).center().child(text(words).font(UI).color(p.muted));
@@ -279,7 +275,7 @@ fn build_trailing(view_error: Option<El>, control: El) -> El {
     row().key("mcp-trailing").gap(8.0).center_y().children(view_error).child(control)
 }
 
-/// `.mcp-status-action`: a quiet small ghost-muted button in a switch's weight.
+/// Builds a small ghost-muted status action with the same visual weight as a switch.
 fn action_shell(p: &Pal, key: &str, label: &str, a11y: &str, busy: bool) -> El {
     let e = row()
         .key(key.to_owned())

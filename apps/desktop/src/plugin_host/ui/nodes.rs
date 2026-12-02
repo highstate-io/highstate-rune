@@ -59,8 +59,7 @@ fn shimmer(a: &mut NodeArgs) -> Result<El, String> {
     cx::with_app(|app| session_view::working::shimmer(app, &pal, &words, font, *app.clock)).ok_or_else(|| "ui.shimmer draws only in a render".into())
 }
 
-/// Desktop's `Select` dropdown control (`packages/ui/src/forms/select/select.css:22-45`,
-/// contract 1.12): renders `rune_kit::Select` and opens a `Menu::picker` anchored to its trigger.
+/// Render the contract 1.12 `Select` with `rune_kit::Select` and anchor its `Menu::picker` to the trigger.
 fn select(a: &mut NodeArgs) -> Result<El, String> {
     let pal = p(a);
     let key = a.string("key").unwrap_or("select").to_owned();
@@ -123,8 +122,7 @@ fn switch(a: &mut NodeArgs) -> Result<El, String> {
     Ok(a.on_press_with(s, "onChange", vec![("checked", Data::Bool(!checked))]))
 }
 
-/// Desktop's `TextInput` over the plugin's editor (`ctx:CreateEditor`). Enter fires the
-/// editor's `Submitted` signal.
+/// Text input for a plugin editor. Enter fires the editor’s `Submitted` signal.
 fn field(a: &mut NodeArgs) -> Result<El, String> {
     let editor = a.data("editor").ok_or("ui.field needs an editor from ctx:CreateEditor")?;
     let (Some(plugin), Some(index)) = (editor.get("plugin").as_str().map(str::to_owned), editor.get("id").as_i64()) else { return Err("ui.field needs an editor from ctx:CreateEditor".into()) };
@@ -166,8 +164,7 @@ fn field(a: &mut NodeArgs) -> Result<El, String> {
         if let Some(name) = a.string("icon") {
             input = input.leading_icon(named_icon(name));
         }
-        // Desktop's `showClearButton`: the button empties the field, and the editor's watch
-        // reports the change to the plugin.
+        // Clear through the editor so its watcher reports the change to the plugin, just as it does for typed edits.
         if a.flag("clearable") && !a.flag("disabled") && !a.flag("readOnly") {
             let clear_plugin = plugin.clone();
             input = input.clear_button().on_action(move |app: &mut App, tx: &mut Tx| {
@@ -185,8 +182,7 @@ fn field(a: &mut NodeArgs) -> Result<El, String> {
                 if super::editors::is_composing(app, &key_plugin, index) {
                     return false;
                 }
-                // Down leaves the field for the list under it, as official's site search does
-                // (`site-chooser.tsx:423-428`); the field gives up its focus so the request wins.
+                // Down moves focus to the list below. Release editor focus first so the field does not reclaim it.
                 if let Some(target) = focus_down.as_deref()
                     && ev.key == rune::Key::Down
                     && ev.mods == rune::Mods::default()
@@ -222,9 +218,8 @@ fn field(a: &mut NodeArgs) -> Result<El, String> {
     .ok_or_else(|| "ui.field draws only in a render".to_owned())?
 }
 
-/// The `bare` variant: the text, caret and selection alone at 13 / 440 (tracking -0.04), on no
-/// box of its own (the browser's address input, `bar.css`). The keys `keys` names go to the
-/// editor's `KeyPressed`.
+/// The `bare` variant shows only the text, caret and selection at 13 / 440 (tracking -0.04),
+/// with no box of its own. Keys listed in `keys` go to the editor's `KeyPressed`.
 fn bare_field(a: &NodeArgs, edit: &rune::TextEdit, plugin: String, index: usize) -> El {
     let pal = p(a);
     let handed = handed_keys(a);
@@ -249,7 +244,7 @@ fn bare_field(a: &NodeArgs, edit: &rune::TextEdit, plugin: String, index: usize)
     input = input.dir(dir(a).unwrap_or(if a.flag("secure") { rune::Direction::Ltr } else { rune::Direction::Auto }));
     if !handed.is_empty() {
         input = input.on_input_key(move |app: &mut App, ev: &rune::KeyEvent, tx: &mut Tx| {
-            // Keys during IME composition belong to the candidate window (`panel.tsx:1084`).
+            // Keys during IME composition belong to the candidate window.
             if super::editors::is_composing(app, &on_key, index) {
                 return false;
             }
@@ -314,8 +309,7 @@ fn clear_filter_highlight(app: &mut App, field_key: &str) {
 }
 
 /// The `filter` variant: a panel sidebar's filter (`review::chrome::filter_field`). Escape clears
-/// it and keeps the keyboard; Up/Down move the filtered list highlight (`file/list.tsx:25-50`,
-/// `review/panel.tsx:424-430`); Enter opens/selects the highlighted match.
+/// it and keeps the keyboard; Up/Down move the filtered list highlight; Enter opens/selects the highlighted match.
 fn filter_field(a: &NodeArgs, edit: &rune::TextEdit, plugin: String, index: usize) -> El {
     let pal = p(a);
     let placeholder = a.string("placeholder").unwrap_or(highstate_i18n::t!("ui.sessionReviewV2.filterFiles")).to_owned();
@@ -392,7 +386,7 @@ fn filter_field(a: &NodeArgs, edit: &rune::TextEdit, plugin: String, index: usiz
             clear_filter_highlight(app, &key_clear);
             bump();
         },
-        // Desktop's filter (`session-review-v2.tsx`, a `type="search"` input) marks no spelling.
+        // Disable spellcheck in the search field.
         false,
         move |app: &mut App, ev: &rune::KeyEvent, tx: &mut Tx| {
             // A key in the field is a key inside the side region: its tab's label wakes
@@ -516,7 +510,7 @@ fn settings_list(a: &mut NodeArgs) -> Result<El, String> {
     let pal = p(a);
     let key = a.string("key").unwrap_or("plugin-settings").to_owned();
     let rows = std::mem::take(&mut a.children);
-    // Desktop's `SettingsList`: the app's own card, its rows split by hairlines.
+    // Use the app's settings card and row dividers for plugin `SettingsList` controls.
     let card = if a.flag("catalog") { crate::settings::pages::catalog(&pal, &key, rows) } else { crate::settings::list(&pal, &key, rows) };
     Ok(match a.string("title") {
         Some(title) => crate::settings::pages::section(&pal, &format!("plugin-section-{title}"), Some(title), card),
@@ -524,17 +518,15 @@ fn settings_list(a: &mut NodeArgs) -> Result<El, String> {
     })
 }
 
-/// Official `Menu.SubTrigger` right-pointing triangle (`menu.tsx:53-63`: `M6 4L10 8L6 12V4Z`).
+/// Right-pointing triangle for submenu rows.
 static MENU_SUB_TRIANGLE: rune::Icon = rune::Icon {
     name: "oc-menu-sub-triangle",
     view: 16.0,
     body: r#"<path d="M6 4L10 8L6 12V4Z" fill="currentColor"/>"#,
 };
 
-/// A popover row that opens popover `popover` beside itself: either a Session details service row
-/// (`icon` set -> `chevron-right`) or a `Menu.SubTrigger` row (`icon` omitted -> filled `▸`
-/// triangle from `menu.tsx:53-63`). The pointer coming onto it, or a click, shows its list
-/// ([`crate::plugin_host::Flyout`]).
+/// Open the row's `popover` beside it on hover or click. Session details rows specify an `icon`
+/// and use a trailing chevron; `Menu.SubTrigger` rows omit `icon` and use a filled triangle.
 fn flyout_row(a: &mut NodeArgs) -> Result<El, String> {
     let pal = p(a);
     let words = a.string("text").unwrap_or_default().to_owned();
@@ -588,7 +580,7 @@ fn flyout_row(a: &mut NodeArgs) -> Result<El, String> {
     };
     let data = a.data("props").unwrap_or_default();
     let target = flyout::Row { id: popover, row: key.clone(), side, data };
-    // Steps the popover's flyout (`flyout-machine.ts`) with the event `make` builds for this row.
+    // Steps the popover's flyout with the event `make` builds for this row.
     let ask = std::rc::Rc::new(move |app: &mut App, tx: &mut Tx, make: &dyn Fn(flyout::Row) -> FlyoutEvent| {
         cx::ask_in(app, &plugin, cx::Request::Flyout(make(target.clone())));
         requests::carry_out(app, tx);

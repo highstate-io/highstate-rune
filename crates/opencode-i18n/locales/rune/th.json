@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "ไม่ใช่ไฟล์ส่งออกเซสชัน",
   "rune.home.noServer.checking": "กำลังตรวจหาเซิร์ฟเวอร์",
   "rune.home.noServer.copyCommand": "คัดลอกคำสั่ง",
-  "rune.home.noServer.description": "เริ่ม OpenCode Desktop หรือเรียกใช้:",
+  "rune.home.noServer.description": "หากต้องการเริ่มเซิร์ฟเวอร์ในเครื่อง ให้เรียกใช้คำสั่งนี้:",
   "rune.home.noServer.remoteDescription": "ไม่มีการตอบกลับที่ {{address}}",
   "rune.home.noServer.remoteTitle": "เข้าถึง OpenCode ไม่ได้",
   "rune.home.noServer.retry": "ลองเชื่อมต่อใหม่",

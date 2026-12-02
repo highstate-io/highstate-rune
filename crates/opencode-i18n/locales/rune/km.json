@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "មិនមែនជាការនាំចេញសម័យទេ",
   "rune.home.noServer.checking": "កំពុងពិនិត្យរកម៉ាស៊ីនមេ",
   "rune.home.noServer.copyCommand": "ចម្លងពាក្យបញ្ជា",
-  "rune.home.noServer.description": "ចាប់ផ្តើម OpenCode Desktop ឬដំណើរការ៖",
+  "rune.home.noServer.description": "ដើម្បីចាប់ផ្ដើមម៉ាស៊ីនមេមូលដ្ឋាន សូមដំណើរការពាក្យបញ្ជានេះ៖",
   "rune.home.noServer.remoteDescription": "គ្មានការឆ្លើយតបពី {{address}} ទេ។",
   "rune.home.noServer.remoteTitle": "មិនអាចទាក់ទង OpenCode បានទេ",
   "rune.home.noServer.retry": "សាកតភ្ជាប់ម្តងទៀត",

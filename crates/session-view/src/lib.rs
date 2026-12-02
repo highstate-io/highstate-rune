@@ -110,9 +110,8 @@ macro_rules! delegate_view_state {
 pub trait TimelineHost: Sized + 'static {
     fn knobs(&self) -> &Knobs;
     fn clock(&self) -> f64;
-    /// Current display refresh rate in Hz when the host knows it (e.g. from Rune's
-    /// `FrameEncoded::refresh_hz`), used to pace streaming text bursts at the display's cadence
-    /// rather than Desktop's fixed 24 ms timer. `None` keeps the 24 ms fallback.
+    /// Display refresh rate in Hz, used to pace streaming text updates. Hosts can supply
+    /// `FrameEncoded::refresh_hz`; `None` uses a 24 ms interval.
     fn display_hz(&self) -> Option<f64> {
         None
     }
@@ -204,13 +203,12 @@ pub trait TimelineHost: Sized + 'static {
     fn run_state(&self, session: &str) -> run_state::SessionRunState {
         run_state::derive(self, session)
     }
-    /// The words in place of "Working" under a session that is still being started (Desktop's
-    /// `PreparingSession` status line: "Creating worktree", "Starting session").
+    /// Startup status shown in place of “Working”, such as “Creating worktree” or “Starting session”.
     fn working_label_for(&self, _session: &str) -> Option<&'static str> {
         None
     }
-    /// What session `session` waits on the user for, which its status line says
-    /// (`timeline-next/status.ts`): a permission, or an answer to a question.
+    /// What session `session` waits on the user for, which its status line says:
+    /// a permission, or an answer to a question.
     fn session_waiting(&self, _session: &str) -> Option<working::Waiting> {
         None
     }
@@ -228,8 +226,8 @@ pub trait TimelineHost: Sized + 'static {
         }
     }
 
-    /// Whether a plugin renders fenced code blocks of `language` (Desktop's `CodeBlock`): a
-    /// reply's ```` ```ui ```` outlines draw as parts only while one does.
+    /// Returns whether a plugin renders fenced blocks in `language`. A reply can display a
+    /// `ui` outline as rendered parts when a plugin handles it.
     fn code_block_lang(&self, language: &str) -> bool {
         language == "ui"
     }
@@ -274,7 +272,7 @@ pub trait TimelineHost: Sized + 'static {
         true
     }
     /// A sent prompt shows its quotes and comments inline in its bubble (`user_quotes`) in every
-    /// build (`packages/session-ui/src/message/message-content.tsx`, `opencode#66823`).
+    /// build.
     fn inline_quotes(&self) -> bool {
         true
     }
@@ -293,8 +291,7 @@ pub trait TimelineHost: Sized + 'static {
     fn open_file(&mut self, path: std::path::PathBuf) {
         images::menu::open_with_system(&path);
     }
-    /// Shows the file at `path` selected in the file manager (Desktop's `revealPath`); false
-    /// when it couldn't.
+    /// Selects `path` in the system file manager. Returns `false` if the file could not be revealed.
     fn reveal_file(&mut self, path: &std::path::Path) -> bool {
         images::menu::reveal_with_system(path)
     }
@@ -311,7 +308,7 @@ pub trait TimelineHost: Sized + 'static {
         None
     }
     /// The inline code in finished reply `body` that names a file the host found, which draws as
-    /// a link (Desktop's `markInlineCode`); `None` while there is none or the reply streams.
+    /// a link; `None` while there is none or the reply streams.
     fn code_links(&self, _body: &str, _live: bool) -> Option<std::rc::Rc<std::collections::HashSet<String>>> {
         None
     }
@@ -336,7 +333,7 @@ pub trait TimelineHost: Sized + 'static {
         false
     }
     fn switch_model(&mut self, _tx: &mut Tx) {}
-    /// Returns focus to the composer after a keyboard-triggered Jump to latest (`virtualizer.tsx:1171`).
+    /// Returns focus to the composer after a keyboard-triggered Jump to latest.
     fn focus_composer(&mut self, _tx: &mut Tx) {}
     /// A move from `previous` to `model` that changed the model's speed, not the model: the
     /// speed it moved to, none for its standard one (`pickers::Pickers::speed_switch`).
@@ -350,11 +347,10 @@ pub trait TimelineHost: Sized + 'static {
             model.id.clone()
         }
     }
-    /// A button beside call `call`'s row in session `session`: it opens what the call touched in
-    /// the host's side panel (a read file at its lines); `None` for none. A press on the row
-    /// itself opens the call inline. Rest its glyph hidden with `group_opacity(0.0, 1.0)`, so it
-    /// shows while the tool is hovered and stays pressable. An edit card's file rows take none,
-    /// as Desktop's `accordion-trigger` has none.
+    /// Returns an optional button that opens the target of `call` in the side panel, such as a
+    /// file at the lines read. Clicking the row itself expands the call inline. Use
+    /// `group_opacity(0.0, 1.0)` on the glyph so hover reveals it without disabling the button.
+    /// Edit-card file rows have no side-panel button.
     fn tool_row_action(&self, _p: &palette::Pal, _session: &str, _call: &tools::Call) -> Option<El> {
         None
     }
@@ -367,8 +363,8 @@ pub trait TimelineHost: Sized + 'static {
     fn can_open_subagent(&self) -> bool {
         false
     }
-    /// The subagent call whose row the pointer is over (`subagent_card`), whose chevron slides in
-    /// as Desktop's `task-tool-action` does; `None` without one, or in a host that doesn't track it.
+    /// Returns the ID of the hovered subagent call so its row can slide the chevron into view.
+    /// Returns `None` if no row is hovered or the host does not track hover.
     fn subagent_hover(&self) -> Option<&str> {
         None
     }
@@ -484,12 +480,13 @@ pub trait TimelineHost: Sized + 'static {
     fn turn_diffs(&self) -> bool {
         false
     }
-    /// The server's `full_codemode` flag (`GET /api/experimental/flag`, `opencode#66509`):
-    /// gates script file diffs/counts and enables the flat execute layout.
+    /// Returns the server's `full_codemode` flag from `GET /api/experimental/flag`. When
+    /// enabled, script calls show file diffs and counts, and execute calls use a flat
+    /// layout.
     fn full_codemode(&self, _session: &str) -> bool {
         false
     }
-    /// Settings › Preferences › Wrap code blocks (`general.wrapCodeBlocks`, anomalyco/opencode#64545).
+    /// Settings › Preferences › Wrap code blocks (`general.wrapCodeBlocks`).
     fn wrap_code_blocks(&self) -> bool {
         false
     }
@@ -506,9 +503,9 @@ pub trait TimelineHost: Sized + 'static {
     }
     /// Loads that diff again after a failure.
     fn retry_turn_diff(&mut self, _session: &str, _from: &str) {}
-    /// The key of the pane the timeline scrolls in, header and composer included: Desktop's
-    /// timeline viewport runs under both, and Jump to latest shows past its height from the end.
-    /// Rune measures it as the timeline scrolls, so no view reads it. None: the timeline's own.
+    /// Returns the key of the pane whose height sets the Jump to latest threshold. The pane
+    /// includes the header and composer when the timeline scrolls beneath them. Rune measures it
+    /// during scrolling. `None` uses the timeline's own viewport.
     fn timeline_frame(&self) -> Option<&'static str> {
         None
     }
@@ -548,10 +545,7 @@ pub fn overlays<S: TimelineHost>(s: &S, p: &palette::Pal, cx: &mut Cx<S>) -> Vec
     out
 }
 
-/// A press with no modifier key held. A link to another session in the timeline opens only on
-/// one: Desktop's `navigate` returns on `altKey || ctrlKey || metaKey || shiftKey`
-/// (`tool-renderer.tsx`, `session-timeline-row.tsx`), and its window-open handler refuses the
-/// app's own address a modified click would open.
+/// A press with no modifier key held. A timeline link to another session opens only on such a press.
 pub(crate) fn plain_click(tx: &Tx) -> bool {
     let m = tx.mods();
     !(m.shift || m.alt || m.ctrl || m.cmd || m.logo)

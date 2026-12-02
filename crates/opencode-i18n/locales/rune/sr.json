@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "Није извоз сесије",
   "rune.home.noServer.checking": "Тражење сервера",
   "rune.home.noServer.copyCommand": "Копирај команду",
-  "rune.home.noServer.description": "Покрени OpenCode Desktop или покрени:",
+  "rune.home.noServer.description": "Да бисте покренули локални сервер, извршите:",
   "rune.home.noServer.remoteDescription": "На адреси {{address}} ништа није одговорило.",
   "rune.home.noServer.remoteTitle": "OpenCode није доступан",
   "rune.home.noServer.retry": "Покушај поново повезивање",

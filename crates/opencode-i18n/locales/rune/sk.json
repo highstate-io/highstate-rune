@@ -132,7 +132,7 @@
   "rune.home.import.notExport": "Nejde o export relácie",
   "rune.home.noServer.checking": "Hľadá sa server",
   "rune.home.noServer.copyCommand": "Kopírovať príkaz",
-  "rune.home.noServer.description": "Spustite OpenCode Desktop alebo spustite:",
+  "rune.home.noServer.description": "Lokálny server spustíte príkazom:",
   "rune.home.noServer.remoteDescription": "Na adrese {{address}} nič neodpovedalo.",
   "rune.home.noServer.remoteTitle": "OpenCode nie je dostupný",
   "rune.home.noServer.retry": "Skúsiť sa pripojiť znova",

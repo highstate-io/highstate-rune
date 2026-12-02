@@ -1,4 +1,4 @@
--- OpenCode plugin contract 1.13: global types for luau-lsp.
+-- Highstate plugin contract 1.13: global types for luau-lsp.
 -- Generated from crates/highstate-plugin-spec/contract.json by `cargo run -p highstate-plugin-spec -- --write`. Do not edit.
 -- Load it with `luau-lsp analyze --definitions=@opencode=plugins/highstate.d.luau`.
 
@@ -210,7 +210,7 @@ export type UiEventKind = "press" | "middle-press" | "hover" | "submit" | "chang
 --- A kind of menu entry.
 export type MenuEntryKind = "item" | "group" | "separator"
 
---- A dialog's size: one of Desktop's four presets, each clamped to the window.
+--- Dialog size preset, clamped to the window.
 export type DialogSize = "normal" | "tall" | "large" | "x-large" | "small" | "medium"
 
 --- Which modal overlay layer a plugin dialog sits in.
@@ -448,11 +448,11 @@ export type UiLayoutProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
 }
 
@@ -528,11 +528,11 @@ export type UiBoxProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- Space between children.
     gap: number?,
@@ -654,11 +654,11 @@ export type UiFrameProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- Space between children.
     gap: number?,
@@ -792,11 +792,11 @@ export type UiTextProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- Font size in points. Defaults to 13.
     size: number?,
@@ -890,11 +890,11 @@ export type UiSpacerProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
 }
 
@@ -958,11 +958,11 @@ export type UiDividerProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- A vertical rule. Defaults to horizontal.
     vertical: boolean?,
@@ -1030,11 +1030,11 @@ export type UiIconProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- Width and height in points. Defaults to 16.
     size: number?,
@@ -1108,11 +1108,11 @@ export type UiImageProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- The image, from the `Images` service or an `Async` render.
     image: ImageId?,
@@ -1190,11 +1190,11 @@ export type UiVideoProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- An `https:` or `http:` URL of the video.
     src: string,
@@ -1264,11 +1264,11 @@ export type UiMetricProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- The number the text stands for. Hosts that animate compare it with the last value.
     value: number,
@@ -1350,11 +1350,11 @@ export type UiButtonProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- The visible label. Also the accessible name unless `label` is set.
     text: string?,
@@ -1440,11 +1440,11 @@ export type UiIconButtonProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- The icon.
     icon: IconName,
@@ -1530,11 +1530,11 @@ export type UiSwitchProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- On.
     checked: boolean,
@@ -1544,7 +1544,7 @@ export type UiSwitchProps = {
     onChange: UiHandler?,
 }
 
---- `ui.checkbox` props: Desktop's compact checkbox (`Checkbox appearance="compact"`) with its label.
+--- `ui.checkbox` props: a compact checkbox with a label.
 export type UiCheckboxProps = {
     --- Identity among siblings across renders, and the anchor key for popovers and menus.
     key: string?,
@@ -1604,11 +1604,11 @@ export type UiCheckboxProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- The label, beside the box.
     text: string,
@@ -1616,11 +1616,11 @@ export type UiCheckboxProps = {
     description: string?,
     --- Ticked.
     checked: boolean,
-    --- Some of what it stands for is ticked: the box shows a dash, as Desktop's `indeterminate`. A press still reports the opposite of `checked`.
+    --- Show a dash for a partially checked group. Pressing the box still reports the opposite of `checked`.
     indeterminate: boolean?,
-    --- The background the box sits on: `base` (the default) or `layer-1`, as Desktop's `surface`; an unticked box takes its fill.
+    --- Background beneath the checkbox: `base` (default) or `layer-1`. The unchecked box uses this fill.
     surface: ("base" | "layer-1")?,
-    --- Draws only the checkbox box visually with no role, focus or click handler, for use inside an `option` row (Desktop's `Checkbox presentation`).
+    --- Draw just the box, without a role, focus or click handler. Use inside a row that handles selection.
     presentation: boolean?,
     --- Cannot change; drawn at half opacity.
     disabled: boolean?,
@@ -1688,11 +1688,11 @@ export type UiRadioProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- The row's label.
     text: string,
@@ -1702,7 +1702,7 @@ export type UiRadioProps = {
     checked: boolean,
     --- Colors the description, as a status line.
     tone: Tone?,
-    --- The label's line height: 20 by default, as Desktop's radio label; 16 for a list row whose label sets its own.
+    --- Label line height in points. Defaults to 20; use 16 for a compact list row.
     lineHeight: number?,
     --- Cannot change.
     disabled: boolean?,
@@ -1770,11 +1770,11 @@ export type UiFieldProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- The field's content, from `ctx:CreateEditor`.
     editor: Editor,
@@ -1794,11 +1794,11 @@ export type UiFieldProps = {
     multiline: boolean?,
     --- The look. Defaults to `default`.
     variant: FieldVariant?,
-    --- An icon in the box before the text, as Desktop's `TextInput` `leadingIcon`: a search field's magnifying glass. The `default` variant only.
+    --- Leading icon in a `default` field, such as a magnifying glass in a search field.
     icon: IconName?,
-    --- A Clear button at the box's end that empties the field, as Desktop's `TextInput` `showClearButton`: set it while the field has text. The `default` variant only.
+    --- Show a Clear button at the end of a `default` field. Set while the field has text; pressing it empties the field.
     clearable: boolean?,
-    --- The key of the element Down moves the keyboard to from this field, or that element's first focusable control: a list under its search field, as official's site chooser does. The `default` variant only.
+    --- The key of the element Down moves the keyboard to from this field, or that element's first focusable control: for example, a list below its search field. The `default` variant only.
     focusDown: string?,
     --- Keys the field hands to its editor's `KeyPressed` instead of handling them: any of `ArrowUp`, `ArrowDown` and `Escape`.
     keys: { string }?,
@@ -1878,11 +1878,11 @@ export type UiListboxProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- Space between children.
     gap: number?,
@@ -2016,11 +2016,11 @@ export type UiOptionProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- Space between children.
     gap: number?,
@@ -2102,7 +2102,7 @@ export type UiSelectOption = {
     label: string,
 }
 
---- `ui.select` props: Desktop's `Select` dropdown control (`select-v2`). Desktop's plugin API calls it `Select`.
+--- `ui.select` props: a dropdown for choosing one of the supplied options. OpenCode plugin API name: `Select`.
 export type UiSelectProps = {
     --- Identity among siblings across renders, and the anchor key for popovers and menus.
     key: string?,
@@ -2162,11 +2162,11 @@ export type UiSelectProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- The selected option's `value`.
     value: string?,
@@ -2240,11 +2240,11 @@ export type UiSegmentedProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- Its items, in order.
     items: { UiSegmentedItem },
@@ -2314,17 +2314,17 @@ export type UiLoaderProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- Width and height in points. Defaults to 16.
     size: number?,
 }
 
---- `ui.serverIndicator` props: a server's health as Settings > Servers shows it (Desktop's `ServerRow.Indicator`).
+--- `ui.serverIndicator` props: the connection and health indicator used in Settings > Servers.
 export type UiServerIndicatorProps = {
     --- Identity among siblings across renders, and the anchor key for popovers and menus.
     key: string?,
@@ -2384,11 +2384,11 @@ export type UiServerIndicatorProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- Its latest health check: a green dot once it answered, red when it didn't, a faint one when unknown.
     health: ServerHealth?,
@@ -2458,11 +2458,11 @@ export type UiPillProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- The capsule's label.
     text: string,
@@ -2536,11 +2536,11 @@ export type UiKeybindProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- A published command id. The chip shows the user's current binding.
     command: string?,
@@ -2608,11 +2608,11 @@ export type UiSettingsRowProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- The row's search id: settings search scrolls to it.
     id: string,
@@ -2682,15 +2682,15 @@ export type UiSettingsListProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- A section title above the card.
     title: string?,
-    --- Desktop's catalog list (`data-variant="catalog"`): rows 16 in from the card's sides, for lists of entries rather than controls.
+    --- Use list-entry spacing, with rows inset 16 points from the sides of the card.
     catalog: boolean?,
 }
 
@@ -2754,11 +2754,11 @@ export type UiFlyoutRowProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- The row's label.
     text: string,
@@ -2778,7 +2778,7 @@ export type UiFlyoutRowProps = {
     radius: number?,
 }
 
---- `ui.badge` props: Desktop's compact badge, a short muted label in a 16-point tag. Desktop's plugin API calls it `Badge`.
+--- `ui.badge` props: a short muted label in a 16-point tag. OpenCode plugin API name: `Badge`.
 export type UiBadgeProps = {
     --- Identity among siblings across renders, and the anchor key for popovers and menus.
     key: string?,
@@ -2838,17 +2838,17 @@ export type UiBadgeProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- Its label, on one line; cut short where it has no room.
     text: string,
 }
 
---- `ui.dialogHeader` props: the app's dialog header (`DialogHeader` with a `DialogTitleGroup`), 16 in from the frame, with its close button. Desktop's plugin API calls it `DialogHeader`.
+--- `ui.dialogHeader` props: dialog title, optional description, badge and close button. OpenCode plugin API name: `DialogHeader`.
 export type UiDialogHeaderProps = {
     --- Identity among siblings across renders, and the anchor key for popovers and menus.
     key: string?,
@@ -2908,11 +2908,11 @@ export type UiDialogHeaderProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- The dialog's title: 15 pt, wrapping anywhere unless `wrapTitle` is false.
     title: string,
@@ -2988,11 +2988,11 @@ export type UiMarkdownProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- The Markdown.
     source: string,
@@ -3068,11 +3068,11 @@ export type UiVirtualListProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- How many rows.
     count: number,
@@ -3154,11 +3154,11 @@ export type UiTerminalSurfaceProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- The terminal session, from the `Terminal` service.
     session: PtySession?,
@@ -3238,11 +3238,11 @@ export type UiTerminalTabLabelProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- The terminal the tab shows.
     session: PtySession,
@@ -3312,11 +3312,11 @@ export type UiBrowserSurfaceProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- Available width of the device preview area.
     areaWidth: number?,
@@ -3402,11 +3402,11 @@ export type UiCodeViewProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- The file, from `Workspace:OpenDocument`.
     doc: CodeDocument,
@@ -3478,11 +3478,11 @@ export type UiDiffViewProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- The changes, from `Diff:Open`.
     diff: DiffDocument,
@@ -3558,11 +3558,11 @@ export type UiFileTreeProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- The tree, from `Workspace:OpenTree`.
     tree: FileTreeModel,
@@ -3646,11 +3646,11 @@ export type UiPanelSidebarProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- Prefixes its parts' keys: `<id>-sidebar`, `<id>-sidebar-resize`, `<id>-tree-toggle`.
     id: string,
@@ -3734,11 +3734,11 @@ export type UiOpenInButtonProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- A workspace path, or empty for the workspace folder.
     path: string,
@@ -3804,11 +3804,11 @@ export type UiOfficePagesProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- A Word document or a deck, from `Office:OpenAsync`.
     document: OfficeDocument,
@@ -3876,11 +3876,11 @@ export type UiOfficeSheetProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- A workbook, from `Office:OpenAsync`; it shows the sheet `Office:SetSheet` chose.
     document: OfficeDocument,
@@ -3948,11 +3948,11 @@ export type UiGenUiProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- The ```` ```ui ```` outline source.
     source: string,
@@ -4020,11 +4020,11 @@ export type UiProgressCircleProps = {
     help: string?,
     --- Where the tooltip shows. Defaults to below.
     helpSide: Side?,
-    --- Keeps the tooltip showing while true, whatever the pointer does, as Desktop's `Tooltip forceOpen`: a Copy button's "Copied" for a moment after the press.
+    --- Keep the tooltip visible while true, regardless of pointer position. Use this for brief feedback such as “Copied”.
     helpOpen: boolean?,
     --- Which way the subtree reads, as HTML's `dir` does: `ltr` or `rtl` keeps a figure or a path in that order inside a window running the other way, `auto` takes a text's first strong direction (a name). On `ui.field` it is the value's direction, as on an `input`: `auto` starts an Arabic name at the right, `ltr` keeps an address or a host left to right. Defaults to the window's.
     dir: ("ltr" | "rtl" | "auto")?,
-    --- The pointer's shape over the node and over what is inside it that sets none, by its CSS `cursor` name. Desktop shows the arrow on controls; set this only where its style sheet names another cursor, as the browser's address field does (`text`).
+    --- Cursor over this node and children that do not override it, by CSS cursor name. Controls use the default arrow; editable text can request `text`.
     cursor: ("default" | "pointer" | "text" | "grab" | "grabbing" | "not-allowed" | "move" | "col-resize" | "row-resize" | "ew-resize" | "ns-resize" | "nwse-resize" | "nesw-resize" | "crosshair" | "cell" | "zoom-in" | "zoom-out")?,
     --- How full, 0 to 100. The arc runs clockwise from twelve o'clock.
     percentage: number,
@@ -4116,7 +4116,7 @@ export type Session = {
     usageModelId: string?,
     --- The id of the message `usage` came from: the last step with tokens after the last finished compaction and before a staged revert.
     usageMessageId: string?,
-    --- The oldest message Desktop's timeline would hold: its first read on opening the session, a page of 20 per approach of the top since, and every message after. `usage` and the Context tab's counts come from these messages, as Desktop's do. Empty while that is not known yet; nil before this window opened the session (every message counts).
+    --- ID of the oldest message counted toward `usage` and the Context tab. Scrolling back through history extends this window. An empty string means the boundary is not known yet; nil means the session has not been opened in this window and all messages count.
     windowStart: string?,
     --- When the message `usage` came from was created, in milliseconds since the Unix epoch.
     usageCreated: number?,
@@ -5098,7 +5098,7 @@ export type CommandSlash = {
     after: string?,
 }
 
---- A command in the palette, with an optional keybind and slash command. Published as `<plugin>.<id>`. Desktop's plugin API calls it `Command`.
+--- A command in the palette, with an optional keybind and slash command. Published as `<plugin>.<id>`. OpenCode plugin API name: `Command`.
 export type CommandSpec = {
     --- Its id within the plugin.
     id: string,
@@ -5116,7 +5116,7 @@ export type CommandSpec = {
     section: CommandSection?,
     --- The default keybind, such as `"mod+shift+t"`.
     bind: string?,
-    --- The id of the command whose keybind this one shares, such as `"tab.close"`: Settings > Shortcuts lists that one and leaves this one out, unless the user has bound this one itself (Desktop's `follows`).
+    --- ID of the command whose keybind this one shares, such as `"tab.close"`. Settings > Shortcuts lists the shared binding unless this command has an explicit override.
     follows: string?,
     --- Also offers it as a slash command.
     slash: CommandSlash?,
@@ -5126,7 +5126,7 @@ export type CommandSpec = {
     suggested: boolean?,
     --- Lists it when the palette opens without a query.
     featured: boolean?,
-    --- False takes it out of the palette and the slash list and turns its keybind off, and `Commands:Run` declines it. Defaults to true. A function makes it reactive, as Desktop's command accessor is: the host calls it as it lists commands or matches a key, and again only once something it read changes (`Layout:Narrow`, the routed session, a store value). Keep it cheap, and don't yield.
+    --- When false, hide the command in the palette and slash list, disable its keybind, and decline `Commands:Run`. Defaults to true. A function is evaluated when listing commands or matching a key, then again when a value it read changes. Keep it cheap and do not yield.
     enabled: (boolean | (() -> boolean))?,
     --- The keybind also fires while a text field has focus.
     editable: boolean?,
@@ -5206,7 +5206,7 @@ export type ClosedTab = {
     data: string?,
 }
 
---- A panel's view in a narrow window (below 768 points), where the side region folds into a Session / More switcher. Its render gets `placement` `"mobile"`. Desktop's plugin API calls it `MobileView`.
+--- A panel's view in a narrow window (below 768 points), where the side region folds into a Session / More switcher. Its render gets `placement` `"mobile"`. OpenCode plugin API name: `MobileView`.
 export type PanelMobileView = {
     --- Its label in the switcher or the More drawer.
     title: string,
@@ -5220,7 +5220,7 @@ export type PanelMobileView = {
     cached: boolean?,
 }
 
---- A panel: tabs in a session's side region. Desktop's plugin API calls it `Panel`.
+--- A panel: tabs in a session's side region. OpenCode plugin API name: `Panel`.
 export type PanelSpec = {
     --- Its id within the plugin.
     id: string,
@@ -5246,7 +5246,7 @@ export type PanelSpec = {
     fallback: boolean?,
     --- Its view in a narrow window: a switcher tab or a More drawer row. Without one, a narrow window doesn't offer it.
     mobile: PanelMobileView?,
-    --- False withdraws the panel: no tab, launcher or narrow view. Defaults to true. A function offers it per session, as Desktop's panel accessor does (`session.project` for Session details): the host calls it with the routed session as it lists panels, and again only once something it read changes. Keep it cheap, and don't yield.
+    --- When false, hide the panel’s tab, launcher and narrow view. Defaults to true. A function is evaluated per session when the host lists panels, then again when a value it read changes. Keep it cheap and do not yield.
     enabled: (boolean | ((sessionId: string) -> boolean))?,
     --- The pane a new tab opens in beside none of the plugin's others. Defaults to `side`.
     pane: PanelPane?,
@@ -5304,7 +5304,7 @@ export type SettingsPageProps = {
     target: string?,
 }
 
---- A settings page, or a section on a host page. Desktop's plugin API calls it `SettingsPage`.
+--- A settings page, or a section on a host page. OpenCode plugin API name: `SettingsPage`.
 export type SettingsPageSpec = {
     --- The page's id, also for `Layout:OpenSettings`.
     id: string,
@@ -5326,7 +5326,7 @@ export type SettingsPageSpec = {
     renderActions: ((view: View) -> UiNode?)?,
 }
 
---- An item of a host menu. Desktop's plugin API calls it `MenuItem`.
+--- An item of a host menu. OpenCode plugin API name: `MenuItem`.
 export type MenuItemSpec = {
     --- The menu.
     menu: MenuName,
@@ -5358,7 +5358,7 @@ export type MenuItemSpec = {
     run: (target: string?) -> (),
 }
 
---- An item of the app menu bar. Desktop's plugin API calls it `MenubarItem`.
+--- An item of the app menu bar. OpenCode plugin API name: `MenubarItem`.
 export type MenubarItemSpec = {
     --- The submenu.
     menu: MenubarMenu,
@@ -5376,7 +5376,7 @@ export type MenubarItemSpec = {
     run: () -> (),
 }
 
---- Opens local links it matches. The matching handler with the highest priority wins. Desktop's plugin API calls it `LinkHandler`.
+--- Opens local links it matches. The matching handler with the highest priority wins. OpenCode plugin API name: `LinkHandler`.
 export type LinkHandlerSpec = {
     --- Its id within the plugin.
     id: string,
@@ -5404,7 +5404,7 @@ export type TitlebarItemView = {
     pressed: boolean?,
 }
 
---- A pill at the titlebar's end. Desktop's plugin API calls it `TitlebarItem`.
+--- A pill at the titlebar's end. OpenCode plugin API name: `TitlebarItem`.
 export type TitlebarItemSpec = {
     --- Its id within the plugin.
     id: string,
@@ -5452,7 +5452,7 @@ export type ComposerPillView = {
     rows: { ComposerPillRow }?,
 }
 
---- A pill in the row above a session's composer. Desktop's plugin API calls it `ComposerPill`.
+--- A pill in the row above a session's composer. OpenCode plugin API name: `ComposerPill`.
 export type ComposerPillSpec = {
     --- Its id within the plugin.
     id: string,
@@ -5478,7 +5478,7 @@ export type CodeBlockProps = {
     streaming: boolean?,
 }
 
---- Renders the fenced code blocks of some languages as your own UI. Desktop's plugin API calls it `CodeBlock`.
+--- Renders the fenced code blocks of some languages as your own UI. OpenCode plugin API name: `CodeBlock`.
 export type CodeBlockSpec = {
     --- Its id within the plugin.
     id: string,
@@ -5488,7 +5488,7 @@ export type CodeBlockSpec = {
     render: (view: View, props: CodeBlockProps) -> UiNode?,
 }
 
---- A button beside a code block's Copy button. Desktop's plugin API calls it `CodeBlockAction`.
+--- A button beside a code block's Copy button. OpenCode plugin API name: `CodeBlockAction`.
 export type CodeBlockActionSpec = {
     --- Its id within the plugin.
     id: string,
@@ -5524,7 +5524,7 @@ export type SlotProps = {
     focusToken: number?,
 }
 
---- Content for one of the shell's slots. Desktop's plugin API calls it `Slot`.
+--- Content for one of the shell's slots. OpenCode plugin API name: `Slot`.
 export type SlotSpec = {
     --- Its id within the plugin.
     id: string,
@@ -5566,7 +5566,7 @@ export type ThemeVariant = {
     overrides: { [string]: string }?,
 }
 
---- A color theme, listed in Settings › Appearance as `<plugin>:<id>`. Desktop's plugin API calls it `Theme`.
+--- A color theme, listed in Settings › Appearance as `<plugin>:<id>`. OpenCode plugin API name: `Theme`.
 export type ThemeSpec = {
     --- Its id within the plugin.
     id: string,
@@ -5588,7 +5588,7 @@ export type FileViewerProps = {
     directory: string,
 }
 
---- Shows files with some extensions in the file panel. Desktop's plugin API calls it `FileViewer`.
+--- Shows files with some extensions in the file panel. OpenCode plugin API name: `FileViewer`.
 export type FileViewerSpec = {
     --- Its id within the plugin.
     id: string,
@@ -5618,13 +5618,13 @@ export type ServerCoverProps = {
     key: string,
     --- The tab it covers: `<server>:<sessionId>` for a session, the draft's id for a draft.
     tab: string,
-    --- The window's page visit: it changes whenever the window shows another page, so a cover can offer something once per visit, as Desktop's SSH cover offers its sign-in.
+    --- Changes when the window shows another page, so a cover can offer an action once per visit.
     visit: number,
     --- A dialog shows over the window. A cover offers nothing that opens a dialog while one shows.
     dialog: boolean,
 }
 
---- A source of servers, such as SSH hosts or WSL distributions. Add it in the app half to list entries, and in each window half to draw them: the host runs a window half's `row`, `cover`, `connect`, `reconnect` and `remove`, else the app half's. Desktop's plugin API calls it `Server`.
+--- A source of servers, such as SSH hosts or WSL distributions. Add it in the app half to list entries, and in each window half to draw them: the host runs a window half's `row`, `cover`, `connect`, `reconnect` and `remove`, else the app half's. OpenCode plugin API name: `Server`.
 export type ServerSourceSpec = {
     --- Its id within the plugin.
     id: string,
@@ -5670,9 +5670,9 @@ export type DialogSpec = {
     layer: DialogLayer?,
     --- Corner radius in points. Defaults to 6 for `normal` dialogs and 12 for `tall`, `large` and `x-large`.
     radius: number?,
-    --- Hides the scroll bar when a `normal` dialog's content overflows, as Desktop's `dialog-content` does. Defaults to false.
+    --- Hide the scrollbar when content overflows a `normal` dialog. Defaults to false.
     hideScrollbar: boolean?,
-    --- Draws its body inside the host's dialog frame: Desktop's dialog with the overlay elevation. A normal one is as tall as its content on layer-01 with 6-point corners; a tall one is as tall as its content up to its size's height on bg-base with 12-point corners, and what in it may shrink (`shrink = true`, `minH = 0`) gives way once it is that tall; a large or x-large one is its size's height on bg-base with 12-point corners, so its body can fill it (`h = "full"`).
+    --- Draws its body inside the host's dialog frame with overlay elevation. A normal one is as tall as its content on layer-01 with 6-point corners; a tall one is as tall as its content up to its size's height on bg-base with 12-point corners, and what in it may shrink (`shrink = true`, `minH = 0`) gives way once it is that tall; a large or x-large one is its size's height on bg-base with 12-point corners, so its body can fill it (`h = "full"`).
     render: (view: View, props: DialogProps) -> UiNode?,
     --- Runs when Esc or a click outside closes it.
     onDismiss: (() -> ())?,
@@ -5696,7 +5696,7 @@ export type PopoverSpec = {
     render: (view: View, props: PopoverProps) -> UiNode?,
 }
 
---- A tool on the app's client MCP server, named `<plugin>_<name>`. Desktop's plugin API calls it `McpTool`.
+--- A tool on the app's client MCP server, named `<plugin>_<name>`. OpenCode plugin API name: `McpTool`.
 export type McpToolSpec = {
     --- Its name within the plugin.
     name: string,
@@ -5906,13 +5906,13 @@ export type LayoutService = {
     TogglePanelSidebar: (self: LayoutService) -> (),
     --- Puts it on an edge of the panel, for every side panel.
     MovePanelSidebar: (self: LayoutService, side: PanelSidebarSide) -> (),
-    --- From a `drawer` kind panel's view in a narrow window's More drawer: shows a nested view in the drawer in its place (Desktop's `useDrawer().open`), with a back button named after the panel's view. The panel's render draws it, with `props.drawer` set to `data`. Does nothing elsewhere.
+    --- From a `drawer` panel in a narrow window’s More drawer, show a nested view with a back button named for the panel view. The panel renders it with `props.drawer` set to `data`. Does nothing elsewhere.
     OpenDrawerView: (self: LayoutService, title: string, data: { [string]: any }?) -> (),
     --- A session's side region is open. Defaults to the routed session.
     RegionOpen: (self: LayoutService, sessionId: string?) -> boolean,
-    --- The side region has the keyboard: the last focus, click or key was in it, as Desktop's side focus reads (`#review-panel[data-focused]`). Read it when a command runs: Desktop's Open browser shortcut focuses the new tab's address only from inside the region.
+    --- Whether the last focus, click or key event was in the side region. Read when a command runs to decide whether to focus its target there.
     RegionFocused: (self: LayoutService) -> boolean,
-    --- Moves the keyboard to the element with `key`, or to its first focusable control, and draws its focus ring: where a shortcut leaves the keyboard. Official's Toggle browser toolbar shortcut leaves it on the Options button.
+    --- Moves the keyboard to the element with `key`, or to its first focusable control, and draws its focus ring: where a shortcut leaves the keyboard.
     Focus: (self: LayoutService, key: string) -> (),
 }
 
@@ -5956,7 +5956,7 @@ export type AppService = {
     Platform: Platform,
     --- The commit this build was made from, when the build knows it.
     Commit: string?,
-    --- The changes a local or beta build carries (Desktop's `OPENCODE_BETA_NOTES`): `{ sha, commits, notes }`, each note `{ type, summary, sha, pr?, author? }`, newest first; nil in other builds.
+    --- Changes included in a local or beta build: `{ sha, commits, notes }`, each note `{ type, summary, sha, pr?, author? }`, newest first. Nil in other builds.
     BetaNotes: any?,
     --- The interface language, such as `"en"`.
     Locale: (self: AppService) -> string,
@@ -6106,7 +6106,7 @@ export type OfficeService = {
     Close: (self: OfficeService, document: OfficeDocument) -> (),
 }
 
---- The app's own updates (Desktop's `Updater` IPC). The host checks, downloads and verifies on its own schedule; a plugin draws where it stands and asks for a check or the install. Both halves: `ctx:GetService("Updater")`.
+--- App updates. The host checks, downloads and verifies on its own schedule. Plugins can show progress and request a check or installation. Both halves: `ctx:GetService("Updater")`.
 export type UpdaterService = {
     --- Where it stands; nil when no updater runs in this build. Read in a render, it redraws as it moves.
     State: (self: UpdaterService) -> UpdaterState?,
@@ -6422,7 +6422,7 @@ export type UiLibrary = {
     iconButton: (props: UiIconButtonProps) -> UiNode,
     --- The app's own switch.
     switch: (props: UiSwitchProps) -> UiNode,
-    --- Desktop's compact checkbox with its label.
+    --- Compact checkbox with a label.
     checkbox: (props: UiCheckboxProps) -> UiNode,
     --- A radio row.
     radio: (props: UiRadioProps) -> UiNode,
@@ -6432,7 +6432,7 @@ export type UiLibrary = {
     listbox: (props: UiListboxProps?, children: { UiNode }?) -> UiNode,
     --- One selectable option row (`role="option"`) inside a `ui.listbox`.
     option: (props: UiOptionProps?, children: { UiNode }?) -> UiNode,
-    --- Desktop's select dropdown control.
+    --- Dropdown for choosing a single option.
     select: (props: UiSelectProps) -> UiNode,
     --- The app's segmented control.
     segmented: (props: UiSegmentedProps) -> UiNode,
@@ -6444,7 +6444,7 @@ export type UiLibrary = {
     serverIndicator: (props: UiServerIndicatorProps) -> UiNode,
     --- A status capsule.
     pill: (props: UiPillProps) -> UiNode,
-    --- Desktop's compact badge.
+    --- Compact badge for a short label.
     badge: (props: UiBadgeProps) -> UiNode,
     --- A settings row: title and description beside a control.
     settingsRow: (props: UiSettingsRowProps, control: UiNode?) -> UiNode,

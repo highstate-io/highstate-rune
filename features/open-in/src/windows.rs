@@ -1,7 +1,6 @@
-//! Windows: finding and starting the apps Open in lists, as Desktop's main process does
-//! (`desktop/src/main/files/apps.ts` and `openPath`, `revealPath` in `files/index.ts`).
+//! Windows: finding and starting the apps listed in Open in.
 //!
-//! An app is found by the command Desktop opens it with: `where` on the `PATH`, where a `.exe`
+//! An app is found by its launch command: `where` on the `PATH`, where a `.exe`
 //! wins and a `.cmd` or `.bat` shim (VS Code's `code.cmd`) leads to the `.exe` it starts, then an
 //! executable named like the command beside it; failing those, the folder its installer puts it
 //! in. File Explorer shows a verified local directory or reveals a file with it selected
@@ -140,9 +139,8 @@ fn is_powershell(exe: &Path) -> bool {
     exe.file_stem().is_some_and(|s| s.eq_ignore_ascii_case("powershell") || s.eq_ignore_ascii_case("pwsh"))
 }
 
-/// PowerShell takes its working directory rather than a path, and needs a console of its own:
-/// `start` opens one, as Desktop's `openPath` does. `dir` goes only to `.current_dir`, never
-/// onto `cmd.exe`'s command line.
+/// Use `start` to give PowerShell its own console. Pass the folder through `current_dir` so
+/// `cmd.exe` never interprets it as command text.
 fn powershell(exe: &Path, dir: &Path) -> Result<(), String> {
     let status = Command::new("cmd.exe")
         .args(["/d", "/c", "start", ""])
@@ -158,8 +156,8 @@ fn powershell(exe: &Path, dir: &Path) -> Result<(), String> {
     if status.success() { Ok(()) } else { Err(format!("start exited with {status}")) }
 }
 
-/// The executable that command `app` starts (Desktop's `resolveWindowsAppPath`), else where its
-/// installer puts it. `var` reads the environment.
+/// Resolves `app` to the executable its command launches, falling back to its installer
+/// location. `var` supplies environment variables.
 fn resolve(app: &str, var: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
     let found = where_is(app);
     let ext = |p: &Path, e: &str| p.extension().is_some_and(|x| x.eq_ignore_ascii_case(e));
@@ -185,11 +183,8 @@ fn resolve(app: &str, var: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf>
     installed_at(app, var).or_else(|| found.into_iter().find(|p| ext(p, "exe")))
 }
 
-/// What `where` finds for `app` on the `PATH`, in order: each folder of `PATH` with each
-/// `PATHEXT` extension (and the name as given, when it has one), as `where.exe` searches, without
-/// starting it (a process each: 7,600-26,500 µs on a Windows dev box, five at every launch). Each folder is
-/// asked once for the names starting `app.` rather than once per extension (14 apps x the
-/// `PATH`'s folders x 11 extensions opened 6,309 files, 184 ms off the UI thread).
+/// Find matching files in PATH and PATHEXT order without spawning where.exe.
+/// Scan each directory once rather than probing separately for every extension.
 fn where_is(app: &str) -> Vec<PathBuf> {
     let exts: Vec<String> = std::env::var_os("PATHEXT")
         .map(|v| v.to_string_lossy().split(';').filter(|e| !e.is_empty()).map(str::to_lowercase).collect())

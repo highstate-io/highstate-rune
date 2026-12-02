@@ -1,6 +1,6 @@
-//! The Chinese, Japanese and Korean faces, fetched the first time a file needs them rather than
-//! shipped (27 MB): until they are installed those scripts draw with the Latin faces, as in
-//! Desktop, which has none. Once installed, every open file lays out again with them.
+//! Chinese, Japanese and Korean fonts are downloaded when a file first needs them to avoid
+//! bundling the 27 MB pack. Documents use the Latin faces until installation finishes, then all
+//! open files are laid out again.
 
 use std::cell::RefCell;
 use std::path::PathBuf;

@@ -1,5 +1,4 @@
-//! App-level shortcuts that a focused web page yields to Highstate rather than swallowing,
-//! matching official `packages/gui-plugins/src/browser/keys.ts:34-97` (`pageShortcut`).
+//! Determines which keyboard shortcuts Highstate handles while a web page has focus.
 
 use crate::keymap::Bind;
 use rune::{Key, KeyEvent};

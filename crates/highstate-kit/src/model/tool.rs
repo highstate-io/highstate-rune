@@ -68,17 +68,14 @@ pub(super) fn keep_tool_output(metadata: &mut Value, content: &Value) {
 /// Where a composer shell command's call is marked in its `metadata` (see [`shell_message`]).
 const SHELL_MESSAGE: &str = "highstate-kit.shellMessage";
 
-/// Whether a `shell` call is a shell command run from the composer (a `shell` message), which
-/// Desktop draws as the call with an error card under it when the command didn't succeed. Its
-/// `metadata` then holds the message's `status` (`running`, `exited`, `timeout`, `killed`) and
-/// `exit`, as Desktop hands them to its shell renderer.
+/// Returns whether the shell command was launched from the composer. For these calls, Highstate
+/// uses the `status` and `exit` metadata to show an error card beneath a failed command.
 pub fn shell_message(metadata: &Value) -> bool {
     metadata[SHELL_MESSAGE] == true
 }
 
-/// A `shell` message (`SessionMessageShell`) as the one-call step Desktop's
-/// `SessionShellMessage` renders: the `shell` call of its command, running until the command
-/// ends, with its output and how it ended in the call's `metadata`.
+/// Represents a `shell` message (`SessionMessageShell`) as a step with one `shell` call.
+/// The call runs until the command ends, with its output and outcome in the call's `metadata`.
 pub(super) fn shell_step(id: &str, m: &Value) -> super::Assistant {
     let status = m["status"].as_str().unwrap_or("running");
     let mut metadata = serde_json::json!({

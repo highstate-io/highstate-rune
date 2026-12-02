@@ -1,9 +1,9 @@
-//! `ui.officePages`: a Word document's pages or a deck's slides as Desktop's `OfficePages` lays
-//! them out (`pages.tsx`, `pages-machine.ts`, `document-surface.css`, `presentation.tsx`): a
-//! scrolling column centred in the pane, each page on its paper surface fit to the pane's width
-//! between the gutters, times the zoom, with a slide's Hidden badge and speaker notes under it,
-//! and the zoom controls over the corner. Each page draws its Vello scene in an effect slot
-//! (`compositor.rs`); only pages a viewport either side of the screen ask for theirs.
+//! `ui.officePages` displays document pages or presentation slides in a centered, scrollable
+//! column. Pages fit the width between the gutters before zoom is applied. Slides can show a
+//! Hidden badge and speaker notes; zoom controls overlay the corner of the pane.
+//!
+//! Each page renders its Vello scene in an effect slot. Only pages in or within one viewport of
+//! the visible area request a scene.
 
 use rune::{El, ScrollPos, TextStyle, Tx, col, el, row, text};
 use highstate_ui::palette::{Elevate as _, Pal};
@@ -14,7 +14,7 @@ pub const MIN_ZOOM: f32 = 0.25;
 pub const MAX_ZOOM: f32 = 2.0;
 pub const ZOOM_STEP: f32 = 1.25;
 
-/// `document-surface.css`: the column's inline padding, 12 in a pane at most 600 wide.
+/// Horizontal padding on each side of the page column, in CSS pixels.
 fn gutter(width: f32) -> f32 {
     if width <= 600.0 { 12.0 } else { 20.0 }
 }
@@ -123,7 +123,7 @@ fn page_row(p: &Pal, id: u64, i: usize, page: &office_preview::PageInfo, snap: &
                 .child(text(labels.failed.clone()).font(NOTE).color(p.muted).role("status").fill(p.bg_base).radius(6.0).px(12.0).py(6.0).elevate(p.raised)),
         );
     }
-    // The border paints above the page's pixels, as `document-surface.css`'s `::after` does.
+    // Paint the border last so it stays visible over the page content.
     surface = surface.child(el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).radius(8.0).border(0.5, p.border));
     let mut entry = col().key(format!("office-row-{i}")).gap(12.0).items_center().child(surface);
     if page.hidden || !page.notes.is_empty() {
@@ -139,7 +139,7 @@ fn page_row(p: &Pal, id: u64, i: usize, page: &office_preview::PageInfo, snap: &
     entry
 }
 
-/// The pages a viewport either side of the one shown (Desktop's observer, `rootMargin: 100%`).
+/// Include pages within one viewport height above or below the visible area.
 fn near(id: u64, at: ScrollPos) {
     let Some(snap) = registry::snapshot(id) else { return };
     if snap.width <= 0.0 || snap.pages.is_empty() {
@@ -162,7 +162,7 @@ fn near(id: u64, at: ScrollPos) {
     }
 }
 
-/// A large ghost-muted `IconButton` with its tooltip above (`preview-controls.tsx`).
+/// Preview toolbar button with a tooltip above it.
 fn control<H: 'static>(p: &Pal, id: u64, key: &'static str, label: &str, icon: &'static rune::Icon, disabled: bool, to: fn(f32) -> f32) -> El {
     let target = if highstate_ui::style::touch_controls() { 44.0 } else { 28.0 };
     let b = row().key(key).role("button").label(label.to_owned()).help(label.to_owned()).help_above().size(target, target).radius(6.0).center().child(rune::icon(icon, 16.0).color(p.icon_muted));

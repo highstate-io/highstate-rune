@@ -1,17 +1,9 @@
-//! Shared browser URL policy, workspace `file://` confinement, address resolution, and CDP
-//! allow-list enforced identically by `browser-pane` (app) and `opencode-browser-engine` (sidecar).
+//! Browser URL policy, address resolution, workspace file confinement, and DevTools restrictions
+//! shared by the app and browser-engine sidecar.
 //!
-//! Matches OpenCode Desktop (`packages/gui-plugins/src/browser/policy.ts`, `address.ts`,
-//! `pane.ts:103-107,162,334-340`, `chromium.ts:432-446`) plus Rune's stricter physical
-//! symlink/junction confinement (matching `#63002`'s `disk/contained-file.ts`) and 22-method
-//! DevTools allow-list.
-//!
-//! - Top-level pages may open `about:blank`, `http:`/`https:` without embedded credentials, and
-//!   local `file:` URLs physically inside the session's allowed workspace roots (`file_roots`).
-//! - Sub-frames keep Chromium's own rules for `blob:`, `data:`, `about:srcdoc` and web frames,
-//!   while any `file:` sub-frame must stay within `file_roots`.
-//! - Sub-resources (`img`, `script`, `link`, `fetch`, `XHR`, redirects, downloads) may never read
-//!   a `file:` URL outside `file_roots`.
+//! Ordinary tabs allow top-level navigation to `about:blank` and HTTP(S) URLs without
+//! credentials. Workspace files open through isolated preview grants; [`file_url_within`]
+//! checks whether a local file URL belongs to a workspace.
 
 #![cfg_attr(target_arch = "wasm32", forbid(unsafe_code))]
 #![cfg_attr(not(target_arch = "wasm32"), deny(unsafe_code))]
@@ -47,7 +39,7 @@ pub use workspace_root::{
 };
 use workspace_root::path_within_root;
 
-/// Why a navigation was refused (`policy.ts:68-83`, `chromium.ts:442`).
+/// Why a navigation was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
     /// `http:` or `https:` URL carrying a username or password (`browser.address.credentials`).
@@ -70,7 +62,7 @@ impl Refusal {
         }
     }
 
-    /// Error text returned to agent tools (`policy.ts:55-63`).
+    /// Error text returned to agent tools.
     pub fn agent_message(self, has_roots: bool) -> &'static str {
         match self {
             Self::Credentials => "URLs with a user name or password are not supported. Remove them from the URL.",
@@ -85,7 +77,7 @@ impl Refusal {
     }
 }
 
-/// Origin of an allowed `http:` or `https:` destination without credentials (`policy.ts:3-8`).
+/// Origin of an allowed `http:` or `https:` destination without credentials.
 pub fn destination_origin(input: &str) -> Option<String> {
     let trimmed = input.trim();
     let (scheme, rest) = split_http_scheme(trimmed)?;
@@ -101,7 +93,7 @@ pub fn destination_origin(input: &str) -> Option<String> {
     Some(format!("{scheme}://{host_port}"))
 }
 
-/// Whether `input` is an `http:` or `https:` URL refused solely for embedded credentials (`policy.ts:80`).
+/// Whether an HTTP(S) authority contains user information followed by a valid host and optional port.
 pub fn is_http_with_credentials(input: &str) -> bool {
     let trimmed = input.trim();
     let Some((_, rest)) = split_http_scheme(trimmed) else { return false };
@@ -137,8 +129,10 @@ pub fn is_windows_device_name(stem: &str) -> bool {
     )
 }
 
-/// Decoded, dot-resolved local filesystem path of a `file://` URL with no host (`policy.ts:10-25`,
-/// `#63002` `policy.ts:32-61`), or `None` for remote/UNC hosts, encoded separators, or invalid paths.
+/// Decode a `file://` URL with an empty host and a single leading slash in its raw path.
+/// Ignore the query and fragment. Reject encoded separators, malformed escapes, invalid UTF-8,
+/// and control characters. Resolve dot components lexically; reject invalid platform paths
+/// and attempts to go above the root.
 pub fn local_file_path(input: &str) -> Option<String> {
     let trimmed = input.trim();
     if trimmed.len() < 8 || !trimmed.as_bytes()[..7].eq_ignore_ascii_case(b"file://") {
@@ -165,8 +159,9 @@ pub fn local_file_path(input: &str) -> Option<String> {
     }
 }
 
-/// Whether `input` is a local `file://` URL inside `roots`, both lexically (`..` / prefix boundary)
-/// and physically after resolving symlinks/junctions (`policy.ts:32-43`, `#63002` `contained-file.ts`).
+/// Whether a local file URL names a safe workspace root or a path beneath it. On native
+/// platforms, check existing path components against the physical root without following
+/// symlinks or junctions; the target need not exist. On wasm32 the check is lexical only.
 pub fn file_url_within(input: &str, roots: &[String]) -> bool {
     if roots.is_empty() {
         return false;
@@ -177,11 +172,11 @@ pub fn file_url_within(input: &str, roots: &[String]) -> bool {
 
 pub fn allowed_destination(input: &str, _roots: &[String]) -> bool {
     // Raw `file://` URLs are banned unconditionally; local workspace files open exclusively via
-    // isolated `oc-preview://` grants (`#63002`, `notes/review-rd281.md` §9).
+    // isolated `oc-preview://` grants.
     destination_origin(input).is_some()
 }
 
-/// Adds the missing scheme for programmatic / agent URLs (`policy.ts:86-95`), plus Rune's `:port` shorthand.
+/// Add a missing scheme to a navigation target, treating `:port` as a localhost address.
 pub fn with_scheme(input: &str) -> String {
     let value = input.trim();
     if value.is_empty() || value.eq_ignore_ascii_case("about:blank") {
@@ -207,12 +202,12 @@ fn refusal_raw(trimmed: &str, roots: &[String]) -> Option<Refusal> {
     Some(if is_file_scheme(trimmed) || !roots.is_empty() { Refusal::Workspace } else { Refusal::Web })
 }
 
-/// Why the pane refuses `input`, or `None` when allowed (`policy.ts:74-83`).
+/// Why the pane refuses `input`, or `None` when allowed.
 pub fn refusal(input: &str, roots: &[String]) -> Option<Refusal> {
     refusal_raw(&with_scheme(input), roots)
 }
 
-/// Normalizes `input` for agent tools, returning the Official refusal error message on failure (`policy.ts:51-66`).
+/// Normalize a navigation target for agent tools, returning the refusal message on failure.
 pub fn normalize_url(input: &str, roots: &[String]) -> Result<String, String> {
     let url = with_scheme(input);
     match refusal(&url, roots) {
@@ -221,7 +216,7 @@ pub fn normalize_url(input: &str, roots: &[String]) -> Result<String, String> {
     }
 }
 
-/// Frame navigation & redirect guard (`chromium.ts:432-446`): bans raw `file:` and `oc-preview:`
+/// Frame navigation & redirect guard: bans raw `file:` and `oc-preview:`
 /// (and nested `view-source:`/`filesystem:`/`blob:` wrappers) unconditionally on all non-preview tabs.
 pub fn frame_guard(url: &str, is_main_frame: bool, roots: &[String]) -> Option<Refusal> {
     let trimmed = url.trim();
@@ -267,7 +262,7 @@ mod cdp;
 pub use agent::{check_typed_cdp, extension_origin, extension_page_refusal, matches_url};
 pub use cdp::check_cdp;
 
-/// Whether the user's address field treats `input` as a web search rather than an address (`address.ts:23-38`).
+/// Whether the user's address field treats `input` as a web search rather than an address.
 pub fn searches(input: &str) -> bool {
     let value = input.trim();
     if value.is_empty() {
@@ -317,7 +312,7 @@ pub fn searches(input: &str) -> bool {
     !named || destination_origin(&format!("https://{value}")).is_none()
 }
 
-/// Resolves user-typed address bar text to a destination or Google search (`address.ts:10-16`).
+/// Resolves user-typed address bar text to a destination or Google search.
 pub fn resolve_address(input: &str) -> String {
     let value = input.trim();
     if value.is_empty() || value.eq_ignore_ascii_case("about:blank") {

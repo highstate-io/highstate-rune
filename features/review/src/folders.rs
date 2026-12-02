@@ -1,5 +1,5 @@
 //! An untracked folder is one Git status row. Only opening it reads its entries; the panel
-//! remembers a loaded listing across collapse (`gui-plugins/src/review/folder-machine.ts`).
+//! remembers a loaded listing across collapse.
 
 use std::collections::HashMap;
 

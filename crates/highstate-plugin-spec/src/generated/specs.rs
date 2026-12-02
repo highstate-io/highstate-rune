@@ -46,7 +46,7 @@ pub struct CommandSpec {
     pub section: Option<CommandSection>,
     /// The default keybind, such as `"mod+shift+t"`.
     pub bind: Option<String>,
-    /// The id of the command whose keybind this one shares, such as `"tab.close"`: Settings > Shortcuts lists that one and leaves this one out, unless the user has bound this one itself (Desktop's `follows`).
+    /// ID of the command whose keybind this one shares, such as `"tab.close"`. Settings > Shortcuts lists the shared binding unless this command has an explicit override.
     pub follows: Option<String>,
     /// Also offers it as a slash command.
     pub slash: Option<CommandSlash>,
@@ -56,7 +56,7 @@ pub struct CommandSpec {
     pub suggested: Option<bool>,
     /// Lists it when the palette opens without a query.
     pub featured: Option<bool>,
-    /// False takes it out of the palette and the slash list and turns its keybind off, and `Commands:Run` declines it. Defaults to true. A function makes it reactive, as Desktop's command accessor is: the host calls it as it lists commands or matches a key, and again only once something it read changes (`Layout:Narrow`, the routed session, a store value). Keep it cheap, and don't yield.
+    /// When false, hide the command in the palette and slash list, disable its keybind, and decline `Commands:Run`. Defaults to true. A function is evaluated when listing commands or matching a key, then again when a value it read changes. Keep it cheap and do not yield.
     pub enabled: Option<bool>,
     /// The keybind also fires while a text field has focus.
     pub editable: Option<bool>,
@@ -128,7 +128,7 @@ pub struct PanelSpec {
     pub fallback: Option<bool>,
     /// Its view in a narrow window: a switcher tab or a More drawer row. Without one, a narrow window doesn't offer it.
     pub mobile: Option<PanelMobileView>,
-    /// False withdraws the panel: no tab, launcher or narrow view. Defaults to true. A function offers it per session, as Desktop's panel accessor does (`session.project` for Session details): the host calls it with the routed session as it lists panels, and again only once something it read changes. Keep it cheap, and don't yield.
+    /// When false, hide the panel’s tab, launcher and narrow view. Defaults to true. A function is evaluated per session when the host lists panels, then again when a value it read changes. Keep it cheap and do not yield.
     pub enabled: Option<bool>,
     /// The pane a new tab opens in beside none of the plugin's others. Defaults to `side`.
     pub pane: Option<PanelPane>,
@@ -414,7 +414,7 @@ pub struct DialogSpec {
     pub layer: Option<DialogLayer>,
     /// Corner radius in points. Defaults to 6 for `normal` dialogs and 12 for `tall`, `large` and `x-large`.
     pub radius: Option<f64>,
-    /// Hides the scroll bar when a `normal` dialog's content overflows, as Desktop's `dialog-content` does. Defaults to false.
+    /// Hide the scrollbar when content overflows a `normal` dialog. Defaults to false.
     pub hide_scrollbar: Option<bool>,
 }
 impl_record!(DialogSpec, ["id", "title", "size", "layer", "radius", "hideScrollbar"], ["render", "onDismiss"], []);

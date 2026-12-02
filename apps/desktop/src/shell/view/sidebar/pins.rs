@@ -6,7 +6,7 @@ use super::*;
 use highstate_i18n::t;
 
 pub(crate) fn muted_mark(p: &Pal) -> El {
-    // `MutedIcon`, tab-nav.tsx.
+    // Muted-session bell.
     static BELL: Icon = Icon {
         name: "sidebar-muted",
         view: 16.0,

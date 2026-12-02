@@ -1,8 +1,7 @@
-//! Desktop's sound effects (`shell/notifications/sound.ts`, `@opencode/ui/assets/audio`): the
-//! sound Settings › Notifications › Sound effects picks for each event, played when the agent
-//! finishes or fails in a session with an open tab, or asks a permission or a question, and as
+//! Settings › Notifications › Sound effects selects the sound for each event. It plays when the agent
+//! finishes or fails in a session with an open tab, or asks for permission or asks a question, and as
 //! a preview when picked. The clips ship as 22 kHz mono WAV (`assets/sounds`, converted from
-//! Desktop's MP3s). Only a window with a person at it plays (`App::persists`). In a browser the
+//! MP3s in `@opencode/ui/assets/audio`). Only a window with a person at it plays (`App::persists`). In a browser the
 //! clips aren't in the module: the page plays them from `sounds/` beside it (`scripts/web.ps1`).
 //! A packaged macOS app plays them from its bundle (`bundle`).
 
@@ -41,8 +40,7 @@ pub fn play(id: &str) {
     }
 }
 
-/// Bounded claim set for sounds already played this run (`MAX_CLAIMED` in
-/// `packages/app/src/shell/notifications/coordinator.ts:9`).
+/// Bounded claim set for sounds already played this run.
 const MAX_CLAIMED: usize = 500;
 
 thread_local! {
@@ -63,10 +61,8 @@ fn claim_key(key: &str) -> bool {
     })
 }
 
-/// The sound event `e` calls for, when its event's sound is on (from `App::react`): each
-/// window with the session's tab decides, and the sound plays once for the event.
-/// Matches `packages/app/src/shell/notifications/notification.tsx` (`handleSessionIdle`,
-/// `handleSessionError`, `handleRequest`) and `coordinator.ts` (`coordinator.sound`).
+/// Plays the configured sound for an eligible event from `App::react`. Windows check
+/// their own tabs and settings; a shared event key prevents duplicate playback.
 pub fn event(app: &App, e: &crate::events::StreamEvent, sid: &str) {
     if !app.persists() {
         return;
@@ -99,7 +95,7 @@ fn decide<'a>(app: &'a App, ty: &str, data: &serde_json::Value, sid: &str, runni
             .map(|id| format!("{}\0{id}", server.as_str()))
     };
     match ty {
-        // `handleSessionIdle` (`packages/app/src/shell/notifications/notification.tsx:275-289`):
+        // `handleSessionIdle`:
         // skip while any direct child subagent was running at event time, for unknown or child
         // sessions (`if (!session || session.parentID) return`), when muted, or without a tab.
         "session.execution.succeeded" => {
@@ -109,7 +105,7 @@ fn decide<'a>(app: &'a App, ty: &str, data: &serde_json::Value, sid: &str, runni
             }
             Some((sounds.agent.as_deref()?, exec_key()))
         }
-        // `handleSessionError` (`packages/app/src/shell/notifications/notification.tsx:304-315`):
+        // `handleSessionError`:
         // skip for subagents (`if (session?.parentID) return`), when muted, or without a tab.
         "session.execution.failed" => {
             let not_child = app.session(sid).is_none_or(|s| s.parent.is_none());
@@ -118,10 +114,9 @@ fn decide<'a>(app: &'a App, ty: &str, data: &serde_json::Value, sid: &str, runni
             }
             Some((sounds.errors.as_deref()?, exec_key()))
         }
-        // `handleRequest` (`packages/app/src/shell/notifications/notification.tsx:330-358, 382-396`):
-        // permissions and forms (`question`, `mcp-elicitation`, `websearch.provider` only),
-        // skipping muted, auto-approved permissions, resolved requests, and sessions without an
-        // open tab on themselves or their root.
+        // Play request sounds only for permissions and `question`, `mcp-elicitation`, or
+        // `websearch.provider` forms. Skip muted or resolved requests and auto-approved permissions.
+        // Either the requesting session or its root must have an open tab.
         "permission.asked" | "form.created" => {
             let (kind, asker, request_id, sound) = if ty == "permission.asked" {
                 let asker = data["sessionID"].as_str().unwrap_or(sid);

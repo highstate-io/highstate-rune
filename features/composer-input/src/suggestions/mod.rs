@@ -1,9 +1,9 @@
-//! The composer's suggestion machine ([`machine`], Desktop's `suggestions/machine.ts`) wired to
-//! the host, as Desktop's `composer/editor/interaction.ts` wires it: typing, the composer's keys,
-//! the + menu's Commands and Context, ↑/↓ and Shift+↑ become events, and the machine's effects
-//! become edits of the draft, focus moves and the lists' highlight. The `@` list's rows come from
-//! the host's mentions provider, the `/` list's from [`crate::slash`], and the history list's from
-//! [`history`].
+//! Connects the suggestion [`machine`] to the composer. Typing, keyboard navigation, and the +
+//! menu's Commands and Context actions send events. The host applies the resulting draft edits,
+//! focus changes, and row highlights.
+//!
+//! Context rows come from the host's mentions provider, command rows from [`crate::slash`], and
+//! prompt history from [`history`].
 
 pub mod history;
 pub mod machine;
@@ -174,7 +174,7 @@ fn apply_suggestion(host: &mut dyn SuggestionsHost, effect: Effect, tx: &mut Tx)
             let shell = host.shell_mode();
             if let Some(entry) = history_index(&id).and_then(|i| host.prompts().entries(shell).get(i).cloned()) {
                 put_end(&entry, host.composer_mut());
-                // Show the beginning of each previewed prompt (`editor.tsx:125-133`).
+                // Show the beginning of each previewed prompt.
                 tx.scroll_to_instant("editor-scroll", 0.0, 0.0);
             }
         }
@@ -407,9 +407,8 @@ pub fn suggest_pick(host: &mut dyn SuggestionsHost, id: &str, tx: &mut Tx) {
     apply_suggestion(host, Effect::Select(id.to_owned()), tx);
 }
 
-/// Each frame: focus left the history list's search, for the draft (`popover.close`, the
-/// preview stays to edit) or anywhere else (`popover.dismiss`, the draft comes back), as
-/// Desktop's list hears `pointerdown` and `focusin` outside it.
+/// Checks each frame whether focus has left the history search. Moving focus to the
+/// composer keeps the preview for editing; moving it elsewhere restores the saved draft.
 pub fn poll_suggestions(host: &mut dyn SuggestionsHost, tx: &mut Tx) -> bool {
     let s = host.suggest();
     if !s.state.is_history() || s.search.focused {

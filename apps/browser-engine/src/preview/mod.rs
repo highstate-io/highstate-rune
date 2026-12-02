@@ -180,7 +180,7 @@ impl PreviewGrant {
         matches!(self.kind, PreviewKind::Artifact { .. })
     }
 
-    /// Canonical `ContextPool` scope key matching WS-1 `#288` (`Preview { workspace, grant }`,
+    /// Canonical `ContextPool` scope key (`Preview { workspace, grant }`,
     /// `Artifact { artifact_id }`). Every tab gets a disjoint context keyed with its unique grant.
     pub fn context_kind(&self) -> ContextKind {
         match &self.kind {
@@ -202,8 +202,8 @@ impl PreviewGrant {
         self.revoked.store(true, Ordering::Release);
     }
 
-    /// Consumes the one-shot entry token allowing `.well-known/index.html` to load itself once
-    /// without opening sibling dotfiles (`workspace-pages.ts:61-66`).
+    /// Consumes the entry file's one-time exception so a page such as `.well-known/index.html`
+    /// can load without granting access to sibling dotfiles.
     pub fn take_entry(&self) -> bool {
         !self.entry_taken.swap(true, Ordering::AcqRel)
     }
@@ -506,7 +506,6 @@ impl PendingProxy {
                 let mut skip_remaining = 0u64;
                 let mut remaining_to_deliver: Option<u64> = None;
                 let (valid_status, total_size, range_start) = if is_artifact {
-                    // Upstream `serve.ts:25`: artifacts require strictly 200 OK.
                     (status == 200, content_length, None)
                 } else {
                     match status {
@@ -565,7 +564,7 @@ impl PendingProxy {
                 st.head_ok = ok && valid_status && !over_cap;
                 st.status = eff_status;
                 if let Some(rel) = &self.remote_rel {
-                    // Remote workspace files derive MIME strictly from extension (`serve.ts:78`).
+                    // Use the remote file's extension even if the response supplied a MIME type.
                     let (ext_mime, ext_cs) = mime_for_path(rel);
                     st.mime = ext_mime.to_owned();
                     st.charset = ext_cs.map(str::to_owned);

@@ -1,8 +1,7 @@
 --!strict
--- The Context tab (tab.tsx): the session's figures in a two-column grid (one column under 32rem)
--- and its raw messages, each opening to its JSON, with Export session. The messages are those
--- Desktop's timeline would hold (the host's `windowStart` on), read off the server again whenever
--- the session changes.
+-- The Context tab shows the session's figures in a two-column grid (one column under 32rem)
+-- and its raw messages, each opening to its JSON, with Export session. Messages from the host's
+-- `windowStart` onward are read from the server again whenever the session changes.
 
 local ui = require("@opencode/ui")
 local json = require("./json")
@@ -21,7 +20,7 @@ export type State = {
     -- Moves each time a row opens or shuts, for the tab's memo version.
     toggles: number,
     export: Export,
-    -- Each session's messages Desktop holds, as last read, split once per answer and window.
+    -- Each session's messages as last read, split once per answer and window.
     parsed: { [string]: { key: string, raws: { Raw } } },
     -- Each page of messages read, by its path: split once per answer.
     pages: { [string]: { generation: number, raws: { Raw }, next: string? } },
@@ -43,19 +42,17 @@ local function messagesPath(session: string): string
     return `/api/session/{session}/message?limit=200&order=asc`
 end
 
--- The session's newest 80 messages, newest first: Desktop's first read (40, then up to three
--- pages of 20 for a cut turn) and a little room, without the whole of a long session's newest
--- 200 (2.6 MB on a long real one).
+-- Fetch the newest 80 messages first. This limits the initial payload while leaving room for
+-- a turn that crosses the initial 40-message page.
 local function latestPath(session: string): string
     return `/api/session/{session}/message?limit=80&order=desc`
 end
 
 -- Props every use shares, frozen: the host decodes a frozen table once and copies the node.
--- What Desktop's formatter writes for a figure it doesn't have (`format.ts`).
+-- An em dash marks a missing figure.
 local DASH = "\u{2014}"
 local STAT = table.freeze({ gap = 4, w = 0, grow = 1, minW = 0 } :: UiBoxProps)
--- `packages/gui-plugins/src/context/tab.tsx:34-35` (`4d4a95a3239c`), `utilities.css:21-37`,
--- `theme.css:8,12-13,16,19`: `.text-12-regular` & `.text-12-medium` are both `13px`, `line-height: 150%` (`19.5px`).
+-- Stat names and values both use 13 px text with 150% line height (19.5 px). Names use regular weight; values use medium.
 local STAT_NAME = table.freeze({ size = 13, weight = "regular" :: FontWeight, lineHeight = 19.5, color = "text-weak" } :: UiTextProps)
 local STAT_VALUE = table.freeze({
     size = 13,
@@ -104,7 +101,7 @@ local RAW_ROW = table.freeze({
     role = "button",
     w = "full",
     h = 32,
-    -- `accordion-trigger` (`accordion.css:35-46`): 1 pt border + 12 pt inline padding = 13 pt inset.
+    -- `accordion-trigger`: 1 pt border + 12 pt inline padding = 13 pt inset.
     px = 13,
     gap = 8,
     align = "center",
@@ -173,8 +170,8 @@ local RAW_JSON = table.freeze({
     color = "text-chrome",
 } :: UiTextProps)
 
--- `raws`: the messages Desktop holds, nil until they're read; the counts wait for them, the step's
--- figures (the host's, off the same messages) don't.
+-- `raws` holds the session messages and is nil until they're read. The counts wait for them; the
+-- host's step figures come from the same messages but don't wait for this read.
 local function stats(env: Env, session: Session?, sid: string, raws: { Raw }?, wide: boolean): ui.Node
     local I18n = env.I18n
     -- The step whose tokens fill the context window, as the header reads it (`lastAssistantWithUsage`
@@ -215,7 +212,7 @@ local function stats(env: Env, session: Session?, sid: string, raws: { Raw }?, w
     local function stat(name: string, value: string): ui.Node
         return ui.col(STAT, { ui.text(I18n:T(name), STAT_NAME), ui.text(value, STAT_VALUE) })
     end
-    -- `tab.tsx`: omit Total Cost when no session is selected, or when spend is zero on OpenCode Go.
+    -- Hide Total Cost when no session is selected or when OpenCode Go spend is zero.
     local costProvider: string? = if session and session.modelId and session.modelId ~= ""
         then session.providerId
         else session and session.usageProviderId
@@ -443,9 +440,8 @@ local function page(env: Env, path: string, version: number): ({ Raw }?, string?
     return raws, next, res.generation
 end
 
--- Desktop's rows for the inbox's undelivered prompts and synthetic inputs, after `shown`: each
--- `{ id, type, ...payload, time: { created } }` (`data.ts` `materializeInboxMessage`), unless the
--- transcript already holds it.
+-- Append undelivered prompts and synthetic inputs as message rows with `id`, `type`, payload
+-- fields, and `time.created`. Skip IDs already in the transcript.
 local function pending(inbox: Resource, shown: { Raw })
     if inbox.status ~= "ready" then
         return
@@ -468,10 +464,8 @@ local function pending(inbox: Resource, shown: { Raw })
     end
 end
 
--- Session `sid`'s messages as Desktop holds them (`data.session.message.list`), oldest first: from
--- the host's `windowStart` (the window's arithmetic is the host's, `context_window.rs`) to the
--- newest, read newest first in pages (80, then 100 at a time) until the start shows. Nil until they're known; what showed
--- stays while a page loads.
+-- Return the host's timeline window oldest first. Read backward to `windowStart`, fetching 80 messages initially
+-- and 100 per subsequent page. Return cached rows while loading, or nil if none are available.
 local function held(env: Env, sid: string, session: Session?): ({ Raw }?, string)
     local start = if session then session.windowStart else nil
     if start == "" then
@@ -481,9 +475,8 @@ local function held(env: Env, sid: string, session: Session?): ({ Raw }?, string
     -- that grows as the reader scrolls back reads further pages, each once.
     local path = latestPath(sid)
     local version = if session then session.messagesVersion else 0
-    -- Desktop lists each undelivered prompt and synthetic input after the messages (`data.ts`
-    -- `materializeInboxMessage`).
-    -- Asked for with the newest page, so both reads go at once.
+    -- List each undelivered prompt and synthetic input after the messages. Request the inbox
+    -- and the newest page together so both reads run at once.
     local inbox = env.Server:Resource(`/api/session/{sid}/inbox`, version, true)
     page(env, path, version)
     if inbox.status == "loading" then

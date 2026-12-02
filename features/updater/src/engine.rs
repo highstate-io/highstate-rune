@@ -217,10 +217,9 @@ impl Engine {
     }
 }
 
-/// The updater's records, in the app's state (Desktop's updater plugin namespace): `ready` (the
-/// staged version), `rune.rolloutBucket` (this install's 0-99 rollout seed) and
-/// `rune.installedRelease` (`<version> <sha256>` of the release last staged). Read and written in
-/// memory; the storage lands them behind.
+/// Updater storage namespace. `ready` holds the staged version, `rune.rolloutBucket` holds this
+/// install's rollout bucket (0–99), and `rune.installedRelease` holds `<version> <sha256>` for
+/// the last staged release. The storage layer persists in-memory writes.
 pub const NAMESPACE: &str = "plugin.updater";
 
 #[allow(clippy::disallowed_methods)]

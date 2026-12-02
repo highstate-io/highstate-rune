@@ -1,8 +1,6 @@
-//! The composer's submit, as far as Rune's needs a lifecycle (`composer/machine.ts`
-//! `ComposerSubmitState`): every other send leaves at once, but one pressed while a session is
-//! still opening (`App::opening`, its page held on the old one) is held rather than dropped. It
-//! goes through when the session has opened, and is cancelled, its words left in the composer,
-//! when the draft changes first or the window goes elsewhere (`hold.changed`, `unmounted`).
+//! Submit immediately unless a session is opening and the previous page is still visible. Hold
+//! that submission until the new session opens. Editing the draft or navigating away cancels
+//! the pending submission and preserves the composer's text.
 
 use rune::Tx;
 use rune::machine::{Attempt, Effects, Seq};

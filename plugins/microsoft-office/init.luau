@@ -1,9 +1,7 @@
 --!strict
--- Desktop's built-in Microsoft Office plugin (`packages/gui-plugins/src/microsoft-office`):
--- read-only previews of Word, Excel and PowerPoint files in the file view. One viewer per kind,
--- as Desktop adds one `FileViewer` per kind. Bytes that are no Office Open XML package show the
--- binary placeholder with why; the rest open in the host (`Office:OpenAsync`), whose engines lay
--- them out on a thread of their own and draw their pages as vectors at the display's scale.
+-- Registers read-only Word, Excel, and PowerPoint previews, one file viewer per format. Invalid
+-- Office Open XML packages show the binary placeholder with a reason. `Office:OpenAsync` opens
+-- supported files for layout on a worker thread and vector rendering at display scale.
 
 local plugin = require("@opencode/plugin")
 local machine = require("@self/machine")

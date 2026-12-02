@@ -1,7 +1,5 @@
-//! The line comments of a session's file in one view: what the code and diff views ask
-//! (`highstate_code_view::notes::LineNotes`), and the hand-offs a view takes part in: revealing a
-//! comment a card or a new comment asked for (`comment.focus`), and showing a mode's lines
-//! selected again after the view reloaded them (a changed diff, a reread file).
+//! Connect code and diff viewers to line comments through `LineNotes`. Reveal a
+//! requested comment in its viewer and restore highlights after a file or diff reloads.
 
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
@@ -80,9 +78,8 @@ fn handoff_impl(notes: &Notes, host: &mut dyn LineCommentsHost, path: &str, h: H
     match h {
         Handoff::Selected(r) => line_comment(host, &spot, Event::LineSelected(r), tx),
         Handoff::Ended(r) => line_comment(host, &spot, Event::SelectionEnded(r), tx),
-        // Desktop's file view lets an empty box go and leaves the line lit; its diff view,
-        // whose selection the mode controls, keeps both (Pierre's `pendingSingleLineUnselect`
-        // ends with the controlled range).
+        // In Files, dismiss an empty draft but keep the line highlighted. In a diff,
+        // report the line as the completed selection.
         Handoff::Unselected(line) if notes.surface == Surface::Files => {
             line_comment(host, &spot, Event::LineSelected(None), tx);
             if matches!(host.line_comments().mode(&spot), Mode::Idle) {
@@ -157,9 +154,8 @@ pub(super) fn hash_mode(mode: &Mode, h: &mut impl Hasher) {
     }
 }
 
-/// Reveals the comment a session asked for in a view that shows its file (`focusComment`, the
-/// review's focus driver), and acknowledges it; lets a lapsed request go; and shows each mode's
-/// lines selected in a view that lost them to a reload.
+/// Reveal pending comment targets in open viewers, expire stale requests and restore
+/// selections lost when a viewer reloaded.
 pub fn reveal(host: &mut dyn LineCommentsHost, tx: &mut Tx) -> bool {
     let mut changed = false;
     let now = tx.clock();
@@ -200,8 +196,7 @@ pub fn reveal(host: &mut dyn LineCommentsHost, tx: &mut Tx) -> bool {
     changed
 }
 
-/// A view that reloaded its lines (a changed diff, a reread file) shows the mode's lines again,
-/// as Desktop hands its viewer `selectedLines` on every render.
+/// Restore the mode’s selection after a file or diff reload.
 fn resync(host: &mut dyn LineCommentsHost) {
     let wanted: Vec<(Spot, Range)> = host
         .line_comments()
@@ -232,7 +227,7 @@ pub fn set_code_doc_selection(doc: &mut CodeDocState, range: Option<Range>) {
     doc.set_selection(range.map(|r| FileLineSelection { start: r.start, end: r.end }));
 }
 
-/// Formats up to two preview lines (`previewSelectedLines`) from a [`CodeDocState`].
+/// Format up to two preview lines from a [`CodeDocState`].
 pub fn code_doc_preview(doc: &CodeDocState, range: Range) -> Option<String> {
     let (a, b) = range.ordered();
     let lines: Vec<String> = (a.max(1)..=b).take(2).map(|n| doc.line(n).unwrap_or("").to_owned()).collect();
@@ -256,7 +251,7 @@ pub fn set_diff_doc_selection(diffs: &mut DiffDocState, path: &str, range: Optio
     diffs.set_selection(range.map(|r| super::diff_selection(file, r)));
 }
 
-/// Formats up to two preview lines (`previewSelectedLines`) from a [`DiffDocState`] for `path`.
+/// Format up to two preview lines from a [`DiffDocState`] for `path`.
 pub fn diff_doc_preview(diffs: &DiffDocState, path: &str, range: Range) -> Option<String> {
     let (a, b) = range.ordered();
     let f = diffs.file_index(path)?;

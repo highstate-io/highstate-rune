@@ -1,9 +1,9 @@
-//! The changes engine behind Desktop's review plugin (`packages/gui-plugins/src/review/`), which
-//! now runs as Luau (`plugins/review`): each session's diffs for the current source (`git`,
-//! `branch` or `turn`) read from the server, parsed off the UI thread into the diff view's state,
-//! and the file the preview shows. Also provides untracked folder loading (`folders`), the narrow
-//! Changes view (`mobile`), focus anchor matching (`focus`), and the file-panel chrome Review and
-//! Files share (`chrome`).
+//! Changes engine for the Luau Review plugin (`plugins/review`). Fetches each session's Git,
+//! branch, or turn diffs, parses them off the UI thread, and tracks the file shown in the
+//! preview.
+//!
+//! Also handles untracked folder listings (`folders`), the narrow Changes view (`mobile`), focus
+//! anchor matching (`focus`), and panel chrome shared by Review and Files (`chrome`).
 
 #![forbid(unsafe_code)]
 
@@ -36,13 +36,12 @@ pub use folders::{expand_folder, toggle_folder};
 pub use highstate_code_view::data::review as data;
 pub use highstate_code_view::data::review::ChangeMode;
 
-/// The review panel's one tab (Desktop's `review:changes`).
+/// Tab key for the Review panel's Changes tab.
 pub const REVIEW_KEY: &str = "review:changes";
 
-/// Where a session's changes stand, as Desktop's `gui-plugins/src/review/machine.ts`
-/// (`ReviewDiffState`) shows them (`ReviewDiffView`): loading, or landed for a mode and file
-/// revision, where a project without a repository has none to show (`no-vcs`). A newer revision
-/// reads again while the landed changes stay shown (`refreshing`).
+/// Load state for a session's changes. Completed reads track the source mode and file revision;
+/// `NoVcs` indicates that the project has no repository. Loaded changes stay visible while a
+/// newer revision is fetched.
 #[derive(Debug)]
 pub enum Load {
     /// The mode's changes haven't landed; `focus` is a change to scroll to once they do.
@@ -117,7 +116,7 @@ pub struct SessionReview {
     pub tree: TreeModel<FileNode<ReviewFileMeta>>,
     /// The file the preview shows: the one picked, else the server's first.
     pub active_path: Option<String>,
-    /// The file highlighted by arrow keys inside the Review sidebar filter list (`review/panel.tsx:410-422`).
+    /// The file highlighted by arrow keys inside the Review sidebar filter list.
     pub highlighted_filter_path: Option<String>,
     pub load: Load,
     /// Pending jump target when `open_for_session` requested a file not yet in a hydrated cache
@@ -172,8 +171,7 @@ impl SessionReview {
         self.meta.iter().fold((0, 0), |(a, d), m| (a + m.additions, d + m.deletions))
     }
 
-    /// Shows `path` in the preview, alone (Desktop's `SessionReviewFilePreviewV2`), and selects it
-    /// in the tree.
+    /// Selects `path` in the tree and limits the preview to that file.
     pub fn show(&mut self, path: &str) {
         if self.active_path.as_deref() != Some(path) || self.diffs.only().is_none() {
             self.active_path = Some(path.to_owned());
@@ -200,9 +198,9 @@ impl SessionReview {
         self.stamp += 1;
     }
 
-    /// Hydrates this session from a cached diff snapshot so reopen, same-directory session
-    /// switches, and mode switches paint on frame 1 while a background refresh runs
-    /// (`packages/gui-plugins/src/review/model.ts:296, 311, 327-330`, `machine.ts:212-215, 238-240`).
+    /// Restores a cached diff snapshot for the first frame after reopening Review, switching sessions
+    /// in the same directory, or switching source modes. Refreshes can run while the snapshot is
+    /// visible.
     pub(crate) fn hydrate_from_cache(
         &mut self,
         cached: &CachedReview,
@@ -226,8 +224,8 @@ impl SessionReview {
         let _ = self.load.landed(self.mode, 0, no_git);
     }
 
-    /// Takes a new list of changes: the tree keeps the folders the user closed, the preview keeps
-    /// its file while it still changed, else shows the server's first (Desktop's `activeFile`).
+    /// Applies a new change list while preserving collapsed folders. Keeps the previewed file if
+    /// it is still listed; otherwise selects the server's first file.
     pub(crate) fn land(
         &mut self,
         files: Vec<FileDiff>,
@@ -259,10 +257,9 @@ impl SessionReview {
     }
 }
 
-/// Trailing-edge 100 ms debounce on `filesystem.changed`, matching Desktop's
-/// `debounce(..., 100)` (`packages/gui-plugins/src/review/model.ts:403-420`), so a burst of
-/// agent writes runs one diff read once it settles. Opening the panel, switching source,
-/// pressing Retry or ending a turn step asks at once (`Due`).
+/// Wait after the last `filesystem.changed` event before fetching diffs, so a burst of
+/// writes triggers one read. Opening Review, switching sources, retrying, and finishing a
+/// turn step trigger an immediate refresh.
 const FILESYSTEM_DEBOUNCE: Duration = Duration::from_millis(100);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -341,8 +338,8 @@ pub struct CachedVcs {
     pub lacks_provider: bool,
 }
 
-/// Cache key mirroring Desktop's query key (`packages/gui-plugins/src/review/model.ts:327-330`):
-/// Git/Branch diffs are shared per `(server_base, directory, mode)`; Turn diffs are per session.
+/// Identifies cached diffs on a server: Git and branch results are shared by directory and mode;
+/// turn results belong to a session.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum ReviewCacheKey {
     Vcs { server_base: String, directory: String, mode: ChangeMode },
@@ -390,10 +387,9 @@ pub struct ReviewPane {
     pub(crate) vcs_fetch: Latest<(String, String, Option<FetchedVcs>)>,
     pub(crate) file_fetch: Latest<(String, String, Option<String>)>,
     pub(crate) asked: Option<(String, ChangeMode, u64)>,
-    /// Desktop's `waiting` (`packages/gui-plugins/src/review/machine.ts:22-28, 50, 92`): sessions
-    /// whose changes were wanted before the server listed them, so their folder isn't known.
-    /// Nothing is asked for them, since the server would answer for its own folder; they show
-    /// as loading, and [`poll`] asks once the folder is known.
+    /// Sessions whose changes were requested before the server listed them, so their folder isn't known.
+    /// They show as loading until [`poll`] can request changes for the right folder; an earlier request
+    /// would return changes for the server's own folder.
     pub(crate) waiting: HashSet<String>,
     pub(crate) vcs_asked: Option<(String, String)>,
     pub(crate) vcs_cache: HashMap<(String, String), CachedVcs>,
@@ -406,13 +402,13 @@ impl Default for ReviewPane {
         Self {
             sessions: HashMap::new(),
             empty_diffs: DiffDocState::default(),
-            // Desktop's `review.diffStyle` starts split.
+            // Use split view by default.
             diff_mode: DiffMode::Split,
             expand_mode: ExpandMode::Collapse,
             refresh: Refresh::Idle,
             revision: 1,
             // Opening the panel asks at once, while `filesystem.changed` waits out
-            // `FILESYSTEM_DEBOUNCE` in `Refresh` (`packages/gui-plugins/src/review/model.ts:403`).
+            // `FILESYSTEM_DEBOUNCE` in `Refresh`.
             diff_fetch: Latest::default(),
             vcs_fetch: Latest::default(),
             file_fetch: Latest::default(),
@@ -443,8 +439,7 @@ impl ReviewPane {
         self.waiting.insert(sid.to_owned());
     }
 
-    /// Whether session `sid` waits for the server to list it (Desktop's `waiting`): nothing is
-    /// known about it yet, its saved source included.
+    /// Returns whether the engine is waiting for the server to list `sid`. Until then, its saved review mode is unknown.
     pub fn waits(&self, sid: &str) -> bool {
         self.waiting.contains(sid)
     }
@@ -529,9 +524,8 @@ pub trait ReviewHost: highstate_kernel::AppEnv {
         None
     }
 
-    /// The source session `sid` last chose, where the host keeps one (Desktop's stored review
-    /// state). Asked when a session the engine waited for is listed: it's kept under the
-    /// session's folder, which nothing knew before.
+    /// Returns the review mode last saved for `sid`, if available. The engine asks after the
+    /// server lists the session because the setting is stored under the session's folder.
     fn saved_mode(&self, sid: &str) -> Option<ChangeMode> {
         let _ = sid;
         None

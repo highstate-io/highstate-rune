@@ -1,6 +1,4 @@
-//! Settings › Providers (`settings/providers/providers.tsx`): the providers the server runs, each
-//! with how it connects (API key, account, environment, config) and its accounts or Disconnect,
-//! then the popular providers to connect and Show more providers, which opens the connect list.
+//! Connected providers and accounts, followed by providers available to connect.
 
 use highstate_i18n::t;
 use highstate_kit::integration::Integration;
@@ -21,8 +19,7 @@ use crate::jobs::{SettingsJob, SettingsRequest};
 /// `dialog-title`: 15 on 20 at 530, -0.13 tracking.
 const DIALOG_TITLE: TextStyle = TextStyle::new(15.0, 530.0).lh(20.0).tracking(-0.13);
 
-/// Desktop's popular providers, in its order (`catalog/order.ts`).
-// `packages/app/src/providers/catalog/order.ts` (`opencode#66736`).
+/// Popular providers in display order.
 const POPULAR: [&str; 9] = ["opencode-go", "opencode", "openai", "anthropic", "claude-agent", "github-copilot", "google", "openrouter", "vercel"];
 
 /// The Connected rows' account rename/removal state. At most one row's rename field or removal
@@ -167,7 +164,7 @@ fn rename_key(s: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
     true
 }
 
-/// `DialogConfirmProviderRemoval` (#64212), shared by Disconnect and Remove account.
+/// Shared confirmation for disconnecting a provider or removing one account.
 pub fn confirmation<H: SettingsHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> Vec<El> {
     let Accounts::Confirm(target) = &s.settings_pages().accounts else { return vec![] };
     let (title, description, action) = match target {
@@ -248,8 +245,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
     let mut popular: Vec<(String, String)> = integrations
         .iter()
         .filter(|i| POPULAR.contains(&i.id.as_str()))
-        // OpenCode Go connects through OpenCode, so it is listed only for someone who has saved a Go
-        // key (`providers.tsx` `popular`, opencode#65740).
+        // Offer OpenCode Go separately only when a Go key has been saved.
         .filter(|i| i.id != "opencode-go" || i.connections.iter().any(|c| c.credential))
         .filter(|i| {
             if i.id == "opencode" {
@@ -266,10 +262,10 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
         .key("settings-providers-view-all")
         .font(NAME)
         .color(p.accent)
-        // Inside `.settings-section` (`gap: 16px`) plus `.settings-providers-view-all { margin-top: 20px }` (`settings.css`).
+        // Separate the provider picker from the list of popular providers.
         .mt(36.0)
         .link(Link::new(0..more_words.len(), "more").role("button").label(more_words).hover(LinkPaint::new().color(p.accent_hover)))
-        // `.settings-providers-view-all`: the arrow on Desktop (`packages/desktop/src/renderer/styles.css:15`).
+        // Keep the arrow over “View all providers”; activating the text opens the provider picker.
         .cursor(rune::Cursor::Default)
         .on_link(|s: &mut H, _: &str, tx: &mut Tx| open_connect_from_settings(s, None, tx));
     let body = col()
@@ -298,9 +294,8 @@ fn toggle_console_providers(s: &mut dyn SettingsHost, tx: &mut Tx) {
     pages.console_expanded = !pages.console_expanded;
 }
 
-/// Connected OpenCode Console workspace row (`providers.tsx:551-612`, `settings.css:1079-1200`):
-/// `OpenCode` + workspace badge, expandable provider list where clicking any provider jumps to
-/// Settings › Models, expands its section, and scrolls/focuses it.
+/// List providers beneath their Console workspace. Choosing a provider opens Models,
+/// expands its section and moves focus to it.
 fn console_row<H: SettingsHost + PopupHost + 'static>(
     s: &H,
     p: &Pal,

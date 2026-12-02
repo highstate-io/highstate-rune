@@ -1,7 +1,7 @@
-//! The app's executable as `SSH_ASKPASS` for the SSH plugin, as Desktop's CLI is: `ssh` runs it
-//! with the prompt as its argument and `OPENCODE_SSH_ASKPASS_PORT` and `_TOKEN` set; it hands the
-//! prompt to the plugin over that loopback port, prints the answer the user gave in the app's
-//! dialog, and exits, without opening a window.
+//! Runs the app executable as `SSH_ASKPASS` for the SSH plugin. The helper forwards `ssh`'s
+//! prompt argument over loopback using `OPENCODE_SSH_ASKPASS_PORT` and
+//! `OPENCODE_SSH_ASKPASS_TOKEN`, prints the answer from the app's dialog, and exits without
+//! opening a window.
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpStream;

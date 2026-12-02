@@ -21,7 +21,7 @@ pub enum Group {
     /// The open session when no group shows it: unheaded, first.
     Current,
     Needs,
-    /// The pinned sessions, then the settled ones, under the Recent header (`opencode#66494`).
+    /// The pinned sessions, then the settled ones, under the Recent header.
     Recent,
     /// The shelf below the list, or a group in it (`workingPlacement`).
     Working,
@@ -73,7 +73,7 @@ pub struct Order {
     /// current row.
     pub open: Option<usize>,
     /// The selected working session's place in `rows`, if any: kept visible in the collapsed
-    /// Working section so the open session never drops out of the list (`opencode#66500`).
+    /// Working section so the open session never drops out of the list.
     pub selected_working: Option<usize>,
     /// Which reading this is: a new one has a new number.
     pub generation: u64,
@@ -89,7 +89,7 @@ impl Order {
         let range = self.groups[g as usize].clone();
         match g {
             Group::Recent if !folds.recent => range.take(self.pinned + RECENT_LIMIT).collect(),
-            // Collapsed Working still shows the selected session (`inbox.tsx:176-184`, `opencode#66500`).
+            // Collapsed Working still shows the selected session.
             Group::Working if !folds.working => self.selected_working.into_iter().collect(),
             Group::Archived if !folds.archived => Vec::new(),
             Group::Current => {
@@ -129,7 +129,7 @@ impl Order {
 
 /// The row to open after `key` leaves the inbox: the nearest available one below it in `keys`
 /// (the list as it showed before the row left), or the nearest one above when nothing below is
-/// left (`packages/app/src/shell/titlebar/inbox-successor.ts`, `opencode#66558`).
+/// left.
 pub fn inbox_successor(keys: &[String], key: &str, available: impl Fn(&str) -> bool) -> Option<String> {
     let index = keys.iter().position(|k| k == key)?;
     keys[index + 1..]
@@ -154,8 +154,7 @@ pub struct Kept(RefCell<Option<(u64, Rc<Order>)>>);
 
 impl App {
     /// Snapshots the inbox's visible row order while the open session is non-archived and visible,
-    /// so archiving or deleting it opens the row below it rather than falling back to tab order
-    /// (`packages/app/src/shell/titlebar/inbox.tsx:212-248`, `opencode#66558`).
+    /// so archiving or deleting it opens the row below it rather than falling back to tab order.
     pub(crate) fn record_inbox_shown(&mut self) {
         if self.tab_layout() != crate::layout_state::TabLayout::Inbox {
             return;
@@ -180,8 +179,7 @@ impl App {
         self.sidebar_inbox.focus.note_order(card_order);
     }
 
-    /// Picks the inbox successor row after `gone` (sessions on `server`) left the list
-    /// (`inbox.tsx:226-248`, `opencode#66558`).
+    /// Picks the inbox successor row after `gone` (sessions on `server`) left the list.
     pub(crate) fn pick_inbox_successor(&self, server: &ServerKey, gone: &[String]) -> Option<String> {
         if self.tab_layout() != crate::layout_state::TabLayout::Inbox {
             return None;
@@ -199,8 +197,7 @@ impl App {
     }
 
     /// Handles server-pushed `session.archived` / `session.deleted` removals in Inbox layout:
-    /// if the removed session is currently open, opens its inbox successor before dropping its tab
-    /// (`packages/app/src/shell/tabs/tabs.tsx:739-810`, `inbox.tsx:226-248`, `opencode#66558`).
+    /// if the removed session is currently open, opens its inbox successor before dropping its tab.
     /// Returns `true` when this handler took over navigation for the removed session.
     pub(crate) fn on_server_inbox_removed(&mut self, server: &ServerKey, id: &str, archived: bool, tx: &mut rune::Tx) -> bool {
         if self.tab_layout() != crate::layout_state::TabLayout::Inbox {

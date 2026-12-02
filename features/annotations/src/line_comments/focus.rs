@@ -1,22 +1,19 @@
-//! A session's comment focus hand-off and its active comment, as Desktop's
-//! `transitionCommentFocus` (`app/src/composer/comment-focus-machine.ts`) runs it: a new comment,
-//! or a card opened from the composer, asks the view that shows its file to reveal it; that view
-//! acknowledges, or the request lapses after [`TIMEOUT`] so a view opened minutes later doesn't
-//! jump to an old comment. `active` marks the card the composer shows opened.
+//! Track the active composer card and requests to reveal its lines. A request expires
+//! after [`TIMEOUT`] so a viewer opened later does not jump to a stale comment.
 
 use rune::machine::{Attempt, Effects, Seq};
 
-/// `COMMENT_FOCUS_TIMEOUT_MS`.
+/// Time in seconds for a viewer to acknowledge a reveal request.
 pub const TIMEOUT: f64 = 5.0;
 
-/// `CommentTarget`.
+/// File and comment to reveal.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Target {
     pub file: String,
     pub id: String,
 }
 
-/// `CommentFocusState` (a session's comments here live as long as the app, so no `disposed`).
+/// Pending reveal request and active composer card for one session.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum Focus {
     #[default]
@@ -28,8 +25,7 @@ pub enum Focus {
 }
 
 pub enum Event {
-    /// A view or a new comment asks for `target`; `None` is a view's acknowledgement
-    /// (`focus.set`).
+    /// Request a reveal, or acknowledge the current request with `None`.
     Set(Option<Target>, f64),
     /// The user opened a comment from its card: reveal it and mark it active.
     Opened(Target, f64),
@@ -43,7 +39,7 @@ pub enum Effect {
 }
 
 impl Focus {
-    /// The comment a view should reveal now (`commentFocusTarget`).
+    /// Comment awaiting reveal by its viewer.
     pub fn target(&self) -> Option<&Target> {
         match self {
             Focus::Pending { target, .. } => Some(target),
@@ -51,7 +47,7 @@ impl Focus {
         }
     }
 
-    /// The card the composer marks opened (`commentActiveTarget`).
+    /// Comment whose composer card is active.
     pub fn active(&self) -> Option<&Target> {
         match self {
             Focus::Idle => None,

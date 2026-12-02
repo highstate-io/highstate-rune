@@ -102,7 +102,7 @@ pub fn bottom_dock<H: PanelsHost + 'static>(
         .on_press(|s: &mut H| focus_bottom_pane(s))
         .child(body);
 
-    // Hidden rather than unmounted, so its terminals keep their screens (`screen.tsx:544`); its
+    // Hidden rather than unmounted, so its terminals keep their screens; its
     // height flies shut and open on the side region's spring.
     let outer = col()
         .key("bottom-dock")

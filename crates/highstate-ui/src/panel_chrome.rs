@@ -1,5 +1,4 @@
-//! The file panel frame Review and Files share (`SessionFilePanelV2`, `SessionReviewV2Sidebar`,
-//! `session-review-v2.css`, `file-tree.css`): the tree toggle pinned at the panel's top left, the
+//! Review and Files share a file panel frame: the tree toggle pinned at the panel's top left, the
 //! 48 px sidebar header and toolbar, the borderless filter field, and 28 px tree rows.
 
 use rune::{Anim, Color, El, Icon, KeyEvent, TextEdit, TextStyle, Tx, col, el, icon, row, text};
@@ -15,9 +14,8 @@ const INSTANT: Anim = Anim::INSTANT;
 pub const BAR_H: f32 = 48.0;
 pub const TOGGLE_INSET: f32 = 54.0;
 pub const ROW_H: f32 = 28.0;
-/// Each tree level's indent in Desktop's Pierre tree (`@pierre/trees@1.0.0-beta.6` `dist/style.js` +
-/// `packages/gui-plugins/src/file/pierre-tree.tsx:54-67`):
-/// `--trees-item-row-gap (6px) + (--trees-icon-width (16px) / 2 - 0.5px) + border (1px) + (--trees-level-gap (8px) - 1px) = 21.5px`.
+/// Each tree level adds 21.5 px of indent: a 6 px row gap, half a 16 px icon minus 0.5 px,
+/// a 1 px border, and an 8 px level gap minus 1 px.
 pub const INDENT: f32 = 21.5;
 
 pub static FILETREE: Icon = Icon {
@@ -42,8 +40,7 @@ static CHEVRON_RIGHT: Icon = Icon {
 };
 
 fn sidebar_toggle_shell(p: &Pal, key: &'static str, open: bool, disabled: bool, end: bool) -> El {
-    // `session-review-v2-sidebar-toggle`: 8 from the inline start, or from the inline end with
-    // the sidebar on the end edge (`data-sidebar-side="end"`).
+    // Pin the tree toggle 8 px from the start edge, or 8 px from the end edge when the sidebar is on that side.
     let b = if end { el().pin(None, Some(9.5), Some(8.0), None) } else { el().absolute(8.0, 9.5) };
     let b = b
         .key(key)
@@ -145,9 +142,8 @@ fn filter_field_frame(p: &Pal, hovered_key: &str, focused: bool, input: El, clea
     col().w_full().px(8.0).pb(4.0).child(field)
 }
 
-/// The sidebar's filter (`TextInput` on the invisible surface): 28 px, no fill until hovered or
-/// focused, then the hover overlay and, focused, a 1 px focus ring. It marks misspelled words
-/// as Desktop's `TextInput` does, when `spellcheck` (Settings › General › Spellcheck).
+/// The sidebar's 28 px filter field is transparent at rest. Hover and focus show the hover
+/// overlay; focus also adds a 1 px ring. Settings › General › Spellcheck controls spelling marks.
 #[allow(clippy::too_many_arguments)]
 pub fn filter_field<S: 'static>(
     p: &Pal,
@@ -169,14 +165,13 @@ pub fn filter_field<S: 'static>(
     filter_field_frame(p, hovered_key, edit.focused, input, clear_btn)
 }
 
-/// A tree row (`file-tree-v2-row`): a folder shows only its chevron, 1 px low, a file its
-/// `@pierre/trees` icon, in its type's colour on the selected row; the selected row takes the
-/// pressed overlay and the base text colour.
+/// Folders show a chevron offset 1 px downward; files show a file-type icon.
+/// Selection applies the pressed overlay and base text colour, and gives file icons their file-type colour.
 pub fn tree_row(p: &Pal, name: &str, depth: u32, expanded: Option<bool>, file_glyph: Option<TreeIcon>, selected: bool) -> El {
     tree_row_in(p, name, depth, expanded, file_glyph, selected, UI)
 }
 
-/// Files' workspace tree (`@pierre/trees` as Desktop styles it): 12 at 500.
+/// Label style for the Files workspace tree.
 pub const PIERRE: TextStyle = TextStyle::new(12.0, 500.0).lh(16.0);
 
 /// [`tree_row`] with its name in `font`.
@@ -218,7 +213,7 @@ pub fn tree_row_in(p: &Pal, name: &str, depth: u32, expanded: Option<bool>, file
         )
 }
 
-/// A file's change letter at a row's end (`file-tree-v2-change`).
+/// A file's change letter at a row's end.
 pub fn change_letter(p: &Pal, status: FileStatus) -> El {
     let (letter, color) = match status {
         FileStatus::Added => ("A", p.success),

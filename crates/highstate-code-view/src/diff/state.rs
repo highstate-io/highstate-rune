@@ -116,10 +116,9 @@ pub struct DiffDocState {
     pub(crate) visible: usize,
     pub(crate) reported: Option<usize>,
     pub(crate) nav: Option<u32>,
-    /// The line row the keyboard's line cursor is on: the diff's one Tab stop, which Up and Down
-    /// move (a roving tab index). None: the first line row.
+    /// Keyboard cursor row. With no cursor, use the first line row.
     pub(crate) cursor: Option<u32>,
-    /// Find in the diff: Pierre's file find over the rows it shows (`super::find`).
+    /// Find state for the rendered diff lines.
     pub find: super::find::DiffFind,
 }
 
@@ -148,8 +147,7 @@ impl DiffDocState {
             ui: Vec::new(),
             mode: DiffMode::Unified,
             expand_mode: ExpandMode::Collapse,
-            // Desktop's review wraps long lines (`overflow={props.overflow ?? "wrap"}`,
-            // session-ui `session-review.tsx:691`); only the narrow review lets them scroll.
+            // Wrap long lines by default.
             wrap: true,
             hide_file_headers: false,
             only: None,
@@ -499,8 +497,7 @@ impl DiffDocState {
         self.wrap || self.mode == DiffMode::Split
     }
 
-    /// In split mode, the one side `file` shows across the whole width, as Desktop's review
-    /// draws an added or deleted file: one column, no empty half.
+    /// For added or deleted files in split mode, return the side to show at full width.
     pub(crate) fn single_column(&self, file: usize) -> Option<Side> {
         if self.mode != DiffMode::Split {
             return None;
@@ -723,8 +720,7 @@ impl DiffDocState {
                 let Some(h) = file.hunks.get(gap) else { break };
                 self.hunk_rows.push(first_row);
                 let hu = gap as u32;
-                // Split rows pair lines as Pierre does, by similarity in an uneven run
-                // (`realignChangeContent.js`), from rune-kit's `Line::pair`.
+                // Pair lines in uneven change runs using the diff parser’s similarity matches.
                 match self.mode {
                     DiffMode::Split => rows.extend(h.split_rows().map(|r| match r {
                         SplitRow::Pair { del, add } => DiffRow::Pair { f: fu, h: hu, del: del as u32, add: add as u32 },

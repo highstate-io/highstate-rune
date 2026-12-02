@@ -1,5 +1,4 @@
-//! Experimental automation endpoints (`packages/app/src/automations/source.ts`,
-//! `packages/app/e2e/utils/mock-api.ts`):
+//! Experimental automation endpoints:
 //! `GET /api/experimental/automation`, `POST /api/experimental/automation/:id/{pause,resume}`,
 //! `DELETE /api/experimental/automation/:id`, and `GET /api/command?location[directory]=…`.
 

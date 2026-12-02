@@ -1,17 +1,15 @@
-//! Per-tab clipboard write gate matching official `site-permissions.ts:152-157`,
-//! `page-prompts.ts:453,468`, and `policy.ts:95,111,132-135` (READER-7 N5).
+//! Per-tab clipboard write gate.
 //!
 //! Chromium's Chrome runtime auto-grants `clipboard-sanitized-write` on user activation without
 //! invoking CEF's `on_show_permission_prompt`, so an agent's synthetic click (`Input.dispatch*`)
 //! would let a page overwrite the person's OS clipboard via `navigator.clipboard.writeText()`,
 //! `navigator.clipboard.write()`, or `document.execCommand("copy"|"cut")`.
 //!
-//! Parity contract:
-//! - Agent-driven tabs (`agent_driven == true`, staying refused even after human takeover /
-//!   `user_reclaimed`, matching official `policy.ts:132-135`) and preview tabs (`is_preview`):
-//!   every page clipboard write is refused (`NotAllowedError` / `execCommand -> false` /
-//!   `permissions.query({ name: "clipboard-write" }) -> "denied"`). Tabs born `agent_driven` or
-//!   `is_preview` also disable `BrowserSettings.javascript_access_clipboard` &
+//! Clipboard policy:
+//! - Agent-driven tabs (`agent_driven == true`, even after human takeover / `user_reclaimed`)
+//!   and preview tabs (`is_preview`): every page clipboard write is refused (`NotAllowedError` /
+//!   `execCommand -> false` / `permissions.query({ name: "clipboard-write" }) -> "denied"`).
+//!   Tabs born `agent_driven` or `is_preview` also disable `BrowserSettings.javascript_access_clipboard` &
 //!   `javascript_dom_paste` in Blink C++. Capture-phase `copy`/`cut` listeners call
 //!   `stopImmediatePropagation()` ONLY (never `preventDefault()`), so the person's own `Ctrl+C` /
 //!   right-click Copy still copies the selected text while page `copy` listeners cannot poison
@@ -38,7 +36,7 @@ use serde_json::{Value, json};
 pub const CLIPBOARD_GATE_ID_BASE: i32 = 1_575_000_000;
 
 /// Builds `BrowserSettings` for a pane tab, permanently disabling Blink C++
-/// `javascript_access_clipboard` & `javascript_dom_paste` on tabs born preview or agent-driven (N5).
+/// `javascript_access_clipboard` & `javascript_dom_paste` on tabs born preview or agent-driven.
 pub fn browser_settings(background_color: u32, disable_js_clipboard: bool) -> cef::BrowserSettings {
     let clip = if disable_js_clipboard {
         cef::sys::cef_state_t::STATE_DISABLED
@@ -311,7 +309,7 @@ struct ContextState {
     pending_adds: HashMap<i32, (String, u64)>,
 }
 
-/// The URL a new tab must hold until its gate script is in place (#643 first-load race, READER-7 22 Nov): a tab born
+/// The URL a new tab must hold until its gate script is in place before initial navigation: a tab born
 /// agent-driven opens on `about:blank` and `TabClipboardGate::take_first_load` loads it once the root script is
 /// confirmed, so its first document never runs before the wrap. Not for tabs whose context already defers the first
 /// load, extension URLs, or `about:blank` itself.
@@ -512,11 +510,9 @@ impl TabClipboardGate {
         Some(self.build_cdp("Runtime.addBinding", json!({ "name": self.binding }), session_id).1)
     }
 
-    /// Updates the tab's blocked state (`is_preview || agent_driven`), sticky once `true` for the
-    /// life of the tab (matching official `policy.ts:132-135`), returning CDP messages that
-    /// immediately update every live execution context AND replace each session's
-    /// `Page.addScriptToEvaluateOnNewDocument` script for future navigations and `about:blank`
-    /// child iframes.
+    /// Once blocked, a tab stays blocked for its lifetime. Return CDP messages that update live
+    /// execution contexts and replace each session's new-document script so the block also
+    /// applies after navigation and in new about:blank frames.
     pub fn set_blocked_messages(&self, next_blocked: bool) -> Vec<String> {
         if self.pass_through_popup {
             return Vec::new();
@@ -531,7 +527,7 @@ impl TabClipboardGate {
     }
 
     /// Updates ONLY contexts whose recorded origin belongs to `ext_id` (preventing any
-    /// cross-extension clobber on reload/uninstall; READER-7 `#643-B4`).
+    /// cross-extension clobber on reload/uninstall).
     pub fn sync_ext_contexts_for(&self, ext_id: &str, ext_allowed: bool) -> Vec<String> {
         if self.pass_through_popup {
             return Vec::new();

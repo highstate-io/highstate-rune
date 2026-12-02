@@ -1,9 +1,7 @@
-//! One permission request's reply from the dock: Desktop's `PermissionReplyState` and
-//! `transitionPermissionReply` (`session/requests/permission-machine.ts`). The first press
-//! claims the request; it stays on the dock, its buttons off, until the server takes the reply,
-//! then leaves at once without waiting for `permission.replied`. A failure or the 15 s timeout
-//! gives the buttons back with a toast. `permission.replied` (Desktop's `resolved`) drops the
-//! request and its reply together (`App::forget`).
+//! The first press sends the permission reply and disables the dock buttons. Success removes
+//! the request immediately, without waiting for `permission.replied`. Failure or a 15-second
+//! timeout re-enables the buttons and shows a toast. A `permission.replied` event clears both
+//! the request and its reply state.
 
 /// `PERMISSION_REPLY_TIMEOUT_MS`.
 pub const TIMEOUT_S: f64 = 15.0;
@@ -31,8 +29,7 @@ pub enum Effect {
     /// Sends the reply and starts its timeout.
     Send { attempt: Attempt, session: String, decision: String },
     /// Calls off a reply still in flight: Rune can't stop a write the worker has taken, so its
-    /// answer is dropped when it comes. (Desktop also aborts after an answer, to clear the
-    /// timeout; the attempt fences that timeout here.)
+    /// answer is dropped when it comes. The attempt ID guards against stale timeouts.
     Abort,
     ToastFailed(Option<String>),
 }

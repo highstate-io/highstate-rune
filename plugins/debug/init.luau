@@ -1,9 +1,7 @@
 --!strict
--- Desktop's built-in Debug plugin (`packages/gui-plugins/src/debug`): the debug bar across the
--- window's foot (Toggle debug bar), Capture heap snapshots, and in local and Beta builds memory
--- diagnostics and the motion tools: COMPONENTS the components lab, SPEED and SLOW the app's
--- animation clock, KNOBS the tuning panel. Those builds also get CONSOLE, the plugin console with
--- its command bar (Roblox Studio's Output).
+-- The Debug plugin provides the bottom debug bar and heap snapshots. Local and Beta builds also
+-- include memory diagnostics, the components lab (COMPONENTS), animation speed controls (SPEED
+-- and SLOW), the tuning panel (KNOBS), and the plugin console and command bar (CONSOLE).
 
 local plugin = require("@opencode/plugin")
 local ui = require("@opencode/ui")
@@ -23,7 +21,7 @@ local function nextSpeed(speed: number): number
     return 1
 end
 
--- Shortens a session ID for the bar cell (`shortSessionID` in `debug/bar.tsx`).
+-- Shorten a session ID to fit its debug bar cell.
 local function shortSessionID(id: string?): string?
     if id == nil or id == "" then
         return nil
@@ -130,7 +128,7 @@ return plugin.defineWindow(function(ctx)
         end
     end
 
-    -- FOCUS: every control draws its focus ring (Desktop forces `:focus-visible` over CDP).
+    -- FOCUS: every control draws its focus ring.
     local function runFocus(event: machine.FocusEvent)
         local nextState, effects = machine.focus(focus, event)
         local moved = machine.focusActive(focus) ~= machine.focusActive(nextState)
@@ -218,8 +216,8 @@ return plugin.defineWindow(function(ctx)
         return turn.latest(messages)
     end
 
-    -- The bar (`bar.tsx`, inline): across the window's foot in the mono face, the close button,
-    -- the latest turn's TIME and TPS, MEMLOG in debug builds, and at the far end the motion tools.
+    -- The bar spans the foot of the window in a monospace font: the close button, the latest
+    -- turn's TIME and TPS, MEMLOG in debug builds, and the motion tools at the far end.
     ctx:AddSlot({
         id = "bar",
         at = "window.bottom",
@@ -254,7 +252,8 @@ return plugin.defineWindow(function(ctx)
                 I18n:Locale().id,
             }, ":")
             return v:Memo("debug-bar", version, function()
-                -- Desktop's mono ink: `#171717`, white at 93.6% in dark; names and dim values at 70%.
+                -- Use near-black text in light mode and translucent white in dark mode. Labels and
+                -- dimmed values use 70% of the normal text opacity.
                 local ink = ui.hex(if dark then "#ffffffef" else "#171717ff")
                 local dim = ui.hex(if dark then "#ffffffa7" else "#171717b3")
                 -- `surface-raised-base`: a pressed cell, and any cell under the pointer.
@@ -325,8 +324,7 @@ return plugin.defineWindow(function(ctx)
                         }),
                     })
                 end
-                -- A copyable reading (`CopyCell` in `debug/bar.tsx`): preserves exact value casing
-                -- while enabled; disabled renders uppercased and dimmed like `n/a`.
+                -- Copyable values keep their original casing. Disabled cells show dimmed uppercase text, such as N/A.
                 local function copyCell(
                     key: string,
                     label: string,

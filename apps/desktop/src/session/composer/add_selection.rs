@@ -1,7 +1,6 @@
-//! Add selection to context (`context.addSelection`, ⇧⌘L; `use-session-commands.tsx:376-393,
-//! 597-606`): the lines selected in the side panel's open file go to the composer as a file
-//! card (`editor.tsx:802-830`), and out with the next prompt as `file://<path>?start=&end=`
-//! without a mention (`request.ts:187-196`).
+//! `context.addSelection` (⇧⌘L) adds the selected lines from the side panel’s open file to
+//! the composer as a file card. The next prompt includes a
+//! `file://<path>?start=<line>&end=<line>` attachment without inserting a mention.
 
 use rune::{El, Tx, el, icon};
 
@@ -21,7 +20,7 @@ impl App {
         Some((path, lines))
     }
 
-    /// Desktop's `canAddSelectionContext`: a file is open with lines selected.
+    /// Available when the open file has a line selection.
     pub fn can_add_selection(&self) -> bool {
         self.selected_lines().is_some_and(|(_, lines)| lines.is_some())
     }

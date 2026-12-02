@@ -1,4 +1,4 @@
-//! Explicit per-tab in-page search state machine (`packages/gui-plugins/src/browser/find-machine.ts`).
+//! Explicit per-tab in-page search state machine.
 
 use std::hash::{Hash, Hasher};
 
@@ -59,7 +59,7 @@ impl FindState {
                 if !final_update {
                     return false;
                 }
-                // Match official `find-bar.tsx`: when matches exist, highlight ordinal 1 instead of 0.
+                // Match ordinals start at one. Use the first match if the engine reports zero while matches exist.
                 let active = if total > 0 && active == 0 { 1 } else { active };
                 Self::Found { query: query.clone(), active, total }
             }
@@ -81,7 +81,7 @@ impl FindState {
     }
 }
 
-/// A privacy-safe structured diagnostic event emitted by the engine (`UP-110` `#65096`).
+/// Structured diagnostic event emitted by the engine without private page data.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PageDiagnostic {
     pub tab_id: u64,

@@ -1,6 +1,4 @@
-//! Settings' pages (`settings/pages.ts` and the plugins' `SettingsPage`s), each a view the
-//! two-pane shell (`shell.rs`) hosts beside its rail, and the pieces they share:
-//! `.settings-tab-header`, `.settings-tab-body`, sections, lists, rows and their controls.
+//! Built-in, plugin and project settings pages and their shared layout and controls.
 
 pub mod about;
 pub mod appearance;
@@ -31,7 +29,7 @@ use highstate_ui::style::{UI, UI_MED};
 
 use crate::host::SettingsHost;
 
-/// A page of Settings: Desktop's root tabs (`SettingsRootTab`), a plugin's page, or a project's tab.
+/// A built-in settings page, plugin page or project tab.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Page {
     Providers,
@@ -55,7 +53,7 @@ pub enum Page {
 }
 
 impl Page {
-    /// The tab id Desktop's route names it by (`?tab=`), for settings search and plugins.
+    /// Stable tab ID used by settings search and plugins.
     pub fn id(&self) -> &str {
         match self {
             Page::Providers => "providers",
@@ -215,18 +213,17 @@ impl State {
     }
 }
 
-/// `.settings-tab-title`: 15 on 20 at 640.
+/// Page title style.
 pub const TITLE: TextStyle = TextStyle::new(15.0, 640.0).lh(20.0);
 /// The page's description, on the base 24 line.
 pub const DESCRIPTION: TextStyle = TextStyle::new(13.0, 440.0).lh(24.0);
-/// `.settings-section-title` and a list's names: 13 on 16 at 530.
+/// Section title and list label style.
 pub const NAME: TextStyle = TextStyle::new(13.0, 530.0).lh(16.0);
 pub const NAME_REGULAR: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0).tracking(-0.04);
 pub const BODY: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0);
 pub const LINE: TextStyle = TextStyle::new(13.0, 440.0).lh(24.0);
 
-/// Shows `page` (Desktop's `surface.select`): resets ephemeral page UI state and kicks off loads
-/// for pages that read from the server.
+/// Show the page, reset transient UI state and request any server data it needs.
 pub fn show_page(host: &mut dyn SettingsHost, page: Page) {
     let was_confirm = matches!(host.settings_pages().accounts, providers::Accounts::Confirm(_));
     let _ = host.settings_pages_mut().accounts.step(providers::Event::Close);
@@ -277,7 +274,7 @@ pub fn open_page(host: &mut dyn SettingsHost, page: Page, tx: &mut Tx) {
     show_page(host, page);
 }
 
-/// `.settings-tab-header`: the title and its description, an action at the end.
+/// Page title and description with an optional trailing action.
 pub fn header(p: &Pal, title: &str, description: &str) -> El {
     header_with(p, title, description, None)
 }
@@ -306,7 +303,7 @@ pub fn header_beside(p: &Pal, title: &str, description: &str, action: El) -> El 
     header(p, title, description).center_y().child(action)
 }
 
-/// `.settings-section`: its title over its content, 16 pt apart.
+/// Group settings under a section title.
 pub fn section(p: &Pal, key: &str, title: Option<&str>, content: El) -> El {
     col()
         .key(key.to_owned())
@@ -316,9 +313,7 @@ pub fn section(p: &Pal, key: &str, title: Option<&str>, content: El) -> El {
         .child(content)
 }
 
-/// `[data-component="settings-list"][data-variant="catalog"]`: a `layer-01` card with 8 pt
-/// corners, a 0.5 pt `border-muted` ring inside and 16 pt in from each side; its rows split by
-/// 0.5 pt `border-base` rules.
+/// Group catalog rows in an inset card with dividers.
 pub fn catalog(p: &Pal, key: &str, rows: Vec<El>) -> El {
     catalog_with(p, key, rows, true)
 }
@@ -336,12 +331,12 @@ pub fn catalog_with(p: &Pal, key: &str, rows: Vec<El>, rules: bool) -> El {
     list
 }
 
-/// A page: its sticky header over its body (`.settings-panel`, 4 pt in for the cards' rings).
+/// A settings page with a sticky header and side insets for the card outlines.
 pub fn page(p: &Pal, key: &str, header: El, body: El) -> El {
     page_with(p, key, header, body, false)
 }
 
-/// [`page`]; `sectioned` gives the body Desktop's `settings-tab-body--sectioned` 32 pt top.
+/// Like [`page`], with extra space above a sectioned body.
 pub fn page_with(p: &Pal, key: &str, header: El, body: El, sectioned: bool) -> El {
     let fade = el()
         .key("settings-tab-header-fade")
@@ -365,7 +360,7 @@ pub fn page_with(p: &Pal, key: &str, header: El, body: El, sectioned: bool) -> E
         .child(col().key(format!("{key}-body")).w_full().gap(32.0).pt(if sectioned { 32.0 } else { 24.0 }).pb(80.0).child(body))
 }
 
-/// Desktop's `Select` in a settings row.
+/// Show the current setting and open its options on activation.
 pub fn select<H: SettingsHost + PopupHost + 'static>(
     s: &H,
     p: &Pal,
@@ -391,8 +386,9 @@ pub fn select_some<H: SettingsHost + PopupHost + 'static>(
     select_with_highlight(s, p, key, label, options, current, pick, None)
 }
 
-/// [`select`] that also calls `highlight` when a choice becomes highlighted in the drawn menu
-/// (hover or arrow keys), matching official `Select`'s `onHighlight` (`notifications.tsx:53`).
+/// Like [`select`], but a drawn popup calls `highlight` with the option ID when
+/// hover or keyboard navigation changes the active choice. Native macOS menus do
+/// not send previews. Only choosing an option calls `pick`; dismissal does not.
 #[allow(clippy::too_many_arguments)]
 pub fn select_preview<H: SettingsHost + PopupHost + 'static>(
     s: &H,
@@ -477,8 +473,7 @@ fn filter_field_escape(s: &mut dyn SettingsHost, field: fn(&mut State) -> &mut T
     true
 }
 
-/// Type-to-search for pages using [`filter_field`] (`SettingsSearchField`, `search-field.tsx:35-56`):
-/// typing a printable character on Models, Shortcuts, or searchable Projects appends it and focuses the filter.
+/// On pages with a filter, focus it and append a printable character typed outside another control.
 pub(crate) fn filter_page_key(s: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
     let Key::Text(t) = &ev.key else { return false };
     if ev.mods.cmd || ev.mods.ctrl || ev.mods.alt || ev.mods.logo || t.trim().is_empty() || tx.focused().is_some() {
@@ -502,9 +497,7 @@ pub(crate) fn filter_page_key(s: &mut dyn SettingsHost, ev: &KeyEvent, tx: &mut 
     true
 }
 
-/// `.settings-tab-search.settings-filter-search` (`SettingsSearchField`, `settings.css:2092-2120`,
-/// `text-input.css:101-175`): 1 pt side inset, 36 pt tall, `layer-02` at 60%, glass 16 pt in,
-/// 1 pt focus border, clear button once typed, Escape clears then blurs (`search-field.tsx:66-86`).
+/// Page filter with a clear button. Escape clears a nonempty filter; pressing it again blurs the field.
 pub fn filter_field<H: SettingsHost + 'static>(
     p: &Pal,
     key: &str,
@@ -586,7 +579,7 @@ pub fn text_field<H: SettingsHost + 'static>(
         .key(key.to_owned())
 }
 
-/// `button-v2` ghost or ghost-muted with an optional leading icon.
+/// Ghost button with an optional leading icon and muted appearance.
 pub fn ghost_button<H: SettingsHost + 'static>(
     p: &Pal,
     key: &str,
@@ -636,7 +629,7 @@ fn ghost_face(p: &Pal, key: &str, label: &str, glyph: Option<&'static Icon>, mut
         .role("button")
         .label(label.to_owned())
         .h(28.0)
-        // `button-v2[data-size="normal"]` uses `--button-v2-inset: 11px` with or without a leading icon (`button.css:41-75`).
+        // Keep the same horizontal padding with or without a leading icon.
         .px(11.0)
         .gap(6.0)
         .center_y()
@@ -644,21 +637,20 @@ fn ghost_face(p: &Pal, key: &str, label: &str, glyph: Option<&'static Icon>, mut
         .children(glyph.map(|g| icon(g, 16.0).color(glyph_ink)))
         .child(text(label.to_owned()).font(if muted { UI } else { UI_MED }.features("\"tnum\"")).color(ink));
     if !enabled {
-        // `[data-component="button-v2"][data-variant="ghost|ghost-muted"]:disabled` (`button.css:256-297`).
+        // Keep the disabled action hit-testable so it shows the unavailable cursor.
         return b.disabled(true).opacity(0.5).hit().cursor(rune::Cursor::NotAllowed);
     }
-    // `button.css:242-254, 273-287`: `[data-expanded]` suppresses `:hover` so an open menu trigger
-    // does not double-composite the hover wash over `simple-overlay-pressed`.
+    // Keep an open menu trigger pressed without adding another hover fill.
     let b = b.focus_default(p);
     if open { b.fill(p.pressed) } else { b.hover(p.hover).press(p.pressed) }
 }
 
-/// `SettingsSearchEmpty`: centred "No results for" and the query in quotes (`search.css:62-66`).
+/// Show the quoted query when a settings search has no results.
 pub fn no_results(p: &Pal, key: &str, query: &str) -> El {
     row().key(key.to_owned()).w_full().h(28.0).px(18.0).gap(4.0).center().children(no_results_words(p, query))
 }
 
-/// `.settings-tab-search-empty` (`settings.css:1405-1417`): centered empty state for page filters.
+/// Center the empty state for a page filter.
 pub fn tab_no_results(p: &Pal, key: &str, query: &str) -> El {
     row().key(key.to_owned()).w_full().py(48.0).px(24.0).gap(4.0).center().children(no_results_words(p, query))
 }

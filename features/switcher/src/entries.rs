@@ -17,7 +17,7 @@ pub const RECENT: usize = 5;
 pub const RECENT_SESSIONS: usize = 10;
 pub const MATCHES: usize = 50;
 
-/// The palette's opening rows over a session, in this order (`palette.ts:57-60,160-165`): New
+/// The palette's opening rows over a session, in this order: New
 /// session, Previous and Next session, then every `featured` command, then Toggle review.
 pub const COMMON: [&str; 3] = ["session.new", "previous-tab", "next-tab"];
 pub const COMMON_VIEW: [&str; 1] = ["side"];
@@ -40,7 +40,7 @@ pub enum Action {
     Command(&'static str),
     /// A workspace file's path, from the session's folder.
     File(String),
-    /// A Settings row or page, by its settings search id (`settings/palette.ts`).
+    /// A Settings row or page, by its settings search id.
     Setting(String),
 }
 
@@ -61,12 +61,11 @@ pub struct Entry {
     pub updated: Option<i64>,
     /// The session is open as a tab.
     pub open: bool,
-    /// The session is archived: its row dims (`shell/commands/dialog.tsx:261`, `:267`).
+    /// Archived sessions appear dimmed in the palette.
     pub archived: bool,
 }
 
-/// Which of a server's sessions a search lists (`createServerSessionEntries`' `includeArchived`,
-/// `shell/commands/palette.ts:272-274`, `:386`, `:435-441`).
+/// Selects which sessions to list from each server by archive status.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Listed {
     /// The sessions that aren't archived: the palette, and a session search with nothing typed
@@ -74,8 +73,7 @@ pub(crate) enum Listed {
     Active,
     /// The archived ones alone (the Inbox's former Archived search).
     Archived,
-    /// Both: a typed session search also finds archived sessions
-    /// (`session-search.tsx:30`, anomalyco/opencode#66356).
+    /// Active and archived sessions. Session search uses this when the query contains non-whitespace text.
     Both,
 }
 
@@ -218,7 +216,7 @@ pub fn merged_roots<'a>(sessions: &'a [SessionInfo], extra: &'a [SessionInfo]) -
         }
     }
     let mut all: Vec<&SessionInfo> = by_id.into_values().collect();
-    // `compareSessionTime` (`shell/layout/helpers.ts`): newest `updated ?? created` first,
+    // `compareSessionTime`: newest `updated ?? created` first,
     // then by id, a code unit at a time.
     all.sort_by(|a, b| b.active_ms().cmp(&a.active_ms()).then_with(|| a.id.encode_utf16().cmp(b.id.encode_utf16())));
     all
@@ -236,8 +234,7 @@ pub fn merged_roots_for<'a>(host: &'a dyn SwitcherHost, extra: &'a [SessionInfo]
     all
 }
 
-/// The session whose folder the palette searches for files: Desktop lists files only where
-/// the palette opens over a session (`DialogCommandPalette`), not on Home.
+/// The palette searches the active session's folder for files only in `SwitcherMode::All`. It does not list files on Home.
 pub(crate) fn files_session(host: &dyn SwitcherHost) -> Option<&str> {
     match host.switcher().mode {
         SwitcherMode::All => host.active_session_id(),
@@ -351,7 +348,7 @@ pub(crate) fn matches_for(host: &dyn SwitcherHost, q: &str) -> Vec<Entry> {
 /// The session search's rows: every server's, newest first, or the first few with no query.
 fn searched_sessions(host: &dyn SwitcherHost, q: &str, group: &'static str, listed: Listed, sessions: Vec<Entry>) -> Vec<Entry> {
     if !host.switcher().remotes.is_empty() {
-        // Every server's sessions, newest first (`session-search.tsx:73-79`).
+        // Every server's sessions, newest first.
         let tag = servers::own_tag(host);
         let mut all_rows: Vec<Entry> = sessions
             .into_iter()
