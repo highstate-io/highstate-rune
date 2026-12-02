@@ -15,8 +15,6 @@
   "migration.title": "Move from Beta to Stable",
   "migration.description": "For now, OpenCode Beta is moving to OpenCode Stable. Download version {{version}}, then install OpenCode from the disk image to continue receiving updates.",
   "section.title": "Updates",
-  "releaseNotes.title": "Release notes",
-  "releaseNotes.description": "Show What's New popups after updates",
   "installOnQuit.title": "Install updates on quit",
   "installOnQuit.description": "Automatically install downloaded updates when you quit OpenCode",
   "installOnQuit.pendingMac": "The downloaded update will still install on this quit; future updates will not.",
@@ -41,10 +39,6 @@
   "web.reset.title": "Reload from server",
   "web.reset.description": "Clear the saved copy of the app and load the server's current version",
   "web.reset.action": "Reload from server",
-  "releaseNotes.action.getStarted": "Get started",
-  "releaseNotes.action.next": "Next",
-  "releaseNotes.action.hideFuture": "Don't show these in the future",
-  "releaseNotes.media.alt": "Release preview",
   "common.requestFailed": "Request failed",
   "common.cancel": "Cancel"
 }

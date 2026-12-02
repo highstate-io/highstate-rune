@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use windows_registry::CURRENT_USER;
 
 use crate::product::FAMILY;
-use crate::{EXE, HOMEPAGE, OPENCODE_SCHEME, PUBLISHER, Product};
+use crate::{EXE, HOMEPAGE, PUBLISHER, Product};
 
 /// The toast icon the install folder ships (the release zip carries it beside the app).
 pub const NOTIFICATION_ICON: &str = "notification-icon.png";
@@ -92,8 +92,7 @@ pub fn scheme_command(scheme: &str) -> Option<String> {
     key.open(r"shell\open\command").and_then(|k| k.get_string("")).ok()
 }
 
-/// Removes `scheme` when it still starts a program in `root`; another app's (OpenCode Desktop
-/// took `opencode` back) stays.
+/// Removes the app's scheme only while its handler points into this install.
 pub fn remove_scheme_if_ours(scheme: &str, root: &Path) -> Option<String> {
     let path = format!(r"Software\Classes\{scheme}");
     let command = CURRENT_USER.open(format!(r"{path}\shell\open\command")).ok()?.get_string("").ok()?;
@@ -121,48 +120,6 @@ pub fn write_identity(p: &Product, root: &Path) -> Result<(), String> {
 
 fn identity_key(p: &Product) -> String {
     format!(r"Software\Classes\AppUserModelId\{}", p.id())
-}
-
-/// Gives `opencode://` back to OpenCode Desktop when an earlier Rune build took it: the scheme
-/// still starts an `highstate-desktop.exe` (any Rune build, in any folder) or a program that's
-/// gone. It points at OpenCode Desktop's executable when OpenCode Desktop is installed (found from
-/// its own Apps & features entry: OpenCode, then Beta, then Dev), as OpenCode Desktop registers it
-/// (`app.setAsDefaultProtocolClient`), and is removed otherwise. Any other program's stays.
-pub fn hand_back_opencode() -> Option<String> {
-    let path = format!(r"Software\Classes\{OPENCODE_SCHEME}");
-    let command = CURRENT_USER.open(format!(r"{path}\shell\open\command")).ok()?.get_string("").ok()?;
-    let program = PathBuf::from(command.trim_start().trim_start_matches('"').split('"').next().unwrap_or_default().trim());
-    let ours = program.file_name().is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case(EXE));
-    if !ours && program.is_file() {
-        return None;
-    }
-    CURRENT_USER.remove_tree(&path).ok()?;
-    let Some(official) = highstate_desktop() else { return Some(format!("removed HKCU\\{path} (it started {})", program.display())) };
-    let key = CURRENT_USER.create(&path).ok()?;
-    let written = key.set_string("", format!("URL:{OPENCODE_SCHEME}")).is_ok()
-        && key.set_string("URL Protocol", "").is_ok()
-        && key.create(r"shell\open\command").and_then(|k| k.set_string("", format!("\"{}\" \"%1\"", official.display()))).is_ok();
-    Some(if written { format!("handed HKCU\\{path} back to {} (it started {})", official.display(), program.display()) } else { format!("removed HKCU\\{path}; couldn't point it at {}", official.display()) })
-}
-
-/// OpenCode Desktop's executable, from its Apps & features entry: OpenCode, then Beta, then Dev.
-fn highstate_desktop() -> Option<PathBuf> {
-    let uninstall = CURRENT_USER.open(UNINSTALL).ok()?;
-    let rank = |exe: &Path| match exe.file_name().map(|n| n.to_string_lossy().to_lowercase()).as_deref() {
-        Some("opencode.exe") => Some(0),
-        Some("opencode beta.exe") => Some(1),
-        Some("opencode dev.exe") => Some(2),
-        _ => None,
-    };
-    uninstall
-        .keys()
-        .ok()?
-        .filter_map(|name| uninstall.open(&name).ok()?.get_string("DisplayIcon").ok())
-        .map(|icon| PathBuf::from(icon.trim().trim_matches('"').rsplit_once(',').map_or(icon.trim(), |(path, _)| path).trim_matches('"')))
-        .filter(|exe| exe.is_file())
-        .filter_map(|exe| Some((rank(&exe)?, exe)))
-        .min_by_key(|(rank, _)| *rank)
-        .map(|(_, exe)| exe)
 }
 
 /// The identity the install registered for its toasts, and the notification settings Windows

@@ -1,5 +1,4 @@
-//! What the machine's platform effects run (Desktop's `platform.ts`): blocking, on the updater's
-//! worker thread.
+//! Blocking platform operations for the update state machine. These run on the updater's worker thread.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -28,8 +27,7 @@ pub trait Platform: Send + Sync + 'static {
         false
     }
 
-    /// Whether quitting with an update staged installs it on the way out (`platform.ts:30`:
-    /// `autoInstallOnAppQuit = process.platform === "darwin"` — macOS only).
+    /// Whether this platform supports installing a staged update on ordinary quit.
     fn installs_on_quit(&self) -> bool {
         false
     }
@@ -63,8 +61,8 @@ pub trait Platform: Send + Sync + 'static {
     }
 }
 
-/// This build's updater, or `None` where none runs (a development build, a build without a
-/// release feed, a bare `cargo` binary on macOS). Linux only checks: it offers the download.
+/// Create the platform backend only for a debug build with an explicit feed override.
+/// Platform-specific eligibility and policy checks still apply.
 pub fn make(exe: &Path, version: &str, build_channel: &str, updates: PathBuf) -> Option<Arc<dyn Platform>> {
     // Highstate has no release feed yet. Never install an upstream desktop build over it.
     if super::feed::debug_release_url().is_none() {

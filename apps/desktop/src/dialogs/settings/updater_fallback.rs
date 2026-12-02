@@ -1,18 +1,12 @@
-//! Native fallback for Settings › Preferences › Updates (`packages/gui-plugins/src/updater/section.tsx`
-//! + `action.ts`).
+//! Native fallback for Settings › Preferences › Updates.
 //!
 //! Shown ONLY while the bundled `updater` Luau plugin has not produced its own live section on
 //! `page_id == "general"` (normally a single frame while `updater` wakes from `Dormant`, `boot.later`,
 //! or `Life::Loading`, or until recovery/reload if `updater` is `Life::Errored`), and NEVER when the
 //! user disabled `updater` or launched with `--no-plugins`.
 //!
-//! Neither control is inert:
-//! - The **Release notes** switch reads and writes the exact same `plugin.updater` / `releaseNotes`
-//!   store row (`{"enabled": bool}`) that `plugins/updater/init.luau` reads and watches.
-//! - The **Check now** / **Install and restart** button mirrors `action.ts` (`Check now` disabled
-//!   while `state_view` is `None` / `View::Starting`; `Updates unavailable` disabled when `disabled`;
-//!   enabled actions wake `updater` when possible or invoke `highstate_feature_updater::{check_with,
-//!   install_with}` directly with the same loading/outcome toasts).
+//! While checks are unavailable, the fallback disables the check button. Enabled actions
+//! wake the plugin or invoke the host updater directly.
 
 use rune::{El, Tx};
 
@@ -74,13 +68,6 @@ fn msg(key: &str, fallback: &str) -> String {
         .to_owned()
 }
 
-fn release_notes_enabled() -> bool {
-    crate::plugin_host::stores::text("updater", "plugin.updater", "releaseNotes")
-        .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
-        .and_then(|v| v.get("enabled")?.as_bool())
-        .unwrap_or(true)
-}
-
 #[cfg(not(target_arch = "wasm32"))]
 fn install_on_quit_enabled() -> bool {
     crate::plugin_host::stores::text("updater", "plugin.updater", "installOnQuit")
@@ -89,8 +76,7 @@ fn install_on_quit_enabled() -> bool {
         .unwrap_or(false)
 }
 
-/// Why updates are off: the isolated-run text when the updater said so (`ISOLATED`), else the
-/// package-manager text `action.ts` shows.
+/// Explain whether updates are disabled for an isolated run or managed by a package manager.
 fn disabled_description(error: Option<&str>) -> String {
     #[cfg(not(target_arch = "wasm32"))]
     if error == Some(highstate_feature_updater::ISOLATED) {
@@ -130,31 +116,20 @@ fn view(app: &App, p: &Pal) -> El {
         ),
         Some(_) => ("action.checkNow", "Check now", "check.description", "Manually check for updates and install if available", Some("check")),
     };
-    let notes_on = release_notes_enabled();
-    let notes_title = msg("releaseNotes.title", "Release notes");
-    let notes_desc = msg("releaseNotes.description", "Show What's New popups after updates");
     let check_title = msg("check.title", "Check for updates");
     let check_desc = if phase == Some("disabled") { disabled_description(updater_error(app).as_deref()) } else { msg(desc_key, desc_fallback) };
     let btn_label = msg(label_key, label_fallback);
     let section_title = msg("section.title", "Updates");
 
-    let notes_control = crate::settings::switch(p, "release-notes-switch", notes_on).on_press(move |s: &mut App| {
-        let next = !notes_on;
-        crate::plugin_host::stores::set("plugin.updater", "releaseNotes", format!("{{\"enabled\":{next}}}"));
-        crate::plugin_host::services::store::store_changed("updater", "releaseNotes");
-        rune::Tracked::touch(&s.plugins);
-    });
     let mut btn = highstate_ui::widgets::button(btn_label, rune_kit::ButtonVariant::Neutral).disabled(run.is_none());
     if let Some(action) = run {
         btn = btn.on_press_tx(move |s: &mut App, tx: &mut Tx| run_action(s, tx, action));
     }
     let check_control = btn.build(highstate_ui::palette::kit(p)).key("check-updates-button");
 
-    let notes_row = crate::settings::setting(p, "settings-release-notes", &notes_title, &notes_desc, notes_control);
     let check_row = crate::settings::setting(p, "settings-check-updates", &check_title, &check_desc, check_control);
-    let lit_notes = crate::settings::search::reveal_of(app, "settings-release-notes");
     let lit_check = crate::settings::search::reveal_of(app, "settings-check-updates");
-    let mut rows = vec![crate::settings::pages::revealed(p, lit_notes, 20.0, notes_row)];
+    let mut rows = Vec::new();
     #[cfg(not(target_arch = "wasm32"))]
     {
         let quit_disabled = phase.is_none() || phase == Some("disabled");

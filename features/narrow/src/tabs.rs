@@ -1,11 +1,11 @@
-//! The narrow titlebar's tabs (`titlebar.tsx:581-706`, `titlebar.css:32-107`): one trigger in
+//! The narrow titlebar's tabs: one trigger in
 //! place of Home, Search and the tab strip, showing the open tab's avatar, title and the tab
 //! count, which opens a drawer of every tab, New session, Home, Settings and Help.
 
 use highstate_i18n::t;
 use rune::{El, Icon, PointerPress, TextStyle, Tx, col, el, icon, row, text};
 
-/// `sessions-stack` (`packages/ui/src/icons/catalog.ts:393`, `titlebar.tsx:796,879`, `opencode#66594`).
+/// `sessions-stack`.
 static SESSIONS_STACK: Icon = Icon {
     name: "sessions-stack",
     view: 16.0,
@@ -22,7 +22,7 @@ use crate::machine::TabsEvent;
 
 /// The drawer's rows' 13 / 16 at 440.
 const ROW: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0);
-/// A tab's title in the drawer (`tab-title`: 530, `text-base`).
+/// A tab's title in the drawer uses weight 530.
 const TITLE: TextStyle = TextStyle::new(13.0, 530.0).lh(16.0);
 
 pub const SHEET: &str = "narrow-tabs-sheet";
@@ -52,7 +52,7 @@ fn press_settings(host: &mut dyn NarrowHost, tx: &mut Tx) {
 
 fn press_help(host: &mut dyn NarrowHost, tx: &mut Tx) {
     crate::tabs_drawer(host, TabsEvent::Close, tx);
-    harness_log::open_url(tx, "https://github.com/highstate-io/highstate-rune/issues");
+    harness_log::open_url(tx, "https://github.com/highstate-io/highstate/issues");
 }
 
 fn pick_tab(host: &mut dyn NarrowHost, uid: &str, tx: &mut Tx) {
@@ -68,8 +68,8 @@ fn open_tab_menu(host: &mut dyn NarrowHost, uid: &str, press: PointerPress, tx: 
     host.open_tab_menu(uid, press, tx);
 }
 
-/// `mobile-tabs-trigger`: 28 tall, `px-2 gap-2`, 6 pt corners; the layer-02 wash under the
-/// hover overlay while its drawer is open.
+/// The tabs trigger is 28 pt tall with 8 pt horizontal padding, an 8 pt gap, and 6 pt
+/// corners. While the drawer is open, the layer-02 wash sits under the hover overlay.
 pub fn trigger<H: NarrowHost + 'static>(s: &H, p: &Pal) -> El {
     let current = s.current_tab_uid();
     let tab = current.as_deref().and_then(|uid| s.narrow_tab(uid));
@@ -156,7 +156,7 @@ pub fn drawer<H: NarrowHost + 'static>(s: &H, p: &Pal) -> El {
         .mt(8.0)
         .gap(8.0)
         .min_h(0.0)
-        // The drawer's vertical tab strip: no bar, as Desktop hides it (`no-scrollbar`, `tab-strip.tsx:629`).
+        // The tab list scrolls vertically with its scrollbar hidden.
         .child(highstate_ui::scroller::scroller("narrow-tabs-scroll").hidden(col().w_full().shrink().min_h(0.0), tabs))
         .child(new.w_full())
         .child(
@@ -171,7 +171,7 @@ pub fn drawer<H: NarrowHost + 'static>(s: &H, p: &Pal) -> El {
         )
 }
 
-/// A drawer button: 28 tall, `px-2 gap-2`, 6 pt corners, `glyph` at `size` and `label`.
+/// A drawer button: 28 pt tall, with 8 pt horizontal padding, an 8 pt gap, 6 pt corners, `glyph` at `size`, and `label`.
 fn button(key: &str, washed: Option<rune::Color>, glyph: &'static rune::Icon, size: f32, label: &str, ink: rune::Color, glyph_ink: rune::Color) -> El {
     row()
         .key(key.to_owned())
@@ -188,9 +188,9 @@ fn button(key: &str, washed: Option<rune::Color>, glyph: &'static rune::Icon, si
         .child(text(label.to_owned()).font(ROW).color(ink).truncate().shrink().min_w(0.0))
 }
 
-/// One tab in the drawer (`TitlebarTabStrip` vertical in `mobile-tabs-drawer`): 44 tall, `px-1.5
-/// gap-1.5`, its avatar and title at 530, the 44 pt close button always showing at its end, the
-/// open tab on the pressed wash.
+/// Each drawer row is 44 pt tall with 6 pt horizontal padding and a 6 pt gap. It shows the tab's
+/// avatar or draft icon, a title at weight 530, and an always-visible 44 pt close button at the
+/// end. The open tab uses the pressed wash.
 fn tab_row<H: NarrowHost + 'static>(s: &H, p: &Pal, t: &NarrowTab, current: Option<&str>) -> El {
     let uid = t.uid.clone();
     let active = current == Some(uid.as_str());

@@ -1,36 +1,23 @@
 --!strict
--- Desktop's built-in Updater plugin (`packages/gui-plugins/src/updater`, `renderer.tsx`): the
--- Update pill in the titlebar or the sidebar's footer while an update is ready or installing,
--- Preferences > Updates (Release notes, Check for updates), the hidden Check for Updates…
--- command, and the checking, up-to-date, Update Ready, Update Available and Request failed
--- toasts of a check the user asked for (`actions.tsx`), Settings > What's new in builds that
--- carry their notes, and What's New after an update. The host's updater does the work
--- (`Updater`); this window's own requests follow `machine.luau` (`window-machine.ts`).
+-- Connects this window’s update controls to the host updater: the titlebar or sidebar Update
+-- pill, Preferences > Updates, and the hidden Check for Updates… command. User-requested
+-- checks report results through toasts.
 
 local plugin = require("@opencode/plugin")
 local machine = require("@self/machine")
 local action = require("@self/action")
-local whatsnew = require("@self/whatsnew")
 local view = require("@self/view")
 
-type ReleaseNotes = { enabled: boolean }
 type InstallOnQuit = { enabled: boolean }
-type Seen = { version: string? }
 
 return plugin.defineWindow(function(ctx)
     local I18n = ctx:GetService("I18n")
     local Updater = ctx:GetService("Updater")
     local Store = ctx:GetService("Store")
     local Toast = ctx:GetService("Toast")
-    local Dialog = ctx:GetService("Dialog")
     local Contracts = ctx:GetService("Contracts")
     local App = ctx:GetService("App")
-    local Http = ctx:GetService("Http")
-    local Images = ctx:GetService("Images")
-    local Theme = ctx:GetService("Theme")
-    local releaseNotes = Store:Value("releaseNotes", { enabled = true }) :: StoreValue<ReleaseNotes>
     local installOnQuit = Store:Value("installOnQuit", { enabled = false }) :: StoreValue<InstallOnQuit>
-    local seen = Store:Value("seen", {} :: Seen) :: StoreValue<Seen>
     local changed = ctx:CreateSignal()
 
     -- Guard against imported or manually edited `null` / non-table store values so setup and
@@ -54,7 +41,7 @@ return plugin.defineWindow(function(ctx)
     end
 
     -- Update Ready (Restart / Later) or, for a download this install can't put in place by itself
-    -- (Linux), Update Available (Download OpenCode / Later). One at a time: a newer one replaces it.
+    -- (Linux), Update Available (Download Highstate / Later). One at a time: a newer one replaces it.
     local offer: ToastHandle? = nil
     local function showOffer(version: string, ready: boolean)
         if offer then
@@ -86,7 +73,7 @@ return plugin.defineWindow(function(ctx)
         end
         installedVersion = version
     end
-    -- `actions.tsx` `check`: a loading toast while it runs, then what it found.
+    -- Keep the loading toast visible until the check returns, then show its result.
     local function check()
         local checking = Toast:Show({ title = I18n:T("action.checking"), variant = "loading", persistent = true })
         local state = Updater:CheckAsync()
@@ -102,8 +89,7 @@ return plugin.defineWindow(function(ctx)
                 variant = "success",
             })
         elseif state.phase == "ready" or state.phase == "download-required" then
-            -- Desktop confirms its one download-required case (Beta moving to Stable) in a
-            -- dialog; here it is Linux's every update, so it toasts like a ready one.
+            -- Every Linux update requires a download, so show the offer in a toast like a ready update.
             showOffer(state.version or "", state.phase == "ready")
         elseif state.phase == "error" then
             requestFailed(state.error)
@@ -140,8 +126,8 @@ return plugin.defineWindow(function(ctx)
         dispatchWindow({ type = "action.requested", action = name, available = Updater:State() ~= nil })
     end
 
-    -- `renderer.tsx`'s TitlebarItem: shown while an update is ready, offered as a download or
-    -- installing, until the user installs it; its title names what a click does.
+    -- Show the titlebar item while an update is ready, offered as a download or
+    -- installing. Its title names what a click does.
     ctx:AddTitlebarItem({
         id = "update",
         show = function()
@@ -162,9 +148,7 @@ return plugin.defineWindow(function(ctx)
     })
 
     local isDesktop = App.Platform ~= "web"
-    local settingsEntries = {
-        { id = "settings-release-notes", title = I18n:T("releaseNotes.title") },
-    }
+    local settingsEntries: { { id: string, title: string } } = {}
     if isDesktop then
         table.insert(settingsEntries, { id = "settings-install-on-quit", title = I18n:T("installOnQuit.title") })
     end
@@ -178,15 +162,13 @@ return plugin.defineWindow(function(ctx)
         render = function(v)
             local state = Updater:State()
             local current = action(state, windowState)
-            local enabled = asTable(releaseNotes:Get()).enabled ~= false
             local updaterDisabled = state == nil or state.phase == "disabled"
             local quitOn = asTable(installOnQuit:Get()).enabled == true
             return v:Memo(
                 "updates",
-                `{current.label}:{current.description or ""}:{current.run or ""}:{enabled}:{updaterDisabled}:{quitOn}:{changed:Version()}:{I18n:Locale().id}`,
+                `{current.label}:{current.description or ""}:{current.run or ""}:{updaterDisabled}:{quitOn}:{changed:Version()}:{I18n:Locale().id}`,
                 function()
                     return view.section(I18n, v, {
-                        releaseNotes = enabled,
                         showInstallOnQuit = isDesktop,
                         installOnQuit = quitOn,
                         installOnQuitDisabled = updaterDisabled,
@@ -194,9 +176,6 @@ return plugin.defineWindow(function(ctx)
                         description = current.description,
                         -- Disabled while the action runs, or with no updater in this build.
                         enabled = current.run ~= nil and state ~= nil,
-                        toggle = function(on)
-                            releaseNotes:Set({ enabled = on })
-                        end,
                         toggleInstallOnQuit = function(on)
                             installOnQuit:Set({ enabled = on })
                         end,
@@ -221,7 +200,7 @@ return plugin.defineWindow(function(ctx)
         end,
     })
 
-    -- The app menu's Check for Updates… checks in the focused window (`main.ts`'s beta path).
+    -- Only the focused window handles checks requested from the beta app menu.
     local focused = true
     ctx.FocusChanged:Connect(function(f: boolean)
         focused = f
@@ -246,97 +225,7 @@ return plugin.defineWindow(function(ctx)
         end
     end)
 
-    local highlightIndex = 1
-    ctx:AddDialog({
-        id = "release",
-        size = "large",
-        render = function(v, props)
-            local data = (props.data or {}) :: any
-            -- The shown feature's picture landing or failing, or its video failing, rebuilds the dialog.
-            local feature = (data.highlights or {})[highlightIndex]
-            local media = feature and feature.media
-            local picture = if media and media.type == "image" then Images:State(Images:Load(media.src)).status
-                elseif media and media.type == "video" and Images:VideoFailed(media.src) then "failed"
-                else ""
-            local dark = Theme:IsDark()
-            return v:Memo("release-dialog", `{highlightIndex}:{picture}:{dark}:{I18n:Locale().id}`, function()
-                return view.highlights(I18n, v, {
-                    highlights = data.highlights or {},
-                    index = highlightIndex,
-                    dark = dark,
-                    go = function(i)
-                        highlightIndex = i
-                        changed:Fire()
-                    end,
-                    close = function()
-                        Dialog:Close()
-                    end,
-                    disable = function()
-                        releaseNotes:Set({ enabled = false })
-                        Dialog:Close()
-                    end,
-                })
-            end)
-        end,
-    })
-
-    -- What's New after an update (`whats-new-machine.ts`).
-    local previous = asTable(seen:Get())
-    local whatsState, startEffects = whatsnew.init({
-        version = App.Version,
-        previousVersion = if type(previous.version) == "string" then previous.version else nil,
-        enabled = asTable(releaseNotes:Get()).enabled ~= false,
-    })
-    local timer: thread? = nil
-    local dispatchWhatsNew: (event: whatsnew.Event) -> ()
-
-    local function runWhatsNew(effect: whatsnew.Effect)
-        if effect.type == "mark-seen" then
-            seen:Set({ version = effect.version })
-        elseif effect.type == "abort-load" then
-            if timer then
-                task.cancel(timer)
-                timer = nil
-            end
-        elseif effect.type == "open" then
-            highlightIndex = 1
-            Dialog:Open("release", { highlights = effect.content.highlights })
-        elseif effect.type == "load" then
-            timer = task.delay(effect.timeout, function()
-                timer = nil
-                dispatchWhatsNew({ type = "load.timed-out" })
-            end)
-            task.spawn(function()
-                local res = Http:FetchAsync({ url = whatsnew.CHANGELOG_URL, headers = { Accept = "application/json" }, timeout = effect.timeout })
-                if not res.ok then
-                    dispatchWhatsNew({ type = "load.failed" })
-                    return
-                end
-                dispatchWhatsNew({ type = "loaded", content = { highlights = whatsnew.highlights(res.json, effect.version, effect.previousVersion) } })
-            end)
-        end
-    end
-
-    dispatchWhatsNew = function(event)
-        local next, effects = whatsnew.transition(whatsState, event)
-        whatsState = next
-        for _, effect in effects do
-            runWhatsNew(effect)
-        end
-    end
-
-    for _, effect in startEffects do
-        runWhatsNew(effect)
-    end
-    -- Turning release notes off while the notes load means they never open.
-    releaseNotes.Changed:Connect(function()
-        if whatsState.status == "loading" and asTable(releaseNotes:Get()).enabled == false then
-            dispatchWhatsNew({ type = "disabled" })
-        end
-    end)
-
     ctx.Disposing:Connect(function()
         dispatchWindow({ type = "disposed" })
-        dispatchWhatsNew({ type = "disposed" })
     end)
 end)

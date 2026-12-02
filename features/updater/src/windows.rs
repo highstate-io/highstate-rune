@@ -24,7 +24,7 @@
 //! beside the root. Clicking Update / Install and restart hard-links the staged version's own
 //! executable into the updates folder (a copy across volumes) and starts it as the helper (`--apply-update`, see
 //! `apply.rs`), which waits for this process to exit, swaps the folders and starts the new
-//! version with the same arguments. Windows never installs on plain quit (`platform.ts:30`).
+//! version with the same arguments. Windows never installs on plain quit.
 //!
 //! Only the setup's install replaces itself: its root carries the setup's receipt
 //! (`install.json`, `win_install::write_receipt`), which the helper's swap carries into each new
@@ -88,9 +88,8 @@ pub struct Windows {
     args: Vec<std::ffi::OsString>,
 }
 
-/// The updater for the install `exe` runs from: on with the release feed in a build that
-/// [`EXPECTED_PUBLISHER`] signed, or with `OPENCODE_RUNE_UPDATE_FEED` in a debug build. Runs on
-/// the updater's worker thread: it reads the exe's signature and sweeps the install's siblings.
+/// Select the feed and trust policy after `platform::make` admits a debug build with an override.
+/// Runs on the updater's worker thread; it may check signatures and sweep old install folders.
 pub fn platform(exe: &Path, version: &str, build_channel: &str, updates: PathBuf) -> Option<Windows> {
     let (service, trust) = match feed::debug_feed() {
         Some(url) if feed::loopback(&url) => (url, Trust::Anything),
@@ -243,7 +242,7 @@ impl Platform for Windows {
         self.hand_off(true)
     }
 
-    /// Opt-in install-on-quit (`packages/gui-plugins/src/updater/platform.ts`, `opencode#66501`).
+    /// Opt-in install-on-quit.
     fn installs_on_quit(&self) -> bool {
         self.owned && super::install_on_quit_enabled()
     }
@@ -312,9 +311,7 @@ impl Windows {
     /// Starts the staged version's executable as the helper, which swaps the folders once this
     /// process exits.
     fn hand_off(&self, relaunch: bool) -> Result<(), String> {
-        // The marks time each step between the click and a started helper, the wait a person
-        // has before the app even starts to quit (310-665 ms in nine real updates of 25 Nov,
-        // no step named): `--launch-trace` writes them with the process's other marks.
+        // Record verification and process startup separately in the launch trace.
         rune::marks::mark("update.handoff.start");
         let staged = self.staged.lock().ok().and_then(|s| s.as_ref().map(|s| (s.version.clone(), s.sha256.clone(), s.dir.clone()))).ok_or_else(|| "No staged update ready to install.".to_owned())?;
         let (version, sha256, dir) = staged;
@@ -330,14 +327,8 @@ impl Windows {
         rune::marks::mark("update.handoff.receipt");
         let updates = &self.engine.facts.updates;
         let helper = updates.join(format!("opencode-update-helper-{}.exe", std::process::id()));
-        // A hard link to the staged executable, not a copy of it: the helper is then the new
-        // version's own file. A copy is 170 MB that Windows flushes to the disk and scans before
-        // the copy's first start: 918,904 us from here to a started helper, against 88,747 us
-        // for a link (medians of 5, dev-475, a folder Windows Defender scans), and the version
-        // the helper starts is then a file Windows has loaded and scanned already (its start:
-        // 23,962 us against 81,811 us). The swap renames folders, which a file running through
-        // another link doesn't hold (the transacted and the plain renames both). A copy when
-        // the updates folder is on another volume, where a link can't be made.
+        // Link the helper to the staged executable so both names refer to the same file.
+        // Fall back to copying when a hard link is unavailable, e.g. across volumes.
         std::fs::remove_file(&helper).ok();
         std::fs::hard_link(dir.join(EXE), &helper)
             .or_else(|_| std::fs::copy(dir.join(EXE), &helper).map(drop))
@@ -388,15 +379,7 @@ impl Windows {
     }
 }
 
-/// Has Windows write every program and library of the staged build to the disk, while the update
-/// still shows as downloading.
-///
-/// Windows doesn't map a file as an image while bytes of it are only in its file cache: the
-/// first run of a build `tar` had just unpacked waited 775 to 1,481 ms for that (the 146 MiB
-/// library, n = 8), against 26 to 29 ms once the files were flushed (the setup does the same,
-/// `apps/installer/src/install.rs` `flush`). Without it the first process to load the staged
-/// library pays the wait: `first_start` below, or the update helper at the click (1.1 to 1.7 s
-/// in six real updates whose staging step didn't run the build).
+/// Flush staged executable and library files before the helper needs to load them.
 fn flush(dir: &Path) {
     let started = rune::time::Instant::now();
     let mut files = Vec::new();
@@ -405,23 +388,10 @@ fn flush(dir: &Path) {
     log(&format!("updater: {flushed} of {} staged programs and libraries are on the disk after {} us", files.len(), started.elapsed().as_micros()));
 }
 
-/// Runs the staged build once, with `--version`, where nobody waits for it: so Windows has made
-/// a process from its exe AND has loaded its library before the person clicks.
-///
-/// A packaged build is a thin exe that loads the app from a library beside it
-/// (`apps/desktop-thin`). Two things are slow the first time and not after, and both were paid
-/// between the click and the new window:
-/// - Windows Defender checks a new exe the first time a process is made from it, inside
-///   `CreateProcess` (391-1,654 ms for a thin exe it has not seen; 25-48 ms for one it has). It
-///   keeps the answer for the file, also through a hard link and a renamed folder.
-/// - Windows makes the image of a file that was just written the first time it is loaded: the
-///   146 MiB library's first load took 87-492 ms right after the unpack (60-182 ms when the
-///   file was flushed first), and 1-4 ms once its image had been made.
-///
-/// A suspended process that is ended before it runs (what this did while the app was one exe:
-/// 694,598 -> 2,280 us at the click) pays the first only: the library is loaded by the exe's own
-/// code. `--version` prints and exits before storage, the instance claim or a window
-/// (`launch::print_version_if_asked`). A build that doesn't exit is ended after ten seconds.
+/// Run the staged executable with `--version` before the user installs it. This lets
+/// Windows scan the executable and load the adjacent app library. A suspended process
+/// would not load the library. Version reporting exits before storage or window setup;
+/// terminate the process if it does not exit within ten seconds.
 fn first_start(exe: &Path) {
     let started = rune::time::Instant::now();
     let child = Command::new(exe).arg("--version").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).creation_flags(CREATE_NO_WINDOW).spawn();
@@ -561,9 +531,8 @@ fn sweep(root: &Path, updates: &Path) {
                 && let Some(rest) = n.strip_prefix(&ready_prefix)
                 && keep_ready.as_deref().is_none_or(|k| !k.eq_ignore_ascii_case(n))
             {
-                // Reclaim orphaned `.ready-*` folders from skipped releases (matching official
-                // `installer.nsh:152-215` `removeStagedUpdates`), keeping any stage owned by a
-                // still-living process (including another profile sharing this install root).
+                // Remove abandoned `.ready-*` folders from skipped releases. A live owner may
+                // belong to another profile using the same install, so keep its stage.
                 let live_owner = rest
                     .split_once('-')
                     .and_then(|(_, tail)| tail.split_once('-'))

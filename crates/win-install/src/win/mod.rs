@@ -35,8 +35,7 @@ pub fn installed_root(p: &Product) -> Option<PathBuf> {
 /// Registers the install at `root`: the Start menu shortcut (and, when asked, the desktop
 /// shortcut), the uninstall entry, the app's URL scheme and its notification identity. Only the
 /// setup and the updater write registration; at launch the registered install only puts its own
-/// scheme back when it went missing (`repair_scheme`). Returns what it
-/// changed besides, for the log: `opencode://` handed back when an earlier build had taken it.
+/// scheme back when it went missing (`repair_scheme`).
 pub fn register(p: &Product, root: &Path, desktop_shortcut: bool) -> Result<Vec<String>, String> {
     let exe = root.join(EXE);
     if !exe.is_file() {
@@ -52,25 +51,19 @@ pub fn register(p: &Product, root: &Path, desktop_shortcut: bool) -> Result<Vec<
     registry::write_entry(p, root, size_kb(root))?;
     registry::write_scheme(p.scheme(), p.name(), &exe)?;
     registry::write_identity(p, root)?;
-    let done = registry::hand_back_opencode().into_iter().collect();
     folders::associations_changed();
-    Ok(done)
+    Ok(Vec::new())
 }
 
-/// After an update put a new version in `root`: its version and size in Apps & features, its
-/// notification identity, and `opencode://` handed back if an earlier build took it. Does nothing
-/// when `root` isn't `p`'s registered install (a portable copy, a development build).
+/// Refresh the installed version, size and notification identity after an update.
+/// Portable and development copies have no registration to refresh.
 pub fn refresh(p: &Product, root: &Path) -> Result<Vec<String>, String> {
     if !registry::entry_root(p).is_some_and(|r| same_path(&r, root)) {
         return Ok(Vec::new());
     }
     registry::write_entry(p, root, size_kb(root))?;
     registry::write_identity(p, root)?;
-    let done: Vec<String> = registry::hand_back_opencode().into_iter().collect();
-    if !done.is_empty() {
-        folders::associations_changed();
-    }
-    Ok(done)
+    Ok(Vec::new())
 }
 
 /// Where a running copy stands: the registered install (`root` is its folder), which the setup
@@ -84,12 +77,11 @@ pub fn settle_identity(p: &Product, root: &Path) -> Identity {
     Identity::Copy
 }
 
-/// The registered install's URL scheme, put back when it went missing or now starts another
-/// program, as OpenCode Desktop registers its scheme at every launch
-/// (`app.setAsDefaultProtocolClient`) besides its installer. Only the install the uninstall entry
-/// names writes it, under its own name and outside a scratch `RUNE_DIRS_ROOT` run: another copy
-/// (a zip, a build folder, a harness run, the exe renamed) never touches the user's registration
-/// (`scheme::may_write_scheme`). Returns what it changed, for the log. Call it off the UI thread.
+/// Restores the registered install's URL scheme when it is missing or starts another program.
+/// Only the install the uninstall entry names writes it, under its own name and outside a scratch
+/// `RUNE_DIRS_ROOT` run: another copy (a zip, a build folder, a harness run, the exe renamed)
+/// never touches the user's registration (`scheme::may_write_scheme`). Returns what it changed,
+/// for the log. Call it off the UI thread.
 pub fn repair_scheme(p: &Product, root: &Path) -> Option<String> {
     let exe = root.join(EXE);
     let running = std::env::current_exe().ok();
@@ -122,9 +114,8 @@ pub enum Identity {
 }
 
 /// Takes away everything `register` wrote outside `root`: the shortcuts (and a taskbar pin to the
-/// app), the uninstall entry, the app's scheme while it still points into `root`, `opencode://`
-/// when an earlier build had taken it, and the notification identity and toasts. Returns what it
-/// changed, for the log.
+/// app), the uninstall entry, the app's scheme while it still points into `root`, and the
+/// notification identity and toasts. Returns the changes for the uninstall log.
 pub fn unregister(p: &Product, root: &Path) -> Vec<String> {
     let mut done = Vec::new();
     let exe = root.join(EXE);
@@ -137,7 +128,6 @@ pub fn unregister(p: &Product, root: &Path) -> Vec<String> {
     }
     done.extend(registry::remove_entry(p));
     done.extend(registry::remove_scheme_if_ours(p.scheme(), root));
-    done.extend(registry::hand_back_opencode());
     done.extend(registry::remove_identity(p));
     if clear_notifications(p) {
         done.push(format!("cleared {}'s notifications from the notification center", p.id()));

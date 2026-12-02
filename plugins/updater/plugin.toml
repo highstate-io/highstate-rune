@@ -3,26 +3,12 @@ id = "updater"
 name = "Updater"
 version = "1.0.0"
 contract = "1.7"
-description = "Keeps Highstate current: the titlebar's Update pill, Settings > Updates, Check for Updates…, and What's new after an update"
+description = "Shows update status and controls for checking and installing available updates."
 app = "app.luau"
-
-# Whether What's New shows after an update.
-[[stores]]
-name = "releaseNotes"
 
 # Opt-in: install downloaded updates automatically when Highstate quits (opencode#66501).
 [[stores]]
 name = "installOnQuit"
-
-# The version whose What's New was last shown or skipped, and its commit.
-[[stores]]
-name = "seen"
-
-[[settings_search]]
-id = "settings-release-notes"
-page = "general"
-title = "Release notes"
-description = "Show What's New popups after updates"
 
 [[settings_search]]
 id = "settings-install-on-quit"

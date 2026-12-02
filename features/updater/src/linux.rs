@@ -1,7 +1,7 @@
 //! Linux: checks the release feed and offers the direct package download link, never elevating
 //! or replacing packages in-app.
 //!
-//! - **AppImage**, **`.deb`**, **`.rpm`**: checks `https://anoma.ly/release/opencode/desktop-rune/<channel>.json`
+//! - **AppImage**, **`.deb`**, **`.rpm`**: checks the configured debug feed
 //!   for `linux-<arch>-<format>` and reports `Target::External` (`download-required`), opening the
 //!   channel's HTTPS download URL for the matching format.
 //! - **Snap, Flatpak, distro/bare binaries**: returns `None` (`Disabled`).

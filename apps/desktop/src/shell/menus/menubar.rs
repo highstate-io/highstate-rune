@@ -1,11 +1,8 @@
-//! The native menu bar (macOS), as Desktop builds it from `DESKTOP_MENU` (`desktop-menu.ts`,
-//! `native/menu.ts`): the app menu's plugin items after About (the Updater's Check for Updates), then Settings, Reload
-//! Webview and Export Logs; File; Edit's Delete among the standard items; View; Go; and Help.
-//! Rune's standard Edit and Window items and the app menu's About, Hide and Quit stay AppKit's.
-//! An item a command binds shows the keys the command has now, so a change in Settings >
-//! Shortcuts reaches the menu bar at once; the app's first frame puts the saved changes there
-//! too. A language switch rebuilds it the same way, retitling these items and, through Rune's
-//! labels (`language::label`), its menus and standard Edit items.
+//! Builds the native macOS menu bar. Plugin items appear after About; AppKit handles the standard Edit and Window
+//! actions and the app menu's About, Hide, and Quit actions.
+//!
+//! The first frame applies saved shortcut overrides. Shortcut changes refresh menu accelerators immediately.
+//! Language changes rebuild the menu, including Rune's localized menus and standard Edit labels.
 
 use std::sync::Mutex;
 
@@ -34,8 +31,8 @@ fn keyed_plugin(item: MenuItem<App>, bind: crate::keymap::PluginBind) -> MenuIte
     }
 }
 
-/// `keyed`, but showing Desktop's accelerator `chord` while the command still answers to it
-/// (New Session's ⌘N, where the command's first chord is ⌘T).
+/// Prefer the menu accelerator while it remains bound; otherwise use `keyed`'s normal
+/// choice. For example, New Session displays ⌘N even though its first binding is ⌘T.
 fn keyed_as(item: MenuItem<App>, bind: Bind, chord: &str) -> MenuItem<App> {
     let wanted = chord.parse::<rune::Chord>().ok().map(|c| c.to_string());
     if bind.keybind().chords().iter().any(|c| Some(c.to_string()) == wanted)
@@ -46,7 +43,7 @@ fn keyed_as(item: MenuItem<App>, bind: Bind, chord: &str) -> MenuItem<App> {
     keyed(item, bind)
 }
 
-/// `item` with Desktop's fixed accelerator `keys`, for an action no command binds.
+/// Applies a fixed menu shortcut to an action with no command binding. If `keys` fails to parse, returns `item` unchanged.
 fn fixed(item: MenuItem<App>, keys: &str) -> MenuItem<App> {
     match keys.parse() {
         Ok(keys) => item.key_equivalent(keys),
@@ -58,11 +55,10 @@ fn items() -> Vec<MenuItem<App>> {
     [app(), file(), edit(), crate::find::menu_items(), view(), crate::history::menu_items(), go(), help()].into_iter().flatten().collect()
 }
 
-/// The app menu after About: the items Luau plugins add there ([`plugin_items`]: the Updater's
-/// Check for Updates, Desktop's `MenubarItem { menu: "app", after: "about" }`); then Settings,
-/// Reload Webview (Rune's Reload, which reads the server again), Restart (Desktop's
-/// `app.relaunch`: the app quits, saving every window, and starts again) and Export Logs.
-/// Install CLI isn't here: Desktop's installs the CLI it bundles (`desktop-cli.ts`), and Rune bundles none; it attaches to the CLI's service.
+/// After About, the app menu lists Luau plugin items ([`plugin_items`]), including the Updater's Check for Updates,
+/// then Settings, Reload Webview, Restart and Export Logs. Reload Webview reads the server again. Restart saves
+/// every window, quits and starts the app again.
+/// Install CLI is omitted because Rune bundles no CLI; it attaches to the CLI's service.
 fn app() -> Vec<MenuItem<App>> {
     plugin_items().into_iter().chain([
         keyed(MenuItem::new(t!("desktop.menu.settings"), |s: &mut App, tx: &mut Tx| run(s, Act::Settings, tx)).id("App/Settings"), Bind::Settings).keys_first(),
@@ -95,10 +91,10 @@ fn plugin_slot<const I: usize>(s: &mut App, tx: &mut Tx) {
     }
 }
 
-/// New Window and Close Window take ⇧⌘N and ⇧⌘W before the window sees them, as Electron's
-/// menu accelerators do (no command binds them on macOS; Close Tab's ⌘W would take ⇧⌘W).
-/// Close Tab is Safari's: ⌘W goes to the window first (a focused panel's tab closes), and comes
-/// ahead of the Window menu's Close, so it never closes the last window.
+/// New Window and Close Window take ⇧⌘N and ⇧⌘W before the window sees them (no command binds
+/// them on macOS; Close Tab's ⌘W would take ⇧⌘W).
+/// ⌘W goes to the window first to close the focused panel's tab. Close Tab takes precedence
+/// over the Window menu's Close, so ⌘W never closes the last window.
 fn file() -> Vec<MenuItem<App>> {
     vec![
         keyed_as(MenuItem::new(t!("desktop.menu.newSession"), |s: &mut App, tx: &mut Tx| run(s, Act::NewSession, tx)).id("File/NewSession").menu("File"), Bind::TabNew, "mod+n").keys_first(),
@@ -106,7 +102,7 @@ fn file() -> Vec<MenuItem<App>> {
         MenuItem::separator().menu("File"),
         keyed(MenuItem::new(t!("command.tab.close"), |s: &mut App, tx: &mut Tx| run(s, Act::CloseTab, tx)).id("File/CloseTab").menu("File"), Bind::TabClose).keys_first(),
         fixed(MenuItem::new(t!("desktop.menu.closeWindow"), |s: &mut App, tx: &mut Tx| run(s, Act::CloseWindow, tx)).id("File/CloseWindow").menu("File"), "mod+shift+w"),
-        // AppKit's Close All, behind Close Window while Option is held, as official Desktop's File menu has it.
+        // Holding Option replaces Close Window with AppKit’s Close All.
         fixed(MenuItem::new(t!("rune.menu.file.closeAll"), |s: &mut App, tx: &mut Tx| run(s, Act::CloseAll, tx)).id("File/CloseAll").menu("File").alternate(), "mod+alt+shift+w"),
     ]
 }
@@ -116,8 +112,8 @@ fn edit() -> Vec<MenuItem<App>> {
     vec![MenuItem::new(t!("desktop.menu.delete"), |s: &mut App, tx: &mut Tx| run(s, Act::Edit(EditKey::Delete), tx)).id("Edit/Delete").menu("Edit").after("paste:")]
 }
 
-/// Reload, Toggle Developer Tools and Toggle Full Screen take the keys Electron's roles give
-/// them; Developer Tools are Rune's knobs.
+/// Reload, Toggle Developer Tools and Toggle Full Screen use fixed shortcuts. Toggle
+/// Developer Tools shows or hides Rune's developer controls.
 fn view() -> Vec<MenuItem<App>> {
     vec![
         keyed(MenuItem::new(t!("desktop.menu.toggleSidebar"), |s: &mut App, tx: &mut Tx| run(s, Act::ToggleSidebar, tx)).id("View/ToggleSidebar").menu("View"), Bind::Sidebar).keys_first(),
@@ -146,15 +142,15 @@ fn go() -> Vec<MenuItem<App>> {
 fn help() -> Vec<MenuItem<App>> {
     vec![
         MenuItem::new(t!("desktop.menu.documentation"), |s: &mut App, tx: &mut Tx| run(s, Act::Open("https://highstate.io"), tx)).id("Help/Documentation").menu("Help"),
-        MenuItem::new(t!("desktop.menu.supportForum"), |s: &mut App, tx: &mut Tx| run(s, Act::Open("https://github.com/highstate-io/highstate-rune/issues"), tx)).id("Help/SupportForum").menu("Help"),
+        MenuItem::new(t!("desktop.menu.supportForum"), |s: &mut App, tx: &mut Tx| run(s, Act::Open("https://github.com/highstate-io/highstate/issues"), tx)).id("Help/SupportForum").menu("Help"),
         MenuItem::new(t!("desktop.menu.exportLogs"), |s: &mut App, tx: &mut Tx| run(s, Act::ExportLogs, tx)).id("Help/ExportLogs").menu("Help"),
         MenuItem::separator().menu("Help"),
         MenuItem::new(t!("desktop.menu.shareFeedback"), |s: &mut App, tx: &mut Tx| {
-            run(s, Act::Open("https://github.com/highstate-io/highstate-rune/issues/new"), tx)
+            run(s, Act::Open("https://github.com/highstate-io/highstate/issues/new"), tx)
         })
         .id("Help/ShareFeedback")
         .menu("Help"),
-        MenuItem::new(t!("desktop.menu.reportBug"), |s: &mut App, tx: &mut Tx| run(s, Act::Open("https://github.com/highstate-io/highstate-rune/issues/new"), tx))
+        MenuItem::new(t!("desktop.menu.reportBug"), |s: &mut App, tx: &mut Tx| run(s, Act::Open("https://github.com/highstate-io/highstate/issues/new"), tx))
             .id("Help/ReportBug")
             .menu("Help"),
     ]
