@@ -109,10 +109,6 @@ pub trait SessionMenuHost: highstate_kernel::AppEnv + highstate_kernel::AppOverl
     fn navigation_prototype(&self) -> bool {
         false
     }
-    /// Whether the side panel region currently holds keyboard focus (used to avoid stealing Ctrl+R).
-    fn side_focused(&self) -> bool {
-        false
-    }
     /// Whether a Storybook stage is mounted over the window (writes settle immediately).
     fn stage_active(&self) -> bool {
         false

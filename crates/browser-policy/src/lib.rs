@@ -1,15 +1,9 @@
-//! Browser URL policy, address resolution, workspace file confinement, and DevTools restrictions
-//! shared by the app and browser-engine sidecar.
-//!
-//! Ordinary tabs allow top-level navigation to `about:blank` and HTTP(S) URLs without
-//! credentials. Workspace files open through isolated preview grants; [`file_url_within`]
-//! checks whether a local file URL belongs to a workspace.
+//! URL and local-path policy for system links and file viewers.
 
 #![cfg_attr(target_arch = "wasm32", forbid(unsafe_code))]
 #![cfg_attr(not(target_arch = "wasm32"), deny(unsafe_code))]
 
 mod app_links;
-mod download;
 mod local_fs;
 mod local_path;
 mod osc8_display;
@@ -18,11 +12,6 @@ mod workspace_root;
 pub use app_links::{
     AppSchemeAction, AppSchemeSource, classify_app_link, is_confirmed_app_scheme_url,
     is_page_only_app_scheme, is_safe_os_external_url, is_strict_rfc3986_uri,
-};
-pub use download::{
-    MAX_DOWNLOAD_NAME_CHARS, download_url_allowed, is_bidi_control, is_dangerous_download,
-    is_dangerous_download_extension, is_dangerous_download_mime, sanitize_download_mime,
-    sanitize_download_name,
 };
 pub use local_fs::{
     LocalPathError, VerifiedLocalPath, is_local_fixed_drive, is_macos_bundle, resolve_local_root,
@@ -38,44 +27,6 @@ pub use workspace_root::{
     resolve_safe_local_workspace_root,
 };
 use workspace_root::path_within_root;
-
-/// Why a navigation was refused.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Refusal {
-    /// `http:` or `https:` URL carrying a username or password (`browser.address.credentials`).
-    Credentials,
-    /// Non-web or outside-workspace URL when workspace files are allowed (`browser.address.workspace`).
-    Workspace,
-    /// Non-web URL when no workspace files are allowed (`browser.address.web`).
-    Web,
-    /// Generic client block (`ERR_BLOCKED_BY_CLIENT`).
-    Blocked,
-}
-
-impl Refusal {
-    pub fn code(self) -> &'static str {
-        match self {
-            Self::Credentials => "browser.address.credentials",
-            Self::Workspace => "browser.address.workspace",
-            Self::Web => "browser.address.web",
-            Self::Blocked => "ERR_BLOCKED_BY_CLIENT",
-        }
-    }
-
-    /// Error text returned to agent tools.
-    pub fn agent_message(self, has_roots: bool) -> &'static str {
-        match self {
-            Self::Credentials => "URLs with a user name or password are not supported. Remove them from the URL.",
-            Self::Workspace | Self::Web | Self::Blocked => {
-                if has_roots {
-                    "Only HTTP, HTTPS, about:blank, and file URLs inside the workspace are supported."
-                } else {
-                    "Only HTTP, HTTPS, and about:blank URLs are supported."
-                }
-            }
-        }
-    }
-}
 
 /// Origin of an allowed `http:` or `https:` destination without credentials.
 pub fn destination_origin(input: &str) -> Option<String> {
@@ -170,185 +121,11 @@ pub fn file_url_within(input: &str, roots: &[String]) -> bool {
     roots.iter().any(|root| path_within_root(&target, root))
 }
 
-pub fn allowed_destination(input: &str, _roots: &[String]) -> bool {
-    // Raw `file://` URLs are banned unconditionally; local workspace files open exclusively via
-    // isolated `oc-preview://` grants.
-    destination_origin(input).is_some()
-}
-
-/// Add a missing scheme to a navigation target, treating `:port` as a localhost address.
-pub fn with_scheme(input: &str) -> String {
-    let value = input.trim();
-    if value.is_empty() || value.eq_ignore_ascii_case("about:blank") {
-        return "about:blank".into();
-    }
-    if is_port_shorthand(value) {
-        return format!("http://localhost{value}");
-    }
-    if has_scheme_slash_slash(value) || has_opaque_scheme(value) {
-        return value.to_owned();
-    }
-    let scheme = if is_loopback_authority(value) { "http" } else { "https" };
-    format!("{scheme}://{value}")
-}
-
-fn refusal_raw(trimmed: &str, roots: &[String]) -> Option<Refusal> {
-    if trimmed.eq_ignore_ascii_case("about:blank") || allowed_destination(trimmed, roots) {
-        return None;
-    }
-    if is_http_with_credentials(trimmed) {
-        return Some(Refusal::Credentials);
-    }
-    Some(if is_file_scheme(trimmed) || !roots.is_empty() { Refusal::Workspace } else { Refusal::Web })
-}
-
-/// Why the pane refuses `input`, or `None` when allowed.
-pub fn refusal(input: &str, roots: &[String]) -> Option<Refusal> {
-    refusal_raw(&with_scheme(input), roots)
-}
-
-/// Normalize a navigation target for agent tools, returning the refusal message on failure.
-pub fn normalize_url(input: &str, roots: &[String]) -> Result<String, String> {
-    let url = with_scheme(input);
-    match refusal(&url, roots) {
-        Some(why) => Err(why.agent_message(!roots.is_empty()).to_owned()),
-        None => Ok(url),
-    }
-}
-
-/// Frame navigation & redirect guard: bans raw `file:` and `oc-preview:`
-/// (and nested `view-source:`/`filesystem:`/`blob:` wrappers) unconditionally on all non-preview tabs.
-pub fn frame_guard(url: &str, is_main_frame: bool, roots: &[String]) -> Option<Refusal> {
-    let trimmed = url.trim();
-    if trimmed.eq_ignore_ascii_case("about:blank") {
-        return None;
-    }
-    if preview::has_banned_scheme(trimmed) {
-        return Some(if is_file_scheme(trimmed) || !roots.is_empty() { Refusal::Workspace } else { Refusal::Web });
-    }
-    if is_main_frame {
-        return refusal_raw(trimmed, roots);
-    }
-    // On sub-frames, reject credentialed `http(s):` URLs and internal browser/source schemes
-    // (`chrome:`, `devtools:`, `chrome-untrusted:`, `view-source:`) while preserving `about:`,
-    // `data:`, `blob:`, credential-free `http(s):`, and extension frames (gated separately).
-    if let Some((scheme, rest)) = split_scheme_slash_slash(trimmed) {
-        if scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https") {
-            let authority = rest.split(['/', '?', '#']).next().unwrap_or(rest);
-            if authority.contains('@') {
-                return Some(Refusal::Credentials);
-            }
-        } else if scheme.eq_ignore_ascii_case("chrome")
-            || scheme.eq_ignore_ascii_case("devtools")
-            || scheme.eq_ignore_ascii_case("chrome-untrusted")
-        {
-            return Some(Refusal::Web);
-        }
-    } else if trimmed.len() >= 12 && trimmed.as_bytes()[..12].eq_ignore_ascii_case(b"view-source:") {
-        return Some(Refusal::Web);
-    }
-    None
-}
-
-/// Sub-resource & download guard: bans raw `file:` and `oc-preview:` (including nested prefixes)
-/// unconditionally on non-preview tabs.
-pub fn subresource_allowed(url: &str, _roots: &[String]) -> bool {
-    !preview::has_banned_scheme(url)
-}
-
-mod agent;
-mod cdp;
-
-pub use agent::{check_typed_cdp, extension_origin, extension_page_refusal, matches_url};
-pub use cdp::check_cdp;
-
-/// Whether the user's address field treats `input` as a web search rather than an address.
-pub fn searches(input: &str) -> bool {
-    let value = input.trim();
-    if value.is_empty() {
-        return false;
-    }
-    if !value.chars().any(char::is_whitespace) && has_opaque_scheme(value) {
-        return false;
-    }
-    if let Some((scheme, rest)) = split_scheme_slash_slash(value) {
-        if scheme.eq_ignore_ascii_case("file") {
-            let path_part = rest.split(['?', '#']).next().unwrap_or(rest);
-            return path_part.is_empty() || path_part.chars().take_while(|&c| c != '/').any(char::is_whitespace);
-        }
-        if scheme.eq_ignore_ascii_case("workspace")
-            || scheme.eq_ignore_ascii_case("artifact")
-            || scheme.eq_ignore_ascii_case("oc-preview")
-        {
-            return rest.is_empty() || rest.chars().any(char::is_whitespace);
-        }
-        let authority = rest.split(['/', '\\', '?', '#']).next().unwrap_or("");
-        if authority.is_empty() || authority.chars().any(|c| c.is_whitespace() || c.is_control()) {
-            return true;
-        }
-        let host_port = authority.rsplit_once('@').map_or(authority, |(_, hp)| hp);
-        return parse_host_port(host_port).is_none();
-    }
-    if value.chars().any(char::is_whitespace) {
-        return true;
-    }
-    if is_port_shorthand(value) {
-        return false;
-    }
-    let host = value.split(['/', '?', '#']).next().unwrap_or("");
-    if host.is_empty() || host.contains('@') {
-        return true;
-    }
-    let Some(parsed) = parse_host_port(host) else { return true };
-    let bare_host = if parsed.starts_with('[') {
-        parsed.split(']').next().map_or("", |s| &s[1..])
-    } else {
-        parsed.split(':').next().unwrap_or("")
-    };
-    let named = bare_host.eq_ignore_ascii_case("localhost")
-        || parsed.starts_with('[')
-        || (!parsed.starts_with('[') && parsed.contains(':'))
-        || (bare_host.contains('.') && !bare_host.starts_with('.') && !bare_host.ends_with('.') && !bare_host.contains(".."));
-    !named || destination_origin(&format!("https://{value}")).is_none()
-}
-
-/// Resolves user-typed address bar text to a destination or Google search.
-pub fn resolve_address(input: &str) -> String {
-    let value = input.trim();
-    if value.is_empty() || value.eq_ignore_ascii_case("about:blank") {
-        return "about:blank".into();
-    }
-    if searches(value) {
-        return format!("https://www.google.com/search?q={}", encode_query_component(value));
-    }
-    with_scheme(value)
-}
-
 mod network;
 pub use network::{
     is_local_or_loopback_host, is_public_http_url, is_public_ip, is_public_ipv4, is_public_ipv6,
-    is_strict_loopback_ip, loopback_host, validate_proxy_endpoint,
+    loopback_host,
 };
-
-fn is_loopback_authority(value: &str) -> bool {
-    let authority = value.split(['/', '\\', '?', '#']).next().unwrap_or("");
-    if authority.contains('@') {
-        return false;
-    }
-    let host = if let Some(rest) = authority.strip_prefix('[') {
-        let Some(end) = rest.find(']') else { return false };
-        &authority[..=end + 1]
-    } else {
-        authority.split(':').next().unwrap_or("")
-    };
-    loopback_host(host)
-}
-
-fn is_port_shorthand(value: &str) -> bool {
-    let Some(rest) = value.strip_prefix(':') else { return false };
-    let port = rest.split(['/', '?', '#']).next().unwrap_or("");
-    !port.is_empty() && port.parse::<u16>().is_ok_and(|p| p > 0)
-}
 
 fn split_http_scheme(input: &str) -> Option<(&'static str, &str)> {
     if input.len() >= 7 && input.as_bytes()[..7].eq_ignore_ascii_case(b"http://") {
@@ -358,28 +135,6 @@ fn split_http_scheme(input: &str) -> Option<(&'static str, &str)> {
         return Some(("https", &input[8..]));
     }
     None
-}
-
-fn split_scheme_slash_slash(input: &str) -> Option<(&str, &str)> {
-    let (scheme, rest) = input.split_once("://")?;
-    let mut chars = scheme.chars();
-    let first = chars.next()?;
-    if !first.is_ascii_alphabetic() || !chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.')) {
-        return None;
-    }
-    Some((scheme, rest))
-}
-
-fn has_scheme_slash_slash(input: &str) -> bool {
-    split_scheme_slash_slash(input).is_some()
-}
-
-fn has_opaque_scheme(input: &str) -> bool {
-    let Some((scheme, _)) = input.split_once(':') else { return false };
-    matches!(
-        scheme.to_ascii_lowercase().as_str(),
-        "about" | "data" | "javascript" | "vbscript" | "blob" | "file" | "mailto" | "tel" | "view-source" | "chrome" | "chrome-extension" | "devtools" | "ws" | "wss" | "oc-preview" | "workspace" | "artifact"
-    )
 }
 
 fn parse_host_port(authority: &str) -> Option<String> {
@@ -502,16 +257,4 @@ fn resolve_unix_file_path(path: &str) -> Option<String> {
         stack.push(seg);
     }
     Some(format!("/{}", stack.join("/")))
-}
-
-fn encode_query_component(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for b in s.bytes() {
-        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'!' | b'~' | b'*' | b'\'' | b'(' | b')') {
-            out.push(b as char);
-        } else {
-            out.push_str(&format!("%{b:02X}"));
-        }
-    }
-    out
 }

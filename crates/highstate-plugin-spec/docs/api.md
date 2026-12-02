@@ -1,4 +1,4 @@
-# Highstate plugin API reference (contract 1.13)
+# Highstate plugin API reference (contract 2.0)
 
 > Generated from crates/highstate-plugin-spec/contract.json by `cargo run -p highstate-plugin-spec -- --write`. Do not edit. For a walkthrough, read [Writing a plugin](writing-a-plugin.md).
 
@@ -6,13 +6,13 @@ Contents: [Versioning](#versioning) · [Modules and globals](#modules-and-global
 
 ## Versioning
 
-Contract versions are `MAJOR.MINOR`. This is contract `1.13`.
+Contract versions are `MAJOR.MINOR`. This is contract `2.0`.
 
-- A plugin names the contract it targets in plugin.toml: `contract = "1.0"`.
-- Minor versions (1.1, 1.2, …) only add: new optional properties on `ui.*` nodes and specs, new semantic tokens (each with a 1.0 fallback token), new services, methods, signals, contribution kinds and enum values. A plugin that targets 1.0 runs unchanged on every 1.x host.
+- A plugin names the contract it targets in plugin.toml: `contract = "2.0"`.
+- Minor versions (2.1, 2.2, …) only add: new optional properties on `ui.*` nodes and specs, new semantic tokens (each with a 2.0 fallback token), new services, methods, signals, contribution kinds and enum values. A plugin that targets 2.0 runs unchanged on every 2.x host.
 - A host runs a plugin whose contract has the same major version. When the plugin targets a newer minor version than the host, the host still loads it and logs one warning in the console.
 - Unknown optional keys in a `ui.*` props table or a spec table log one warning per key in the console and fall back to the default. They never raise an error.
-- A deprecated property, method or token carries `@deprecated` in highstate.d.luau and in the docs, and keeps working for the whole 1.x line. Only contract 2.0 can remove it.
+- A deprecated property, method or token carries `@deprecated` in highstate.d.luau and in the docs, and keeps working for the whole 2.x line. Only a new major version can remove it.
 - Names never change meaning within a major version: a token, enum value or method keeps its behavior and its type.
 
 ## Modules and globals
@@ -3083,7 +3083,7 @@ An item of a host menu. OpenCode plugin API name: `MenuItem`.
 | `opened` | `((sessionId: string) -> boolean)?` | `session.panel`: what it opens is already in the session's strip, so the New tab view leaves it out. |
 | `detail` | `((sessionId: string) -> string?)?` | `session.panel`: muted detail for the session, instead of `description`. |
 | `enabled` | `((target: string) -> boolean)?` | `server.row`: shows it disabled while it returns false. |
-| `hover` | `((sessionId: string) -> ())?` | `session.panel`: runs once when the pointer comes onto its row in the + menu or the New tab view, before any press: the moment to get ready for it, such as `Browser:Prepare`. |
+| `hover` | `((sessionId: string) -> ())?` | `session.panel`: runs once when the pointer comes onto its row in the + menu or the New tab view, before any press: the moment to get ready for it. |
 | `run` | `(target: string?) -> ()` | Runs it. `server.row` passes the row's server key. |
 
 ### MenubarItemSpec

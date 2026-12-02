@@ -110,13 +110,6 @@ pub fn official() -> Vec<PathBuf> {
     ["ai.opencode.desktop", "ai.opencode.desktop.beta", "ai.opencode.desktop.dev"].iter().map(|n| app.sibling(n).config().to_owned()).collect()
 }
 
-/// The browser engine's folders (its installed versions, browser profiles and sockets), shared
-/// with every app that shows a browser pane: beside this app's, so `RUNE_DIRS_ROOT` moves them too.
-#[cfg(any(target_os = "macos", windows))]
-pub fn engine() -> Option<AppDirs> {
-    Some(app()?.sibling("co.anomaly.opencode"))
-}
-
 /// The folder the Hex dictation app writes its endpoint file to.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn hex_support() -> Option<PathBuf> {

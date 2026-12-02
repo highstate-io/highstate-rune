@@ -113,54 +113,6 @@ pub fn is_local_or_loopback_host(hostname: &str) -> bool {
     false
 }
 
-/// Whether `host` is a strict canonical loopback IP literal (`127.0.0.0/8` or `::1`, with optional
-/// `[...]`) — rejects hostnames like `localhost` / `*.localhost` so configuring a proxy never
-/// depends on local DNS or `/etc/hosts` resolution.
-pub fn is_strict_loopback_ip(host: &str) -> bool {
-    let trimmed = host.trim();
-    if trimmed.is_empty() {
-        return false;
-    }
-    if let Ok(v4) = trimmed.parse::<std::net::Ipv4Addr>() {
-        return v4.is_loopback();
-    }
-    let unbracketed = trimmed
-        .strip_prefix('[')
-        .and_then(|s| s.strip_suffix(']'))
-        .unwrap_or(trimmed);
-    if unbracketed.contains('%') {
-        return false;
-    }
-    unbracketed
-        .parse::<std::net::Ipv6Addr>()
-        .is_ok_and(|v6| v6.is_loopback())
-}
-
-/// Validates a remote tunnel proxy endpoint: must be a strict loopback IP literal (`127.0.0.1` /
-/// `::1`), non-zero port, and carry non-empty Basic credentials (`username` and `password`).
-pub fn validate_proxy_endpoint(
-    host: &str,
-    port: u16,
-    username: Option<&str>,
-    password: Option<&str>,
-) -> Result<(), &'static str> {
-    if port == 0 || !is_strict_loopback_ip(host) {
-        return Err("browser.proxy.invalid");
-    }
-    let Some(user) = username.filter(|u| !u.is_empty()) else {
-        return Err("browser.proxy.invalid");
-    };
-    let Some(pass) = password.filter(|p| !p.is_empty()) else {
-        return Err("browser.proxy.invalid");
-    };
-    if user.chars().any(|c| c == ':' || c.is_control())
-        || pass.chars().any(|c| c.is_control())
-    {
-        return Err("browser.proxy.invalid");
-    }
-    Ok(())
-}
-
 /// Whether an IPv4 address is globally routable (excludes unspecified, loopback, RFC 1918 private,
 /// CGNAT/Tailscale `100.64.0.0/10`, link-local & cloud IMDS `169.254.0.0/16`, documentation,
 /// benchmarking, multicast, and reserved ranges).

@@ -12,14 +12,14 @@
 // If the initial /api/info probe fails, use a closed loopback endpoint and omit server.answered
 // and content.live. Without live content the app uses its traced-quit fallback after the first
 // frame. The script also enforces a separate per-process timeout, even if no frame appears.
-// OPENCODE_LAUNCH_SCRATCH selects the scratch directory; fresh() preserves the cached engine.
+// OPENCODE_LAUNCH_SCRATCH selects the scratch directory.
 //
 // A launch that goes wrong is listed under the table with what happened to it. The app writes its
 // trace as the last step of its quit, so "no trace" is not "no window": a launch whose window came up
 // (its marks are on stdout) and whose quit then stalled or was cut is counted by those marks and
 // listed as such; one that printed no mark drew nothing and is not counted. Each line has how long
 // the process ran, how it ended and the app's last word on stderr (Rune says where a quit is stuck).
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { cpus, release, tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -32,7 +32,6 @@ const N = Number(process.argv[3] ?? 5)
 const SERVER = process.env.OPENCODE_LAUNCH_SERVER_SMALL ?? "http://127.0.0.1:5871"
 const SCRATCH = process.env.OPENCODE_LAUNCH_SCRATCH ?? join(tmpdir(), "highstate-rune-launch-bench", "linux")
 const home = join(SCRATCH, "home")
-const engine = join(home, "state", "co.anomaly.opencode", "browser-engine")
 // One copy a scratch folder: a second one deletes the first one's profile under its running app, and
 // its launches find that app alive, hand over to it and end at once.
 const lock = join(SCRATCH, "running.pid")
@@ -104,18 +103,7 @@ async function run(name: string, before: () => void) {
   return { case: name, launches: launches.length, lost, stages, notes: launches.at(-1)?.notes ?? {}, renderer: launches.at(-1)?.renderer }
 }
 
-/** A fresh home that keeps an installed browser engine, so each first launch does not download it again. */
-function fresh() {
-  const kept = join(SCRATCH, "engine-kept")
-  if (existsSync(engine)) renameSync(engine, kept)
-  rmSync(home, { recursive: true, force: true })
-  if (existsSync(kept)) {
-    mkdirSync(join(engine, ".."), { recursive: true })
-    renameSync(kept, engine)
-  }
-}
-
-const results = [await run("first", fresh)]
+const results = [await run("first", () => rmSync(home, { recursive: true, force: true }))]
 // The profile a later launch starts from: two untimed launches.
 await launch()
 await launch()

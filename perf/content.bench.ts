@@ -21,7 +21,7 @@
 // next launch after a clean quit.
 import { bench, native } from "@hona/strobe"
 import { createHash } from "node:crypto"
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { createConnection } from "node:net"
 import { tmpdir } from "node:os"
 import { basename, dirname, join } from "node:path"
@@ -30,9 +30,6 @@ const SERVER = process.env.OPENCODE_BENCH_SERVER ?? ""
 const PASSWORD = process.env.OPENCODE_BENCH_PASSWORD ?? ""
 const SESSION = process.env.OPENCODE_BENCH_SESSION ?? ""
 const CACHE = process.env.OPENCODE_BENCH_CACHE ?? join(tmpdir(), "highstate-rune-bench")
-// An installed browser engine (`<state>/co.anomaly.opencode/browser-engine/<version>` of a profile that has one):
-// linked into every launch's home, as a later launch has it. Without it each launch starts the engine's download.
-const ENGINE = process.env.OPENCODE_BENCH_ENGINE ?? ""
 
 // Each milestone is a line the app prints with the mark's own time (`--launch-marks`).
 const mark = (name: string) => ({ match: new RegExp(`launch-mark ${name.replace(/\./g, "\\.")} \\d+ at=(?<at>\\d{13}(?:\\.\\d+)?)`), in: "output" as const })
@@ -119,12 +116,6 @@ const restored = (state: string, shape: (home: string) => void = () => {}) => as
   sealed(ctx.exe)
   cpSync(await template(ctx, state, shape), ctx.home, { recursive: true })
   rmSync(join(ctx.home, "ready"), { force: true })
-  const engines = join(ctx.home, "state", "co.anomaly.opencode", "browser-engine")
-  rmSync(engines, { recursive: true, force: true })
-  if (ENGINE) {
-    mkdirSync(engines, { recursive: true })
-    symlinkSync(ENGINE, join(engines, basename(ENGINE)), "junction")
-  }
   await register(ctx.home)
 }
 

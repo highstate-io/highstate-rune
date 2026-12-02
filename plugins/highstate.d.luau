@@ -1,4 +1,4 @@
--- Highstate plugin contract 1.13: global types for luau-lsp.
+-- Highstate plugin contract 2.0: global types for luau-lsp.
 -- Generated from crates/highstate-plugin-spec/contract.json by `cargo run -p highstate-plugin-spec -- --write`. Do not edit.
 -- Load it with `luau-lsp analyze --definitions=@opencode=plugins/highstate.d.luau`.
 
@@ -5110,7 +5110,7 @@ export type MenuItemSpec = {
     detail: ((sessionId: string) -> string?)?,
     --- `server.row`: shows it disabled while it returns false.
     enabled: ((target: string) -> boolean)?,
-    --- `session.panel`: runs once when the pointer comes onto its row in the + menu or the New tab view, before any press: the moment to get ready for it, such as `Browser:Prepare`.
+    --- `session.panel`: runs once when the pointer comes onto its row in the + menu or the New tab view, before any press: the moment to get ready for it.
     hover: ((sessionId: string) -> ())?,
     --- Runs it. `server.row` passes the row's server key.
     run: (target: string?) -> (),

@@ -111,6 +111,14 @@ jobs:
         with:
           ref: ${{ needs.plan.outputs.head-sha }}
           persist-credentials: false
+      - name: Read base link-order list for comparison
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          git show "$BASE_SHA:apps/desktop/pgo/startup-order.txt" > "$RUNNER_TEMP/base-order.txt"
+          echo "OPENCODE_RUNE_ORDER_BASELINE=$RUNNER_TEMP/base-order.txt" >> "$GITHUB_ENV"
       # rust-toolchain.toml picks the toolchain.
       - name: Rust toolchain
         run: rustup toolchain install

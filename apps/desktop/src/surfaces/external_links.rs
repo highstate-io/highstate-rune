@@ -1,7 +1,10 @@
 //! OS link routing for the desktop shell.
-use browser_policy::{AppSchemeAction, AppSchemeSource, classify_app_link, destination_origin, is_file_scheme, is_http_with_credentials};
-use rune::Tx;
 use crate::App;
+use browser_policy::{
+    AppSchemeAction, AppSchemeSource, classify_app_link, destination_origin, is_file_scheme,
+    is_http_with_credentials,
+};
+use rune::Tx;
 
 impl App {
     #[cfg(not(target_arch = "wasm32"))]
@@ -11,11 +14,17 @@ impl App {
     }
 
     pub(crate) fn external_url_allowed_for_session(&self, sid: Option<&str>, url: &str) -> bool {
-        let Some(origin) = destination_origin(url) else { return false };
+        let Some(origin) = destination_origin(url) else {
+            return false;
+        };
         #[cfg(not(target_arch = "wasm32"))]
         if !self.link_server(sid).is_sidecar() {
-            return url::Url::parse(&origin).ok().and_then(|u| u.host_str().map(str::to_owned))
-                .is_some_and(|host| !browser_policy::is_local_or_loopback_host(host.trim_matches(['[', ']'])));
+            return url::Url::parse(&origin)
+                .ok()
+                .and_then(|u| u.host_str().map(str::to_owned))
+                .is_some_and(|host| {
+                    !browser_policy::is_local_or_loopback_host(host.trim_matches(['[', ']']))
+                });
         }
         let _ = (sid, origin);
         true
@@ -29,7 +38,8 @@ impl App {
         tx: &mut Tx,
     ) {
         let trimmed = href.trim();
-        if agent || trimmed.is_empty()
+        if agent
+            || trimmed.is_empty()
             || is_file_scheme(trimmed)
             || browser_policy::preview::is_artifact_scheme(trimmed)
             || browser_policy::preview::is_preview_scheme(trimmed)
@@ -38,13 +48,18 @@ impl App {
             return;
         }
         #[cfg(not(target_arch = "wasm32"))]
-        if let Some(srv) = crate::servers::runtime::live_server_for_key(self, &self.link_server(sid))
-            && browser_policy::preview::artifact_link(trimmed, &srv.base).is_some()
+        if let Some(srv) =
+            crate::servers::runtime::live_server_for_key(self, &self.link_server(sid))
+            && browser_policy::preview::is_artifact_link(trimmed, &srv.base)
         {
             return;
         }
-        let is_http = trimmed.get(..7).is_some_and(|s| s.eq_ignore_ascii_case("http://"))
-            || trimmed.get(..8).is_some_and(|s| s.eq_ignore_ascii_case("https://"));
+        let is_http = trimmed
+            .get(..7)
+            .is_some_and(|s| s.eq_ignore_ascii_case("http://"))
+            || trimmed
+                .get(..8)
+                .is_some_and(|s| s.eq_ignore_ascii_case("https://"));
         if is_http {
             if is_http_with_credentials(trimmed) {
                 crate::status_toast::fail(
@@ -81,10 +96,13 @@ impl App {
             }
             Some(AppSchemeAction::Open | AppSchemeAction::Copy) => {
                 tx.copy(href.to_owned());
-                crate::status_toast::say(self, highstate_i18n::t!("common.copied").to_owned(), String::new());
+                crate::status_toast::say(
+                    self,
+                    highstate_i18n::t!("common.copied").to_owned(),
+                    String::new(),
+                );
             }
             None => {}
         }
     }
-
 }

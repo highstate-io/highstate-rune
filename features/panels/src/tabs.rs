@@ -91,7 +91,8 @@ impl SessionTabState {
         };
         // Use the ordinary close policy so a restored session selects the same neighbour
         // as if the user had closed the retired panel before upgrading.
-        for key in state.tabs.all.clone().into_iter().filter(|key| key.starts_with("browser:")) {
+        let retired: Vec<_> = state.tabs.all.iter().filter(|key| key.starts_with("browser:")).cloned().collect();
+        for key in retired {
             state = close_session_tab(&state, &key);
         }
         state

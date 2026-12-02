@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "Highstate plugin manifest (contract 1.13)",
+  "title": "Highstate plugin manifest (contract 2.0)",
   "description": "plugin.toml: a plugin folder's manifest. Generated from crates/highstate-plugin-spec/contract.json.",
   "type": "object",
   "required": [

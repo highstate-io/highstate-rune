@@ -406,11 +406,6 @@ impl App {
                 done.info = true;
             }
         }
-        // A desktop attached to the session's browser, or the last one let it go (`data.ts`).
-        if ty == "session.permissions"
-            && let Some(session) = self.sessions.iter_mut().find(|s| s.id == sid) {
-            session.browser = highstate_kit::model::BrowserGrant::of(&data["permissions"]);
-        }
         if crate::recent_page::reloads_on(ty, data) {
             self.schedule_recent_reload();
         }
@@ -718,7 +713,6 @@ impl App {
             agent: data["agent"].as_str().unwrap_or("").to_owned(),
             created,
             metadata: data["metadata"].clone(),
-            browser: highstate_kit::model::BrowserGrant::of(&data["permissions"]),
             ..Default::default()
         });
         self.fetch_info(sid);

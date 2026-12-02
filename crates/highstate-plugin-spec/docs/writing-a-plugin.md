@@ -30,14 +30,14 @@ plugins/session-stats/
 id = "session-stats"
 name = "Session stats"
 version = "1.0.0"
-contract = "1.0"
+contract = "2.0"
 description = "A session's tokens, spend and last 20 tool calls"
 
 [[stores]]
 name = "show-spend"
 ```
 
-- `contract` names the [contract version](api.md#versioning) the plugin targets. Any 1.x host runs a 1.0 plugin.
+- `contract` names the [contract version](api.md#versioning) the plugin targets. Highstate 2.x hosts run 2.0 plugins. To migrate a 1.x plugin, remove any dependency on the retired Browser service and browser surface before updating its manifest.
 - `entry` defaults to `init.luau`, the window half. Add `app = "app.luau"` for an app half.
 - The `#:schema` line gives TOML editors completion and checks from [`plugin.schema.json`](../../../plugins/plugin.schema.json).
 
@@ -105,7 +105,7 @@ end,
 - Colors are [semantic tokens](api.md#semantic-tokens) such as `"surface-1"` or `"status-danger"`. They follow the theme. Use `ui.hex("#RRGGBB")` only for a literal color.
 - Borders on `ui.box`, `ui.row`, and `ui.col` paint over the fill without taking layout space. Use [`ui.frame`](api.md#uiframeprops) when a container's border (or `borderSides`) should take room in layout, snapped to device pixels at every display scale as a CSS `border-box` border does.
 - Long lists go in [`ui.virtualList`](api.md#uivirtuallistprops), which builds only the rows on screen.
-- Heavy views are [native nodes](api.md#native-nodes): `ui.terminalSurface`, `ui.browserSurface`, `ui.codeView`, `ui.diffView`, `ui.fileTree`, `ui.markdown` and `ui.genUi`. Get their handles from a service, such as `Terminal:Create` or `Workspace:OpenDocument`.
+- Heavy views are [native nodes](api.md#native-nodes): `ui.terminalSurface`, `ui.codeView`, `ui.diffView`, `ui.fileTree`, `ui.markdown` and `ui.genUi`. Get their handles from a service, such as `Terminal:Create` or `Workspace:OpenDocument`.
 
 ## 4. React to events and do async work
 
@@ -209,7 +209,7 @@ The built-in [`plugins/usage/`](../../../plugins/usage/) plugin implements a com
 
 ```text
 plugins/usage/
-  plugin.toml       # contract = "1.5", zero [[stores]]
+  plugin.toml       # contract = "2.0", zero [[stores]]
   init.luau         # window half: command + dialog wiring, async fetch, timeout, countdown ticker, model badges
   machine.luau      # explicit state machine (loading | refreshing | ready | signed-out | failed)
   limits.luau       # wire JSON parser, model-budget calculation, and sorted view model (stable tie-breaking via index)
@@ -349,4 +349,4 @@ cargo run -p highstate-plugin-spec -- --check
 | `crates/highstate-plugin-spec/docs/api.md` | People and models |
 | `crates/highstate-plugin-spec/src/generated/*.rs` | The host: tokens, enums, spec records, node props, registry, manifest |
 
-Keep a change within the [versioning rules](api.md#versioning): a 1.x contract only adds.
+Keep a change within the [versioning rules](api.md#versioning): minor revisions within a major version only add.

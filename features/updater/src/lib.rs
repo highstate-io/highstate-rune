@@ -5,7 +5,6 @@
 //! When active, [`service::UpdaterService`] schedules checks and exposes progress to the
 //! Updater plugin. macOS and Windows can verify and stage updates for supported installs;
 //! Linux offers an external download for recognized package formats.
-//! The embedded browser engine has a separate installer in `browser-pane`.
 
 #[cfg(target_arch = "wasm32")]
 extern crate ureq_web as ureq;

@@ -97,10 +97,6 @@ impl SessionMenuHost for App {
         self.settings.navigation_prototype()
     }
 
-    fn side_focused(&self) -> bool {
-        self.kernel.slots.get(&crate::panels::SIDE).focus.is_focused()
-    }
-
     fn stage_active(&self) -> bool {
         self.fixture_run.stage.is_some()
     }

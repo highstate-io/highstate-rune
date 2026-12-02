@@ -1,14 +1,14 @@
 {
   "$comment": "The Highstate plugin contract: the single source of truth for plugin types, the plugin.toml schema, the selene std, the API docs and the host's Rust decoders. Edit this file, then run `cargo run -p highstate-plugin-spec -- --write`. Type strings use Luau syntax; `integer` is a whole number (Luau `number`).",
-  "contract": "1.13",
+  "contract": "2.0",
   "versioning": {
     "format": "MAJOR.MINOR",
     "rules": [
-      "A plugin names the contract it targets in plugin.toml: `contract = \"1.0\"`.",
-      "Minor versions (1.1, 1.2, …) only add: new optional properties on `ui.*` nodes and specs, new semantic tokens (each with a 1.0 fallback token), new services, methods, signals, contribution kinds and enum values. A plugin that targets 1.0 runs unchanged on every 1.x host.",
+      "A plugin names the contract it targets in plugin.toml: `contract = \"2.0\"`.",
+      "Minor versions (2.1, 2.2, …) only add: new optional properties on `ui.*` nodes and specs, new semantic tokens (each with a 2.0 fallback token), new services, methods, signals, contribution kinds and enum values. A plugin that targets 2.0 runs unchanged on every 2.x host.",
       "A host runs a plugin whose contract has the same major version. When the plugin targets a newer minor version than the host, the host still loads it and logs one warning in the console.",
       "Unknown optional keys in a `ui.*` props table or a spec table log one warning per key in the console and fall back to the default. They never raise an error.",
-      "A deprecated property, method or token carries `@deprecated` in highstate.d.luau and in the docs, and keeps working for the whole 1.x line. Only contract 2.0 can remove it.",
+      "A deprecated property, method or token carries `@deprecated` in highstate.d.luau and in the docs, and keeps working for the whole 2.x line. Only a new major version can remove it.",
       "Names never change meaning within a major version: a token, enum value or method keeps its behavior and its type."
     ]
   },
@@ -1444,7 +1444,7 @@
       { "name": "opened", "type": "((sessionId: string) -> boolean)?", "doc": "`session.panel`: what it opens is already in the session's strip, so the New tab view leaves it out." },
       { "name": "detail", "type": "((sessionId: string) -> string?)?", "doc": "`session.panel`: muted detail for the session, instead of `description`." },
       { "name": "enabled", "type": "((target: string) -> boolean)?", "doc": "`server.row`: shows it disabled while it returns false." },
-      { "name": "hover", "type": "((sessionId: string) -> ())?", "doc": "`session.panel`: runs once when the pointer comes onto its row in the + menu or the New tab view, before any press: the moment to get ready for it, such as `Browser:Prepare`." },
+      { "name": "hover", "type": "((sessionId: string) -> ())?", "doc": "`session.panel`: runs once when the pointer comes onto its row in the + menu or the New tab view, before any press: the moment to get ready for it." },
       { "name": "run", "type": "(target: string?) -> ()", "doc": "Runs it. `server.row` passes the row's server key." }
     ] },
     { "name": "MenubarItemSpec", "kind": "record", "rust": true, "official": "MenubarItem", "doc": "An item of the app menu bar.", "fields": [

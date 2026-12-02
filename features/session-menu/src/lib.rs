@@ -30,7 +30,7 @@ pub mod view;
 use highstate_kit::model::SessionInfo;
 use highstate_kit::servers::ServerKey;
 use highstate_kit::wire_error::WireError;
-use highstate_ui::keymap::{BROWSER_RELOAD_PAGE, Bind};
+use highstate_ui::keymap::Bind;
 use highstate_ui::popup::{self, Menu};
 use rune::machine::Seq;
 use rune::{El, Key, KeyEvent, PointerPress, PopupAnchor, TextEdit, Tx};
@@ -584,9 +584,7 @@ pub fn key(host: &mut dyn SessionMenuHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
         tx.instant();
         return true;
     }
-    // Off macOS, Rename shares Ctrl+R with browser reload. Let a focused side pane handle that shortcut.
-    let pane_owns = host.side_focused() && BROWSER_RELOAD_PAGE.matches(ev);
-    if !Bind::Rename.matches_tx(ev, tx) || pane_owns || host.stage_active() {
+    if !Bind::Rename.matches_tx(ev, tx) || host.stage_active() {
         return false;
     }
     let Some(id) = host.active_session_id().map(str::to_owned) else {

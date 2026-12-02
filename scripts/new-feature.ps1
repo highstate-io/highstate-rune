@@ -156,7 +156,7 @@ if ($Lane -ceq 'plugin') {
 id = "__ID__"
 name = "__TITLE_ESC__"
 version = "0.1.0"
-contract = "1.4"
+contract = "2.0"
 description = "__TITLE_ESC__ panel and command"
 '@
 

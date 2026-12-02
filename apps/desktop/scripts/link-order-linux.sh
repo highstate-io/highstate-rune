@@ -93,7 +93,7 @@ trap 'rm -f "$order" "$order.ranked"' EXIT
 # nm prints archive member headers (ending in ':') and complaints about non-object members: skip
 # headers and whitespace, and match any listed symbol (Rust, C, or main). The two regexes in plain()
 # are the list's own (startup-order.sh).
-{ nm --defined-only --format=just-symbols "${objects[@]}" 2>/dev/null || true; } | awk -v list="$list" '
+{ nm --defined-only --format=just-symbols "${objects[@]}" 2>/dev/null || true; } | awk -v list="$list" -v baseline="${OPENCODE_RUNE_ORDER_BASELINE:-}" '
   function plain(name) {
     sub(/\.llvm\.[0-9]+$/, "", name)
     gsub(/Cs[0-9A-Za-z][0-9A-Za-z]?[0-9A-Za-z]?[0-9A-Za-z]?[0-9A-Za-z]?[0-9A-Za-z]?[0-9A-Za-z]?[0-9A-Za-z]?[0-9A-Za-z]?[0-9A-Za-z]?[0-9A-Za-z]?[0-9A-Za-z]?_/, "C", name)
@@ -101,9 +101,20 @@ trap 'rm -f "$order" "$order.ranked"' EXIT
     return name
   }
   BEGIN {
+    if (baseline != "") {
+      while ((getline line < baseline) > 0) if (line != "" && line !~ /^#/) { old[line] = 1; old_count++ }
+      close(baseline)
+    }
     while ((getline line < list) > 0) if (line != "" && line !~ /^#/ && !(line in rank)) rank[line] = ++count
   }
-  $0 != "" && $0 !~ /[: \t]/ { key = plain($0); if (key in rank && !($0 in seen)) { seen[$0] = 1; print rank[key] "\t" $0 } }
+  $0 != "" && $0 !~ /[: \t]/ { key = plain($0); if (key in old) delete old[key]; if (key in rank && key ~ /highstate_/) highstate[key] = 1; if (key in rank && !($0 in seen)) { seen[$0] = 1; print rank[key] "\t" $0 } }
+  END {
+    if (baseline != "") {
+      missing = 0; for (key in old) missing++
+      matched = 0; for (key in highstate) matched++
+      printf "link order: base %d/%d, current highstate_* matches %d (same objects)\n", old_count - missing, old_count, matched > "/dev/stderr"
+    }
+  }
 ' | sort -n -s -k1,1 > "$order.ranked"
 cut -f2 "$order.ranked" > "$order"
 found=$(cut -f1 "$order.ranked" | uniq | wc -l | tr -d ' ')

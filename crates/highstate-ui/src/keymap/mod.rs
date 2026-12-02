@@ -254,8 +254,7 @@ fn table() -> Vec<Binding> {
         // session runs, one keybind Settings can change. Saved as `session.stop` before (`RENAMES`).
         row(Stop, "prompt.stop", key!("command.prompt.stop"), Session, view(base::Bind::Stop)),
         row(FileOpen, "file.open", key!("command.file.open"), Navigation, on("mod+p")),
-        // The browser plugin registers `browser.open` and the browser pane commands. The
-        // terminal plugin registers `terminal.toggle` (Ctrl+backtick) and `terminal.new`
+        // The terminal plugin registers `terminal.toggle` (Ctrl+backtick) and `terminal.new`
         // via `TERMINAL_TOGGLE` and `TERMINAL_NEW`.
         row(BottomToggle, "bottom.toggle", key!("command.bottom.toggle"), General, on("mod+j")),
         hidden(PaneTabNew, "file.tab.new", key!("rune.command.file.tab.new"), Navigation, on("mod+t")),
@@ -461,9 +460,6 @@ pub struct PluginBind {
 pub const TERMINAL_TOGGLE: PluginBind = PluginBind { id: "terminal.toggle", default: "ctrl+`" };
 /// The terminal plugin's `terminal.new`.
 pub const TERMINAL_NEW: PluginBind = PluginBind { id: "terminal.new", default: "ctrl+alt+t" };
-/// The browser plugin's `browser.reloadPage`, the system browser's reload inside its pane.
-pub const BROWSER_RELOAD_PAGE: PluginBind = PluginBind { id: "browser.reloadPage", default: "mod+r" };
-
 impl PluginBind {
     fn keybind(self) -> Keybind {
         overrides::command(self.id).cloned().unwrap_or_else(|| Keybind::new(self.default))

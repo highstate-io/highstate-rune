@@ -50,13 +50,12 @@ impl Plan {
 const SHARED: [&str; 6] = ["opencode.settings.dat", "tabs.json", "ui.json", "servers.json", "home.json", "opencode.global.dat"];
 
 /// Plain files: `(file, namespace, key)`, the whole file as the value.
-const PLAIN: [(&str, &str, &str); 7] = [
+const PLAIN: [(&str, &str, &str); 6] = [
     ("model-prefs.json", "opencode.global.dat", "model"),
     ("settings-models.json", "opencode.global.dat", "settings-v2.models.providers"),
     ("review-panel-v2.json", "opencode.global.dat", "review-panel-v2"),
     ("workspace-onboarding.json", "opencode.global.dat", "workspace-onboarding"),
     ("file-wrap.json", "plugin.file", "rune.wrap"),
-    ("browser-zoom.json", "plugin.browser", "rune.siteZoom"),
     ("storybook.json", "rune.dev", "storybook"),
 ];
 
@@ -85,7 +84,6 @@ pub fn group_of(cfg: &ImportConfig, p: &Path) -> Option<super::ImportGroup> {
     Some(match name {
         "plugins-state.json" => G::Plugins,
         "terminals.json" => G::Terminal,
-        "browser-zoom.json" => G::Browser,
         n if n.starts_with("outbox-") => G::Outbox,
         _ if is_legacy_name(p) => G::App,
         _ => return None,

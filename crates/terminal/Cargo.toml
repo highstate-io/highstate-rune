@@ -30,7 +30,7 @@ web-sys = { version = "0.3", features = ["BinaryType", "CloseEvent", "Event", "M
 
 [build-dependencies]
 sha2 = "0.10"
-# Matches desktop's `ureq` features (`browser-pane`) so native builds compile `ureq` once.
+# Matches desktop's `ureq` features so native builds compile `ureq` once.
 ureq = { workspace = true, features = ["rustls", "platform-verifier"] }
 
 [lints]

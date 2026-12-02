@@ -2,7 +2,7 @@
 id = "session-stats"
 name = "Session stats"
 version = "1.0.0"
-contract = "1.0"
+contract = "2.0"
 description = "A session's tokens, spend and last 20 tool calls, in a side panel of its own"
 
 [[stores]]
