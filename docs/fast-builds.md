@@ -47,7 +47,7 @@ All profiles defined in the root `Cargo.toml`:
 | --- | --- | --- |
 | `dev` | `opt-level=0` workspace, `debug=2`, `opt-level=1` / `debug=false` deps (`opt-level=3` on hot crates) | Debugger (`lldb`/WinDbg), full stack traces, `apps/desktop/scripts/dev.sh` |
 | `dev-fast` | `inherits = "dev"`, `debug=0`, `codegen-units=64` | Default local Rust iteration (`scripts/dev-fast.sh`, `scripts/dev-fast.ps1`) |
-| `release-quick` | `inherits = "release"`, `lto=false`, `codegen-units=16` (`opt-level=3`, `incremental=false`) | Fast optimized iteration, quick perf checks, Linux release packaging (`.github/workflows/release.yml` + `apps/desktop/scripts/package-linux.sh`) |
+| `release-quick` | `inherits = "release"`, `lto=false`, `codegen-units=16` (`opt-level=3`, `incremental=false`) | Fast optimized iteration, quick perf checks, Linux release packaging (`.github/workflows/highstate-rune-linux-build.yml` + `apps/desktop/scripts/package-linux.sh`) |
 | `release-thin` | `inherits = "release"`, `lto="thin"`, `codegen-units=16` (`opt-level=3`, `incremental=false`) | Near-release speed for perf checks and daily dogfooding |
 | `perf` | `inherits = "release-quick"`, `incremental=false`, `debug=1` | Native profiler symbols without fat-LTO cost |
 | `release` | `opt-level=3`, `lto="fat"`, `codegen-units=1`, `incremental=false` | Shipped binaries & PGO builds (`apps/desktop/scripts/release.ps1` on Windows x64, `apps/desktop/scripts/build-app.sh` on macOS, `apps/desktop/scripts/dev.sh --release`) |
