@@ -467,7 +467,7 @@ impl App {
                 let is_http = url.get(..7).is_some_and(|s| s.eq_ignore_ascii_case("http://"))
                     || url.get(..8).is_some_and(|s| s.eq_ignore_ascii_case("https://"));
                 if !is_http {
-                    if !agent && browser_policy::classify_app_link(&url, browser_policy::AppSchemeSource::Conversation).is_some() {
+                    if !agent && browser_policy::classify_app_link(&url).is_some() {
                         tx.copy(url.clone());
                         crate::status_toast::say(self, highstate_i18n::t!("common.copied").to_owned(), String::new());
                     }

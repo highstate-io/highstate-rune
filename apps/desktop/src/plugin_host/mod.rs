@@ -212,7 +212,7 @@ pub struct PluginHost {
     pub(crate) panel_listed: RefCell<HashMap<(String, String, String), panels::Listed>>,
     /// Per-window cache of each session's last step with token usage (`services::session`).
     pub(crate) last_usage: RefCell<HashMap<String, services::CachedUsage>>,
-    /// Display scale of the panel currently rendering (`ui.terminalSurface`, `ui.browserSurface`).
+    /// Display scale of the panel currently rendering (`ui.terminalSurface`).
     pub(crate) panel_scale: PanelScale,
     /// In-flight MCP tool calls owned by this window's plugin VMs, with their deadlines.
     pub(crate) mcp_calls: RefCell<HashMap<u64, (highstate_kit::client_mcp::McpCall, rune::time::Instant)>>,

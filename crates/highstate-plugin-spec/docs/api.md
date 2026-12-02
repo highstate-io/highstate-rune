@@ -21,7 +21,7 @@ Contract versions are `MAJOR.MINOR`. This is contract `2.0`.
 
 | Member | Type | Description |
 |---|---|---|
-| `.contract` | `string` | The contract version the host implements, such as `"1.0"`. |
+| `.contract` | `string` | The contract version the host implements, such as `"2.0"`. |
 | `.defineWindow` | `(setup: (ctx: WindowContext) -> ()) -> PluginHalf` | Defines the window half: `setup` runs once per window. Return the result from `init.luau`. |
 | `.defineApp` | `(setup: (ctx: AppContext) -> ()) -> PluginHalf` | Defines the app half: `setup` runs once per process, before any window half. Return the result from `app.luau`. |
 
@@ -64,7 +64,7 @@ What a plugin half's setup function receives.
 |---|---|---|
 | `id` | `string` | The plugin's id. |
 | `half` | `Half` | Which half this is. |
-| `contract` | `string` | The contract version the host implements, such as `"1.0"`. |
+| `contract` | `string` | The contract version the host implements, such as `"2.0"`. |
 | `CreateSignal` | `<T...>() -> ScriptSignal<T...>` | A signal this plugin fires itself. |
 | `CreateEditor` | `(initial: string?) -> Editor` | A host-owned text field's content. The n-th editor a setup creates is the same field after a hot reload. |
 | `BindHotState` | `(save: () -> any, load: (state: any) -> ()) -> ()` | Carries plain data across a hot reload: the host calls `save` on the old code and `load` on the new. |
@@ -95,7 +95,7 @@ What a plugin half's setup function receives.
 |---|---|---|
 | `id` | `string` | The plugin's id. |
 | `half` | `Half` | Which half this is. |
-| `contract` | `string` | The contract version the host implements, such as `"1.0"`. |
+| `contract` | `string` | The contract version the host implements, such as `"2.0"`. |
 | `CreateSignal` | `<T...>() -> ScriptSignal<T...>` | A signal this plugin fires itself. |
 | `BindHotState` | `(save: () -> any, load: (state: any) -> ()) -> ()` | Carries plain data across a hot reload: the host calls `save` on the old code and `load` on the new. |
 | `GetService` | `(name) -> <Name>Service` | One of: [`Sessions`](#sessions), [`Models`](#models), [`Server`](#server), [`Servers`](#servers), [`Http`](#http), [`Process`](#process), [`Store`](#store), [`Contracts`](#contracts), [`Console`](#console), [`Toast`](#toast), [`Theme`](#theme), [`App`](#app), [`System`](#system), [`Notifications`](#notifications), [`Workspace`](#workspace), [`Terminal`](#terminal), [`Updater`](#updater), [`Diagnostics`](#diagnostics), [`Power`](#power), [`Qr`](#qr), [`Askpass`](#askpass), [`I18n`](#i18n). |
@@ -3424,7 +3424,7 @@ plugin.toml: a plugin folder's manifest. Editors validate it with `plugins/plugi
 | `id` | `string` | yes | The plugin's id: lowercase letters, digits and hyphens. It prefixes commands (`<id>.<command>`) and contracts. |
 | `name` | `string` | yes | The display name. |
 | `version` | `string` | yes | The plugin's own version, as semver. |
-| `contract` | `string` | yes | The contract version the plugin targets, such as `"1.0"`. |
+| `contract` | `string` | yes | The contract version the plugin targets, such as `"2.0"`. |
 | `description` | `string` | no | One sentence about what the plugin adds. |
 | `entry` | `string` | no | The window half's module, relative to the plugin folder. Defaults to `"init.luau"`. |
 | `app` | `string` | no | The app half's module, such as `"app.luau"`. Omit it for a plugin with no app half. |

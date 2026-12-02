@@ -1,7 +1,7 @@
 //! OS link routing for the desktop shell.
 use crate::App;
 use browser_policy::{
-    AppSchemeAction, AppSchemeSource, classify_app_link, destination_origin, is_file_scheme,
+    AppSchemeAction, classify_app_link, destination_origin, is_file_scheme,
     is_http_with_credentials,
 };
 use rune::Tx;
@@ -9,7 +9,7 @@ use rune::Tx;
 impl App {
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn link_server(&self, sid: Option<&str>) -> highstate_kit::servers::ServerKey {
-        sid.and_then(|id| crate::servers::runtime::server_for_session(self, id))
+        sid.and_then(|id| crate::servers::runtime::session_server_key(self, id))
             .unwrap_or_else(|| crate::servers::runtime::active(self).clone())
     }
 
@@ -87,14 +87,14 @@ impl App {
         }
 
         // Non-HTTP(S) scheme: validate the ORIGINAL string without trimming away unsafe characters.
-        match classify_app_link(href, AppSchemeSource::Conversation) {
+        match classify_app_link(href) {
             // Safe `mailto:` links open directly in the OS mail client, which displays every recipient in its compose window.
             Some(AppSchemeAction::Mail) => {
                 if self.live() {
                     crate::open_in::open_external(tx, href);
                 }
             }
-            Some(AppSchemeAction::Open | AppSchemeAction::Copy) => {
+            Some(AppSchemeAction::Copy) => {
                 tx.copy(href.to_owned());
                 crate::status_toast::say(
                     self,

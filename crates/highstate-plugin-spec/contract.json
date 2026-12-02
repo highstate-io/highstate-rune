@@ -1637,7 +1637,7 @@
     "members": [
       { "name": "id", "kind": "field", "type": "string", "halves": ["window", "app"], "doc": "The plugin's id." },
       { "name": "half", "kind": "field", "type": "Half", "halves": ["window", "app"], "doc": "Which half this is." },
-      { "name": "contract", "kind": "field", "type": "string", "halves": ["window", "app"], "doc": "The contract version the host implements, such as `\"1.0\"`." },
+      { "name": "contract", "kind": "field", "type": "string", "halves": ["window", "app"], "doc": "The contract version the host implements, such as `\"2.0\"`." },
       { "name": "CreateSignal", "kind": "method", "generics": "T...", "sig": "() -> ScriptSignal<T...>", "halves": ["window", "app"], "doc": "A signal this plugin fires itself." },
       { "name": "CreateEditor", "kind": "method", "sig": "(initial: string?) -> Editor", "halves": ["window"], "doc": "A host-owned text field's content. The n-th editor a setup creates is the same field after a hot reload." },
       { "name": "BindHotState", "kind": "method", "sig": "(save: () -> any, load: (state: any) -> ()) -> ()", "halves": ["window", "app"], "doc": "Carries plain data across a hot reload: the host calls `save` on the old code and `load` on the new." }
@@ -1939,7 +1939,7 @@
     { "name": "each", "kind": "function", "generics": "T", "sig": "(items: { T }, key: string | ((item: T, index: number) -> string | number), version: string | ((item: T, index: number) -> MemoVersion), build: (item: T, index: number) -> UiNode) -> { UiNode }", "doc": "A node for each item, as children to pass on: `build(item, index)`, memoized per item as `view:Memo` is, by its key and version. A render builds again only the items whose version changed. `key` and `version` are field names (`\"id\"`) or functions of the item. An item's key becomes its node's key, so keep keys unique in the render. Put everything the row draws with, the theme among it, in its version." }
   ],
   "pluginModule": [
-    { "name": "contract", "kind": "field", "type": "string", "doc": "The contract version the host implements, such as `\"1.0\"`." },
+    { "name": "contract", "kind": "field", "type": "string", "doc": "The contract version the host implements, such as `\"2.0\"`." },
     { "name": "defineWindow", "kind": "function", "sig": "(setup: (ctx: WindowContext) -> ()) -> PluginHalf", "doc": "Defines the window half: `setup` runs once per window. Return the result from `init.luau`." },
     { "name": "defineApp", "kind": "function", "sig": "(setup: (ctx: AppContext) -> ()) -> PluginHalf", "doc": "Defines the app half: `setup` runs once per process, before any window half. Return the result from `app.luau`." }
   ],
@@ -1959,7 +1959,7 @@
       { "name": "id", "type": "string", "required": true, "pattern": "^[a-z][a-z0-9-]{0,63}$", "doc": "The plugin's id: lowercase letters, digits and hyphens. It prefixes commands (`<id>.<command>`) and contracts." },
       { "name": "name", "type": "string", "required": true, "doc": "The display name." },
       { "name": "version", "type": "string", "required": true, "pattern": "^\\d+\\.\\d+\\.\\d+([-+][0-9A-Za-z.-]+)?$", "doc": "The plugin's own version, as semver." },
-      { "name": "contract", "type": "string", "required": true, "pattern": "^\\d+\\.\\d+$", "doc": "The contract version the plugin targets, such as `\"1.0\"`." },
+      { "name": "contract", "type": "string", "required": true, "pattern": "^\\d+\\.\\d+$", "doc": "The contract version the plugin targets, such as `\"2.0\"`." },
       { "name": "description", "type": "string", "doc": "One sentence about what the plugin adds." },
       { "name": "entry", "type": "string", "default": "init.luau", "pattern": "^[A-Za-z0-9_./-]+\\.luau$", "doc": "The window half's module, relative to the plugin folder." },
       { "name": "app", "type": "string", "pattern": "^[A-Za-z0-9_./-]+\\.luau$", "doc": "The app half's module, such as `\"app.luau\"`. Omit it for a plugin with no app half." },

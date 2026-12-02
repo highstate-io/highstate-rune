@@ -5934,7 +5934,7 @@ declare extern type WindowContext with
     id: string
     --- Which half this is.
     half: Half
-    --- The contract version the host implements, such as `"1.0"`.
+    --- The contract version the host implements, such as `"2.0"`.
     contract: string
     --- A signal this plugin fires itself.
     CreateSignal: WindowContextCreateSignal
@@ -6052,7 +6052,7 @@ declare extern type AppContext with
     id: string
     --- Which half this is.
     half: Half
-    --- The contract version the host implements, such as `"1.0"`.
+    --- The contract version the host implements, such as `"2.0"`.
     contract: string
     --- A signal this plugin fires itself.
     CreateSignal: AppContextCreateSignal
@@ -6212,7 +6212,7 @@ export type UiLibrary = {
 
 --- `require("@opencode/plugin")`: defines a plugin's halves.
 export type PluginLibrary = {
-    --- The contract version the host implements, such as `"1.0"`.
+    --- The contract version the host implements, such as `"2.0"`.
     contract: string,
     --- Defines the window half: `setup` runs once per window. Return the result from `init.luau`.
     defineWindow: (setup: (ctx: WindowContext) -> ()) -> PluginHalf,

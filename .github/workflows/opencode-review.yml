@@ -36,13 +36,14 @@ jobs:
 
       - name: Prepare the built-in review prompt and pull request context
         env:
+          GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_URL: ${{ github.event.pull_request.html_url }}
         run: |
           # Read proposed blobs with Git; never check out or execute PR content.
-          git -C base fetch --no-tags origin "refs/pull/$PR_NUMBER/head"
+          git -C base -c 'credential.helper=!gh auth git-credential' fetch --no-tags origin "refs/pull/$PR_NUMBER/head"
           test "$(git -C base rev-parse FETCH_HEAD)" = "$HEAD_SHA"
           merge_base=$(git -C base merge-base "$BASE_SHA" "$HEAD_SHA")
           echo "REVIEWED_MERGE_BASE=$merge_base" >> "$GITHUB_ENV"
@@ -114,8 +115,10 @@ jobs:
           fi
           current_base=$(jq -r '.baseRefOid' <<< "$current")
           if [[ "$current_base" != "$REVIEWED_BASE" ]]; then
-            git -C base fetch --no-tags origin "$current_base"
-            if [[ "$(git -C base merge-base "$REVIEWED_HEAD" "$current_base")" != "$REVIEWED_MERGE_BASE" ]]; then
+            git -C base -c 'credential.helper=!gh auth git-credential' fetch --no-tags origin "$current_base"
+            current_merge_base=$(git -C base merge-base "$REVIEWED_HEAD" "$current_base")
+            if [[ "$current_merge_base" != "$REVIEWED_MERGE_BASE" ]] &&
+               ! git -C base diff --quiet "$current_merge_base" "$REVIEWED_MERGE_BASE"; then
               echo "Skipping review: the PR diff changed."
               exit 0
             fi

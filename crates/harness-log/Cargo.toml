@@ -1,7 +1,7 @@
 [package]
 name = "harness-log"
 version = "0.0.1"
-description = "A proof run's record of external opens (HARNESS_OPEN_EXTERNAL_LOG): app side only, the browser engine does not link it"
+description = "A proof run's record of external opens (HARNESS_OPEN_EXTERNAL_LOG)"
 edition.workspace = true
 license.workspace = true
 

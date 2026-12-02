@@ -1,7 +1,7 @@
 [package]
 name = "authenticode"
 version = "0.0.1"
-description = "Windows' Authenticode check of a file (WinVerifyTrust) and its signer's name: the updater's and the browser engine's trust rule"
+description = "Windows' Authenticode check of a file (WinVerifyTrust) and its signer's name: the updater's trust rule"
 edition.workspace = true
 license.workspace = true
 

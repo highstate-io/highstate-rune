@@ -15,7 +15,7 @@ pub struct Manifest {
     pub name: String,
     /// The plugin's own version, as semver.
     pub version: String,
-    /// The contract version the plugin targets, such as `"1.0"`.
+    /// The contract version the plugin targets, such as `"2.0"`.
     pub contract: String,
     /// One sentence about what the plugin adds.
     #[serde(default, skip_serializing_if = "Option::is_none")]

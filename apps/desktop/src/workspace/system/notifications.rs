@@ -8,8 +8,8 @@
 #[allow(unused_imports)]
 pub use highstate_feature_notifications::{
     Ask, CAP, Choice, Coordinator, Kind, Kinds, Note, NotificationReply, NotificationsHost,
-    Notifier, Outcome, Sink, actions, answered, clear_all_extensions, clear_extension, extension_notifications_allowed,
-    host, notify_event, notify_plugin, on_action, poll, post_extension, quitting, seen, take_extension_evicted,
+    Notifier, Outcome, Sink, actions, answered,
+    host, notify_event, notify_plugin, on_action, poll, quitting, seen,
 };
 
 #[cfg(not(target_arch = "wasm32"))]

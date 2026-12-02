@@ -27,7 +27,7 @@
     },
     "contract": {
       "type": "string",
-      "description": "The contract version the plugin targets, such as \"1.0\".",
+      "description": "The contract version the plugin targets, such as \"2.0\".",
       "pattern": "^\\d+\\.\\d+$"
     },
     "description": {

@@ -444,8 +444,7 @@ pub fn run_native() {
     app.run();
     storage::close();
     diagnostics.shutdown();
-    // A headless run's marks too (`--launch-trace`): the harness's realtime probes, such as the
-    // browser engine's timing.
+    // A headless run's marks too (`--launch-trace`): the harness's realtime probes.
     launch::trace::finish(1);
 }
 

@@ -80,9 +80,10 @@ jobs:
         if: env.WANTED == 'true' && github.event_name == 'pull_request'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          git fetch --no-tags --depth=1 origin "$BASE_SHA"
-          git show "$BASE_SHA:apps/desktop/pgo/startup-order-linux.txt" > "$RUNNER_TEMP/base-order.txt"
+          gh api -H "Accept: application/vnd.github.raw+json" \
+            "repos/$GITHUB_REPOSITORY/contents/apps/desktop/pgo/startup-order-linux.txt?ref=$BASE_SHA" > "$RUNNER_TEMP/base-order.txt"
           echo "OPENCODE_RUNE_ORDER_BASELINE=$RUNNER_TEMP/base-order.txt" >> "$GITHUB_ENV"
       - if: env.WANTED == 'true'
         name: Install native build and packaging dependencies

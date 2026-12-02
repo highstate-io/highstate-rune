@@ -101,7 +101,7 @@ bun perf/linux-launch.ts /usr/bin/highstate-rune        # or the path of an unpa
 | `warm` | A later launch, everything in memory. |
 
 - The script probes `/api/info` once before the runs. If the probe fails, it launches the app against `127.0.0.1:9` and omits both `server.answered` and `content.live` from the report. Without a content mark, the app requests quit after the first frame’s content-wait deadline plus the configured trace-quit delay. Independently, the script terminates any launch still running after 45 seconds.
-- Fresh profiles retain the cached browser engine across launches. Set `OPENCODE_LAUNCH_SCRATCH` to choose the scratch directory.
+- Set `OPENCODE_LAUNCH_SCRATCH` to choose the scratch directory.
 - A launch that goes wrong is listed under the table: how long the process ran, how it ended, and the app's last word on stderr. The app writes its trace as the last step of its quit, so a launch whose window came up and whose quit then stalled is counted by the marks it printed and listed as "the quit wrote no trace"; one that printed no mark drew nothing and is not counted.
 - The app's clock on Linux starts at `/proc/self/stat`'s start time, which has 10 ms steps; the script counts from its own spawn call and `main.entered`'s wall-clock time instead.
 - `launch.bench.ts` on Linux: `cold` and `first-new-build` drop the new file's pages (`linux-pages.ts`), `warm` and `first` read the exe into the page cache.

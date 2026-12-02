@@ -262,7 +262,8 @@ pub fn set_focused(id: &str, has_focus: bool) {
 }
 
 /// Whether any live window of this process currently holds OS focus (from `on_focus`).
-pub fn any_focused() -> bool {
+#[cfg(target_os = "linux")]
+fn any_focused() -> bool {
     OPEN.with(|o| o.borrow().iter().any(|w| w.life != life::Life::Kept && w.has_focus))
 }
 

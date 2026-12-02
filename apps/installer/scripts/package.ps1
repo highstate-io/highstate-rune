@@ -73,7 +73,7 @@ if ($Payload) {
     }
 
     # The install folder: the app and its toasts' icon, which the setup registers from there
-    # (`win_install::register`). The browser engine downloads in the background.
+    # (`win_install::register`).
     $stage = Join-Path $Out 'stage'
     Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue
     New-Item -ItemType Directory $stage | Out-Null

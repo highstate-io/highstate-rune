@@ -6,14 +6,12 @@
 //! | Cached fonts and updates | `~/Library/Caches/highstate-rune` | `%LOCALAPPDATA%\highstate-rune\Cache` |
 //! | Motion logs and frame diagnostics (`perf/`) | `~/Library/Logs/highstate-rune` | `%LOCALAPPDATA%\highstate-rune\Logs` |
 //! | Update downloads and records | `~/Library/Caches/<team bundle id>/Updates` | `%LOCALAPPDATA%\highstate-rune\Cache\Updates` |
-//! | Shared browser engine versions and profiles | `~/Library/Application Support/co.anomaly.opencode` | `%LOCALAPPDATA%\co.anomaly.opencode` |
 //!
 //! Linux uses XDG directories. Highstate keeps its profile separate from OpenCode Desktop's `ai.opencode.desktop*`
 //! profiles. Dev uses `highstate-rune`; stable, beta, debug, and pull-request builds use `.stable`, `.beta`,
-//! `.debug`, and `.pr-<N>` suffixes respectively. The browser engine directory is shared across apps with a browser
-//! pane.
+//! `.debug`, and `.pr-<N>` suffixes respectively.
 //!
-//! `RUNE_DIRS_ROOT=<root>` places all writable directories, including the browser engine's, under `<root>` and uses
+//! `RUNE_DIRS_ROOT=<root>` places all writable directories under `<root>` and uses
 //! the unsuffixed `highstate-rune` profile there.
 
 use std::path::PathBuf;

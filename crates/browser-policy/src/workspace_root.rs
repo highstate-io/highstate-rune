@@ -173,7 +173,7 @@ pub fn resolve_safe_local_workspace_root(root: &str, home: Option<&str>) -> Opti
 }
 
 /// Local-machine workspace root check for callers validating an already-physical root (fail-closed
-/// on symlinks/junctions so `path_within_root` and the browser engine never re-resolve aliases).
+/// on symlinks/junctions so `path_within_root` never re-resolves aliases).
 pub fn is_safe_local_workspace_root(root: &str, home: Option<&str>) -> bool {
     if !is_safe_workspace_root(root, home) {
         return false;
