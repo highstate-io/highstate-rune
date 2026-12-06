@@ -1,10 +1,16 @@
 name: OpenCode Review
 # The read-only PR gate matches this trusted run to its own event snapshot.
+# Reserve the review marker for events eligible for the review job below.
 run-name: >-
-  Highstate review v1 | ${{ github.event.pull_request.number }} |
-  ${{ github.event.pull_request.head.sha }} | ${{ github.event.pull_request.base.sha }} |
-  ${{ github.event.action }} | ${{ github.event.pull_request.updated_at }} |
-  ${{ github.event.changes.base.ref.from || '-' }}
+  ${{ !github.event.pull_request.draft &&
+      (github.event.action != 'edited' || github.event.changes.base.ref.from != null) &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]' &&
+      format('Highstate review v1 | {0} | {1} | {2} | {3} | {4} | {5}',
+        github.event.pull_request.number, github.event.pull_request.head.sha,
+        github.event.pull_request.base.sha, github.event.action,
+        github.event.pull_request.updated_at, github.event.changes.base.ref.from || '-') ||
+      'Highstate review skipped' }}
 
 on:
   pull_request_target:
@@ -12,6 +18,7 @@ on:
     types: [opened, reopened, synchronize, ready_for_review, edited]
 
 permissions:
+  actions: read
   contents: read
   pull-requests: write
 
@@ -23,8 +30,8 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.actor != 'dependabot[bot]'
     concurrency:
-      group: opencode-review-${{ github.run_attempt != '1' && format('rerun-{0}', github.run_id) || github.event.pull_request.number }}
-      cancel-in-progress: true
+      group: opencode-review-${{ github.event.pull_request.number }}
+      queue: max
     environment: opencode-review
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -33,6 +40,7 @@ jobs:
 
     steps:
       - name: Fetch trusted base history
+        timeout-minutes: 4
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
@@ -40,8 +48,15 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Require the latest eligible review attempt
+        timeout-minutes: 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 base/.github/review/publish.py --check-latest
+
       - name: Determine Highstate-owned changes
         id: scope
+        timeout-minutes: 4
         working-directory: base
         env:
           GH_TOKEN: ${{ github.token }}
@@ -69,6 +84,7 @@ jobs:
 
       - name: Prepare trusted review instructions
         if: steps.scope.outputs.needed == 'true'
+        timeout-minutes: 3
         working-directory: review
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
@@ -137,6 +153,9 @@ jobs:
 
       - name: Run independent correctness and architecture reviews
         if: steps.scope.outputs.needed == 'true'
+        # Two six-minute calls plus extraction, with time left to publish even
+        # if a call requires forced termination or the other result is invalid.
+        timeout-minutes: 13
         working-directory: review
         env:
           EXETROUTER_BASE_URL: ${{ vars.EXETROUTER_BASE_URL }}
@@ -162,13 +181,16 @@ jobs:
             ]}}
           }' > opencode.json
           for pass in correctness architecture; do
-            if ! cat "$RUNNER_TEMP/$pass.txt" "$RUNNER_TEMP/scope.txt" |
-              opencode run --standalone --agent reviewer --model "exetrouter/$EXETROUTER_MODEL" \
-                --format json > "$RUNNER_TEMP/$pass.jsonl"; then
-              echo "OpenCode $pass review failed."
+            cat "$RUNNER_TEMP/$pass.txt" "$RUNNER_TEMP/scope.txt" > "$RUNNER_TEMP/$pass.prompt"
+            if timeout --kill-after=10s 6m opencode run --standalone --agent reviewer \
+              --model "exetrouter/$EXETROUTER_MODEL" --format json \
+              < "$RUNNER_TEMP/$pass.prompt" > "$RUNNER_TEMP/$pass.jsonl"; then
+              :
+            else
+              echo "OpenCode $pass review did not complete successfully (exit $?)."
               continue
             fi
-            if jq -ser '
+            if timeout --kill-after=5s 10s jq -ser '
               if any(.[]; .type == "error") then error("OpenCode review failed")
               else (map(select(.type == "step_finish")) | last | select(.part.reason == "stop")
                 | .part.messageID | select(type == "string" and length > 0)) as $final
@@ -185,6 +207,7 @@ jobs:
 
       - name: Format review comment
         id: format
+        timeout-minutes: 1
         if: steps.scope.outputs.needed == 'true'
         env:
           REVIEWED_HEAD: ${{ github.event.pull_request.head.sha }}
@@ -192,22 +215,12 @@ jobs:
         run: |
           python3 base/.github/review/comment.py
 
-      - name: Preserve full reports when the comment is shortened
-        if: steps.format.outputs.shortened == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: full-pr-review
-          path: |
-            ${{ runner.temp }}/correctness.md
-            ${{ runner.temp }}/architecture.md
-          if-no-files-found: error
-
       - name: Publish commit-bound review and enforce verdict
         id: publish
+        timeout-minutes: 3
         if: steps.scope.outputs.needed == 'true' || steps.scope.outputs.needed == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_URL: ${{ github.event.pull_request.html_url }}
           REVIEWED_HEAD: ${{ github.event.pull_request.head.sha }}
           REVIEWED_BASE: ${{ github.event.pull_request.base.sha }}
@@ -227,3 +240,13 @@ jobs:
       - name: Require an explicit verdict
         if: steps.publish.outputs.verdict != 'PASS' && steps.publish.outputs.verdict != 'VERIFIED_EMPTY'
         run: exit 1
+
+      - name: Preserve full reports when the comment is shortened
+        if: ${{ !cancelled() && steps.format.outputs.shortened == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: full-pr-review
+          path: |
+            ${{ runner.temp }}/correctness.md
+            ${{ runner.temp }}/architecture.md
+          if-no-files-found: error

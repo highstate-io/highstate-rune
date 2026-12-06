@@ -3,13 +3,12 @@ import json
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 
+from build_gate import ApiUnavailable, Blocked, Gate
+
 env = os.environ
-head = env["REVIEWED_HEAD"]
-base = env["REVIEWED_BASE"]
-merge_base = env["REVIEWED_MERGE_BASE"]
-reviews_api = f"repos/{env['GITHUB_REPOSITORY']}/pulls/{int(env['PR_NUMBER'])}/reviews"
 marker = "<!-- highstate-opencode-review:v1 -->\n"
 bot = "github-actions[bot]"
 trusted_inputs = (
@@ -35,6 +34,8 @@ def changed(old, new, *paths):
 
 
 def is_current():
+    head = env["REVIEWED_HEAD"]
+    base = env["REVIEWED_BASE"]
     current = gh("pr", "view", env["PR_URL"], "--json", "headRefOid,baseRefOid,baseRefName,isDraft,state")
     current_base = current["baseRefOid"]
     if not re.fullmatch(r"[0-9a-f]{40}", current_base) or not re.fullmatch(r"[0-9a-f]{40}", current["headRefOid"]):
@@ -44,6 +45,7 @@ def is_current():
         print("Skipping a superseded or ineligible pull request.")
         return False
     if current_base != base:
+        merge_base = env["REVIEWED_MERGE_BASE"]
         if subprocess.run(["git", "-C", "base", "cat-file", "-e", f"{current_base}^{{commit}}"],
                           stderr=subprocess.DEVNULL).returncode:
             subprocess.run(["git", "-C", "base", "-c", "credential.helper=!gh auth git-credential",
@@ -60,20 +62,33 @@ def is_current():
     return True
 
 
-def dismiss(review, reason):
+def require_latest(gate):
+    latest = gate.latest_review()
+    if latest is None or (
+        int(latest["id"]), int(latest["run_attempt"]), latest["display_title"], latest["head_sha"], latest["status"],
+    ) != (
+        int(env["GITHUB_RUN_ID"]), int(env["GITHUB_RUN_ATTEMPT"]), gate.title, gate.pr["head"]["sha"], "in_progress",
+    ):
+        raise Blocked("This is no longer the latest eligible review run and attempt for this pull request.")
+
+
+def dismiss(reviews_api, review, reason):
     result = gh("api", "--method", "PUT", f"{reviews_api}/{int(review['id'])}/dismissals", "--input", "-",
                 payload={"message": reason})
     if result["id"] != review["id"] or result["state"] != "DISMISSED":
         raise ValueError("GitHub did not confirm dismissal of the workflow's review")
 
 
-def publish():
+def publish(gate):
+    head = env["REVIEWED_HEAD"]
+    reviews_api = f"repos/{env['GITHUB_REPOSITORY']}/pulls/{gate.number}/reviews"
     temp = Path(env["RUNNER_TEMP"])
     needs_review = {"true": True, "false": False}[env["REVIEW_NEEDED"]]
     verdict = (temp / "verdict").read_text() if needs_review else "VERIFIED_EMPTY"
     event = {"PASS": "COMMENT", "REQUEST_CHANGES": "REQUEST_CHANGES", "VERIFIED_EMPTY": None}[verdict]
     if not is_current():
         raise SystemExit("Review is stale. Request a fresh review.")
+    require_latest(gate)
 
     pages = gh("api", "--paginate", "--slurp", f"{reviews_api}?per_page=100")
     if not isinstance(pages, list) or not pages or not all(isinstance(page, list) for page in pages):
@@ -86,9 +101,13 @@ def publish():
 
     def require_current():
         if is_current():
+            require_latest(gate)
             return
         if created_request is not None:
-            dismiss(created_request, "The reviewed revision was superseded during publication.")
+            # Only roll back our own just-posted request, and only while this
+            # attempt still owns publication. The later run owns its verdict.
+            require_latest(gate)
+            dismiss(reviews_api, created_request, "The reviewed revision was superseded during publication.")
         raise SystemExit("Review is stale. Request a fresh review.")
 
     if event:
@@ -110,7 +129,7 @@ def publish():
     for review in owned:
         if review["state"] == "CHANGES_REQUESTED" and (active is None or review["id"] != active["id"]):
             require_current()
-            dismiss(review, "Superseded by this workflow's review of the current revision.")
+            dismiss(reviews_api, review, "Superseded by this workflow's review of the current revision.")
     require_current()
     if event == "REQUEST_CHANGES":
         raise SystemExit("Changes required: resolve the blocking findings in the commit-bound review.")
@@ -118,4 +137,12 @@ def publish():
         print(f"verdict={verdict}", file=output)
 
 
-publish()
+if __name__ == "__main__":
+    try:
+        gate = Gate(env["GITHUB_REPOSITORY"], json.loads(Path(env["GITHUB_EVENT_PATH"]).read_text()))
+        if sys.argv[1:] == ["--check-latest"]:
+            require_latest(gate)
+        else:
+            publish(gate)
+    except (ApiUnavailable, Blocked) as error:
+        raise SystemExit(str(error)) from error
