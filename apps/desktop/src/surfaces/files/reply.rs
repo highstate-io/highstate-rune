@@ -1,4 +1,4 @@
-//! Actions for links in assistant Markdown. Follow browser policy: never reinterpret a
+//! Native actions for links in assistant Markdown. Follow browser policy: never reinterpret a
 //! remote session's paths on the client, never probe UNC/mapped/subst/reparse paths before
 //! showing a menu, and never execute local files via the OS default handler.
 use crate::App;

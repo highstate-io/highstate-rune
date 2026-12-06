@@ -203,8 +203,7 @@ impl ConnectHost for App {
     }
 
     fn open_external(&mut self, url: &str, tx: &mut Tx) -> bool {
-        !self.is_server_artifact_link(self.active_session_id(), url)
-            && crate::open_in::open_external(tx, url)
+        crate::open_in::open_external(tx, url)
     }
 
     fn spawn_job(&mut self, job: ConnectJob) {

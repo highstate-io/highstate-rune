@@ -1,7 +1,5 @@
 //! Legacy internal links must not be handed to the system browser.
 
-use url::Url;
-
 const ARTIFACT_ROUTE: &str = "/api/experimental/artifacts/";
 
 pub fn is_preview_scheme(input: &str) -> bool {
@@ -21,22 +19,27 @@ pub fn is_artifact_scheme(input: &str) -> bool {
 
 /// Recognize the artifact route on this server (including a server under a path prefix).
 pub fn is_artifact_link(href: &str, server_url: &str) -> bool {
-    let href = href.trim();
     if href.starts_with(ARTIFACT_ROUTE) {
         return true;
     }
-    let (Some(server), Some(link)) = (http_url(server_url), http_url(href)) else {
+    let (Some(server), Some(link)) = (
+        crate::destination_origin(server_url),
+        crate::destination_origin(href),
+    ) else {
         return false;
     };
-    server.origin() == link.origin()
-        && link
-            .path()
-            .strip_prefix(server.path().trim_end_matches('/'))
-            .is_some_and(|path| path.starts_with(ARTIFACT_ROUTE))
-}
-
-fn http_url(input: &str) -> Option<Url> {
-    // Keep the existing credential-free HTTP(S) gate before normalizing for comparison.
-    crate::destination_origin(input)?;
-    Url::parse(input.trim()).ok()
+    fn path(url: &str) -> &str {
+        url.trim()
+            .split_once("://")
+            .and_then(|(_, rest)| rest.find('/').map(|i| &rest[i..]))
+            .unwrap_or("")
+            .split(['?', '#'])
+            .next()
+            .unwrap_or("")
+    }
+    server.eq_ignore_ascii_case(&link)
+        && path(href).starts_with(&format!(
+            "{}{ARTIFACT_ROUTE}",
+            path(server_url).trim_end_matches('/')
+        ))
 }

@@ -19,16 +19,16 @@
 //! the previous folder stays until the new one is in place, so a failed swap puts it back.
 //!
 //! A check reads the feed's `windows-x64` (or `windows-arm64`) target: a zip of the install
-//! folder. The debug feed and download are loopback-only, and the download's size and SHA-256
-//! must match the manifest's before it unpacks beside the root. Clicking Update / Install and
-//! restart hard-links the staged version's own
+//! folder. The download's size and SHA-256 must match the manifest's, every program and library
+//! in it must carry a trusted Authenticode signature from [`EXPECTED_PUBLISHER`], and it unpacks
+//! beside the root. Clicking Update / Install and restart hard-links the staged version's own
 //! executable into the updates folder (a copy across volumes) and starts it as the helper (`--apply-update`, see
 //! `apply.rs`), which waits for this process to exit, swaps the folders and starts the new
 //! version with the same arguments. Windows never installs on plain quit.
 //!
-//! Only a setup install with a matching Highstate receipt replaces itself. The helper validates
-//! the installed receipt and writes it into the incoming bundle before the swap.
-//! Any other copy (a zip run in place, a folder this user can't write) keeps checking
+//! Only the setup's install replaces itself: its root carries the setup's receipt
+//! (`install.json`, `win_install::write_receipt`), which the helper's swap carries into each new
+//! version. Any other copy (a zip run in place, a folder this user can't write) keeps checking
 //! and offers the setup's download instead. `DisableUpdates` under
 //! `SOFTWARE\Policies\Highstate\Rune` (machine or user) turns the updater off.
 
@@ -47,6 +47,12 @@ use super::platform::Platform;
 
 pub const EXE: &str = "highstate-desktop.exe";
 
+/// Who signs every program and library of a release: the signing certificate's subject name as
+/// `CertGetNameStringW` reads it (`CERT_NAME_SIMPLE_DISPLAY_TYPE`: the CN), the identity Azure
+/// Artifact Signing gives OpenCode's and Hex's Windows builds too. The release workflow's
+/// `verify-windows` job reads it from here.
+pub const EXPECTED_PUBLISHER: &str = "Anomaly Innovations, Inc https://anoma.ly/";
+
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const DETACHED_PROCESS: u32 = 0x0000_0008;
 const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
@@ -60,21 +66,39 @@ struct Staged {
     dir: PathBuf,
 }
 
+/// Whose builds an update may carry.
+enum Trust {
+    /// Programs and libraries Windows trusts, signed by [`EXPECTED_PUBLISHER`]: the release feed,
+    /// and a debug build's feed anywhere but this machine.
+    Publisher,
+    /// Anything, signed or not: a debug build's loopback feed, since local builds aren't signed.
+    Anything,
+}
+
 pub struct Windows {
     engine: Engine,
     version: String,
     root: PathBuf,
+    trust: Trust,
+    /// The setup's receipt (`install.json`) names this install, so it replaces itself; any other
+    /// copy only links to the setup.
+    owned: bool,
     staged: Mutex<Option<Staged>>,
     /// The arguments to start the new version with.
     args: Vec<std::ffi::OsString>,
 }
 
-/// Select the loopback feed after `platform::make` admits a debug build with an override.
-/// Runs on the updater's worker thread and may sweep old install folders.
+/// Select the feed and trust policy after `platform::make` admits a debug build with an override.
+/// Runs on the updater's worker thread; it may check signatures and sweep old install folders.
 pub fn platform(exe: &Path, version: &str, build_channel: &str, updates: PathBuf) -> Option<Windows> {
-    let service = feed::debug_feed()?;
+    let (service, trust) = match feed::debug_feed() {
+        Some(url) if feed::loopback(&url) => (url, Trust::Anything),
+        Some(url) => (url, Trust::Publisher),
+        None if release_signed(exe, build_channel) => (feed::WINDOWS_SERVICE_URL.to_owned(), Trust::Publisher),
+        None => return None,
+    };
     if !feed::allowed_update_url(&service) {
-        log("updater: off: a Windows debug feed must use a loopback HTTP URL");
+        log(&format!("updater: off: refusing insecure feed URL {service}"));
         return None;
     }
     if updates_disabled_by_policy() {
@@ -82,16 +106,12 @@ pub fn platform(exe: &Path, version: &str, build_channel: &str, updates: PathBuf
         return None;
     }
     let root = exe.parent()?.to_path_buf();
-    let owned = win_install::receipt_status(&root, build_channel) == win_install::Receipt::Owned;
-    if owned {
-        sweep(&root, &updates);
-    }
-    if owned || repair_interrupted(&root, build_channel) {
-        let _ = receipt::at(&root);
-    }
-    let facts = Facts { version: version.to_owned(), channel: build_channel.to_owned(), service, updates };
+    let owned = owned(&root, &trust);
+    sweep(&root, &updates);
+    let _ = receipt::at(&root);
+    let facts = Facts { version: version.to_owned(), channel: feed::feed_channel(), service, updates };
     let args = rune::tooling::without_relaunch_drops(std::env::args_os().skip(1).collect());
-    Some(Windows { engine: Engine::new(facts), version: version.to_owned(), root, staged: Mutex::new(None), args })
+    Some(Windows { engine: Engine::new(facts), version: version.to_owned(), root, trust, owned, staged: Mutex::new(None), args })
 }
 
 /// `HKEY_LOCAL_MACHINE` (or `HKEY_CURRENT_USER`) `\SOFTWARE\Policies\Highstate\Rune`, value
@@ -104,6 +124,46 @@ fn updates_disabled_by_policy() -> bool {
         .any(|hive| hive.open(POLICY_KEY).and_then(|key| key.get_u32("DisableUpdates")).is_ok_and(|v| v != 0))
 }
 
+/// Whether this install is the setup's: its receipt names it, or (a setup from before the
+/// receipt) an Apps & features entry of the app does, and then its receipt is written now. A
+/// debug build testing a local feed counts as one.
+fn owned(root: &Path, trust: &Trust) -> bool {
+    if matches!(trust, Trust::Anything) || win_install::has_receipt(root) {
+        return true;
+    }
+    if !win_install::installed_by_setup(root) {
+        log(&format!("updater: {} has no install receipt; updates link to the setup", root.display()));
+        return false;
+    }
+    match win_install::write_receipt(root) {
+        Ok(()) => {
+            log(&format!("updater: wrote the install receipt for {}", root.display()));
+            true
+        }
+        Err(e) => {
+            log(&format!("updater: {e}; updates link to the setup"));
+            false
+        }
+    }
+}
+
+/// Only a build the release's publisher signed reads the release feed. A development build
+/// (channel `local`), a pull request's and any other unsigned build never do, so none of them
+/// replaces itself with a release by surprise.
+fn release_signed(exe: &Path, build_channel: &str) -> bool {
+    if build_channel == "local" {
+        return false;
+    }
+    let started = rune::time::Instant::now();
+    let signer = authenticode::embedded_signer(exe);
+    if signer.as_deref() == Some(EXPECTED_PUBLISHER) {
+        return true;
+    }
+    let found = signer.map_or_else(|| "no trusted signature".to_owned(), |s| format!("signed by {s}"));
+    log(&format!("updater: off: this build isn't signed by {EXPECTED_PUBLISHER} ({found}, read in {} µs)", started.elapsed().as_micros()));
+    false
+}
+
 impl Platform for Windows {
     fn version(&self) -> &str {
         &self.version
@@ -112,25 +172,23 @@ impl Platform for Windows {
     fn check(&self) -> Result<Option<super::machine::Target>, String> {
         // A racing launch can own the workspace on the old image. That process must never
         // replace the newer tree it is no longer running from, even on an offline check.
-        let owned = self.owned();
-        if owned
-            && let Some(installed) = receipt::at(&self.root)
+        if let Some(installed) = receipt::at(&self.root)
             && installed.version != self.version
         {
             return Ok(Some(super::machine::Target::Installed(installed.version)));
         }
         let Some(version) = self.engine.check()? else { return Ok(None) };
         // Never overwrite an install that isn't the setup's, or one this user can't replace.
-        if !owned || check_replaceable(&self.root).is_err() {
+        if !self.owned || check_replaceable(&self.root).is_err() {
             return Ok(Some(super::machine::Target::External { version, url: self.download_url() }));
         }
         Ok(Some(super::machine::Target::Restart(version)))
     }
 
     fn stage(&self, progress: &dyn Fn(u64, u64)) -> Result<(), String> {
-        self.require_owned()?;
         let found = self.engine.found().ok_or_else(|| "No update to download".to_owned())?;
         if let Some(staged_dir) = receipt::staged_dir_if_matches(&self.root, &found.version, &found.target.sha256) {
+            self.verify_quick(&staged_dir)?;
             first_start(&staged_dir.join(EXE));
             *self.staged.lock().unwrap_or_else(|e| e.into_inner()) = Some(Staged { version: found.version, sha256: found.target.sha256, dir: staged_dir });
             return Ok(());
@@ -156,7 +214,7 @@ impl Platform for Windows {
             std::fs::create_dir_all(&unpack).map_err(|e| format!("could not create unpack dir: {e}"))?;
             unpack_zip(&zip, &unpack)?;
             let app = locate(&unpack)?;
-            check_executable(&app)?;
+            self.verify(&app)?;
             // Always stage into a PID-tagged sibling directory so another profile sharing this
             // install root sees our live PID in `sweep()` and never retires our active stage, and
             // an obstructed legacy `.ready-<sha256>` (locked file or reparse point) is never touched.
@@ -186,7 +244,7 @@ impl Platform for Windows {
 
     /// Opt-in install-on-quit.
     fn installs_on_quit(&self) -> bool {
-        self.owned() && super::install_on_quit_enabled()
+        self.owned && super::install_on_quit_enabled()
     }
 
     fn install_on_quit(&self) {
@@ -196,9 +254,6 @@ impl Platform for Windows {
     }
 
     fn take_last_error(&self) -> Option<String> {
-        if !self.owned() {
-            return None;
-        }
         let installed = receipt::at(&self.root).map(|r| r.version);
         receipt::take_apply_failure(&self.engine.facts.updates, &self.version, installed.as_deref())
     }
@@ -209,7 +264,7 @@ impl Platform for Windows {
 
     fn external_install(&self, url: &str) -> Result<(), String> {
         let url = url.trim();
-        if !feed::allowed_update_url(url) {
+        if !feed::allowed_update_url(url) || !browser_policy::is_safe_os_external_url(url) {
             return Err("Refusing unsafe update URL".into());
         }
         if harness_log::record("openExternal", &[("url", url)]) {
@@ -225,27 +280,37 @@ impl Platform for Windows {
 }
 
 impl Windows {
-    fn owned(&self) -> bool {
-        win_install::receipt_status(&self.root, &self.engine.facts.channel) == win_install::Receipt::Owned
-    }
-
-    fn require_owned(&self) -> Result<(), String> {
-        if !self.owned() {
-            return Err("This install needs a matching Highstate setup receipt before it can update in place.".into());
-        }
-        Ok(())
-    }
-
-    /// The channel's setup for this PC.
+    /// The channel's setup for this PC (`…/opencode/desktop-rune/dev/windows-x64-setup`).
     fn download_url(&self) -> String {
         let facts = &self.engine.facts;
         format!("{}/{}/{}/{}/{}-setup", facts.service.trim_end_matches('/'), super::protocol::APP_NAME, super::protocol::ARTIFACT_NAME, facts.channel, feed::target_name())
     }
 
+    /// Every program and library in `app` must be signed by the release's publisher (or, from a
+    /// local feed in a debug build, may be unsigned).
+    fn verify(&self, app: &Path) -> Result<(), String> {
+        if !app.join(EXE).is_file() {
+            return Err(format!("the update has no {EXE}"));
+        }
+        let mut files = Vec::new();
+        binaries(app, &mut files);
+        for file in &files {
+            let name = file.strip_prefix(app).unwrap_or(file).display().to_string();
+            match (authenticode::signer(file), &self.trust) {
+                (Ok(signer), _) if signer == EXPECTED_PUBLISHER => {}
+                (Ok(signer), Trust::Anything) => log(&format!("updater: {name} is signed by {signer}; allowed from a local feed")),
+                (Err(e), Trust::Anything) => log(&format!("updater: {name}: {e}; allowed from a local feed")),
+                (Ok(signer), Trust::Publisher) => return Err(format!("{name} is signed by {signer}, not {EXPECTED_PUBLISHER}")),
+                (Err(e), Trust::Publisher) => return Err(format!("the update couldn't be verified: {name}: {e}")),
+            }
+        }
+        log(&format!("updater: checked the signatures of {} files", files.len()));
+        Ok(())
+    }
+
     /// Starts the staged version's executable as the helper, which swaps the folders once this
     /// process exits.
     fn hand_off(&self, relaunch: bool) -> Result<(), String> {
-        self.require_owned()?;
         // Record verification and process startup separately in the launch trace.
         rune::marks::mark("update.handoff.start");
         let staged = self.staged.lock().ok().and_then(|s| s.as_ref().map(|s| (s.version.clone(), s.sha256.clone(), s.dir.clone()))).ok_or_else(|| "No staged update ready to install.".to_owned())?;
@@ -253,8 +318,13 @@ impl Windows {
         if receipt::at(&self.root).is_some_and(|r| r.version == version && r.sha256 == sha256) {
             return Ok(());
         }
-        check_executable(&dir)?;
+        self.verify_quick(&dir)?;
         rune::marks::mark("update.handoff.verified");
+        // The swap replaces the whole folder, so the setup's receipt goes into the next version.
+        if self.root.join(win_install::RECEIPT).is_file() {
+            std::fs::copy(self.root.join(win_install::RECEIPT), dir.join(win_install::RECEIPT)).map_err(|e| format!("could not carry the install receipt: {e}"))?;
+        }
+        rune::marks::mark("update.handoff.receipt");
         let updates = &self.engine.facts.updates;
         let helper = updates.join(format!("opencode-update-helper-{}.exe", std::process::id()));
         // Link the helper to the staged executable so both names refer to the same file.
@@ -294,10 +364,19 @@ impl Windows {
         log(&format!("updater: helper {} (pid {}) installs {version} after this process exits{}", helper.display(), child.id(), if relaunch { ", then restarts" } else { "" }));
         Ok(())
     }
-}
 
-fn check_executable(dir: &Path) -> Result<(), String> {
-    bundle::executable_metadata(dir).map(drop).map_err(|e| format!("cannot use {}: {e}", dir.join(EXE).display()))
+    /// The staged executable, which runs as the helper, is still there and still trusted.
+    fn verify_quick(&self, dir: &Path) -> Result<(), String> {
+        let exe = dir.join(EXE);
+        if !exe.is_file() {
+            return Err(format!("the staged update lost {}", exe.display()));
+        }
+        match (authenticode::signer(&exe), &self.trust) {
+            (Ok(signer), Trust::Publisher) if signer != EXPECTED_PUBLISHER => Err(format!("the staged update is signed by {signer}, not {EXPECTED_PUBLISHER}")),
+            (Err(e), Trust::Publisher) => Err(format!("the staged update couldn't be verified: {e}")),
+            _ => Ok(()),
+        }
+    }
 }
 
 /// Flush staged executable and library files before the helper needs to load them.
@@ -400,6 +479,7 @@ fn binaries(dir: &Path, out: &mut Vec<PathBuf>) {
 /// Clears what an earlier update left: the previous version's folder, unfinished unpacks and
 /// downloads, and the helper's links or copies.
 fn sweep(root: &Path, updates: &Path) {
+    repair_interrupted(root);
     let mut helper_running = false;
     if let Ok(entries) = std::fs::read_dir(updates) {
         for e in entries.flatten() {
@@ -468,49 +548,36 @@ fn sweep(root: &Path, updates: &Path) {
 
 /// If a non-transacted helper was killed in the window after moving `root` to `.old-<pid>` and
 /// before placing the verified stage, restore `root` from the verified stage (or `.old-<pid>`)
-/// once that helper PID is gone. Check the absent destination and each candidate's receipt
-/// independently, without cleaning up any neighboring directories during recovery.
-fn repair_interrupted(root: &Path, channel: &str) -> bool {
-    if !matches!(std::fs::symlink_metadata(root), Err(e) if e.kind() == std::io::ErrorKind::NotFound) {
-        return false;
+/// once that helper PID is gone, before any `.old-*` retirement can run.
+fn repair_interrupted(root: &Path) {
+    if root.exists() {
+        return;
     }
-    let Some(parent) = root.parent() else { return false };
-    let Some(name) = root.file_name() else { return false };
-    let prefix = format!(".{}.old-", name.to_string_lossy());
-    let Ok(entries) = std::fs::read_dir(parent) else { return false };
-    let owned_backup = |path: &Path| {
-        bundle::executable_metadata(path).is_ok()
-            && win_install::receipt_status_at(path, root, channel) == win_install::Receipt::Owned
-    };
-    let mut dead_old = None;
+    let Some(parent) = root.parent() else { return };
+    let name = root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let Ok(entries) = std::fs::read_dir(parent) else { return };
+    let mut dead_old: Option<PathBuf> = None;
     for e in entries.flatten() {
         let n = e.file_name().to_string_lossy().into_owned();
-        let Some(pid) = n.strip_prefix(&prefix).and_then(|p| p.parse::<u32>().ok()) else { continue };
-        let path = e.path();
-        if !owned_backup(&path) {
-            continue;
+        if let Some(pid) = n.strip_prefix(&format!(".{name}.old-")).and_then(|p| p.parse::<u32>().ok())
+            && bundle::process_gone(pid)
+            && e.path().join(EXE).is_file()
+        {
+            dead_old = Some(e.path());
+            break;
         }
-        if !bundle::process_gone(pid) {
-            return false;
-        }
-        dead_old.get_or_insert(path);
     }
-    let Some(old) = dead_old else { return false };
+    let Some(old) = dead_old else { return };
     if let Some(st) = receipt::staged() {
         let staged_dir = st.staged_path(root);
-        if bundle::matches_id(&staged_dir, &st.bundle)
-            && win_install::receipt_status_at(&staged_dir, root, channel) == win_install::Receipt::Owned
-            && std::fs::rename(&staged_dir, root).is_ok()
-        {
+        if bundle::matches_id(&staged_dir, &st.bundle) && std::fs::rename(&staged_dir, root).is_ok() {
             log(&format!("updater: completed interrupted swap of {} into {}", st.version, root.display()));
-            return true;
+            return;
         }
     }
-    if owned_backup(&old) && std::fs::rename(&old, root).is_ok() {
+    if std::fs::rename(&old, root).is_ok() {
         log(&format!("updater: restored {} from {}", root.display(), old.display()));
-        return true;
     }
-    false
 }
 
 fn log(message: &str) {

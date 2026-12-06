@@ -85,14 +85,21 @@ impl SessionTabState {
     }
 
     pub fn from_json(v: &Value) -> Self {
-        Self {
+        let mut state = Self {
             tabs: SessionTabs::from_json(&v["tabs"]),
-            preview: v["preview"].as_str().map(str::to_owned),
+            preview: v["preview"].as_str().filter(|key| !key.starts_with("browser:")).map(str::to_owned),
+        };
+        // Use the ordinary close policy so a restored session selects the same neighbour
+        // as if the user had closed the retired panel before upgrading.
+        let retired: Vec<_> = state.tabs.all.iter().filter(|key| key.starts_with("browser:")).cloned().collect();
+        for key in retired {
+            state = close_session_tab(&state, &key);
         }
+        state
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Hash)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ClosedSideTab {
     pub key: String,
     pub title: String,
@@ -117,8 +124,12 @@ impl ClosedSideTab {
     }
 
     pub fn from_json(v: &Value) -> Option<Self> {
+        let key = v["key"].as_str()?;
+        if key.starts_with("browser:") {
+            return None;
+        }
         Some(Self {
-            key: v["key"].as_str()?.to_owned(),
+            key: key.to_owned(),
             title: v["title"].as_str()?.to_owned(),
             icon_name: v["iconName"].as_str().map(str::to_owned),
             file: v["file"].as_str().map(str::to_owned),

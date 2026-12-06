@@ -2,7 +2,7 @@
 //!
 //! | Variable | Builds | What it does |
 //! | --- | --- | --- |
-//! | `OPENCODE_RUNE_UPDATE_FEED` | debug | The feed's base URL. On Windows only loopback HTTP feeds are allowed, and unsigned updates require a matching setup receipt. |
+//! | `OPENCODE_RUNE_UPDATE_FEED` | debug | The feed's base URL, such as a local loopback feed served by `bun`; turns the updater on in a development build, and on Windows lets an unsigned update from a loopback feed (`http://127.0.0.1:`, `localhost`, `[::1]`) install. Non-loopback `http://` is always refused. |
 //! | `OPENCODE_RUNE_RELEASE_URL` | debug (macOS, Linux) | Legacy alias for `OPENCODE_RUNE_UPDATE_FEED`; ignored in release builds. |
 //! | `OPENCODE_RUNE_UPDATE_INITIAL_DELAY_MS` | all | How long after launch the first check waits (10 s). |
 //! | `OPENCODE_RUNE_AUTO_INSTALL_ON_READY` | all (macOS) | `1`: install as soon as an update is ready. |
@@ -11,8 +11,12 @@
 
 use std::time::Duration;
 
-#[cfg(target_os = "macos")]
+#[cfg_attr(not(any(target_os = "macos", target_os = "linux", windows)), allow(unused_imports))]
 pub use super::protocol::DEFAULT_SERVICE_URL;
+
+/// Inherited Windows release service URL. Highstate does not activate a production feed.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub const WINDOWS_SERVICE_URL: &str = DEFAULT_SERVICE_URL;
 
 /// The first check waits this long after launch, so it never competes with the first frames.
 pub const INITIAL_DELAY: Duration = Duration::from_secs(10);
@@ -37,18 +41,11 @@ pub fn target_name() -> &'static str {
 }
 
 /// Channel requested from the configured debug feed.
-#[cfg(not(windows))]
 pub const CHANNEL: &str = "dev";
 
 /// The channel used in feed requests.
-#[cfg(not(windows))]
 pub fn feed_channel() -> String {
     CHANNEL.to_owned()
-}
-
-#[cfg(windows)]
-pub fn feed_channel() -> String {
-    super::build_channel().to_owned()
 }
 
 pub fn initial_delay() -> Duration {
@@ -118,14 +115,10 @@ pub fn loopback(url: &str) -> bool {
     matches!(host, "127.0.0.1" | "localhost" | "::1")
 }
 
-/// Windows allows only debug loopback HTTP. Other platforms also allow HTTPS.
+/// True when `url` is permitted for update manifest or payload fetches: `https://` everywhere,
+/// plus loopback `http://` in debug builds only. Non-loopback `http://` is always refused.
 pub fn allowed_update_url(url: &str) -> bool {
-    let debug_loopback = cfg!(debug_assertions) && loopback(url);
-    if cfg!(windows) {
-        debug_loopback && browser_policy::is_safe_os_external_url(url)
-    } else {
-        debug_loopback || url.starts_with("https://")
-    }
+    url.starts_with("https://") || (cfg!(debug_assertions) && loopback(url))
 }
 
 /// Whether the HTTP transport must enforce HTTPS-only (including across redirects).

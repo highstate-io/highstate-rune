@@ -1,30 +1,73 @@
 //! External link routing for the native and browser shells.
-use crate::App;
+use crate::{App, servers::runtime};
 use browser_policy::{
     AppSchemeAction, classify_app_link, destination_origin, is_file_scheme, is_http_with_credentials,
-    preview::is_artifact_link,
 };
+use highstate_kit::servers::ServerKey;
 use rune::Tx;
+use url::Url;
+
+const ARTIFACT_ROUTE: &str = "/api/experimental/artifacts/";
 
 impl App {
-    pub(crate) fn link_server(&self, sid: Option<&str>) -> highstate_kit::servers::ServerKey {
-        sid.and_then(|id| crate::servers::runtime::session_server_key(self, id))
-            .unwrap_or_else(|| crate::servers::runtime::active(self).clone())
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn link_server(&self, sid: Option<&str>) -> ServerKey {
+        sid.and_then(|id| runtime::session_server_key(self, id))
+            .unwrap_or_else(|| runtime::active(self).clone())
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn link_server(&self, sid: Option<&str>) -> ServerKey {
+        if let crate::Route::Session { id, server } = &*self.route
+            && sid == Some(id.as_str())
+        {
+            return server.clone();
+        }
+        self.tabs
+            .iter()
+            .find(|tab| tab.kind == crate::tabs::TabKind::Session && sid == Some(tab.id.as_str()))
+            .map_or_else(|| runtime::active(self).clone(), |tab| tab.server.clone())
     }
 
     pub(crate) fn is_server_artifact_link(&self, sid: Option<&str>, href: &str) -> bool {
-        let server = crate::servers::runtime::server_base_for_key(self, &self.link_server(sid));
-        is_artifact_link(href.trim(), server.as_deref().unwrap_or_default())
+        let href = href.trim();
+        if href.starts_with(ARTIFACT_ROUTE) {
+            return true;
+        }
+        self.is_artifact_for_server(&self.link_server(sid), href)
+    }
+
+    fn is_artifact_for_server(&self, key: &ServerKey, href: &str) -> bool {
+        if destination_origin(href).is_none() {
+            return false;
+        }
+        let Ok(link) = Url::parse(href) else { return false };
+        #[cfg(not(target_arch = "wasm32"))]
+        let live = runtime::live_server_for_key(self, key);
+        #[cfg(target_arch = "wasm32")]
+        let live = match &*self.source {
+            crate::Source::Live { server, .. } if key == runtime::active(self) => Some(server.clone()),
+            _ => None,
+        };
+        let server = live.or_else(|| {
+            runtime::listed().into_iter().find(|entry| &entry.key == key).map(|entry| entry.server)
+        });
+        let base = server.as_ref().map_or_else(|| key.as_str(), |server| server.base.as_str());
+        let Ok(base) = Url::parse(base) else { return false };
+        base.origin() == link.origin()
+            && link.path().strip_prefix(base.path().trim_end_matches('/'))
+                .is_some_and(|path| path.starts_with(ARTIFACT_ROUTE))
     }
 
     pub(crate) fn external_url_allowed_for_session(&self, sid: Option<&str>, url: &str) -> bool {
         let Some(origin) = destination_origin(url) else {
             return false;
         };
-        if self.is_server_artifact_link(sid, url) {
+        let key = self.link_server(sid);
+        if self.is_artifact_for_server(&key, url.trim()) {
             return false;
         }
-        if cfg!(not(target_arch = "wasm32")) && !self.link_server(sid).is_sidecar() {
+        if cfg!(not(target_arch = "wasm32")) && !key.is_sidecar() {
             return url::Url::parse(&origin)
                 .ok()
                 .and_then(|u| u.host_str().map(str::to_owned))
@@ -49,6 +92,7 @@ impl App {
             || browser_policy::preview::is_artifact_scheme(trimmed)
             || browser_policy::preview::is_preview_scheme(trimmed)
             || browser_policy::preview::is_workspace_scheme(trimmed)
+            || trimmed.starts_with(ARTIFACT_ROUTE)
         {
             return;
         }

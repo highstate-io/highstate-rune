@@ -95,6 +95,9 @@ impl Storage {
                 let Some(full) = ls.key(i).ok().flatten() else { continue };
                 let Some(row) = full.strip_prefix(PROFILE_PREFIX) else { continue };
                 let Some((name, key)) = row.split_once(':') else { continue };
+                if !(name.starts_with("opencode.") || name.starts_with("plugin.") || name.starts_with("rune.")) {
+                    continue;
+                }
                 let Some(value) = ls.get_item(&full).ok().flatten() else { continue };
                 report.keys += 1;
                 match name {
@@ -175,10 +178,10 @@ fn offline(cmd: Cmd) {
     }
 }
 
-fn ls_set(web: &Rc<RefCell<Web>>, name: &str, key: &str, value: Option<&str>) -> Result<(), String> {
+fn ls_set(web: &Rc<RefCell<Web>>, key: &str, value: Option<&str>) -> Result<(), String> {
     let w = web.borrow();
     let Some(ls) = &w.ls else { return Ok(()) };
-    let key = format!("{PROFILE_PREFIX}{name}:{key}");
+    let key = format!("{PROFILE_PREFIX}{key}");
     match value {
         Some(v) => ls.set_item(&key, v),
         None => ls.remove_item(&key),
@@ -194,26 +197,27 @@ fn handle(web: &Rc<RefCell<Web>>, cmd: Cmd) {
         Cmd::ClearState { name } => {
             let n = name.clone();
             state_event(web, WriteBehindEvent::Drop(Box::new(move |k: &StateKey, _: &Value| k.0 == n)));
-            let prefix = format!("{PROFILE_PREFIX}{name}:");
+            let prefix = format!("{name}:");
             let keys: Vec<String> = {
                 let w = web.borrow();
                 let Some(ls) = &w.ls else { return };
                 (0..ls.length().unwrap_or(0))
                     .filter_map(|i| {
                         let full = ls.key(i).ok().flatten()?;
-                        full.strip_prefix(&prefix).map(str::to_owned)
+                        let key = full.strip_prefix(PROFILE_PREFIX)?;
+                        key.starts_with(&prefix).then(|| key.to_owned())
                     })
                     .collect()
             };
             for k in keys {
-                ls_set(web, &name, &k, None).ok();
+                ls_set(web, &k, None).ok();
             }
         }
         Cmd::Window { id, frame } => {
-            ls_set(web, FRAMES, &id, frame.map(|f| f.to_json().to_string()).as_deref()).ok();
+            ls_set(web, &format!("{FRAMES}:{id}"), frame.map(|f| f.to_json().to_string()).as_deref()).ok();
         }
         Cmd::PluginRecord { id, record, done } => {
-            let r = ls_set(web, PLUGINS, &id, record.enabled.map(|on| if on { "1" } else { "0" })).and_then(|()| ls_set(web, TRUST, &id, record.trusted.as_deref()));
+            let r = ls_set(web, &format!("{PLUGINS}:{id}"), record.enabled.map(|on| if on { "1" } else { "0" })).and_then(|()| ls_set(web, &format!("{TRUST}:{id}"), record.trusted.as_deref()));
             if let Some(done) = done {
                 done(r.map_err(crate::StorageError));
             }
@@ -263,7 +267,7 @@ fn state_event(web: &Rc<RefCell<Web>>, event: WriteBehindEvent<StateKey, Value>)
 
 fn write_state(web: &Rc<RefCell<Web>>, batch: &IndexMap<StateKey, Value>) -> Result<(), String> {
     for ((name, key), value) in batch {
-        ls_set(web, name, key, value.as_deref())?;
+        ls_set(web, &format!("{name}:{key}"), value.as_deref())?;
     }
     Ok(())
 }

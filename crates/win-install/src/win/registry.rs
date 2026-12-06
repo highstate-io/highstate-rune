@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use windows_registry::CURRENT_USER;
 
+use crate::product::FAMILY;
 use crate::{EXE, HOMEPAGE, PUBLISHER, Product};
 
 /// The toast icon the install folder ships (the release zip carries it beside the app).
@@ -51,25 +52,18 @@ pub fn other_entries(p: &Product) -> Vec<String> {
     names.filter(|name| name != p.id() && (name == family || name.starts_with(&format!("{family}.")))).collect()
 }
 
+/// Whether an uninstall entry of any build of the app names `root` as its install location.
+pub fn entry_at(root: &Path) -> bool {
+    let Ok(key) = CURRENT_USER.open(UNINSTALL) else { return false };
+    let Ok(names) = key.keys() else { return false };
+    names
+        .filter(|name| name == FAMILY || name.starts_with(&format!("{FAMILY}.")))
+        .any(|name| key.open(&name).and_then(|entry| entry.get_string("InstallLocation")).is_ok_and(|location| super::scheme::same_path(Path::new(&location), root)))
+}
+
 pub fn entry_root(p: &Product) -> Option<PathBuf> {
     let location = CURRENT_USER.open(entry_key(p)).ok()?.get_string("InstallLocation").ok()?;
     (!location.is_empty()).then(|| PathBuf::from(location))
-}
-
-/// Independent evidence that this product registered the old Highstate install at `root`.
-pub fn legacy_entry_at(p: &Product, root: &Path) -> bool {
-    let family = p.family();
-    if p.id() != family && !p.id().starts_with(&format!("{family}.")) {
-        return false;
-    }
-    let Ok(key) = CURRENT_USER.open(entry_key(p)) else { return false };
-    let same_path = super::scheme::same_path;
-    key.get_string("Publisher").is_ok_and(|publisher| publisher == PUBLISHER)
-        && key.get_string("InstallLocation").is_ok_and(|location| same_path(Path::new(&location), root))
-        && key.get_string("UninstallString").is_ok_and(|command| {
-            command.strip_prefix('"').and_then(|command| command.split_once('"'))
-                .is_some_and(|(exe, args)| args == " --uninstall" && same_path(Path::new(exe), &root.join(EXE)))
-        })
 }
 
 pub fn remove_entry(p: &Product) -> Option<String> {

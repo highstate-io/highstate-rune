@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use highstate_runtime::composer_mode::Mode;
 
 use crate::state::organize_expanded_sorted;
-use crate::{GLOBAL, Hydration, RestoreHost, RestoreRoute, doc, draft_doc, hydrate_restore, hydrated, parked, show_draft, undo};
+use crate::{GLOBAL, RestoreHost, RestoreRoute, doc, draft_doc, hydrate_restore, hydrated, parked, show_draft, undo};
 
 /// Returns the URL to persist as the active page. While Settings is open, its URL takes precedence over the underlying route.
 fn page_href(host: &dyn RestoreHost) -> String {
@@ -57,13 +57,7 @@ fn window_keys(host: &dyn RestoreHost) -> [(&'static str, Value); 6] {
     }
     let tabs = host.tabs();
     let route = host.route();
-    // Keep layouts in the boot row until the other row is available to receive them.
-    let waiting_for_panels = matches!(host.restore().hydration, Hydration::Boot);
-    let hot = |k: &str| {
-        waiting_for_panels
-            || tabs.iter().any(|t| t.id == k)
-            || matches!(&route, RestoreRoute::Session { id, .. } if id == k)
-    };
+    let hot = |k: &str| tabs.iter().any(|t| t.id == k) || matches!(&route, RestoreRoute::Session { id, .. } if id == k);
     [
         ("lastActiveUrl", json!(page_href(host))),
         ("tabs.recent", recent),
@@ -210,12 +204,10 @@ pub fn poll_restore(host: &mut dyn RestoreHost) {
         return;
     }
     let is_hydrated = hydrated(host);
-    let waiting_for_panels = matches!(host.restore().hydration, Hydration::Boot);
     for (key, value) in window_keys(host) {
-        // Panel migration can write back as soon as both panel rows are loaded, even
-        // if draft documents are still hydrating.
-        if (matches!(key, "tabs.closed" | "rune.closedDrafts") && !is_hydrated)
-            || (key == "side.rest" && waiting_for_panels)
+        // The closed tabs and the other sessions' panels on disk aren't in memory until the
+        // window is hydrated.
+        if (matches!(key, "tabs.closed" | "rune.closedDrafts" | "side.rest") && !is_hydrated)
             || host.restore().written.keys.get(key) == Some(&value)
         {
             continue;

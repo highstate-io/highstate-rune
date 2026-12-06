@@ -1,4 +1,4 @@
-//! JSON persistence (`side` and `side.rest`) and the zero-allocation change stamp for `SideState`.
+//! JSON persistence (`ui.json`) and the zero-allocation change stamp for `SideState`.
 
 use std::collections::HashMap;
 use std::collections::hash_map::DefaultHasher;
@@ -6,19 +6,13 @@ use std::hash::{Hash, Hasher};
 
 use serde_json::{Value, json};
 
-use crate::SESSION_PANES;
 use crate::state::{SessionSideState, SideState, Visibility};
-use crate::tabs::{ClosedSideTab, SessionTabState, close_session_tab};
-
-/// Version 1 retires tabs and closed history from the removed built-in browser.
-/// The version follows the session when it moves between the two persisted rows.
-const SESSION_SIDE_VERSION: u64 = 1;
+use crate::tabs::{ClosedSideTab, SessionTabState};
 
 impl SessionSideState {
     pub fn to_json(&self) -> Value {
         let closed: Vec<Value> = self.closed.iter().map(ClosedSideTab::to_json).collect();
         json!({
-            "version": SESSION_SIDE_VERSION,
             "open": self.visibility.open(),
             "bottomOpen": self.bottom_open,
             "tabState": self.tab_state.to_json(),
@@ -31,7 +25,7 @@ impl SessionSideState {
 
     pub fn from_json(v: &Value) -> Self {
         let finite = |key: &str| v[key].as_f64().map(|n| n as f32).filter(|n| n.is_finite());
-        let mut state = Self {
+        Self {
             visibility: if v["open"].as_bool().unwrap_or(false) { Visibility::Shown } else { Visibility::Unseen },
             bottom_open: v["bottomOpen"].as_bool().unwrap_or(true),
             tab_state: SessionTabState::from_json(&v["tabState"]),
@@ -44,33 +38,7 @@ impl SessionSideState {
             session_width: finite("sessionWidth"),
             split_ratio: finite("splitRatio"),
             bottom_height: finite("bottomHeight"),
-        };
-        if v["version"].as_u64().unwrap_or(0) == 0 {
-            state.remove_legacy_browser_tabs();
         }
-        state
-    }
-
-    fn remove_legacy_browser_tabs(&mut self) {
-        fn retired(key: &str) -> bool {
-            key.starts_with("browser:") || key.starts_with("plugin:browser.")
-        }
-
-        // Select the same neighbour as an ordinary close, including in an inactive pane.
-        let retired_tabs: Vec<_> = self.tab_state.tabs.all.iter()
-            .filter(|key| retired(key))
-            .cloned()
-            .collect();
-        for key in retired_tabs {
-            self.tab_state = close_session_tab(&self.tab_state, &key);
-        }
-        // Old layouts can hold references to tabs that were no longer in the strip.
-        let tabs = &mut self.tab_state.tabs;
-        tabs.active = tabs.active.take().filter(|key| !retired(key));
-        tabs.panes.retain(|key, _| !retired(key));
-        tabs.selected.retain(|_, key| !retired(key));
-        self.tab_state.preview = self.tab_state.preview.take().filter(|key| !retired(key));
-        self.closed.retain(|tab| !retired(&tab.key));
     }
 }
 
@@ -84,17 +52,10 @@ impl SideState {
             k.hash(&mut eh);
             st.visibility.open().hash(&mut eh);
             st.bottom_open.hash(&mut eh);
-            let tabs = &st.tab_state.tabs;
-            tabs.active.hash(&mut eh);
-            tabs.all.hash(&mut eh);
-            for key in &tabs.all {
-                tabs.panes.get(key).hash(&mut eh);
-            }
-            for pane in SESSION_PANES {
-                tabs.selected.get(&pane).hash(&mut eh);
-            }
+            st.tab_state.tabs.active.hash(&mut eh);
+            st.tab_state.tabs.all.hash(&mut eh);
             st.tab_state.preview.hash(&mut eh);
-            st.closed.hash(&mut eh);
+            st.closed.len().hash(&mut eh);
             st.session_width.map(f32::to_bits).hash(&mut eh);
             st.split_ratio.map(f32::to_bits).hash(&mut eh);
             st.bottom_height.map(f32::to_bits).hash(&mut eh);

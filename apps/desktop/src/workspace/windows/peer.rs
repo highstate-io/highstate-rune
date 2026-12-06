@@ -247,6 +247,7 @@ impl Link {
     }
 
     /// Whether this server's known session list contains `sid`.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn has_session(&self, sid: &str) -> bool {
         match &self.peer {
             Some(peer) => {
