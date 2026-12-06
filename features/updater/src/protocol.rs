@@ -4,9 +4,13 @@
 
 use serde_json::Value;
 
-#[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub const DEFAULT_SERVICE_URL: &str = "https://anoma.ly/release";
+#[cfg(windows)]
+pub use win_install::{RECEIPT_APP as APP_NAME, RECEIPT_ARTIFACT as ARTIFACT_NAME};
+#[cfg(not(windows))]
 pub const APP_NAME: &str = "opencode";
+#[cfg(not(windows))]
 pub const ARTIFACT_NAME: &str = "desktop-rune";
 pub const TARGET_MACOS_ARM64: &str = "macos-arm64";
 

@@ -2,7 +2,7 @@
 //!
 //! | Variable | Builds | What it does |
 //! | --- | --- | --- |
-//! | `OPENCODE_RUNE_UPDATE_FEED` | debug | The feed's base URL, such as a local loopback feed served by `bun`; turns the updater on in a development build, and on Windows lets an unsigned update from a loopback feed (`http://127.0.0.1:`, `localhost`, `[::1]`) install. Non-loopback `http://` is always refused. |
+//! | `OPENCODE_RUNE_UPDATE_FEED` | debug | The feed's base URL. On Windows a loopback feed may supply unsigned updates to an install with a matching setup receipt. Non-loopback `http://` is always refused. |
 //! | `OPENCODE_RUNE_RELEASE_URL` | debug (macOS, Linux) | Legacy alias for `OPENCODE_RUNE_UPDATE_FEED`; ignored in release builds. |
 //! | `OPENCODE_RUNE_UPDATE_INITIAL_DELAY_MS` | all | How long after launch the first check waits (10 s). |
 //! | `OPENCODE_RUNE_AUTO_INSTALL_ON_READY` | all (macOS) | `1`: install as soon as an update is ready. |
@@ -11,12 +11,8 @@
 
 use std::time::Duration;
 
-#[cfg_attr(not(any(target_os = "macos", target_os = "linux", windows)), allow(unused_imports))]
+#[cfg(target_os = "macos")]
 pub use super::protocol::DEFAULT_SERVICE_URL;
-
-/// Inherited Windows release service URL. Highstate does not activate a production feed.
-#[cfg_attr(not(windows), allow(dead_code))]
-pub const WINDOWS_SERVICE_URL: &str = DEFAULT_SERVICE_URL;
 
 /// The first check waits this long after launch, so it never competes with the first frames.
 pub const INITIAL_DELAY: Duration = Duration::from_secs(10);
@@ -41,11 +37,18 @@ pub fn target_name() -> &'static str {
 }
 
 /// Channel requested from the configured debug feed.
+#[cfg(not(windows))]
 pub const CHANNEL: &str = "dev";
 
 /// The channel used in feed requests.
+#[cfg(not(windows))]
 pub fn feed_channel() -> String {
     CHANNEL.to_owned()
+}
+
+#[cfg(windows)]
+pub fn feed_channel() -> String {
+    super::build_channel().to_owned()
 }
 
 pub fn initial_delay() -> Duration {

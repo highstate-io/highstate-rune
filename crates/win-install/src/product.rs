@@ -41,6 +41,7 @@ pub struct Product {
     id: String,
     scheme: String,
     version: String,
+    channel: String,
 }
 
 impl Product {
@@ -53,20 +54,21 @@ impl Product {
         fn set(v: Option<&str>) -> Option<&str> {
             v.filter(|v| !v.is_empty())
         }
-        let local = set(channel).is_none_or(|c| c == "local");
-        let own = |dev: &str, sep: char| match (local, side_by_side(channel)) {
+        let channel = set(channel).unwrap_or("local");
+        let own = |dev: &str, sep: char| match (channel == "local", side_by_side(Some(channel))) {
             (true, _) => format!("{dev}{sep}dev"),
             (false, Some(c)) => format!("{dev}{sep}{c}"),
             (false, None) => dev.to_owned(),
         };
         Product {
-            name: set(title).unwrap_or(default_name(channel)).to_owned(),
+            name: set(title).unwrap_or(default_name(Some(channel))).to_owned(),
             id: set(bundle_id).map_or_else(|| own(FAMILY, '.'), str::to_owned),
             scheme: set(scheme)
                 .filter(|s| !cfg!(windows) || !s.eq_ignore_ascii_case(OPENCODE_SCHEME))
                 .map_or_else(|| own("highstate-rune", '-'), str::to_owned)
                 .to_ascii_lowercase(),
             version: version.to_owned(),
+            channel: channel.to_owned(),
         }
     }
 
@@ -93,6 +95,11 @@ impl Product {
 
     pub fn version(&self) -> &str {
         &self.version
+    }
+
+    /// The build channel written by setup and required by the update helper.
+    pub fn channel(&self) -> &str {
+        &self.channel
     }
 
     /// The same build under another AppUserModelID: a harness run's scratch identity, so its

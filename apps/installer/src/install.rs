@@ -71,6 +71,13 @@ pub fn run() -> i32 {
         args.log("no folder to install in");
         return 1;
     };
+    let root = match std::path::absolute(root) {
+        Ok(root) => root,
+        Err(e) => {
+            args.log(&format!("couldn't resolve the install folder: {e}"));
+            return 1;
+        }
+    };
     if !args.silent {
         return crate::pages::run(&p, &root, &args);
     }
@@ -98,6 +105,7 @@ pub fn install(p: &Product, root: &Path, desktop_shortcut: bool, log: &dyn Fn(&s
     if PAYLOAD.is_empty() {
         return Err("This setup was built without the app, so there's nothing to install.".into());
     }
+    check_receipt(p, root)?;
     let started = std::time::Instant::now();
     log(&format!("installing {} {} into {}", p.name(), p.version(), root.display()));
     if !win_install::close_running(root, CLOSE_GRACE) {
@@ -106,16 +114,15 @@ pub fn install(p: &Product, root: &Path, desktop_shortcut: bool, log: &dyn Fn(&s
     let parent = root.parent().ok_or("The install folder has no parent folder.")?;
     std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
     let staging = beside(root, &format!("setup-{}", std::process::id()));
-    let result = unpack(&staging).and_then(|app| swap(root, &app, log));
+    let result = unpack(&staging).and_then(|app| {
+        win_install::write_receipt(&app, root, p.channel())?;
+        check_receipt(p, root)?;
+        swap(root, &app, log)
+    });
     win_install::remove_dir(&staging);
     result?;
     // A version the updater staged for the install it replaced would go back in on the next restart.
     win_install::remove_dir(&beside(root, "staged"));
-    // The receipt that makes this install the app's own to update (the updater writes it too, for
-    // a setup's install that lacks it).
-    if let Err(e) = win_install::write_receipt(root) {
-        log(&e);
-    }
     let unpacked = started.elapsed();
     let (changed, flushed) = std::thread::scope(|scope| {
         let writing = scope.spawn(|| flush(root));
@@ -126,6 +133,13 @@ pub fn install(p: &Product, root: &Path, desktop_shortcut: bool, log: &dyn Fn(&s
     log(&format!("registered {} (Start menu{}, Apps & features, {}://, notification identity)", p.name(), if desktop_shortcut { ", desktop" } else { "" }, p.scheme()));
     changed.iter().for_each(|line| log(line));
     log(&format!("installed in {} µs ({} µs to put the files in place, {} µs to register)", started.elapsed().as_micros(), unpacked.as_micros(), (started.elapsed() - unpacked).as_micros()));
+    Ok(())
+}
+
+fn check_receipt(p: &Product, root: &Path) -> Result<(), String> {
+    if !win_install::accepts_setup_destination(p, root) {
+        return Err(format!("{} has an install receipt that doesn't match this setup. Choose another folder or uninstall the previous app first.", root.display()));
+    }
     Ok(())
 }
 

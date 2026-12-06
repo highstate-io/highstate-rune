@@ -26,9 +26,9 @@
 //! `apply.rs`), which waits for this process to exit, swaps the folders and starts the new
 //! version with the same arguments. Windows never installs on plain quit.
 //!
-//! Only the setup's install replaces itself: its root carries the setup's receipt
-//! (`install.json`, `win_install::write_receipt`), which the helper's swap carries into each new
-//! version. Any other copy (a zip run in place, a folder this user can't write) keeps checking
+//! Only a setup install with a matching Highstate receipt replaces itself. The helper validates
+//! the installed receipt and writes it into the incoming bundle before the swap.
+//! Any other copy (a zip run in place, a folder this user can't write) keeps checking
 //! and offers the setup's download instead. `DisableUpdates` under
 //! `SOFTWARE\Policies\Highstate\Rune` (machine or user) turns the updater off.
 
@@ -68,8 +68,8 @@ struct Staged {
 
 /// Whose builds an update may carry.
 enum Trust {
-    /// Programs and libraries Windows trusts, signed by [`EXPECTED_PUBLISHER`]: the release feed,
-    /// and a debug build's feed anywhere but this machine.
+    /// Programs and libraries Windows trusts, signed by [`EXPECTED_PUBLISHER`]: a debug feed
+    /// anywhere but this machine.
     Publisher,
     /// Anything, signed or not: a debug build's loopback feed, since local builds aren't signed.
     Anything,
@@ -80,23 +80,16 @@ pub struct Windows {
     version: String,
     root: PathBuf,
     trust: Trust,
-    /// The setup's receipt (`install.json`) names this install, so it replaces itself; any other
-    /// copy only links to the setup.
-    owned: bool,
     staged: Mutex<Option<Staged>>,
     /// The arguments to start the new version with.
     args: Vec<std::ffi::OsString>,
 }
 
 /// Select the feed and trust policy after `platform::make` admits a debug build with an override.
-/// Runs on the updater's worker thread; it may check signatures and sweep old install folders.
+/// Runs on the updater's worker thread and may sweep old install folders.
 pub fn platform(exe: &Path, version: &str, build_channel: &str, updates: PathBuf) -> Option<Windows> {
-    let (service, trust) = match feed::debug_feed() {
-        Some(url) if feed::loopback(&url) => (url, Trust::Anything),
-        Some(url) => (url, Trust::Publisher),
-        None if release_signed(exe, build_channel) => (feed::WINDOWS_SERVICE_URL.to_owned(), Trust::Publisher),
-        None => return None,
-    };
+    let service = feed::debug_feed()?;
+    let trust = if feed::loopback(&service) { Trust::Anything } else { Trust::Publisher };
     if !feed::allowed_update_url(&service) {
         log(&format!("updater: off: refusing insecure feed URL {service}"));
         return None;
@@ -106,12 +99,13 @@ pub fn platform(exe: &Path, version: &str, build_channel: &str, updates: PathBuf
         return None;
     }
     let root = exe.parent()?.to_path_buf();
-    let owned = owned(&root, &trust);
-    sweep(&root, &updates);
-    let _ = receipt::at(&root);
-    let facts = Facts { version: version.to_owned(), channel: feed::feed_channel(), service, updates };
+    if win_install::receipt_status(&root, build_channel) == win_install::Receipt::Owned {
+        sweep(&root, &updates);
+        let _ = receipt::at(&root);
+    }
+    let facts = Facts { version: version.to_owned(), channel: build_channel.to_owned(), service, updates };
     let args = rune::tooling::without_relaunch_drops(std::env::args_os().skip(1).collect());
-    Some(Windows { engine: Engine::new(facts), version: version.to_owned(), root, trust, owned, staged: Mutex::new(None), args })
+    Some(Windows { engine: Engine::new(facts), version: version.to_owned(), root, trust, staged: Mutex::new(None), args })
 }
 
 /// `HKEY_LOCAL_MACHINE` (or `HKEY_CURRENT_USER`) `\SOFTWARE\Policies\Highstate\Rune`, value
@@ -124,46 +118,6 @@ fn updates_disabled_by_policy() -> bool {
         .any(|hive| hive.open(POLICY_KEY).and_then(|key| key.get_u32("DisableUpdates")).is_ok_and(|v| v != 0))
 }
 
-/// Whether this install is the setup's: its receipt names it, or (a setup from before the
-/// receipt) an Apps & features entry of the app does, and then its receipt is written now. A
-/// debug build testing a local feed counts as one.
-fn owned(root: &Path, trust: &Trust) -> bool {
-    if matches!(trust, Trust::Anything) || win_install::has_receipt(root) {
-        return true;
-    }
-    if !win_install::installed_by_setup(root) {
-        log(&format!("updater: {} has no install receipt; updates link to the setup", root.display()));
-        return false;
-    }
-    match win_install::write_receipt(root) {
-        Ok(()) => {
-            log(&format!("updater: wrote the install receipt for {}", root.display()));
-            true
-        }
-        Err(e) => {
-            log(&format!("updater: {e}; updates link to the setup"));
-            false
-        }
-    }
-}
-
-/// Only a build the release's publisher signed reads the release feed. A development build
-/// (channel `local`), a pull request's and any other unsigned build never do, so none of them
-/// replaces itself with a release by surprise.
-fn release_signed(exe: &Path, build_channel: &str) -> bool {
-    if build_channel == "local" {
-        return false;
-    }
-    let started = rune::time::Instant::now();
-    let signer = authenticode::embedded_signer(exe);
-    if signer.as_deref() == Some(EXPECTED_PUBLISHER) {
-        return true;
-    }
-    let found = signer.map_or_else(|| "no trusted signature".to_owned(), |s| format!("signed by {s}"));
-    log(&format!("updater: off: this build isn't signed by {EXPECTED_PUBLISHER} ({found}, read in {} µs)", started.elapsed().as_micros()));
-    false
-}
-
 impl Platform for Windows {
     fn version(&self) -> &str {
         &self.version
@@ -172,20 +126,23 @@ impl Platform for Windows {
     fn check(&self) -> Result<Option<super::machine::Target>, String> {
         // A racing launch can own the workspace on the old image. That process must never
         // replace the newer tree it is no longer running from, even on an offline check.
-        if let Some(installed) = receipt::at(&self.root)
+        let owned = self.owned();
+        if owned
+            && let Some(installed) = receipt::at(&self.root)
             && installed.version != self.version
         {
             return Ok(Some(super::machine::Target::Installed(installed.version)));
         }
         let Some(version) = self.engine.check()? else { return Ok(None) };
         // Never overwrite an install that isn't the setup's, or one this user can't replace.
-        if !self.owned || check_replaceable(&self.root).is_err() {
+        if !owned || check_replaceable(&self.root).is_err() {
             return Ok(Some(super::machine::Target::External { version, url: self.download_url() }));
         }
         Ok(Some(super::machine::Target::Restart(version)))
     }
 
     fn stage(&self, progress: &dyn Fn(u64, u64)) -> Result<(), String> {
+        self.require_owned()?;
         let found = self.engine.found().ok_or_else(|| "No update to download".to_owned())?;
         if let Some(staged_dir) = receipt::staged_dir_if_matches(&self.root, &found.version, &found.target.sha256) {
             self.verify_quick(&staged_dir)?;
@@ -244,7 +201,7 @@ impl Platform for Windows {
 
     /// Opt-in install-on-quit.
     fn installs_on_quit(&self) -> bool {
-        self.owned && super::install_on_quit_enabled()
+        self.owned() && super::install_on_quit_enabled()
     }
 
     fn install_on_quit(&self) {
@@ -280,7 +237,18 @@ impl Platform for Windows {
 }
 
 impl Windows {
-    /// The channel's setup for this PC (`…/opencode/desktop-rune/dev/windows-x64-setup`).
+    fn owned(&self) -> bool {
+        win_install::receipt_status(&self.root, &self.engine.facts.channel) == win_install::Receipt::Owned
+    }
+
+    fn require_owned(&self) -> Result<(), String> {
+        if !self.owned() {
+            return Err("This install needs a matching Highstate setup receipt before it can update in place.".into());
+        }
+        Ok(())
+    }
+
+    /// The channel's setup for this PC.
     fn download_url(&self) -> String {
         let facts = &self.engine.facts;
         format!("{}/{}/{}/{}/{}-setup", facts.service.trim_end_matches('/'), super::protocol::APP_NAME, super::protocol::ARTIFACT_NAME, facts.channel, feed::target_name())
@@ -311,6 +279,7 @@ impl Windows {
     /// Starts the staged version's executable as the helper, which swaps the folders once this
     /// process exits.
     fn hand_off(&self, relaunch: bool) -> Result<(), String> {
+        self.require_owned()?;
         // Record verification and process startup separately in the launch trace.
         rune::marks::mark("update.handoff.start");
         let staged = self.staged.lock().ok().and_then(|s| s.as_ref().map(|s| (s.version.clone(), s.sha256.clone(), s.dir.clone()))).ok_or_else(|| "No staged update ready to install.".to_owned())?;
@@ -320,11 +289,6 @@ impl Windows {
         }
         self.verify_quick(&dir)?;
         rune::marks::mark("update.handoff.verified");
-        // The swap replaces the whole folder, so the setup's receipt goes into the next version.
-        if self.root.join(win_install::RECEIPT).is_file() {
-            std::fs::copy(self.root.join(win_install::RECEIPT), dir.join(win_install::RECEIPT)).map_err(|e| format!("could not carry the install receipt: {e}"))?;
-        }
-        rune::marks::mark("update.handoff.receipt");
         let updates = &self.engine.facts.updates;
         let helper = updates.join(format!("opencode-update-helper-{}.exe", std::process::id()));
         // Link the helper to the staged executable so both names refer to the same file.

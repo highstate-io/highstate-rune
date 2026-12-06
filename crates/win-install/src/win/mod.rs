@@ -14,7 +14,7 @@ mod scheme;
 mod shortcut;
 
 pub use process::{close_running, running_under};
-pub use receipt::{RECEIPT, has_receipt, installed_by_setup, write_receipt};
+pub use receipt::{RECEIPT_APP, RECEIPT_ARTIFACT, Receipt, receipt_status, write_receipt};
 use scheme::{SchemeWrite, may_write_scheme, same_path};
 
 /// Where the setup installs `p` by default: `%LOCALAPPDATA%\Programs\<folder>`.
@@ -30,6 +30,16 @@ pub fn other_installs(p: &Product) -> Vec<String> {
 /// The root `p`'s uninstall entry names, when it's installed.
 pub fn installed_root(p: &Product) -> Option<PathBuf> {
     registry::entry_root(p)
+}
+
+/// Setup can replace a legacy install only when its own existing registration corroborates it.
+pub fn accepts_setup_destination(p: &Product, root: &Path) -> bool {
+    match receipt_status(root, p.channel()) {
+        Receipt::Missing | Receipt::Owned => true,
+        Receipt::Legacy => registry::legacy_entry_at(p, root)
+            && std::fs::symlink_metadata(root.join(EXE)).is_ok_and(|exe| exe.is_file()),
+        Receipt::Invalid => false,
+    }
 }
 
 /// Registers the install at `root`: the Start menu shortcut (and, when asked, the desktop

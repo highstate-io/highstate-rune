@@ -9,11 +9,11 @@
 //!     --cwd <app's folder> [--relaunch] -- <app arguments>
 //! ```
 //!
-//! It waits for `<pid>` to exit, renames the install folder aside and the staged folder into
-//! its place (both on one volume, so each rename is atomic), records the installed release, and
-//! with `--relaunch` starts the new version with the app's arguments. When a rename fails it puts
-//! the previous folder back and starts that instead. It runs in the updates folder, never in the
-//! install, whose folder a working directory would hold open, opens no window, and logs to
+//! It waits for `<pid>` to exit, checks that the installed receipt matches its build channel,
+//! writes that identity into the staged folder, then swaps the folders on one volume and records
+//! the installed release. With `--relaunch` it starts the new version with the app's arguments.
+//! When a rename fails it puts the previous folder back and starts that instead. The helper
+//! runs in the updates folder so it doesn't hold the install folder open, and logs to
 //! `<updates>\apply.log`.
 // Waiting on a process is Win32; each block says what it relies on.
 #![allow(unsafe_code)]
@@ -101,6 +101,13 @@ fn run(product: &win_install::Product) -> i32 {
         return 1;
     }
     log(&format!("process {} exited", a.wait));
+    let owned = || win_install::receipt_status(&a.root, product.channel()) == win_install::Receipt::Owned;
+    if !owned() {
+        let error = "the install receipt is missing or doesn't match this Highstate build";
+        log(error);
+        super::windows::receipt::record_apply_failure(&a.updates, &a.version, error);
+        return 1;
+    }
     let old = beside(&a.root, &format!("old-{}", std::process::id()));
     let expected = match super::windows::bundle::identify(&a.staged) {
         Ok(expected) => expected,
@@ -112,12 +119,20 @@ fn run(product: &win_install::Product) -> i32 {
         }
     };
     log("the staged build is identified");
-    let mode = match publish(&a.root, &a.staged, &old, &log) {
+    if let Err(e) = win_install::write_receipt(&a.staged, &a.root, product.channel()) {
+        log(&e);
+        super::windows::receipt::record_apply_failure(&a.updates, &a.version, &e);
+        start(&a, &log);
+        return 1;
+    }
+    let mode = match publish(&a.root, &a.staged, &old, &owned, &log) {
         Ok(mode) => mode,
         Err(e) => {
             log(&format!("couldn't publish {}: {e}; previous install and stage unchanged", a.version));
             super::windows::receipt::record_apply_failure(&a.updates, &a.version, &e.to_string());
-            start(&a, &log);
+            if owned() {
+                start(&a, &log);
+            }
             return 1;
         }
     };
@@ -175,9 +190,12 @@ fn wait_for_exit(pid: u32) -> bool {
 /// [`QUICK_TRIES`] come 10 ms apart, the rest 250 ms: each wait here is between the old window
 /// closing and the new one, and a hold is usually gone in tens of milliseconds. The log names
 /// the first refusal and every tenth, with Windows' error.
-fn publish(root: &Path, staged: &Path, old: &Path, log: &dyn Fn(&str)) -> std::io::Result<super::windows::bundle::Mode> {
+fn publish(root: &Path, staged: &Path, old: &Path, owned: &dyn Fn() -> bool, log: &dyn Fn(&str)) -> std::io::Result<super::windows::bundle::Mode> {
     let mut last = None;
     for attempt in 0..RENAME_TRIES {
+        if !owned() {
+            return Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "the Highstate install receipt no longer matches"));
+        }
         match super::windows::bundle::publish(root, staged, old) {
             Ok(mode) => {
                 if attempt > 0 {

@@ -1,47 +1,63 @@
 //! Our installer's receipt, `<root>\install.json`: `{"app","artifact","channel","method":"direct","root"}`
-//! (`anomalyco/release` `docs/protocol.md`, "Install methods"). The app updates itself only when
-//! its install carries it; any other copy (a zip run in place, a package manager's) only links to
-//! the setup. The setup writes it, and the updater carries it into each version it swaps in.
+//! The app updates itself only when the receipt identifies this product, build channel and root.
+//! Setup writes it, and the update helper preserves it when it replaces the installed folder.
 
+use std::io::{ErrorKind, Write};
 use std::path::Path;
 
-use super::registry;
 use super::scheme::same_path;
 
 /// The receipt's file name in the install root.
 pub const RECEIPT: &str = "install.json";
-/// The release this install follows: `https://anoma.ly/release/opencode/desktop-rune/dev.json`
-/// (`features/updater/src/protocol.rs` `APP_NAME`, `ARTIFACT_NAME`; `feed.rs` `CHANNEL`).
-const APP: &str = "opencode";
-const ARTIFACT: &str = "desktop-rune";
-const CHANNEL: &str = "dev";
+/// Product and artifact shared by Windows setup receipts and the Windows debug updater.
+pub const RECEIPT_APP: &str = "highstate";
+pub const RECEIPT_ARTIFACT: &str = "desktop-rune";
 
-/// Writes the receipt for the install at `root`.
-pub fn write_receipt(root: &Path) -> Result<(), String> {
-    let receipt = serde_json::json!({ "app": APP, "artifact": ARTIFACT, "channel": CHANNEL, "method": "direct", "root": root.to_string_lossy() });
-    let path = root.join(RECEIPT);
-    let partial = root.join(format!("{RECEIPT}.partial"));
-    std::fs::write(&partial, receipt.to_string()).and_then(|()| std::fs::rename(&partial, &path)).map_err(|e| {
+/// Whether the requested path and channel have a matching setup receipt.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Receipt {
+    Missing,
+    Owned,
+    /// The exact receipt older Highstate setups inherited. This never grants updater ownership.
+    Legacy,
+    Invalid,
+}
+
+/// Writes the receipt into a staged folder, naming its final install root.
+pub fn write_receipt(staging: &Path, root: &Path, channel: &str) -> Result<(), String> {
+    let receipt = serde_json::json!({ "app": RECEIPT_APP, "artifact": RECEIPT_ARTIFACT, "channel": channel, "method": "direct", "root": root.to_string_lossy() });
+    let path = staging.join(RECEIPT);
+    let partial = staging.join(format!("{RECEIPT}.partial"));
+    let error = |e| format!("couldn't write {}: {e}", path.display());
+    let mut file = std::fs::File::create_new(&partial).map_err(error)?;
+    let written = file.write_all(receipt.to_string().as_bytes());
+    drop(file);
+    written.and_then(|()| std::fs::rename(&partial, &path)).map_err(|e| {
         std::fs::remove_file(&partial).ok();
-        format!("couldn't write {}: {e}", path.display())
+        error(e)
     })
 }
 
-/// Whether `root` carries our receipt, naming this app, artifact and channel, the direct method
-/// and `root` itself.
-pub fn has_receipt(root: &Path) -> bool {
-    let Ok(bytes) = std::fs::read(root.join(RECEIPT)) else { return false };
-    let Ok(receipt) = serde_json::from_slice::<serde_json::Value>(&bytes) else { return false };
+/// A receipt is owned only if it names this app, artifact, channel, method and install root.
+pub fn receipt_status(root: &Path, channel: &str) -> Receipt {
+    let path = root.join(RECEIPT);
+    match std::fs::symlink_metadata(&path) {
+        Ok(info) if info.is_file() => {}
+        Err(e) if e.kind() == ErrorKind::NotFound => return Receipt::Missing,
+        _ => return Receipt::Invalid,
+    }
+    let Ok(bytes) = std::fs::read(path) else { return Receipt::Invalid };
+    let Ok(receipt) = serde_json::from_slice::<serde_json::Value>(&bytes) else { return Receipt::Invalid };
     let field = |name: &str| receipt.get(name).and_then(serde_json::Value::as_str);
-    field("app") == Some(APP)
-        && field("artifact") == Some(ARTIFACT)
-        && field("channel") == Some(CHANNEL)
-        && field("method") == Some("direct")
-        && field("root").is_some_and(|r| same_path(Path::new(r), root))
-}
-
-/// Whether the setup installed `root`: an Apps & features entry of the app names it. Installs
-/// from setups before the receipt have one, so the updater writes their receipt.
-pub fn installed_by_setup(root: &Path) -> bool {
-    registry::entry_at(root)
+    if field("artifact") != Some(RECEIPT_ARTIFACT)
+        || field("method") != Some("direct")
+        || !field("root").is_some_and(|r| same_path(Path::new(r), root))
+    {
+        return Receipt::Invalid;
+    }
+    match (field("app"), field("channel")) {
+        (Some(RECEIPT_APP), Some(found)) if found == channel => Receipt::Owned,
+        (Some("opencode"), Some("dev")) if receipt.as_object().is_some_and(|fields| fields.len() == 5) => Receipt::Legacy,
+        _ => Receipt::Invalid,
+    }
 }
