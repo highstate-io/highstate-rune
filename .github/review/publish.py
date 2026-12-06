@@ -113,7 +113,7 @@ def publish():
             dismiss(review, "Superseded by this workflow's review of the current revision.")
     require_current()
     if event == "REQUEST_CHANGES":
-        raise SystemExit("Changes required: withdraw the identified edits to inherited Rune behaviour.")
+        raise SystemExit("Changes required: resolve the blocking findings in the commit-bound review.")
     with open(env["GITHUB_OUTPUT"], "a") as output:
         print(f"verdict={verdict}", file=output)
 

@@ -37,14 +37,21 @@ changed path and hunk, cite its upstream provenance, explain why the edit has no
 specific Highstate necessity, and tell the author exactly what to withdraw.
 Context lines, renames and adjacent local changes do not transfer ownership.
 
-Both passes return a bounded verdict and cite evidence separately from advisory
-findings. One valid ownership violation triggers a GitHub **Request changes**
-review bound to the reviewed commit and fails the trusted CI job. Without such
-a violation, missing, inconclusive or malformed output fails the job instead
-of publishing a pass. Two valid passes without ownership violations publish a
-commit-bound advisory review. A verified empty downstream diff passes without
-model output. These are review workflow outcomes; repository merge protection
-is configured separately.
+Both passes return a bounded verdict with separate evidence for Rune ownership
+violations and blocking Highstate correctness or architecture findings. A
+Highstate blocker must cite a scoped changed path and location, describe the
+concrete failure scenario or violated rule and its impact, and give a specific
+fix. Only defects or rule violations that must be resolved before merge belong
+in that list. Advisory notes do not block.
+
+A valid result from either pass with an evidenced violation or blocker triggers
+a commit-bound GitHub **Request changes** review and fails the trusted CI job,
+even if the other pass could not complete. Missing, inconclusive or malformed
+output prevents a pass. Two valid passes with neither kind of blocker publish a
+commit-bound advisory review. Full findings and reports are attached as a
+workflow artifact when the GitHub review body is shortened. A verified empty
+downstream diff passes without model output. Repository merge protection is
+configured separately.
 
 Before publishing or dismissing requests, CI checks that the PR remains eligible
 and its head is unchanged. When `main` advances, CI fails the stale review if the
@@ -64,9 +71,9 @@ Compiling guardrails and macOS, Windows, Linux and WebGPU PR builds depend on a
 read-only gate. It matches the trusted `pull_request_target` review run to the
 same PR event and head/base SHAs. The latest run and its latest attempt must
 complete successfully and record either two independent passing reviews or a
-verified pure import. Skipped, cancelled, failed, inconclusive, missing and stale
-reviews grant no build permission. GitHub reviews and comments do not authorize
-builds.
+verified pure import. Requests for changes and skipped, cancelled, failed,
+inconclusive, missing or stale reviews grant no build permission. GitHub reviews
+and comments do not authorize builds.
 
 Opening, synchronizing, reopening, marking ready, or retargeting to `main`
 requests a fresh review for an eligible same-repository PR. The gate checks live

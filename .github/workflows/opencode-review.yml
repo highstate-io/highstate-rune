@@ -106,20 +106,33 @@ jobs:
           is not ownership evidence or itself a violation. If the necessary change
           belongs upstream, surface the dependency and ask for withdrawal here.
           Verified unchanged imports are excluded; removed conflict markers are not
-          defects. Identify the specific Highstate change for other findings.
+          defects. The architecture prompt's requirement to cite the exact upstream
+          implementation applies to Rune ownership violations.
 
-          Output exactly one JSON object with keys verdict, violations, report.
-          No fences, surrounding prose or additional keys. verdict is REQUEST_CHANGES
-          if you found any evidenced Rune ownership violations. Use PASS after
-          completing the ownership review without a violation, or INCONCLUSIVE
-          if you could not verify the scope and have no evidenced violation.
-          Only this ownership decision sets the verdict; other findings go in report
-          (nonempty advisory Markdown, up to 60000 UTF-8 bytes). violations is [] for
-          PASS and INCONCLUSIVE, or 1 to 10 strongest distinct actionable violations.
+          Also request changes for a substantiated correctness or architecture
+          problem caused by the scoped Highstate change that must be fixed before
+          merge. For correctness, identify the concrete input or operation that
+          fails and what happens. For architecture, cite the violated trusted rule
+          or contract and the concrete impact. Identify the responsible changed
+          path and the smallest Highstate-side fix. Leave optional improvements and
+          nonblocking observations in the advisory report.
+
+          Output exactly one JSON object with keys verdict, violations, blockers,
+          report. No fences, surrounding prose or additional keys. Use REQUEST_CHANGES
+          if either evidence list is nonempty. Use PASS only after completing the
+          review with no violations or blockers. Use INCONCLUSIVE if you could not
+          complete the review and found no evidenced violation or blocker.
+          report is nonempty advisory Markdown, up to 60000 UTF-8 bytes (say there
+          are no advisory findings if appropriate). Each list contains up to 10
+          strongest distinct actionable findings; both are [] for PASS and INCONCLUSIVE.
           Each violation has six nonempty single-line string fields: path and upstream_path
           (original paths, up to 512 bytes each); location and upstream_location
           (lines, symbol or hunk, up to 160 bytes each); no_highstate_need and withdraw
           (specific reasoning and required removal, up to 500 bytes each).
+          Each blocker has four nonempty single-line string fields: path (scoped
+          changed repository path, up to 512 bytes); location (lines, symbol or hunk,
+          up to 160 bytes); scenario_or_rule (concrete failure or violated rule and
+          its impact, up to 500 bytes); fix (specific correction, up to 500 bytes).
           NOTE
 
       - name: Run independent correctness and architecture reviews
@@ -189,7 +202,7 @@ jobs:
             ${{ runner.temp }}/architecture.md
           if-no-files-found: error
 
-      - name: Publish commit-bound review and enforce ownership verdict
+      - name: Publish commit-bound review and enforce verdict
         id: publish
         if: steps.scope.outputs.needed == 'true' || steps.scope.outputs.needed == 'false'
         env:
