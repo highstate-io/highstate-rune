@@ -2,8 +2,7 @@
 
 /// The app's executable in the install root.
 pub const EXE: &str = "highstate-desktop.exe";
-/// Publisher displayed in Apps & features and in the executable's `CompanyName` field. The
-/// updater checks the signing certificate against `updater::windows::EXPECTED_PUBLISHER`.
+/// Publisher displayed in Apps & features and in the executable's `CompanyName` field.
 pub const PUBLISHER: &str = "Highstate";
 pub const HOMEPAGE: &str = "https://highstate.io";
 /// OpenCode Desktop's reserved project-link scheme. Highstate must not claim it.

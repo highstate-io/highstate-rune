@@ -2,7 +2,7 @@
 //!
 //! | Variable | Builds | What it does |
 //! | --- | --- | --- |
-//! | `OPENCODE_RUNE_UPDATE_FEED` | debug | The feed's base URL. On Windows a loopback feed may supply unsigned updates to an install with a matching setup receipt. Non-loopback `http://` is always refused. |
+//! | `OPENCODE_RUNE_UPDATE_FEED` | debug | The feed's base URL. On Windows only loopback HTTP feeds are allowed, and unsigned updates require a matching setup receipt. |
 //! | `OPENCODE_RUNE_RELEASE_URL` | debug (macOS, Linux) | Legacy alias for `OPENCODE_RUNE_UPDATE_FEED`; ignored in release builds. |
 //! | `OPENCODE_RUNE_UPDATE_INITIAL_DELAY_MS` | all | How long after launch the first check waits (10 s). |
 //! | `OPENCODE_RUNE_AUTO_INSTALL_ON_READY` | all (macOS) | `1`: install as soon as an update is ready. |
@@ -118,10 +118,14 @@ pub fn loopback(url: &str) -> bool {
     matches!(host, "127.0.0.1" | "localhost" | "::1")
 }
 
-/// True when `url` is permitted for update manifest or payload fetches: `https://` everywhere,
-/// plus loopback `http://` in debug builds only. Non-loopback `http://` is always refused.
+/// Windows allows only debug loopback HTTP. Other platforms also allow HTTPS.
 pub fn allowed_update_url(url: &str) -> bool {
-    url.starts_with("https://") || (cfg!(debug_assertions) && loopback(url))
+    let debug_loopback = cfg!(debug_assertions) && loopback(url);
+    if cfg!(windows) {
+        debug_loopback && browser_policy::is_safe_os_external_url(url)
+    } else {
+        debug_loopback || url.starts_with("https://")
+    }
 }
 
 /// Whether the HTTP transport must enforce HTTPS-only (including across redirects).

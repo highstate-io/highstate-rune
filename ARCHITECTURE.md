@@ -57,7 +57,7 @@ Shell kernel, UI foundation, headless runtime, platform utilities, and embeddabl
 
 | Path | Crate | Scope |
 | --- | --- | --- |
-| `crates/authenticode` | `authenticode` | Windows Authenticode verification (`WinVerifyTrust`) and signer lookup for the updater |
+| `crates/authenticode` | `authenticode` | Windows Authenticode verification (`WinVerifyTrust`) and signer lookup |
 | `crates/browser-policy` | `browser-policy` | URL and workspace path validation for external links and the file viewer |
 | `crates/hex-client` | `hex-client` | Local HTTP/capture client for driving Hex voice dictation |
 | `crates/office-preview` | `office-preview` | Read-only Word, Excel, and PowerPoint layout and Vello display-list engine over BetterOffice |

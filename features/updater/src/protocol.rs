@@ -52,14 +52,14 @@ pub fn manifest_url(service_base: &str, channel: &str) -> String {
 }
 
 /// Resolves a manifest target URL (typically `/release/<app>/files/<sha256>/<name>`) against the
-/// origin of `manifest_url`, refusing non-HTTPS URLs (except loopback `http://` in debug builds).
+/// origin of `manifest_url` and applying the platform's update URL policy.
 pub fn resolve_target_url(manifest_url: &str, target_url: &str) -> Result<String, String> {
     if !super::feed::allowed_update_url(manifest_url) {
-        return Err(format!("refusing insecure manifest URL: {manifest_url}"));
+        return Err(format!("refusing unsupported manifest URL: {manifest_url}"));
     }
     if target_url.starts_with("https://") || target_url.starts_with("http://") {
         if !super::feed::allowed_update_url(target_url) {
-            return Err(format!("refusing insecure target URL: {target_url}"));
+            return Err(format!("refusing unsupported target URL: {target_url}"));
         }
         return Ok(target_url.to_owned());
     }
@@ -76,7 +76,7 @@ pub fn resolve_target_url(manifest_url: &str, target_url: &str) -> Result<String
         .ok_or_else(|| format!("missing host in manifest URL: {manifest_url}"))?;
     let resolved = format!("{scheme}://{host}{target_url}");
     if !super::feed::allowed_update_url(&resolved) {
-        return Err(format!("refusing insecure target URL: {resolved}"));
+        return Err(format!("refusing unsupported target URL: {resolved}"));
     }
     Ok(resolved)
 }

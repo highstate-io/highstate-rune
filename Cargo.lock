@@ -908,6 +908,7 @@ name = "browser-policy"
 version = "0.0.1"
 dependencies = [
  "libc",
+ "url",
  "windows-sys 0.61.2",
 ]
 
@@ -2518,7 +2519,6 @@ dependencies = [
 name = "highstate-feature-updater"
 version = "0.0.1"
 dependencies = [
- "authenticode",
  "browser-policy",
  "harness-log",
  "highstate-i18n",
@@ -7249,6 +7249,7 @@ name = "win-install"
 version = "0.0.1"
 dependencies = [
  "serde_json",
+ "tempfile",
  "windows",
  "windows-registry",
  "winresource",

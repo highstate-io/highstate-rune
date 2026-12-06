@@ -27,20 +27,20 @@ pub enum Receipt {
 pub fn write_receipt(staging: &Path, root: &Path, channel: &str) -> Result<(), String> {
     let receipt = serde_json::json!({ "app": RECEIPT_APP, "artifact": RECEIPT_ARTIFACT, "channel": channel, "method": "direct", "root": root.to_string_lossy() });
     let path = staging.join(RECEIPT);
-    let partial = staging.join(format!("{RECEIPT}.partial"));
     let error = |e| format!("couldn't write {}: {e}", path.display());
-    let mut file = std::fs::File::create_new(&partial).map_err(error)?;
-    let written = file.write_all(receipt.to_string().as_bytes());
-    drop(file);
-    written.and_then(|()| std::fs::rename(&partial, &path)).map_err(|e| {
-        std::fs::remove_file(&partial).ok();
-        error(e)
-    })
+    let mut partial = tempfile::Builder::new().prefix(".install-").suffix(".partial").tempfile_in(staging).map_err(error)?;
+    partial.write_all(receipt.to_string().as_bytes()).map_err(error)?;
+    partial.persist(&path).map(drop).map_err(|e| error(e.error))
 }
 
 /// A receipt is owned only if it names this app, artifact, channel, method and install root.
 pub fn receipt_status(root: &Path, channel: &str) -> Receipt {
-    let path = root.join(RECEIPT);
+    receipt_status_at(root, root, channel)
+}
+
+/// Reads a candidate bundle's receipt against its intended install root before a rename.
+pub fn receipt_status_at(bundle: &Path, root: &Path, channel: &str) -> Receipt {
+    let path = bundle.join(RECEIPT);
     match std::fs::symlink_metadata(&path) {
         Ok(info) if info.is_file() => {}
         Err(e) if e.kind() == ErrorKind::NotFound => return Receipt::Missing,

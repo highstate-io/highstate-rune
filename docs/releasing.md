@@ -33,7 +33,10 @@ registry entries to authorize in-place updates.
 When using `package.ps1 -Payload`, supply a ZIP built with the same version, channel, and product
 identity as the setup wrapping it.
 
-On Windows an explicit `OPENCODE_RUNE_UPDATE_FEED` works only in debug builds. Its manifest
-uses `<base>/highstate/desktop-rune/<build-channel>.json`. In-place updates require the matching
-setup receipt even on loopback. The helper validates the installed receipt against the incoming
-build's channel and writes the receipt into the staged bundle before replacing the install.
+On Windows an explicit `OPENCODE_RUNE_UPDATE_FEED` works only in debug builds, with loopback HTTP
+(`127.0.0.1`, `localhost`, or `[::1]`). Manifest and payload requests do not follow redirects or use
+proxies. The manifest uses `<base>/highstate/desktop-rune/<build-channel>.json`. In-place updates
+require a matching setup receipt. The helper validates the installed receipt against the incoming
+build's channel and writes the staged receipt atomically with a fresh temporary file per attempt.
+If an interrupted swap leaves the install root missing, recovery checks candidate receipts against
+the intended root and channel before restoring a bundle, and leaves unrelated folders alone.

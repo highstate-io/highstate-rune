@@ -463,26 +463,28 @@ pub(crate) struct BundleId {
 }
 
 pub(crate) fn identify(dir: &Path) -> io::Result<BundleId> {
+    executable_metadata(dir)?;
     let exe = dir.join(super::EXE);
-    if fs::symlink_metadata(dir)?.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-        return Err(io::Error::other("bundle directory is a reparse point"));
-    }
-    let meta = fs::symlink_metadata(&exe)?;
-    if meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 || !meta.is_file() {
-        return Err(io::Error::other("bundle executable is missing or a reparse point"));
-    }
     let (exe_len, exe_sha256) = hash_file(&exe)?;
     let file_id = pair_file_id(dir, &exe);
     Ok(BundleId { file_id, exe_len, exe_sha256 })
 }
 
+pub(super) fn executable_metadata(dir: &Path) -> io::Result<fs::Metadata> {
+    let dir_meta = fs::symlink_metadata(dir)?;
+    if dir_meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+        return Err(io::Error::other("bundle directory is a reparse point"));
+    }
+    let exe_meta = fs::symlink_metadata(dir.join(super::EXE))?;
+    if exe_meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 || !exe_meta.is_file() {
+        return Err(io::Error::other("bundle executable is missing or a reparse point"));
+    }
+    Ok(exe_meta)
+}
+
 pub(crate) fn matches_id(dir: &Path, expected: &BundleId) -> bool {
     let exe = dir.join(super::EXE);
-    let Ok(dir_meta) = fs::symlink_metadata(dir) else { return false };
-    let Ok(exe_meta) = fs::symlink_metadata(&exe) else { return false };
-    if (dir_meta.file_attributes() | exe_meta.file_attributes()) & FILE_ATTRIBUTE_REPARSE_POINT != 0 || !exe_meta.is_file() {
-        return false;
-    }
+    let Ok(exe_meta) = executable_metadata(dir) else { return false };
     if expected.exe_len != 0 && exe_meta.len() != expected.exe_len {
         return false;
     }

@@ -121,7 +121,12 @@ impl Engine {
     }
 
     fn agent(timeout: Duration, https_only: bool, builtin: bool) -> ureq::Agent {
-        (if builtin { net_trust::builtin_agent_config() } else { net_trust::agent_config() })
+        let config = if builtin { net_trust::builtin_agent_config() } else { net_trust::agent_config() };
+        // Windows only trusts local test feeds. Neither redirects nor an environment proxy
+        // may take a verified loopback URL to a remote server.
+        #[cfg(windows)]
+        let config = config.max_redirects(0).proxy(None);
+        config
             .timeout_global(Some(timeout))
             .http_status_as_error(false)
             .https_only(https_only)
