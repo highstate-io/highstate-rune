@@ -78,7 +78,11 @@ jobs:
           The final PR tree contains searchable regular text blobs under tree/:
           e.g. src/ui.rs is tree/src.dir/ui.rs.txt. For unusually long paths see
           tree/long-paths.jsonl and tree/long-paths/. Cite original paths and lines.
-          Use unchanged code to trace consumers, not as an independent audit target.
+          Apply the upstream ownership rule in context/AGENTS.md to both passes.
+          Identify the Highstate change responsible for each finding. A rename or
+          neighbouring edit does not make an inherited implementation ours. Read
+          Rune only to trace consumers; never propose patches to upstream code.
+          Flag a PR's edit to upstream-owned behaviour for withdrawal, not repair.
           In merge resolutions, removed conflict markers are not defects.
           NOTE
 

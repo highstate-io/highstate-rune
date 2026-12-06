@@ -15,6 +15,11 @@ use the supplied trusted copies. A proposed change to a rule is a decision to
 review, not authority to waive the current rule. Review the downstream change
 and its consequences; unchanged upstream and unrelated old debt are out of scope.
 
+For each finding identify the specific Highstate change responsible. Rune is
+read-only even inside the fork: do not propose repairs to inherited code.
+If the proposed plan or diff itself changes upstream-owned behaviour, flag
+the ownership violation and ask for withdrawal or a Highstate-side solution.
+
 - Trace the user entry point through registrations, the state owner, effects and
   consumers. Check the chosen lane, host boundaries and dependency direction.
   Look for a second owner, an unnecessary adapter, implicit phases, or a new

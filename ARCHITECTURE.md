@@ -4,6 +4,8 @@
 
 This inventory describes the current implementation, including the inherited agent-session features. For the Designer workflow and product priorities see [What we are building](AGENTS.md#what-we-are-building).
 
+Inclusion in this inventory does not imply ownership. Apply these guidelines to Highstate changes only. Use inherited Rune APIs as read-only dependencies; place adaptations in Highstate-owned code. See the [upstream ownership rule](AGENTS.md#upstream-behaviour).
+
 ## 1. Progressive-Disclosure Layout
 
 Start at the top and go deeper only when a feature needs lower-level control. Every workspace member in the root `Cargo.toml` is listed once below.

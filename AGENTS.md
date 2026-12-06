@@ -49,12 +49,27 @@ Build and run the affected workflow in the app. Use a story or `--fixture` for r
 
 Use OpenCode source as a reference when maintaining an inherited integration or diagnosing a compatibility issue. Design Highstate screens and interactions around the Designer workflow described above. An upstream UI, shortcut or state machine is not a product requirement.
 
-Plan and review **Highstate-owned changes and their consequences**. Ownership
-is by change, not by filename or commit author. Inherited code is read-only
-context for understanding an interface or tracing a consumer; do not audit or
-refactor it to satisfy Highstate conventions. If a feature needs an upstream
-change, surface the constraint. For import provenance see
-[upstream sync](docs/upstream-sync/README.md#rune-imports-and-pr-review).
+**OpenCode Rune is trusted, read-only upstream, including its copy in this
+fork. Its team owns it. We plan, implement, review and fix only changes made
+by Highstate.** Importing an upstream revision does not transfer ownership.
+
+- Establish ownership at the level of the changed behaviour: compare with the
+  imported revision in [`rune.rev`](docs/upstream-sync/rune.rev), following
+  renames if necessary. A renamed crate, edited comment, neighbouring hunk or
+  Highstate call site does not make the inherited implementation ours.
+- Read upstream to understand an interface or trace a caller. Do not patch,
+  audit, refactor or clean up its implementation, even locally. If our change
+  misuses the interface, fix our caller or adapter. For example, changing a
+  Highstate installer receipt does not give us ownership of Rune's directory
+  replacement algorithm.
+- Apply this boundary to humans, agents, subagents and CI. A review finding
+  must identify the Highstate change that causes the problem. A PR that edits
+  inherited behaviour should be asked to withdraw that edit, not improve it.
+  If the only solution requires an upstream change, stop at that dependency;
+  do not implement it here or open an upstream PR on our behalf.
+
+See [Rune imports and PR review](docs/upstream-sync/README.md#rune-imports-and-pr-review)
+for how the review diff is calculated.
 
 Use the project OpenCode command `/feature <desired behaviour>` for a plan.
 When replacing a Highstate path, trace its consumers, remove obsolete wiring

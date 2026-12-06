@@ -14,8 +14,10 @@ Plan this Highstate change with the user, in their language: $ARGUMENTS
    such as Luau IDs, registrations, feature flags, web and persisted data when
    relevant. Cite the paths and symbols you actually inspected. Use the explore
    subagent for independent searches when the change crosses boundaries.
-   Treat unchanged Rune as read-only integration context. If a necessary change
-   belongs upstream, surface that constraint instead of planning upstream work.
+   Apply AGENTS.md's upstream ownership rule to the plan and all delegated
+   searches. Identify the Highstate-owned behaviour to change. Check mixed or
+   renamed files against docs/upstream-sync/rune.rev. If the only solution
+   would modify inherited Rune code, record that dependency and stop there.
 3. Ask the user only questions whose answers change behaviour, compatibility,
    placement or acceptance. Explain the decision each answer affects; wait for
    the answer instead of silently choosing a product requirement.
