@@ -1,44 +1,47 @@
 //! What a tool call keeps in its `metadata` besides the server's own: its error message, when it
-//! began running, and its text result, kept across the server's later metadata updates.
+//! began running, its text result, and whether it came from the composer. These fields survive
+//! the server's later metadata updates.
 
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use super::ToolStatus;
 
 /// Where a failed tool call's error message is kept in its `metadata`.
-const TOOL_ERROR: &str = "highstate-kit.error";
+const TOOL_ERROR: MetadataKey = MetadataKey("highstate-kit.error", "opencode-kit.error", Value::is_string);
 
 /// Where a tool call's start, in Unix milliseconds, is kept in its `metadata`.
-const TOOL_RAN: &str = "highstate-kit.ran";
+const TOOL_RAN: MetadataKey = MetadataKey("highstate-kit.ran", "opencode-kit.ran", Value::is_i64);
 
 /// Where a finished tool call's text result is kept in its `metadata`.
-const TOOL_OUTPUT: &str = "highstate-kit.output";
+const TOOL_OUTPUT: MetadataKey = MetadataKey("highstate-kit.output", "opencode-kit.output", Value::is_string);
 
 /// A failed tool call's error message, from its `metadata`.
 pub fn tool_error(metadata: &Value) -> Option<&str> {
-    metadata[TOOL_ERROR].as_str()
+    TOOL_ERROR.read(metadata).and_then(Value::as_str)
 }
 
 /// The `metadata` of a call that failed with `message`, for a failed call made up to show an
 /// error card.
 pub fn tool_error_metadata(message: &str) -> Value {
-    serde_json::json!({ TOOL_ERROR: message })
+    let mut metadata = Value::Null;
+    TOOL_ERROR.write(&mut metadata, message.into());
+    metadata
 }
 
 /// Keeps `error`'s message (an `{ message }` object or a string) in `metadata`.
 pub(super) fn keep_tool_error(metadata: &mut Value, error: &Value) {
     let Some(message) = error["message"].as_str().or(error.as_str()) else { return };
-    object(metadata)[TOOL_ERROR] = message.into();
+    TOOL_ERROR.write(metadata, message.into());
 }
 
 /// When a tool call began running (`time.ran`, else `time.created`), once a read has said.
 pub fn tool_ran(metadata: &Value) -> Option<i64> {
-    metadata[TOOL_RAN].as_i64()
+    TOOL_RAN.read(metadata).and_then(Value::as_i64)
 }
 
 pub(super) fn keep_tool_ran(metadata: &mut Value, time: &Value) {
     let Some(ran) = time["ran"].as_i64().or(time["created"].as_i64()) else { return };
-    object(metadata)[TOOL_RAN] = ran.into();
+    TOOL_RAN.write(metadata, ran.into());
 }
 
 /// A tool call's text result: what a running call has streamed so far (`metadata.output`), or
@@ -46,7 +49,7 @@ pub(super) fn keep_tool_ran(metadata: &mut Value, time: &Value) {
 pub fn tool_output<'a>(status: &ToolStatus, metadata: &'a Value) -> Option<&'a str> {
     match status {
         ToolStatus::Running => metadata["output"].as_str(),
-        _ => metadata[TOOL_OUTPUT].as_str().or_else(|| metadata["output"].as_str()),
+        _ => TOOL_OUTPUT.read(metadata).and_then(Value::as_str).or_else(|| metadata["output"].as_str()),
     }
 }
 
@@ -58,20 +61,19 @@ pub(super) fn keep_tool_output(metadata: &mut Value, content: &Value) {
     if texts.is_empty() {
         return;
     }
-    let m = object(metadata);
-    m[TOOL_OUTPUT] = texts.join("\n").into();
-    if let Some(obj) = m.as_object_mut() {
-        obj.remove("output");
+    TOOL_OUTPUT.write(metadata, texts.join("\n").into());
+    if let Some(map) = metadata.as_object_mut() {
+        map.remove("output");
     }
 }
 
 /// Where a composer shell command's call is marked in its `metadata` (see [`shell_message`]).
-const SHELL_MESSAGE: &str = "highstate-kit.shellMessage";
+const SHELL_MESSAGE: MetadataKey = MetadataKey("highstate-kit.shellMessage", "opencode-kit.shellMessage", Value::is_boolean);
 
 /// Returns whether the shell command was launched from the composer. For these calls, Highstate
 /// uses the `status` and `exit` metadata to show an error card beneath a failed command.
 pub fn shell_message(metadata: &Value) -> bool {
-    metadata[SHELL_MESSAGE] == true
+    SHELL_MESSAGE.read(metadata).and_then(Value::as_bool).unwrap_or(false)
 }
 
 /// Represents a `shell` message (`SessionMessageShell`) as a step with one `shell` call.
@@ -84,8 +86,8 @@ pub(super) fn shell_step(id: &str, m: &Value) -> super::Assistant {
         "exit": m["exit"],
         "truncated": m["output"]["truncated"],
         "output": m["output"]["output"].as_str().unwrap_or(""),
-        SHELL_MESSAGE: true,
     });
+    SHELL_MESSAGE.write(&mut metadata, true.into());
     // `currentToolFailed` reads a timed-out shell from `timeout`.
     if status == "timeout" {
         metadata["timeout"] = true.into();
@@ -109,23 +111,36 @@ pub(super) fn shell_step(id: &str, m: &Value) -> super::Assistant {
 }
 
 /// Swaps in the server's newer `metadata`, keeping what this crate keeps there: when the call
-/// began running, and its result and error, which a late progress event mustn't wipe.
+/// began running, its result and error, and whether it came from the composer. Restored
+/// calls can still carry the old keys when their first event arrives.
 pub(super) fn replace_tool_metadata(metadata: &mut Value, new: &Value) {
-    let kept: Vec<(&str, Value)> = [TOOL_RAN, TOOL_OUTPUT, TOOL_ERROR].into_iter().map(|k| (k, metadata[k].clone())).filter(|(_, v)| !v.is_null()).collect();
-    *metadata = new.clone();
-    if kept.is_empty() {
-        return;
-    }
-    let m = object(metadata);
-    for (k, v) in kept {
-        m[k] = v;
+    let previous = std::mem::replace(metadata, new.clone());
+    for key in [TOOL_RAN, TOOL_OUTPUT, TOOL_ERROR, SHELL_MESSAGE] {
+        let value = key.read(&previous).or_else(|| key.read(metadata)).cloned();
+        if let Some(value) = value {
+            key.write(metadata, value);
+        }
     }
 }
 
-/// `metadata` as an object, made one when it isn't.
-fn object(metadata: &mut Value) -> &mut Value {
-    if !metadata.is_object() {
-        *metadata = Value::Object(Default::default());
+/// The current write key and its alias in previews saved before the fork's rename.
+struct MetadataKey(&'static str, &'static str, fn(&Value) -> bool);
+
+impl MetadataKey {
+    /// Prefer the current field, but still read legacy previews and mixed metadata.
+    fn read<'a>(&self, metadata: &'a Value) -> Option<&'a Value> {
+        let Self(current, legacy, usable) = *self;
+        metadata.get(current).filter(|value| usable(value))
+            .or_else(|| metadata.get(legacy).filter(|value| usable(value)))
     }
-    metadata
+
+    fn write(&self, metadata: &mut Value, value: Value) {
+        let Self(current, legacy, _) = *self;
+        if let Some(map) = metadata.as_object_mut() {
+            map.remove(legacy);
+            map.insert(current.into(), value);
+        } else {
+            *metadata = Value::Object(Map::from_iter([(current.into(), value)]));
+        }
+    }
 }
