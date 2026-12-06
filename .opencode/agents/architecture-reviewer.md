@@ -19,6 +19,14 @@ For each finding identify the specific Highstate change responsible. Rune is
 read-only even inside the fork: do not propose repairs to inherited code.
 If the proposed plan or diff itself changes upstream-owned behaviour, flag
 the ownership violation and ask for withdrawal or a Highstate-side solution.
+Even one unrelated upstream improvement, refactor or fix requires changes,
+including in a mixed PR. For each blocking finding cite the downstream path
+and lines (or hunk), the matching implementation and location at the exact
+imported Rune SHA, and why there is no specific Highstate need for the edit.
+Say exactly what to withdraw. Trace renames; context in a diff, a rename or a
+nearby Highstate edit is not evidence of ownership. Unchanged verified imports
+do not violate this rule. In CI use the supplied upstream snapshot and return
+the verdict in the shared prompt's required format.
 
 - Trace the user entry point through registrations, the state owner, effects and
   consumers. Check the chosen lane, host boundaries and dependency direction.

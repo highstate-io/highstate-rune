@@ -63,8 +63,14 @@ by Highstate.** Importing an upstream revision does not transfer ownership.
   Highstate installer receipt does not give us ownership of Rune's directory
   replacement algorithm.
 - Apply this boundary to humans, agents, subagents and CI. A review finding
-  must identify the Highstate change that causes the problem. A PR that edits
-  inherited behaviour should be asked to withdraw that edit, not improve it.
+  must identify the Highstate change that causes the problem. Request changes
+  if a PR contains even one unrelated improvement, refactor or fix to
+  inherited Rune behaviour, including in an otherwise valid Highstate PR.
+  Cite the changed path and lines, the matching implementation at the exact
+  imported Rune SHA (following renames), and why the edit serves no specific
+  Highstate requirement. Say exactly which edit to withdraw. Do not repair it.
+  Either CI pass finding such an edit fails the trusted review job. Unchanged,
+  verified Rune imports pass this ownership gate without model review.
   If the only solution requires an upstream change, stop at that dependency;
   do not implement it here or open an upstream PR on our behalf.
 

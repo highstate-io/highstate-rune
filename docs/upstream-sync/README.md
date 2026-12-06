@@ -24,14 +24,34 @@ For ordinary PRs both reviewers inspect the three-dot PR diff. For an import
 CI reconstructs Git's merge of the PR merge base and pinned upstream revision;
 only the difference from that expected tree is reviewed. Conflict resolutions
 are ours. An exact import plus its verified pin needs no model calls. PR builds
-still apply. The correctness and architecture passes publish one advisory
-comment on the reviewed revision; the architecture criteria are maintained in
+still apply. Each model pass gets inert, read-only snapshots of the PR head and
+the exact verified imported Rune commit, never a checkout of candidate code.
+The architecture criteria are maintained in
 [the project reviewer](../../.opencode/agents/architecture-reviewer.md).
 
-Before posting, CI checks that the PR remains eligible and its head is unchanged.
-When `main` advances, CI skips the comment if the PR diff changed or if the
-reviewed and current base tips differ in `AGENTS.md`, `ARCHITECTURE.md`, the
+**Request changes for even one unrelated improvement, refactor or fix to
+Rune-owned behaviour, including within a valid Highstate PR.** Follow renames
+to the implementation in the pinned Rune commit. The finding must identify the
+changed path and hunk, cite its upstream provenance, explain why the edit has no
+specific Highstate necessity, and tell the author exactly what to withdraw.
+Context lines, renames and adjacent local changes do not transfer ownership.
+
+Both passes return a bounded verdict and cite evidence separately from advisory
+findings. One valid ownership violation triggers a GitHub **Request changes**
+review bound to the reviewed commit and fails the trusted CI job. Without such
+a violation, missing, inconclusive or malformed output fails the job instead
+of publishing a pass. Two valid passes without ownership violations publish a
+commit-bound advisory review. A verified empty downstream diff passes without
+model output. These are review workflow outcomes; repository merge protection
+is configured separately.
+
+Before publishing or dismissing requests, CI checks that the PR remains eligible
+and its head is unchanged. When `main` advances, CI skips posting if the PR diff
+changed or if the reviewed and current base tips differ in `AGENTS.md`, `ARCHITECTURE.md`, the
 architecture reviewer, the review workflow (which supplies the shared prompt
-and pins the correctness template version), or the `scope.sh` and `snapshot.py`
-helpers that prepare the diff and tree for the models. Unrelated base advances
-do not prevent posting when the PR diff is unchanged.
+and pins the correctness template version), or any helper in `.github/review/`.
+Unrelated base advances do not prevent posting when the PR diff is unchanged.
+A retry reuses an identical review when available. A current replacement verdict,
+including a verified empty diff, dismisses superseded requests created by this
+workflow. It leaves human reviews and other workflows' reviews alone. If GitHub
+rejects a required publication or dismissal, the job fails.

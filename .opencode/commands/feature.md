@@ -16,7 +16,11 @@ Plan this Highstate change with the user, in their language: $ARGUMENTS
    subagent for independent searches when the change crosses boundaries.
    Apply AGENTS.md's upstream ownership rule to the plan and all delegated
    searches. Identify the Highstate-owned behaviour to change. Check mixed or
-   renamed files against docs/upstream-sync/rune.rev. If the only solution
+   renamed files against the exact imported commit in docs/upstream-sync/rune.rev.
+   Exclude all unrelated upstream improvements, refactors and fixes: even one
+   requires changes in a mixed PR. If a proposed edit crosses the boundary,
+   cite its path, upstream provenance and lack of a specific Highstate need,
+   and identify exactly what to withdraw. If the only solution
    would modify inherited Rune code, record that dependency and stop there.
 3. Ask the user only questions whose answers change behaviour, compatibility,
    placement or acceptance. Explain the decision each answer affects; wait for

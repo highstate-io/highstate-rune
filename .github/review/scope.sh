@@ -47,5 +47,7 @@ if [[ "$imported" != "$previous" ]]; then
   baseline=${merge_result%%$'\n'*}
   git cat-file -e "$baseline^{tree}"
 fi
-git diff --no-ext-diff --no-textconv --no-color "$baseline" "$head" -- . ":(exclude)$pin" > "$output/pr.diff"
+git diff --no-ext-diff --no-textconv --no-color --find-renames "$baseline" "$head" -- . ":(exclude)$pin" > "$output/pr.diff"
+git diff --no-ext-diff --no-textconv --no-renames --name-only -z "$baseline" "$head" -- . ":(exclude)$pin" > "$output/pr-paths"
 printf '%s\n' "$merge_base" > "$output/merge-base"
+printf '%s\n' "$imported" > "$output/rune-revision"
