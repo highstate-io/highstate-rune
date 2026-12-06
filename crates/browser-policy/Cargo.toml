@@ -5,6 +5,9 @@ description = "URL and workspace path validation for external links, terminals a
 edition = "2024"
 license = "MIT"
 
+[dependencies]
+url.workspace = true
+
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
