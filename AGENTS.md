@@ -49,6 +49,18 @@ Build and run the affected workflow in the app. Use a story or `--fixture` for r
 
 Use OpenCode source as a reference when maintaining an inherited integration or diagnosing a compatibility issue. Design Highstate screens and interactions around the Designer workflow described above. An upstream UI, shortcut or state machine is not a product requirement.
 
+Plan and review **Highstate-owned changes and their consequences**. Ownership
+is by change, not by filename or commit author. Inherited code is read-only
+context for understanding an interface or tracing a consumer; do not audit or
+refactor it to satisfy Highstate conventions. If a feature needs an upstream
+change, surface the constraint. For import provenance see
+[upstream sync](docs/upstream-sync/README.md#rune-imports-and-pr-review).
+
+Use the project OpenCode command `/feature <desired behaviour>` for a plan.
+When replacing a Highstate path, trace its consumers, remove obsolete wiring
+and identify any compatibility behaviour that must survive. Update the
+document that owns a changed fact in the same change.
+
 ## Explicit state machines
 
 No implicit state machines. Any behaviour with modes or phases is an explicit state machine. Examples: lifecycle, connection and reconnect, streaming, send/queue/steer, drag, popovers and menus, focus, dialogs, quit, update, animation, and request/retry.
@@ -58,4 +70,4 @@ No implicit state machines. Any behaviour with modes or phases is an explicit st
   - One `enum State` whose variants carry only the data valid in that state, so illegal states can't be represented.
   - One transition function, `step(&mut State, Event) -> Effects`. Effects (I/O, timers, redraws, focus moves) are returned for the caller to run, not performed inside the transition.
   - Timers and async completions arrive as events.
-- **Touched code:** if you touch code that contains an implicit state machine, convert it in the same change.
+- **Changed Highstate behaviour:** if the Highstate behaviour you change uses an implicit state machine, convert it in the same change. An adjacent inherited implementation is not part of that refactor.
