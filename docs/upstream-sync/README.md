@@ -25,6 +25,7 @@ comment on the reviewed revision; the architecture criteria are maintained in
 Before posting, CI checks that the PR remains eligible and its head is unchanged.
 When `main` advances, CI skips the comment if the PR diff changed or if the
 reviewed and current base tips differ in `AGENTS.md`, `ARCHITECTURE.md`, the
-architecture reviewer, or the review workflow (which supplies the shared prompt
-and pins the correctness template version). Unrelated base advances do not
-prevent posting when the PR diff is unchanged.
+architecture reviewer, the review workflow (which supplies the shared prompt
+and pins the correctness template version), or the `scope.sh` and `snapshot.py`
+helpers that prepare the diff and tree for the models. Unrelated base advances
+do not prevent posting when the PR diff is unchanged.

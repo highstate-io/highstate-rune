@@ -163,12 +163,12 @@ jobs:
               echo "Skipping review: the PR diff changed."
               exit 0
             fi
-            # Compare instructions at the base tips: the merge base can stay
-            # fixed while main changes the guidance used by either reviewer.
+            # Compare trusted review inputs at the base tips: main can change
+            # the guidance or model context without moving the PR merge base.
             if ! git -C base diff --quiet --no-ext-diff --no-textconv "$REVIEWED_BASE" "$current_base" -- \
               AGENTS.md ARCHITECTURE.md .opencode/agents/architecture-reviewer.md \
-              .github/workflows/opencode-review.yml; then
-              echo "Skipping review: the trusted review instructions changed."
+              .github/workflows/opencode-review.yml .github/review/scope.sh .github/review/snapshot.py; then
+              echo "Skipping review: the trusted review inputs changed."
               exit 0
             fi
           fi
