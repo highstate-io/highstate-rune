@@ -41,6 +41,6 @@ if [[ "$actual" != "$imported" ]] || ! git merge-base --is-ancestor "$previous" 
   exit 1
 fi
 
-python3 "$(dirname "$0")/scope-diff.py" "$merge_base" "$head" "$previous" "$imported" "$pin" "$output"
+python3 "$(dirname "$0")/scope-diff.py" "$base" "$merge_base" "$head" "$previous" "$imported" "$upstream" "$output"
 printf '%s\n' "$merge_base" > "$output/merge-base"
 printf '%s\n' "$imported" > "$output/rune-revision"

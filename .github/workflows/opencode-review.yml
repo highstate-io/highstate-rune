@@ -58,7 +58,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 base/.github/review/publish.py --check-latest
 
-      - name: Determine Highstate-owned changes
+      - name: Check Rune freshness and determine review scope
         id: scope
         timeout-minutes: 4
         working-directory: base
@@ -77,6 +77,7 @@ jobs:
           mkdir -p ../review/context
           bash .github/review/scope.sh "$BASE_SHA" "$HEAD_SHA" "$(git rev-parse FETCH_HEAD)" ../review/context
           echo "REVIEWED_MERGE_BASE=$(cat ../review/context/merge-base)" >> "$GITHUB_ENV"
+          echo "freshness_mode=$(cat ../review/context/freshness-mode)" >> "$GITHUB_OUTPUT"
           if [[ -s ../review/context/pr.diff ]]; then
             echo "needed=true" >> "$GITHUB_OUTPUT"
             python3 .github/review/snapshot.py "$HEAD_SHA" ../review/tree
@@ -92,6 +93,7 @@ jobs:
         working-directory: review
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
+          FRESHNESS_MODE: ${{ steps.scope.outputs.freshness_mode }}
         run: |
           npm install --global "@opencode/cli@$OPENCODE_VERSION"
           curl --fail --silent --show-error --location \
@@ -154,12 +156,26 @@ jobs:
           up to 160 bytes); scenario_or_rule (concrete failure or violated rule and
           its impact, up to 500 bytes); fix (specific correction, up to 500 bytes).
           NOTE
+          if [[ "$FRESHNESS_MODE" == conflict-import ]]; then
+            cat >> "$RUNNER_TEMP/scope.txt" <<'NOTE'
+
+          This PR needs the overdue Rune import exception. Independently audit all
+          actual conflict resolutions in context/pr.diff against the recorded merge
+          stages and chosen PR head. Even on a conflicted path, edits unrelated to
+          resolving the import are blocking; say exactly what belongs in a separate
+          Highstate PR. Use INCONCLUSIVE if you cannot complete this audit and have
+          no evidenced blocker. Use PASS only if the PR contains only Rune merge
+          resolutions and the rest of the review passes. Start a PASS report with
+          exactly this sentence on its own first line:
+          I independently verified that this PR contains only Rune merge resolutions.
+          NOTE
+          fi
 
       - name: Run independent correctness and architecture reviews
         if: steps.scope.outputs.needed == 'true'
-        # Two six-minute calls plus extraction, with time left to publish even
-        # if a call requires forced termination or the other result is invalid.
-        timeout-minutes: 13
+        # Both calls run under their own deadline; neither can consume the
+        # peer's time or the publication budget.
+        timeout-minutes: 8
         working-directory: review
         env:
           EXETROUTER_BASE_URL: ${{ vars.EXETROUTER_BASE_URL }}
@@ -184,15 +200,19 @@ jobs:
               {action: "external_directory", resource: "*", effect: "deny"}
             ]}}
           }' > opencode.json
-          for pass in correctness architecture; do
+          run_pass() {
+            local pass=$1
+            local state="$RUNNER_TEMP/$pass-state"
             cat "$RUNNER_TEMP/$pass.txt" "$RUNNER_TEMP/scope.txt" > "$RUNNER_TEMP/$pass.prompt"
+            export XDG_DATA_HOME="$state/data" XDG_CACHE_HOME="$state/cache"
+            export XDG_CONFIG_HOME="$state/config" XDG_STATE_HOME="$state/state"
             if timeout --kill-after=10s 6m opencode run --standalone --agent reviewer \
               --model "exetrouter/$EXETROUTER_MODEL" --format json \
               < "$RUNNER_TEMP/$pass.prompt" > "$RUNNER_TEMP/$pass.jsonl"; then
               :
             else
               echo "OpenCode $pass review did not complete successfully (exit $?)."
-              continue
+              return
             fi
             if timeout --kill-after=5s 10s jq -ser '
               if any(.[]; .type == "error") then error("OpenCode review failed")
@@ -207,7 +227,13 @@ jobs:
             else
               echo "OpenCode $pass review did not return a final text result."
             fi
-          done
+          }
+          run_pass correctness &
+          correctness_pid=$!
+          run_pass architecture &
+          architecture_pid=$!
+          wait "$correctness_pid" || echo 'Correctness review process failed.'
+          wait "$architecture_pid" || echo 'Architecture review process failed.'
 
       - name: Format review comment
         id: format
@@ -218,6 +244,13 @@ jobs:
           REVIEWED_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           python3 base/.github/review/comment.py
+          echo "verdict=$(cat "$RUNNER_TEMP/verdict")" >> "$GITHUB_OUTPUT"
+
+      - name: Certify Rune merge resolutions only
+        id: certify_import
+        if: steps.scope.outputs.freshness_mode == 'conflict-import' && steps.format.outputs.verdict == 'PASS'
+        timeout-minutes: 1
+        run: python3 base/.github/review/rune_freshness.py certify-conflicts "$RUNNER_TEMP"
 
       - name: Publish commit-bound review and enforce verdict
         id: publish
@@ -229,7 +262,38 @@ jobs:
           REVIEWED_HEAD: ${{ github.event.pull_request.head.sha }}
           REVIEWED_BASE: ${{ github.event.pull_request.base.sha }}
           REVIEW_NEEDED: ${{ steps.scope.outputs.needed }}
-        run: python3 base/.github/review/publish.py
+          REVIEW_VERDICT: ${{ steps.format.outputs.verdict }}
+          CERTIFIED_CONFLICTS: ${{ steps.certify_import.outcome }}
+        run: |
+          if [[ "$REVIEW_NEEDED" == false || "$REVIEW_VERDICT" == PASS ]]; then
+            (
+              cd base
+              git -c 'credential.helper=!gh auth git-credential' fetch --no-tags origin refs/heads/main
+              live_base=$(git rev-parse FETCH_HEAD)
+              git fetch --no-tags https://github.com/anomalyco/opencode-rune.git refs/heads/dev
+              upstream=$(git rev-parse FETCH_HEAD)
+              freshness=$(python3 .github/review/rune_freshness.py "$live_base" "$upstream")
+              if [[ "$freshness" == overdue ]]; then
+                if [[ "$live_base" != "$REVIEWED_BASE" ]]; then
+                  echo 'Rune is overdue and main changed. Update the PR branch and open a separate upstream-only import PR.' >&2
+                  exit 1
+                fi
+                recheck=$(mktemp -d)
+                bash .github/review/scope.sh "$live_base" "$REVIEWED_HEAD" "$upstream" "$recheck"
+                case "$(cat "$recheck/freshness-mode")" in
+                  clean-import) ;;
+                  conflict-import)
+                    if [[ "$CERTIFIED_CONFLICTS" != success ]]; then
+                      echo 'Rune is overdue. Rerun review to certify that this PR contains only Rune merge resolutions.' >&2
+                      exit 1
+                    fi
+                    ;;
+                  *) echo 'Could not verify an overdue Rune import exception.' >&2; exit 1 ;;
+                esac
+              fi
+            )
+          fi
+          python3 base/.github/review/publish.py
 
       # The build gate requires a successful workflow, job and one of these
       # explicit steps from the latest attempt. A skipped publication cannot pass.

@@ -6,6 +6,8 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+from rune_freshness import FreshnessError, IMPORT_INSTRUCTION, PIN, require_import_only
+
 DIFF = ("diff", "--no-ext-diff", "--no-textconv", "--no-color")
 STAGES = ("1 (merge ancestor)", "2 (Highstate)", "3 (imported Rune)")
 BLOB_MODES = {b"100644", b"100755", b"120000"}
@@ -59,11 +61,7 @@ def describe(entry):
     return b" ".join(entry).decode("ascii") if entry else "absent"
 
 
-def conflict_evidence(out, baseline, head, fields):
-    stages, messages = parse_conflicts(fields)
-    # Some logical conflicts (e.g. directory renames) have no index stages.
-    paths = sorted(stages.keys() | {path for _, related, _ in messages for path in related})
-
+def conflict_evidence(out, baseline, head, stages, messages, paths):
     def line(text=""):
         out.write((text + "\n").encode("utf-8"))
 
@@ -98,12 +96,12 @@ def conflict_evidence(out, baseline, head, fields):
 
     line()
     line("=== Downstream patch relative to the provisional merge ===")
-    return paths
 
 
-def main(merge_base, head, previous, imported, pin, output):
+def main(base, merge_base, head, previous, imported, upstream, output):
+    import_only = require_import_only(base, merge_base, imported, upstream)
     baseline = merge_base
-    conflict_fields = None
+    stages, messages = {}, []
     if imported != previous:
         merge = subprocess.run(["git", "merge-tree", "--write-tree", "--messages", "-z", merge_base, imported],
                                stdout=subprocess.PIPE)
@@ -112,17 +110,27 @@ def main(merge_base, head, previous, imported, pin, output):
         baseline, *fields = merge.stdout.split(b"\0")
         git("cat-file", "-e", baseline + b"^{tree}")
         if merge.returncode == 1:
-            conflict_fields = fields
+            stages, messages = parse_conflicts(fields)
 
-    scope = (baseline, head, "--", ".", f":(exclude){pin}")
+    # Some logical conflicts (e.g. directory renames) have no index stages.
+    conflict_paths = stages.keys() | {path for _, related, _ in messages for path in related}
+    scope = (baseline, head, "--", ".", f":(exclude){PIN}")
     changed = set(git(*DIFF, "--no-renames", "--name-only", "-z", *scope).split(b"\0")) - {b""}
+    if import_only and changed - conflict_paths:
+        raise FreshnessError(f"This Rune import also changes paths outside the merge conflicts. {IMPORT_INSTRUCTION}")
     with (output / "pr.diff").open("wb") as patch:
-        if conflict_fields is not None:
-            changed.update(conflict_evidence(patch, baseline, head, conflict_fields))
+        if stages or messages:
+            conflict_evidence(patch, baseline, head, stages, messages, sorted(conflict_paths))
+            changed.update(conflict_paths)
             patch.flush()
         subprocess.run(["git", *DIFF, "--find-renames", *scope], stdout=patch, check=True)
     (output / "pr-paths").write_bytes(b"".join(path + b"\0" for path in sorted(changed)))
+    mode = ("conflict-import" if stages or messages else "clean-import") if import_only else "standard"
+    (output / "freshness-mode").write_text(mode + "\n")
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:-1], Path(sys.argv[-1]))
+    try:
+        main(*sys.argv[1:-1], Path(sys.argv[-1]))
+    except (FreshnessError, subprocess.CalledProcessError) as error:
+        raise SystemExit(f"Unable to scope trusted review: {error}") from error

@@ -20,6 +20,29 @@ the provenance. A cherry-pick without upstream ancestry is reviewed as a local
 patch. CI verifies the pin against the common history; missing, ambiguous or
 inconsistent provenance fails preparation rather than silently skipping review.
 
+### PR check order
+
+1. **Check Rune freshness.** Compare the Rune commit imported into Highstate
+   `main` with the live upstream `dev` branch. Block an ordinary PR if the oldest
+   pending upstream first-parent commit has a committer timestamp at least
+   14 elapsed days old. Without pending commits there is no freshness failure,
+   regardless of the age of the pin. Catch up in a dedicated Rune import PR
+   based on current `main` before retrying the feature PR. That import must
+   advance the pin enough to clear the threshold and contain only Rune changes
+   and necessary merge conflict resolutions.
+2. **Review in parallel.** After freshness passes, start correctness and
+   architecture review independently. A verified pure import has no downstream
+   diff and does not need model review. If a catch-up import resolves conflicts,
+   both reviewers must confirm that every downstream edit is part of resolving
+   those conflicts. CI rechecks live `main` and Rune `dev` before publishing a
+   passing verdict.
+3. **Build.** Schedule official builds only after the trusted review workflow
+   succeeds for the current PR head and base. A failed freshness check stops
+   both reviews and builds. A blocker or inconclusive result in either review
+   stops builds.
+
+### Review scope and verdicts
+
 Review and build path selection require exactly one best common ancestor of
 the PR head and base branch. If Git cannot find a unique merge base, for
 example after parallel Rune imports, merge the current base branch into the
