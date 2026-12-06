@@ -29,12 +29,14 @@ impl App {
             .map_or_else(|| runtime::active(self).clone(), |tab| tab.server.clone())
     }
 
+    /// Root-relative artifact routes have no web origin and must be caught before file dispatch.
+    pub(crate) fn is_root_relative_artifact_link(href: &str) -> bool {
+        href.trim().starts_with(ARTIFACT_ROUTE)
+    }
+
     pub(crate) fn is_server_artifact_link(&self, sid: Option<&str>, href: &str) -> bool {
-        let href = href.trim();
-        if href.starts_with(ARTIFACT_ROUTE) {
-            return true;
-        }
-        self.is_artifact_for_server(&self.link_server(sid), href)
+        Self::is_root_relative_artifact_link(href)
+            || self.is_artifact_for_server(&self.link_server(sid), href.trim())
     }
 
     fn is_artifact_for_server(&self, key: &ServerKey, href: &str) -> bool {
@@ -92,7 +94,7 @@ impl App {
             || browser_policy::preview::is_artifact_scheme(trimmed)
             || browser_policy::preview::is_preview_scheme(trimmed)
             || browser_policy::preview::is_workspace_scheme(trimmed)
-            || trimmed.starts_with(ARTIFACT_ROUTE)
+            || Self::is_root_relative_artifact_link(trimmed)
         {
             return;
         }

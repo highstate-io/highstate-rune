@@ -9,7 +9,7 @@ use highstate_i18n::t;
 use rune::{PointerPress, Tx};
 
 fn target(app: &App, href: &str) -> Option<(String, Link)> {
-    if browser_policy::is_raw_unc_href(href) {
+    if App::is_root_relative_artifact_link(href) || browser_policy::is_raw_unc_href(href) {
         return None;
     }
     let href = href.strip_prefix(highstate_ui::style::CODE_LINK).unwrap_or(href).trim();
@@ -178,7 +178,7 @@ pub(crate) fn load_video(app: &mut App, href: &str) -> Option<String> {
 
 pub(crate) fn menu(app: &mut App, href: &str, press: PointerPress, tx: &mut Tx) -> bool {
     let menu = Menu::new(t!("ui.message.moreActions")).min_width(160.0);
-    if web_url(href) {
+    if App::is_root_relative_artifact_link(href) || web_url(href) {
         let url = href.to_owned();
         let sid = app.active_session_id().map(str::to_owned);
         let menu = if app.is_server_artifact_link(sid.as_deref(), &url) {
