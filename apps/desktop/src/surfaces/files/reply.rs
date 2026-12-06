@@ -1,4 +1,4 @@
-//! Native actions for links in assistant Markdown. Follow browser policy: never reinterpret a
+//! Actions for links in assistant Markdown. Follow browser policy: never reinterpret a
 //! remote session's paths on the client, never probe UNC/mapped/subst/reparse paths before
 //! showing a menu, and never execute local files via the OS default handler.
 use crate::App;
@@ -180,10 +180,15 @@ pub(crate) fn menu(app: &mut App, href: &str, press: PointerPress, tx: &mut Tx) 
     let menu = Menu::new(t!("ui.message.moreActions")).min_width(160.0);
     if web_url(href) {
         let url = href.to_owned();
-        let menu = menu.item(Item::new("external", t!("rune.browser.menu.external")))
-            .item(Item::new("copy", t!("rune.browser.menu.copyLink")));
+        let sid = app.active_session_id().map(str::to_owned);
+        let menu = if app.is_server_artifact_link(sid.as_deref(), &url) {
+            menu
+        } else {
+            menu.item(Item::new("external", t!("rune.browser.menu.external")))
+        };
+        let menu = menu.item(Item::new("copy", t!("rune.browser.menu.copyLink")));
         popup::open(app, menu, press, tx, move |app, id, tx| match id {
-            Some("external") => app.route_web_or_app_link(None, &url, false, tx),
+            Some("external") => app.route_web_or_app_link(sid.as_deref(), &url, false, tx),
             Some("copy") => tx.copy(url),
             _ => {}
         });

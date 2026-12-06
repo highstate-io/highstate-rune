@@ -450,7 +450,6 @@ pub fn active(s: &App) -> &ServerKey {
 
 /// Resolves the canonical `ServerKey` that owns session `sid` across the checked-out server and
 /// parked servers' snapshots (returns `None` when `sid` is unknown to the window).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn server_for_session(s: &App, sid: &str) -> Option<ServerKey> {
     if let Some(tab) = s
         .tabs
@@ -470,17 +469,16 @@ pub fn server_for_session(s: &App, sid: &str) -> Option<ServerKey> {
     None
 }
 
-/// Resolves the [`ServerKey`] that owns session `sid` (checking open tabs, active route, active
+/// Resolves the [`ServerKey`] that owns session `sid` (checking active route, open tabs, active
 /// store, and parked server stores — never silently substituting `active` for a parked session).
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn session_server_key(s: &App, sid: &str) -> Option<ServerKey> {
-    if let Some(key) = server_for_session(s, sid) {
-        return Some(key);
-    }
     if let Route::Session { id, server } = &*s.route
         && id == sid
     {
         return Some(server.clone());
+    }
+    if let Some(key) = server_for_session(s, sid) {
+        return Some(key);
     }
     if s.sessions.iter().any(|x| x.id == sid) {
         return Some(s.checkout.active.clone());
@@ -492,26 +490,25 @@ pub(crate) fn session_server_key(s: &App, sid: &str) -> Option<ServerKey> {
         .map(|(k, ..)| k.clone())
 }
 
-/// Returns the live [`Server`] handle for `key` if checked out or parked and not signed out.
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn live_server_for_key(s: &App, key: &ServerKey) -> Option<Server> {
-    if signed_out(key) {
-        return None;
+/// The trusted base for link policy, including listed servers without a live checkout.
+pub(crate) fn server_base_for_key(s: &App, key: &ServerKey) -> Option<String> {
+    let source = if *key == s.checkout.active {
+        Some(&*s.source)
+    } else {
+        s.checkout
+            .parked
+            .iter()
+            .find(|(k, ..)| k == key)
+            .map(|(_, _, half)| &half.source)
+    };
+    if let Some(Source::Live { server, .. }) = source
+        && !signed_out(key)
+    {
+        return Some(server.base.clone());
     }
-    if *key == s.checkout.active {
-        return match &*s.source {
-            Source::Live { server, .. } => Some(server.clone()),
-            _ => None,
-        };
-    }
-    s.checkout
-        .parked
-        .iter()
-        .find(|(k, ..)| k == key)
-        .and_then(|(_, _, half)| match &half.source {
-            Source::Live { server, .. } => Some(server.clone()),
-            _ => None,
-        })
+    RUNTIME.with_borrow(|r| {
+        r.listed.iter().find(|l| l.key == *key).map(|l| l.server.base.clone())
+    })
 }
 
 impl App {

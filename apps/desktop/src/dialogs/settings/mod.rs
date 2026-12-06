@@ -553,11 +553,9 @@ impl SettingsHost for App {
         if !browser_policy::is_safe_os_external_url(trimmed) {
             return;
         }
-        #[cfg(not(target_arch = "wasm32"))]
         if is_http && !self.external_url_allowed_for_session(self.active_session_id(), trimmed) {
             return;
         }
-        let _ = is_http;
         crate::open_in::open_external(tx, trimmed);
     }
 
