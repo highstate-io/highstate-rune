@@ -2,7 +2,7 @@ name: OpenCode Review
 # The read-only PR gate matches this trusted run to its own event snapshot.
 # Reserve the review marker for events eligible for the review job below.
 run-name: >-
-  ${{ !github.event.pull_request.draft &&
+  ${{ github.ref == 'refs/heads/main' && !github.event.pull_request.draft &&
       (github.event.action != 'edited' || github.event.changes.base.ref.from != null) &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.actor != 'dependabot[bot]' &&
@@ -25,13 +25,17 @@ permissions:
 jobs:
   review:
     if: >-
-      !github.event.pull_request.draft &&
+      github.ref == 'refs/heads/main' &&
+      github.workflow_ref == format('{0}/.github/workflows/opencode-review.yml@refs/heads/main', github.repository) &&
+      github.sha == github.event.pull_request.base.sha && !github.event.pull_request.draft &&
       (github.event.action != 'edited' || github.event.changes.base.ref.from != null) &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.actor != 'dependabot[bot]'
     concurrency:
       group: opencode-review-${{ github.event.pull_request.number }}
       queue: max
+    # GitHub links this job's check to a deployment. The build gate requires
+    # that link and verifies that the environment allows only the main branch.
     environment: opencode-review
     runs-on: ubuntu-latest
     timeout-minutes: 30

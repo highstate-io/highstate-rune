@@ -35,6 +35,14 @@ on:
         description: Artifact name prefix; the arch is appended
         required: true
         type: string
+      base-sha:
+        description: Reviewed base SHA for the link-order comparison
+        required: true
+        type: string
+      reviewed:
+        description: Build the reviewed PR from an isolated dispatch tag
+        required: true
+        type: boolean
     outputs:
       digest:
         description: SHA-256 of the x64 artifact's SHA256SUMS
@@ -42,6 +50,7 @@ on:
 
 permissions:
   actions: read
+  checks: read
   contents: read
   pull-requests: read
 
@@ -54,6 +63,7 @@ env:
 
 jobs:
   build:
+    if: github.event_name == 'workflow_dispatch' && (github.workflow == 'Highstate Linux Build' || inputs.reviewed)
     strategy:
       fail-fast: false
       matrix:
@@ -62,6 +72,9 @@ jobs:
           - { arch: arm64, host: ubuntu-24.04-arm, wanted: "${{ inputs.arm64 == true }}" }
     runs-on: ${{ matrix.host }}
     timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: candidate
     env:
       OPENCODE_RUNE_VERSION: ${{ inputs.version || format('0.0.0-branch-{0}', github.run_number) }}
       OPENCODE_RUNE_BUILD_CHANNEL: ${{ inputs.channel || 'branch' }}
@@ -71,29 +84,37 @@ jobs:
       digest-x64: ${{ steps.digest.outputs.digest-x64 }}
     steps:
       - name: Recheck the trusted review before running PR code
-        if: env.WANTED == 'true' && github.event_name == 'pull_request'
+        if: env.WANTED == 'true' && inputs.reviewed
+        working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BUILD_REF: ${{ inputs.ref }}
         run: |
-          test "$BUILD_REF" = "$HEAD_SHA"
           gh api -H 'Accept: application/vnd.github.raw+json' \
-            "repos/$GITHUB_REPOSITORY/contents/.github/review/build_gate.py?ref=$BASE_SHA" > "$RUNNER_TEMP/build_gate.py"
-          python3 "$RUNNER_TEMP/build_gate.py"
+            "repos/$GITHUB_REPOSITORY/contents/.github/review/build_gate.py?ref=$GITHUB_SHA" > "$RUNNER_TEMP/build_gate.py"
+          python3 "$RUNNER_TEMP/build_gate.py" check --candidate "$BUILD_REF"
       - name: Skip arm64 unless asked
         if: env.WANTED != 'true'
+        working-directory: .
         run: echo "linux-${{ matrix.arch }} not asked for." >> "$GITHUB_STEP_SUMMARY"
+      - if: env.WANTED == 'true'
+        name: Fetch the upload action from the trusted workflow revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: /.github/release/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - if: env.WANTED == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
+          path: candidate
           persist-credentials: false
       - name: Read base link-order list for comparison
-        if: env.WANTED == 'true' && github.event_name == 'pull_request'
+        if: env.WANTED == 'true' && inputs.reviewed
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ inputs.base-sha }}
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api -H "Accept: application/vnd.github.raw+json" \
@@ -112,12 +133,13 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: linux-${{ matrix.arch }}
+          workspaces: candidate
           save-if: false
       - if: env.WANTED == 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/seer/ghostty-vt
-          key: ghostty-vt-linux-${{ matrix.arch }}-${{ hashFiles('crates/terminal/build.rs', 'crates/terminal/build_support.rs') }}
+          key: ghostty-vt-linux-${{ matrix.arch }}-${{ hashFiles('candidate/crates/terminal/build.rs', 'candidate/crates/terminal/build_support.rs') }}
       - if: env.WANTED == 'true'
         id: zig
         name: Zig version

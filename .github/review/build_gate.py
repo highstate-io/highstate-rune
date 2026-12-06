@@ -1,15 +1,33 @@
-"""Check GitHub's trusted review run before building a pull request."""
+"""Authorize official PR builds from a successful review defined on main."""
 import argparse
 import json
 import os
+import re
+import secrets
 import subprocess
 import time
 from pathlib import Path
 
 WORKFLOW = "opencode-review.yml"
+BUILD_WORKFLOW = "highstate-rune-pr-build.yml"
 RUN_PREFIX = "Highstate review v1 |"
 PROOF_STEPS = {"Both independent review passes passed", "Verified pure Rune import"}
 REFRESH_ACTIONS = {"opened", "reopened", "synchronize", "ready_for_review", "edited"}
+REVIEW_ENVIRONMENT = "opencode-review"
+TAG_PREFIX = "highstate-pr-ci-"
+TAG = re.compile(rf"refs/tags/{TAG_PREFIX}([1-9][0-9]*)-([1-9][0-9]*)-[0-9a-f]{{32}}")
+SHA = re.compile(r"[0-9a-f]{40}")
+TIMESTAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
+
+COMMON_PATHS = ("apps/desktop/", "crates/", "features/", "plugins/", "vendor/", ".cargo/")
+COMMON_FILES = {"Cargo.toml", "Cargo.lock", "rust-toolchain.toml"}
+DESKTOP_PATHS = COMMON_PATHS + ("apps/desktop-thin/", "apps/desktop-library/", "apps/installer/",
+                               "scripts/", ".github/release/")
+DESKTOP_FILES = COMMON_FILES | {f".github/workflows/{BUILD_WORKFLOW}",
+                                ".github/workflows/highstate-rune-linux-build.yml"}
+WEB_PATHS = COMMON_PATHS + ("apps/web/",)
+WEB_FILES = COMMON_FILES | {".github/workflows/highstate-rune-web.yml"}
+
 LIFECYCLE_QUERY = """
 query($owner: String!, $repo: String!, $number: Int!) {
   repository(owner: $owner, name: $repo) {
@@ -41,33 +59,89 @@ class ApiUnavailable(Exception):
     """Retry a limited number of GitHub API errors, never treating one as success."""
 
 
-def api(*args):
+def gh(*args, payload=None):
     try:
-        return json.loads(subprocess.check_output(["gh", "api", *args], timeout=10))
+        return subprocess.check_output(
+            ["gh", "api", *args], input=None if payload is None else json.dumps(payload).encode(), timeout=20,
+        )
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
         raise ApiUnavailable(str(error)) from error
 
 
+def api(*args):
+    return json.loads(gh(*args))
+
+
+def read_path_selection(paths):
+    desktop = any(path.startswith(DESKTOP_PATHS) or path in DESKTOP_FILES for path in paths)
+    web = any(path.startswith(WEB_PATHS) or path in WEB_FILES
+              or (path.startswith("scripts/web") and "/" not in path.removeprefix("scripts/")) for path in paths)
+    return desktop, web
+
+
+def identified_run(repository, run):
+    return (run["event"] == "pull_request_target" and run["path"].split("@", 1)[0] == f".github/workflows/{WORKFLOW}"
+            and (run["repository"] or {}).get("full_name") == repository
+            and (run["head_repository"] or {}).get("full_name") == repository)
+
+
 class Gate:
+    """The review event and ordering check also used by the review publisher."""
+
     def __init__(self, repository, event):
         self.repo = repository
         self.pr = event["pull_request"]
         self.number = int(self.pr["number"])
+        self.head = self.pr["head"]["sha"]
+        self.base = self.pr["base"]["sha"]
         self.action = event["action"]
         self.epoch = self.pr["updated_at"]
         previous_base = event.get("changes", {}).get("base", {}).get("ref", {}).get("from") or "-"
-        if self.action not in REFRESH_ACTIONS or (self.action == "edited" and previous_base == "-"):
-            raise Blocked("This event does not request a fresh review.")
-        if not self.eligible(self.pr):
-            raise Blocked("The event did not target an eligible pull request.")
+        if (self.number <= 0 or not SHA.fullmatch(self.head) or not SHA.fullmatch(self.base)
+                or not TIMESTAMP.fullmatch(self.epoch) or self.action not in REFRESH_ACTIONS
+                or (self.action == "edited" and previous_base == "-")):
+            raise Blocked("Invalid review event or revision.")
         self.prefix = f"{RUN_PREFIX} {self.number} | "
-        self.title = self.prefix + " | ".join((self.pr["head"]["sha"], self.pr["base"]["sha"],
-                                                self.action, self.epoch, previous_base))
+        self.title = self.prefix + " | ".join((self.head, self.base, self.action, self.epoch, previous_base))
 
-    def eligible(self, pr):
-        return (pr["state"] == "open" and pr["draft"] is False and pr["base"]["ref"] == "main"
-                and (pr["head"]["repo"] or {}).get("full_name") == self.repo
-                and pr["base"]["repo"]["full_name"] == self.repo)
+    def latest_review(self):
+        pages = api(f"repos/{self.repo}/actions/workflows/{WORKFLOW}/runs", "--method", "GET",
+                    "--paginate", "--slurp", "-f", "event=pull_request_target",
+                    "-f", f"branch={self.pr['head']['ref']}", "-f", f"created=>={self.epoch}",
+                    "-f", "per_page=100")
+        reviews = []
+        for page in pages:
+            # A filtered Actions search is capped at 1,000 runs. Do not select from a partial list.
+            if page["total_count"] >= 1000:
+                raise Blocked("Too many review runs to identify the latest one.")
+            for run in page["workflow_runs"]:
+                title = run["display_title"]
+                if not identified_run(self.repo, run) or not title.startswith(self.prefix):
+                    continue
+                _, _, action, _, previous_base = title.removeprefix(self.prefix).split(" | ")
+                if action in REFRESH_ACTIONS and (action != "edited" or previous_base != "-"):
+                    reviews.append(run)
+        return max(reviews, key=lambda run: run["run_number"], default=None)
+
+class BuildGate(Gate):
+    def __init__(self, repository, run_id, attempt):
+        run = api(f"repos/{repository}/actions/runs/{run_id}")
+        if not identified_run(repository, run) or run["run_attempt"] != attempt:
+            raise Blocked("This event is not the latest attempt of the trusted review workflow.")
+        title = run["display_title"]
+        if not title.startswith(RUN_PREFIX + " "):
+            raise Blocked("The review did not identify its pull request revision.")
+        number, head, base, action, epoch, previous_base = title.removeprefix(RUN_PREFIX + " ").split(" | ")
+        super().__init__(repository, {
+            "action": action, "changes": {"base": {"ref": {"from": previous_base}}},
+            "pull_request": {"number": number, "updated_at": epoch, "head": {"sha": head, "ref": run["head_branch"]},
+                             "base": {"sha": base}},
+        })
+        if self.title != title or run["head_sha"] != self.head:
+            raise Blocked("The review run does not match its event or candidate revision.")
+        self.check_suite_id = run["check_suite_id"]
+        self.run_id = run_id
+        self.attempt = attempt
 
     def require_current(self):
         owner, repo = self.repo.split("/")
@@ -82,90 +156,146 @@ class Gate:
                 raise Blocked("A newer pull request lifecycle event superseded this build.")
 
         live = api(f"repos/{self.repo}/pulls/{self.number}")
-        if not self.eligible(live) or any(live["head"][key] != self.pr["head"][key] for key in ("sha", "ref")):
+        if (live["state"] != "open" or live["draft"] is not False or live["base"]["ref"] != "main"
+                or (live["head"]["repo"] or {}).get("full_name") != self.repo
+                or live["base"]["repo"]["full_name"] != self.repo or live["head"]["sha"] != self.head
+                or live["head"]["ref"] != self.pr["head"]["ref"]):
             raise Blocked("The pull request is ineligible or its head was superseded.")
-        if live["base"]["sha"] != self.pr["base"]["sha"]:
+        if live["base"]["sha"] != self.base:
             raise Blocked("The base SHA changed since this event. Request a fresh review and build.")
+        return live
 
-    def latest_review(self):
-        pages = api(f"repos/{self.repo}/actions/workflows/{WORKFLOW}/runs", "--method", "GET",
-                    "--paginate", "--slurp", "-f", "event=pull_request_target",
-                    "-f", f"branch={self.pr['head']['ref']}", "-f", f"created=>={self.epoch}",
-                    "-f", "per_page=100")
-        reviews = []
-        for page in pages:
-            # A filtered Actions search is capped at 1,000 runs. Do not select from a partial list.
-            if page["total_count"] >= 1000:
-                raise Blocked("Too many review runs to identify the latest one.")
-            for run in page["workflow_runs"]:
-                title = run["display_title"]
-                if (run["event"] != "pull_request_target" or not title.startswith(self.prefix)
-                        or run["path"].split("@", 1)[0] != f".github/workflows/{WORKFLOW}"):
-                    continue
-                _, _, action, _, previous_base = title.removeprefix(self.prefix).split(" | ")
-                if action in REFRESH_ACTIONS and (action != "edited" or previous_base != "-"):
-                    reviews.append(run)
-        return max(reviews, key=lambda run: run["run_number"], default=None)
-
-    def passed(self):
-        run = self.latest_review()
-        if run is None:
-            return False
-        if run["display_title"] != self.title or run["head_sha"] != self.pr["head"]["sha"]:
-            raise Blocked("The latest trusted review run does not match this PR event and head SHA.")
-        if run["status"] != "completed":
-            return False
-        if run["conclusion"] != "success":
-            raise Blocked(f"Review {run['id']} attempt {run['run_attempt']} ended with {run['conclusion']}.")
-
-        self.require_current()
-        run_id = int(run["id"])
-        attempt = int(run["run_attempt"])
-        jobs = api(f"repos/{self.repo}/actions/runs/{run_id}/attempts/{attempt}/jobs")["jobs"]
-        jobs = [job for job in jobs if job["name"] == "review"]
-        if len(jobs) != 1:
-            raise Blocked("The successful workflow has no unambiguous review job.")
-        job = jobs[0]
-        proofs = [step for step in (job.get("steps") or []) if step["name"] in PROOF_STEPS
-                  and step["status"] == "completed" and step["conclusion"] == "success"]
-        if (job["run_id"] != run_id or job["run_attempt"] != attempt or job["head_sha"] != run["head_sha"]
-                or job["status"] != "completed" or job["conclusion"] != "success" or len(proofs) != 1):
-            raise Blocked("The latest attempt has no explicit passing review verdict.")
-
-        # A re-run can start between reading the run and its attempt's jobs.
-        self.require_current()
+    def require_latest_success(self):
         latest = self.latest_review()
-        if latest is None or any(latest[key] != run[key] for key in ("id", "run_attempt", "status", "conclusion")):
-            return False
-        print(f"Review {run_id} attempt {attempt}, PR #{self.number}: {proofs[0]['name']}.")
-        return True
+        if (latest is None or latest["id"] != self.run_id or latest["run_attempt"] != self.attempt
+                or latest["display_title"] != self.title or latest["head_sha"] != self.head):
+            raise Blocked("This review run or attempt was superseded.")
+        if latest["status"] != "completed" or latest["conclusion"] != "success":
+            raise Blocked(f"Review {self.run_id} attempt {self.attempt} has not successfully completed.")
+
+    def require_success(self):
+        self.require_latest_success()
+        self.require_current()
+        jobs = api(f"repos/{self.repo}/actions/runs/{self.run_id}/attempts/{self.attempt}/jobs")["jobs"]
+        proofs = [(job, step) for job in jobs for step in (job.get("steps") or [])
+                  if step["name"] in PROOF_STEPS and step["status"] == "completed" and step["conclusion"] == "success"]
+        if len(proofs) != 1:
+            raise Blocked("The latest attempt has no unambiguous passing review verdict.")
+        job, step = proofs[0]
+        if (job["run_id"] != self.run_id or job["run_attempt"] != self.attempt or job["head_sha"] != self.head
+                or job["status"] != "completed" or job["conclusion"] != "success"):
+            raise Blocked("The latest attempt has no successful review verdict job.")
+        self.require_main_deployment(job)
+        live = self.require_current()
+        self.require_latest_success()
+        print(f"Review {self.run_id} attempt {self.attempt}, PR #{self.number}: {step['name']}.")
+        return live
+
+    def require_main_deployment(self, job):
+        # GitHub attaches a deployment to the actual job check run when it runs
+        # in an environment. A PR can imitate a run name or step, but cannot
+        # attach a deployment to a check via the public Checks API or finish
+        # a job in this environment from a ref its branch policy prohibits.
+        job_id = int(job["id"])
+        check = api(f"repos/{self.repo}/check-runs/{job_id}")
+        deployment = check.get("deployment") or {}
+        if (check["id"] != job_id or check["check_suite"]["id"] != self.check_suite_id
+                or check["app"]["slug"] != "github-actions" or check["head_sha"] != self.head
+                or check["status"] != "completed" or check["conclusion"] != "success"
+                or not isinstance(deployment.get("id"), int) or deployment["id"] <= 0
+                or deployment.get("original_environment") != REVIEW_ENVIRONMENT
+                or deployment.get("environment") != REVIEW_ENVIRONMENT):
+            raise Blocked("The successful review check has no GitHub deployment in the protected review environment.")
+        root = f"repos/{self.repo}/environments/{REVIEW_ENVIRONMENT}"
+        environment = api(root)
+        policies = api(f"{root}/deployment-branch-policies")
+        branch_policy = environment.get("deployment_branch_policy") or {}
+        if (environment["name"] != REVIEW_ENVIRONMENT
+                or branch_policy.get("custom_branch_policies") is not True
+                or branch_policy.get("protected_branches") is not False
+                or policies["total_count"] != 1 or len(policies["branch_policies"]) != 1
+                or policies["branch_policies"][0]["type"] != "branch"
+                or policies["branch_policies"][0]["name"] != "main"
+                or environment["updated_at"] > deployment["created_at"]):
+            raise Blocked("The review environment must allow only main and predate the review deployment.")
+
+    def changed_paths(self):
+        # Fetch objects into a trusted checkout. Candidate files are never checked out here.
+        subprocess.run(["git", "-c", "credential.helper=!gh auth git-credential", "fetch", "--no-tags", "origin",
+                        f"refs/pull/{self.number}/head"], check=True)
+        fetched = subprocess.check_output(["git", "rev-parse", "FETCH_HEAD"], text=True).strip()
+        if fetched != self.head:
+            raise Blocked("The pull request head changed before path selection.")
+        paths = subprocess.check_output(["git", "diff", "--no-ext-diff", "--no-textconv", "--no-renames",
+                                         "--name-only", "-z", f"{self.base}...{self.head}", "--"])
+        return [os.fsdecode(path) for path in paths.split(b"\0") if path]
+
+
+def read_event(mode):
+    event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+    name = os.environ["GITHUB_EVENT_NAME"]
+    ref = os.environ["GITHUB_REF"]
+    if mode == "dispatch" and name == "workflow_run" and ref == "refs/heads/main" and event["action"] == "completed":
+        source = event["workflow_run"]
+        if source["conclusion"] != "success":
+            raise Blocked("Only successful review completions can request dispatch.")
+        return int(source["id"]), int(source["run_attempt"])
+    if mode != "dispatch" and name == "workflow_dispatch" and os.environ["GITHUB_ACTOR"] == "github-actions[bot]":
+        match = TAG.fullmatch(ref)
+        if match and match.groups() == (event["inputs"]["review-run"], event["inputs"]["review-attempt"]):
+            return tuple(map(int, match.groups()))
+    raise Blocked("Untrusted orchestration event or candidate build ref.")
+
+
+def dispatch(repository, run_id, attempt, trusted_sha):
+    tag = f"{TAG_PREFIX}{run_id}-{attempt}-{secrets.token_hex(16)}"
+    ref = f"refs/tags/{tag}"
+    if not SHA.fullmatch(trusted_sha) or os.environ["GITHUB_SHA"] != trusted_sha:
+        raise Blocked("The dispatcher is not running from the reviewed main revision.")
+    created = json.loads(gh("--method", "POST", f"repos/{repository}/git/refs", "--input", "-",
+                            payload={"ref": ref, "sha": trusted_sha}))
+    if created["ref"] != ref or created["object"]["type"] != "commit" or created["object"]["sha"] != trusted_sha:
+        raise Blocked("GitHub did not create an isolated tag at the trusted main revision.")
+    try:
+        # The worker must load the trusted workflow at the dispatch ref, never a PR branch or tag.
+        gh("--method", "POST", f"repos/{repository}/actions/workflows/{BUILD_WORKFLOW}/dispatches", "--input", "-",
+           payload={"ref": tag, "inputs": {"review-run": str(run_id), "review-attempt": str(attempt)}})
+    except ApiUnavailable:
+        gh("--method", "DELETE", f"repos/{repository}/git/{ref}")
+        raise
+    print(f"Dispatched read-only PR candidate jobs on {ref}.")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--wait", action="store_true", help="Wait briefly for the paired review run to finish")
+    parser.add_argument("mode", choices=("dispatch", "plan", "check"))
+    parser.add_argument("--candidate", help="Exact checkout SHA of the candidate job")
     args = parser.parse_args()
-    if os.environ["GITHUB_EVENT_NAME"] != "pull_request":
-        raise Blocked("This gate only runs in the read-only pull_request context.")
-    gate = Gate(os.environ["GITHUB_REPOSITORY"], json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text()))
-    deadline = time.monotonic() + 35 * 60
-    errors = 0
-    while time.monotonic() < deadline:
+    repo = os.environ["GITHUB_REPOSITORY"]
+    run_id, attempt = read_event(args.mode)
+    for retry in range(3):
         try:
-            if gate.passed():
-                return
+            gate = BuildGate(repo, run_id, attempt)
+            if os.environ["GITHUB_SHA"] != gate.base:
+                raise Blocked("This workflow is not running from the reviewed main revision.")
+            if args.mode == "check" and args.candidate != gate.head:
+                raise Blocked("The build checkout SHA is not the reviewed candidate.")
+            live = gate.require_success()
+            break
         except ApiUnavailable:
-            errors += 1
-            if errors == 3:
+            if retry == 2:
                 raise
-            delay = 5
-        else:
-            errors = 0
-            if not args.wait:
-                break
-            delay = 30
-        time.sleep(max(0, min(delay, deadline - time.monotonic())))
-    raise Blocked("No current completed review. Retry after the trusted review succeeds.")
+            time.sleep(3)
+    if args.mode == "dispatch":
+        dispatch(repo, run_id, attempt, gate.base)
+    if args.mode == "plan":
+        desktop, web = read_path_selection(gate.changed_paths())
+        gate.require_current()
+        gate.require_latest_success()
+        with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+            print(f"pr-number={gate.number}\nhead-ref={live['head']['ref']}\nhead-sha={gate.head}\nbase-sha={gate.base}",
+                  file=output)
+            print(f"desktop={str(desktop).lower()}\nweb={str(web).lower()}", file=output)
 
 
 if __name__ == "__main__":

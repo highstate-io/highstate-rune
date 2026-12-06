@@ -8,126 +8,128 @@ name: Highstate PR Build
 # 7 days. Nothing is published as a GitHub release.
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, edited]
-    branches: [main]
-    paths:
-      - "apps/desktop/**"
-      - "apps/desktop-thin/**"
-      - "apps/desktop-library/**"
-      - "vendor/**"
-      - "apps/installer/**"
-      - "crates/**"
-      - "features/**"
-      - "scripts/**"
-      - "plugins/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "rust-toolchain.toml"
-      - ".cargo/**"
-      - ".github/workflows/highstate-rune-pr-build.yml"
-      - ".github/workflows/highstate-rune-linux-build.yml"
-      - ".github/release/**"
+  workflow_run:
+    workflows: [OpenCode Review]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      review-run:
+        description: Trusted review run ID
+        required: true
+        type: string
+      review-attempt:
+        description: Trusted review attempt
+        required: true
+        type: string
 
 permissions:
   actions: read
+  checks: read
   contents: read
   pull-requests: read
-
-concurrency:
-  # Neither an unrelated metadata edit nor a rerun of an old event can cancel the current build.
-  group: >-
-    highstate-rune-pr-build-${{ (github.run_attempt != '1' ||
-    (github.event.action == 'edited' && github.event.changes.base.ref.from == null)) &&
-    format('isolated-{0}', github.run_id) || github.event.pull_request.number }}
-  cancel-in-progress: true
 
 defaults:
   run:
     shell: bash
 
 jobs:
-  review-gate:
+  dispatch:
     if: >-
-      !github.event.pull_request.draft &&
-      (github.event.action != 'edited' || github.event.changes.base.ref.from != null) &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.actor != 'dependabot[bot]'
+      github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' &&
+      github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request_target'
+    permissions:
+      actions: write
+      checks: read
+      contents: write
+      pull-requests: read
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 5
     steps:
-      - name: Wait for the trusted review of this PR event
-        env: &review-api
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify the completed review and dispatch on an isolated tag
+        env:
           GH_TOKEN: ${{ github.token }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          gh api -H 'Accept: application/vnd.github.raw+json' \
-            "repos/$GITHUB_REPOSITORY/contents/.github/review/build_gate.py?ref=$BASE_SHA" > "$RUNNER_TEMP/build_gate.py"
-          python3 "$RUNNER_TEMP/build_gate.py" --wait
+        run: python3 .github/review/build_gate.py dispatch
+
+  plan:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]' &&
+      startsWith(github.ref, 'refs/tags/highstate-pr-ci-')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      desktop: ${{ steps.gate.outputs.desktop }}
+      web: ${{ steps.gate.outputs.web }}
+      pr-number: ${{ steps.gate.outputs.pr-number }}
+      head-sha: ${{ steps.gate.outputs.head-sha }}
+      base-sha: ${{ steps.gate.outputs.base-sha }}
+      app-name: Highstate · ${{ steps.plan.outputs.branch-slug }}
+      bundle-id: io.highstate.rune.pr.${{ steps.gate.outputs.pr-number }}
+      url-scheme: highstate-rune-pr-${{ steps.gate.outputs.pr-number }}
+      version: ${{ steps.plan.outputs.version }}
+      channel: ${{ steps.plan.outputs.channel }}
+      file-stem: Highstate-PR-${{ steps.gate.outputs.pr-number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          fetch-tags: false
+          persist-credentials: false
+      - name: Verify review and select builds from the exact PR diff
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/review/build_gate.py plan
+      - id: plan
+        if: steps.gate.outputs.desktop == 'true'
+        run: bash .github/release/highstate-rune-pr-plan.sh
+        env:
+          PR_NUMBER: ${{ steps.gate.outputs.pr-number }}
+          HEAD_REF: ${{ steps.gate.outputs.head-ref }}
+          HEAD_SHA: ${{ steps.gate.outputs.head-sha }}
+          BASE_SHA: ${{ steps.gate.outputs.base-sha }}
 
   guardrails:
-    needs: review-gate
+    needs: plan
+    if: needs.plan.outputs.desktop == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - &recheck-review
         name: Recheck the trusted review before running PR code
-        env: *review-api
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_REF: ${{ needs.plan.outputs.head-sha }}
         run: |
           gh api -H 'Accept: application/vnd.github.raw+json' \
-            "repos/$GITHUB_REPOSITORY/contents/.github/review/build_gate.py?ref=$BASE_SHA" > "$RUNNER_TEMP/build_gate.py"
+            "repos/$GITHUB_REPOSITORY/contents/.github/review/build_gate.py?ref=$GITHUB_SHA" > "$RUNNER_TEMP/build_gate.py"
           python=python3
           if [[ "$RUNNER_OS" == Windows ]]; then python=python; fi
-          "$python" "$RUNNER_TEMP/build_gate.py"
+          "$python" "$RUNNER_TEMP/build_gate.py" check --candidate "$BUILD_REF"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ needs.plan.outputs.head-sha }}
           persist-credentials: false
       - name: Rust toolchain
         run: rustup toolchain install
       - name: Run cheap guardrails
         run: bash scripts/guardrails.sh
 
-  plan:
-    needs: review-gate
-    runs-on: ubuntu-24.04
-    outputs:
-      pr-number: ${{ steps.plan.outputs.pr-number }}
-      head-sha: ${{ steps.plan.outputs.head-sha }}
-      app-name: Highstate · ${{ steps.plan.outputs.branch-slug }}
-      bundle-id: io.highstate.rune.pr.${{ steps.plan.outputs.pr-number }}
-      url-scheme: highstate-rune-pr-${{ steps.plan.outputs.pr-number }}
-      version: ${{ steps.plan.outputs.version }}
-      channel: ${{ steps.plan.outputs.channel }}
-      file-stem: Highstate-PR-${{ steps.plan.outputs.pr-number }}
-    steps:
-      # The plan script from the base branch: its outputs come only from the event, never PR files.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          sparse-checkout: /.github/release/
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - id: plan
-        run: |
-          # The first fork PR still has the upstream planner on its base.
-          if [[ -f .github/release/highstate-rune-pr-plan.sh ]]; then
-            bash .github/release/highstate-rune-pr-plan.sh
-          else
-            GITHUB_STEP_SUMMARY=/dev/null bash .github/release/opencode-rune-pr-plan.sh
-          fi
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-
   # ---- Build: PR code; zero environment, secrets, or write tokens -------------
 
   build-macos:
     needs: plan
+    if: needs.plan.outputs.desktop == 'true'
     runs-on: macos-26
     timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: candidate
     env:
       PR_NUMBER: ${{ needs.plan.outputs.pr-number }}
       OPENCODE_RUNE_VERSION: ${{ needs.plan.outputs.version }}
@@ -141,14 +143,22 @@ jobs:
       digest: ${{ steps.upload.outputs.digest }}
     steps:
       - *recheck-review
+      - &trusted-upload
+        name: Fetch the upload action from the trusted workflow revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: /.github/release/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.plan.outputs.head-sha }}
+          path: candidate
           persist-credentials: false
       - name: Read base link-order list for comparison
-        if: github.event_name == 'pull_request'
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ needs.plan.outputs.base-sha }}
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api -H "Accept: application/vnd.github.raw+json" \
@@ -192,12 +202,16 @@ jobs:
 
   build-windows:
     needs: plan
+    if: needs.plan.outputs.desktop == 'true'
     strategy:
       fail-fast: false
       matrix:
         arch: [x64, arm64]
     runs-on: windows-2025
     timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: candidate
     env:
       OPENCODE_RUNE_VERSION: ${{ needs.plan.outputs.version }}
       OPENCODE_RUNE_BUILD_CHANNEL: ${{ needs.plan.outputs.channel }}
@@ -210,9 +224,11 @@ jobs:
       digest-arm64: ${{ steps.digest.outputs.digest-arm64 }}
     steps:
       - *recheck-review
+      - *trusted-upload
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.plan.outputs.head-sha }}
+          path: candidate
           persist-credentials: false
       # rust-toolchain.toml picks the toolchain; arm64 cross-builds on the x64 runner.
       - name: Rust toolchain
@@ -223,12 +239,13 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: windows-${{ matrix.arch }}
+          workspaces: candidate
           save-if: false
       # The terminal's libghostty-vt, and the Zig that builds it, from the build cache.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/AppData/Local/seer/ghostty-vt
-          key: ghostty-vt-windows-${{ matrix.arch }}-${{ hashFiles('crates/terminal/build.rs', 'crates/terminal/build_support.rs') }}
+          key: ghostty-vt-windows-${{ matrix.arch }}-${{ hashFiles('candidate/crates/terminal/build.rs', 'candidate/crates/terminal/build_support.rs') }}
       - id: zig
         name: Zig version
         run: |
@@ -253,9 +270,42 @@ jobs:
 
   build-linux:
     needs: plan
+    if: needs.plan.outputs.desktop == 'true'
     uses: ./.github/workflows/highstate-rune-linux-build.yml
     with:
       ref: ${{ needs.plan.outputs.head-sha }}
       version: ${{ needs.plan.outputs.version }}
       channel: ${{ needs.plan.outputs.channel }}
       artifact: build-highstate-rune-pr-linux
+      base-sha: ${{ needs.plan.outputs.base-sha }}
+      reviewed: true
+
+  build-web:
+    needs: plan
+    if: needs.plan.outputs.web == 'true'
+    uses: ./.github/workflows/highstate-rune-web.yml
+    with:
+      ref: ${{ needs.plan.outputs.head-sha }}
+      reviewed: true
+
+  cleanup:
+    needs: [plan, guardrails, build-macos, build-windows, build-linux, build-web]
+    if: >-
+      always() && github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]' &&
+      startsWith(github.ref, 'refs/tags/highstate-pr-ci-')
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Remove the disposable CI tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$GITHUB_REF" =~ ^refs/tags/highstate-pr-ci-[1-9][0-9]*-[1-9][0-9]*-[0-9a-f]{32}$ ]]
+          if ! response=$(gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/$GITHUB_REF" 2>&1); then
+            if [[ "$response" != *'(HTTP 404)'* ]]; then
+              printf '%s\n' "$response" >&2
+              exit 1
+            fi
+          fi

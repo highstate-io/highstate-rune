@@ -66,29 +66,34 @@ rejects a required publication or dismissal, the job fails.
 
 ### PR build prerequisite
 
-The existing desktop and WebGPU path filters decide which PR workflows run.
-Compiling guardrails and macOS, Windows, Linux and WebGPU PR builds depend on a
-read-only gate. It matches the trusted `pull_request_target` review run to the
-same PR event and head/base SHAs. The latest run and its latest attempt must
-complete successfully and record either two independent passing reviews or a
-verified pure import. Requests for changes and skipped, cancelled, failed,
-inconclusive, missing or stale reviews grant no build permission. GitHub reviews
-and comments do not authorize builds.
+Only the orchestration workflow on `main` schedules official PR builds. It
+starts on completion of OpenCode Review and checks that the latest review run
+and attempt succeeded for the current PR head and base, either with both
+independent passes or as a verified pure import. GitHub must link the exact
+successful job check run to a deployment in `opencode-review`, whose only
+deployment branch policy must be `main`. The workflow name or a lookalike job
+alone confers no permission. No credentials or proof files are uploaded. A PR
+review or comment and a missing, skipped, failed or stale review cannot authorize
+a build. Official build workflows have no `pull_request` trigger.
 
 Opening, synchronizing, reopening, marking ready, or retargeting to `main`
-requests a fresh review for an eligible same-repository PR. The gate checks live
-PR eligibility and lifecycle events, and build jobs recheck before checking out
-or compiling PR code, including on partial reruns. This also prevents use of
-an earlier successful attempt while a newer review is running or has failed.
-The build check requires the event's base SHA to still be current; unlike comment
-publication, it cannot reuse a review across a base advance. Update the PR
-branch after a base advance to trigger a fresh review and build.
+requests a fresh review for an eligible same-repository PR. The read-only build
+plan applies the desktop and WebGPU path filters to the reviewed three-dot diff.
+Compiling guardrails and macOS, Windows, Linux and WebGPU jobs recheck the
+current PR lifecycle, review attempt and exact checkout SHA before running PR
+code. The base SHA must still be current; update the PR branch after a base
+advance to trigger a fresh review and build.
 
-The lightweight gate waits up to 35 minutes for the review. For a failed or
-cancelled review, rerun the review first; once it passes, rerun the PR build
-workflow. Review is evaluated in the trusted context; automated PR builds run
-candidate code in `pull_request` jobs with read-only tokens, no release environment,
-and the PR merge-ref cache scope. PR builds do not write `main` caches. Manual
-builds and WebGPU pushes to `main` remain independent of PR review. The gate
-requires the updated review workflow and helper on `main`; runs from before
-that workflow was deployed cannot authorize builds.
+The dispatcher does not check out or execute candidate code. It launches a
+separate run at a disposable `highstate-pr-ci-*` tag of the trusted workflow
+revision, which must be the current reviewed `main` SHA. The worker plan and
+candidate jobs check the same workflow SHA and use the exact reviewed candidate
+SHA only as build input. Candidate jobs have read-only tokens, no environment
+or secrets, and a per-tag cache scope that cannot write `main` caches. They only
+restore caches and produce artifacts; a separate cleanup job removes the tag.
+Reserve this tag prefix for the dispatcher.
+
+A failed or cancelled review can be retried; successful completion starts
+dispatch automatically. To retry a build after tag cleanup, rerun its trusted
+dispatch job. If the review is no longer current, trigger a fresh review.
+Manual builds and WebGPU pushes to `main` remain independent.
