@@ -9,7 +9,7 @@ name: Highstate PR Build
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
     branches: [main]
     paths:
       - "apps/desktop/**"
@@ -30,10 +30,16 @@ on:
       - ".github/release/**"
 
 permissions:
+  actions: read
   contents: read
+  pull-requests: read
 
 concurrency:
-  group: highstate-rune-pr-build-${{ github.event.pull_request.number }}
+  # Neither an unrelated metadata edit nor a rerun of an old event can cancel the current build.
+  group: >-
+    highstate-rune-pr-build-${{ (github.run_attempt != '1' ||
+    (github.event.action == 'edited' && github.event.changes.base.ref.from == null)) &&
+    format('isolated-{0}', github.run_id) || github.event.pull_request.number }}
   cancel-in-progress: true
 
 defaults:
@@ -41,11 +47,38 @@ defaults:
     shell: bash
 
 jobs:
+  review-gate:
+    if: >-
+      !github.event.pull_request.draft &&
+      (github.event.action != 'edited' || github.event.changes.base.ref.from != null) &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Wait for the trusted review of this PR event
+        env: &review-api
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/.github/review/build_gate.py?ref=$BASE_SHA" > "$RUNNER_TEMP/build_gate.py"
+          python3 "$RUNNER_TEMP/build_gate.py" --wait
+
   guardrails:
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    needs: review-gate
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      - &recheck-review
+        name: Recheck the trusted review before running PR code
+        env: *review-api
+        run: |
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/.github/review/build_gate.py?ref=$BASE_SHA" > "$RUNNER_TEMP/build_gate.py"
+          python=python3
+          if [[ "$RUNNER_OS" == Windows ]]; then python=python; fi
+          "$python" "$RUNNER_TEMP/build_gate.py"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
@@ -56,7 +89,7 @@ jobs:
         run: bash scripts/guardrails.sh
 
   plan:
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    needs: review-gate
     runs-on: ubuntu-24.04
     outputs:
       pr-number: ${{ steps.plan.outputs.pr-number }}
@@ -107,6 +140,7 @@ jobs:
     outputs:
       digest: ${{ steps.upload.outputs.digest }}
     steps:
+      - *recheck-review
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.plan.outputs.head-sha }}
@@ -175,6 +209,7 @@ jobs:
       digest-x64: ${{ steps.digest.outputs.digest-x64 }}
       digest-arm64: ${{ steps.digest.outputs.digest-arm64 }}
     steps:
+      - *recheck-review
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.plan.outputs.head-sha }}

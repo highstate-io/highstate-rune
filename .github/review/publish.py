@@ -52,10 +52,10 @@ def is_current():
             ["git", "-C", "base", "merge-base", head, current_base], text=True,
         ).strip()
         if current_merge_base != merge_base and changed(merge_base, current_merge_base):
-            print("Skipping review: the PR diff changed.")
+            print("The PR diff changed.")
             return False
         if changed(base, current_base, *trusted_inputs):
-            print("Skipping review: the trusted review inputs changed.")
+            print("The trusted review inputs changed.")
             return False
     return True
 
@@ -73,7 +73,7 @@ def publish():
     verdict = (temp / "verdict").read_text() if needs_review else "VERIFIED_EMPTY"
     event = {"PASS": "COMMENT", "REQUEST_CHANGES": "REQUEST_CHANGES", "VERIFIED_EMPTY": None}[verdict]
     if not is_current():
-        return
+        raise SystemExit("Review is stale. Request a fresh review.")
 
     pages = gh("api", "--paginate", "--slurp", f"{reviews_api}?per_page=100")
     if not isinstance(pages, list) or not pages or not all(isinstance(page, list) for page in pages):
@@ -84,20 +84,19 @@ def publish():
     active = None
     created_request = None
 
-    def still_current():
+    def require_current():
         if is_current():
-            return True
+            return
         if created_request is not None:
             dismiss(created_request, "The reviewed revision was superseded during publication.")
-        return False
+        raise SystemExit("Review is stale. Request a fresh review.")
 
     if event:
         body = marker + (temp / "comment.md").read_text()
         active = next((review for review in reversed(owned) if review["commit_id"] == head
                        and review["state"] == event_state[event] and review["body"] == body), None)
         if active is None:
-            if not is_current():
-                return
+            require_current()
             active = gh("api", "--method", "POST", reviews_api, "--input", "-",
                         payload={"commit_id": head, "event": event, "body": body})
             if (active["commit_id"] != head or active["state"] != event_state[event]
@@ -110,11 +109,13 @@ def publish():
     # Only touch this workflow's marked requests, never another reviewer's.
     for review in owned:
         if review["state"] == "CHANGES_REQUESTED" and (active is None or review["id"] != active["id"]):
-            if not still_current():
-                return
+            require_current()
             dismiss(review, "Superseded by this workflow's review of the current revision.")
-    if event == "REQUEST_CHANGES" and still_current():
+    require_current()
+    if event == "REQUEST_CHANGES":
         raise SystemExit("Changes required: withdraw the identified edits to inherited Rune behaviour.")
+    with open(env["GITHUB_OUTPUT"], "a") as output:
+        print(f"verdict={verdict}", file=output)
 
 
 publish()

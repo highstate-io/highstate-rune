@@ -4,6 +4,7 @@ name: Highstate Web Build
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
     paths: &web-paths
       - "apps/web/**"
       - "apps/desktop/**"
@@ -23,15 +24,39 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
+  pull-requests: read
 
 concurrency:
-  group: highstate-rune-web-${{ github.ref }}
+  group: >-
+    highstate-rune-web-${{ (github.event_name == 'pull_request' && github.run_attempt != '1' ||
+    (github.event.action == 'edited' && github.event.changes.base.ref.from == null)) &&
+    format('isolated-{0}', github.run_id) || github.ref }}
   cancel-in-progress: true
 
 jobs:
+  review-gate:
+    if: >-
+      github.event_name == 'pull_request' && !github.event.pull_request.draft &&
+      (github.event.action != 'edited' || github.event.changes.base.ref.from != null) &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Wait for the trusted review of this PR event
+        env: &review-api
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/.github/review/build_gate.py?ref=$BASE_SHA" > "$RUNNER_TEMP/build_gate.py"
+          python3 "$RUNNER_TEMP/build_gate.py" --wait
+
   web:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    needs: review-gate
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.review-gate.result == 'success') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -39,6 +64,13 @@ jobs:
       # wasi-sdk-34.0-x86_64-linux.tar.gz, as its release lists it.
       WASI_SDK_SHA256: b761e3a0721dbae9c09a0059e5fdb2bf917d1b4a8a7b430fb3b5aafb0984b2c4
     steps:
+      - name: Recheck the trusted review before running PR code
+        if: github.event_name == 'pull_request'
+        env: *review-api
+        run: |
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/.github/review/build_gate.py?ref=$BASE_SHA" > "$RUNNER_TEMP/build_gate.py"
+          python3 "$RUNNER_TEMP/build_gate.py"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}

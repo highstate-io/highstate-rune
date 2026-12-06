@@ -1,4 +1,10 @@
 name: OpenCode Review
+# The read-only PR gate matches this trusted run to its own event snapshot.
+run-name: >-
+  Highstate review v1 | ${{ github.event.pull_request.number }} |
+  ${{ github.event.pull_request.head.sha }} | ${{ github.event.pull_request.base.sha }} |
+  ${{ github.event.action }} | ${{ github.event.pull_request.updated_at }} |
+  ${{ github.event.changes.base.ref.from || '-' }}
 
 on:
   pull_request_target:
@@ -17,7 +23,7 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.actor != 'dependabot[bot]'
     concurrency:
-      group: opencode-review-${{ github.event.pull_request.number }}
+      group: opencode-review-${{ github.run_attempt != '1' && format('rerun-{0}', github.run_id) || github.event.pull_request.number }}
       cancel-in-progress: true
     environment: opencode-review
     runs-on: ubuntu-latest
@@ -45,8 +51,8 @@ jobs:
         run: |
           git -c 'credential.helper=!gh auth git-credential' fetch --no-tags origin "refs/pull/$PR_NUMBER/head"
           if [[ "$(git rev-parse FETCH_HEAD)" != "$HEAD_SHA" ]]; then
-            echo 'Skipping a superseded pull request head.'
-            exit 0
+            echo 'The pull request head was superseded.'
+            exit 1
           fi
           git fetch --no-tags https://github.com/anomalyco/opencode-rune.git refs/heads/dev
           mkdir -p ../review/context
@@ -184,6 +190,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish commit-bound review and enforce ownership verdict
+        id: publish
         if: steps.scope.outputs.needed == 'true' || steps.scope.outputs.needed == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -193,3 +200,17 @@ jobs:
           REVIEWED_BASE: ${{ github.event.pull_request.base.sha }}
           REVIEW_NEEDED: ${{ steps.scope.outputs.needed }}
         run: python3 base/.github/review/publish.py
+
+      # The build gate requires a successful workflow, job and one of these
+      # explicit steps from the latest attempt. A skipped publication cannot pass.
+      - name: Both independent review passes passed
+        if: steps.publish.outputs.verdict == 'PASS'
+        run: echo 'Two independent passes verified for this PR revision.'
+
+      - name: Verified pure Rune import
+        if: steps.publish.outputs.verdict == 'VERIFIED_EMPTY'
+        run: echo 'Verified Rune provenance and an empty downstream diff.'
+
+      - name: Require an explicit verdict
+        if: steps.publish.outputs.verdict != 'PASS' && steps.publish.outputs.verdict != 'VERIFIED_EMPTY'
+        run: exit 1

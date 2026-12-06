@@ -41,7 +41,9 @@ on:
         value: ${{ jobs.build.outputs.digest-x64 }}
 
 permissions:
+  actions: read
   contents: read
+  pull-requests: read
 
 defaults:
   run:
@@ -68,6 +70,18 @@ jobs:
     outputs:
       digest-x64: ${{ steps.digest.outputs.digest-x64 }}
     steps:
+      - name: Recheck the trusted review before running PR code
+        if: env.WANTED == 'true' && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BUILD_REF: ${{ inputs.ref }}
+        run: |
+          test "$BUILD_REF" = "$HEAD_SHA"
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/.github/review/build_gate.py?ref=$BASE_SHA" > "$RUNNER_TEMP/build_gate.py"
+          python3 "$RUNNER_TEMP/build_gate.py"
       - name: Skip arm64 unless asked
         if: env.WANTED != 'true'
         run: echo "linux-${{ matrix.arch }} not asked for." >> "$GITHUB_STEP_SUMMARY"

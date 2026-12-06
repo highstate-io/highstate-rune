@@ -23,8 +23,9 @@ inconsistent provenance fails preparation rather than silently skipping review.
 For ordinary PRs both reviewers inspect the three-dot PR diff. For an import
 CI reconstructs Git's merge of the PR merge base and pinned upstream revision;
 only the difference from that expected tree is reviewed. Conflict resolutions
-are ours. An exact import plus its verified pin needs no model calls. PR builds
-still apply. Each model pass gets inert, read-only snapshots of the PR head and
+are ours. An exact import plus its verified pin needs no model calls and receives
+an explicit verified-import verdict for PR builds. Each model pass gets inert,
+read-only snapshots of the PR head and
 the exact verified imported Rune commit, never a checkout of candidate code.
 The architecture criteria are maintained in
 [the project reviewer](../../.opencode/agents/architecture-reviewer.md).
@@ -46,8 +47,8 @@ model output. These are review workflow outcomes; repository merge protection
 is configured separately.
 
 Before publishing or dismissing requests, CI checks that the PR remains eligible
-and its head is unchanged. When `main` advances, CI skips posting if the PR diff
-changed or if the reviewed and current base tips differ in `AGENTS.md`, `ARCHITECTURE.md`, the
+and its head is unchanged. When `main` advances, CI fails the stale review if the
+PR diff changed or if the reviewed and current base tips differ in `AGENTS.md`, `ARCHITECTURE.md`, the
 architecture reviewer, the review workflow (which supplies the shared prompt
 and pins the correctness template version), or any helper in `.github/review/`.
 Unrelated base advances do not prevent posting when the PR diff is unchanged.
@@ -55,3 +56,32 @@ A retry reuses an identical review when available. A current replacement verdict
 including a verified empty diff, dismisses superseded requests created by this
 workflow. It leaves human reviews and other workflows' reviews alone. If GitHub
 rejects a required publication or dismissal, the job fails.
+
+### PR build prerequisite
+
+The existing desktop and WebGPU path filters decide which PR workflows run.
+Compiling guardrails and macOS, Windows, Linux and WebGPU PR builds depend on a
+read-only gate. It matches the trusted `pull_request_target` review run to the
+same PR event and head/base SHAs. The latest run and its latest attempt must
+complete successfully and record either two independent passing reviews or a
+verified pure import. Skipped, cancelled, failed, inconclusive, missing and stale
+reviews grant no build permission. GitHub reviews and comments do not authorize
+builds.
+
+Opening, synchronizing, reopening, marking ready, or retargeting to `main`
+requests a fresh review for an eligible same-repository PR. The gate checks live
+PR eligibility and lifecycle events, and build jobs recheck before checking out
+or compiling PR code, including on partial reruns. This also prevents use of
+an earlier successful attempt while a newer review is running or has failed.
+The build check requires the event's base SHA to still be current; unlike comment
+publication, it cannot reuse a review across a base advance. Update the PR
+branch after a base advance to trigger a fresh review and build.
+
+The lightweight gate waits up to 35 minutes for the review. For a failed or
+cancelled review, rerun the review first; once it passes, rerun the PR build
+workflow. Review is evaluated in the trusted context; automated PR builds run
+candidate code in `pull_request` jobs with read-only tokens, no release environment,
+and the PR merge-ref cache scope. PR builds do not write `main` caches. Manual
+builds and WebGPU pushes to `main` remain independent of PR review. The gate
+requires the updated review workflow and helper on `main`; runs from before
+that workflow was deployed cannot authorize builds.
