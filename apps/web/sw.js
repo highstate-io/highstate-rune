@@ -2,12 +2,12 @@
 // here instead of the network, and an open with no network still starts the app, which then says
 // it can't reach the server. Only this build's files under the page's folder are answered; the
 // server's API (on the same origin when the page is mounted beside it) always goes to the network.
-// `scripts/web.ps1` writes the build's id and its file list in place of the two names below.
+// `scripts/web-page.mjs` inserts the build's id and its cache rules below.
 const BUILD = '__BUILD__';
 // Fetched when the worker installs: what the first frame needs.
 const SHELL = __SHELL__;
 // Kept the first time the page asks for one: fonts, catalogs, the dictionary and sounds.
-const LATER = /^(fonts|i18n|spell|sounds|icons|snippets)\//;
+const LATER = __LATER__;
 const scope = new URL(self.registration.scope);
 // CacheStorage is shared by the origin. Only retire Highstate builds for this mount.
 const CACHE_PREFIX = `highstate-rune:${encodeURIComponent(scope.pathname)}:`;
@@ -43,7 +43,8 @@ self.addEventListener('fetch', event => {
   const path = url.pathname.slice(scope.pathname.length);
   // The page itself, whatever its query (`?server=…&session=…`): the folder's index.
   const page = request.mode === 'navigate' && (path === '' || path === 'index.html');
-  if (!page && !SHELL.includes(path) && !LATER.test(path)) return;
+  const cacheable = page || SHELL.includes(path) || LATER.some(prefix => path.startsWith(prefix));
+  if (!cacheable) return;
   // The module goes to the browser's own fetch while there's a network: Chrome keeps its compiled
   // code only beside the HTTP cache's copy, so one answered from here compiles again on every open
   // (11,250 functions, 290-450 ms; from the HTTP cache, about 450 and 45 ms). Offline, it's here.
@@ -53,8 +54,9 @@ self.addEventListener('fetch', event => {
     const key = page ? new URL('./', scope) : new URL(path, scope);
     const kept = await cache.match(key);
     if (kept) return kept;
-    const response = await fetch(page ? key : request);
-    if (response.ok && (page || SHELL.includes(path) || LATER.test(path))) await cache.put(key, response.clone());
+    // A previous build may still have this URL in the HTTP cache.
+    const response = await fetch(page ? key : request, { cache: 'no-cache' });
+    if (response.ok) await cache.put(key, response.clone());
     return response;
   })());
 });
