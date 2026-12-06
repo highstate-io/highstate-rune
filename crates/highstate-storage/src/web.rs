@@ -1,7 +1,7 @@
 //! Browser storage backend for `wasm32`.
 //!
-//! `localStorage` holds namespaced state (`<name>:<key>`), window frames, plugin overrides, and
-//! trust records. Open reads it synchronously so the state cache is ready for the first frame.
+//! `localStorage` holds state, window frames, plugin overrides, and trust records under
+//! `highstate-rune:<name>:<key>`. Open reads it synchronously so the cache is ready for the first frame.
 //! `WriteBehind` batches state writes on a 250 ms delay; the other records are written
 //! immediately.
 //!
@@ -27,6 +27,8 @@ use crate::{Cmd, FlushReason, FlushReport, OutboxRow, Storage, WindowFrame};
 
 const DB: &str = "highstate-rune-storage";
 const STORES: [&str; 5] = ["documents", "blobs", "outbox", "previews", "caches"];
+// Keep the early language reader in apps/web/index.html in sync. Unprefixed rows may belong to Rune.
+const PROFILE_PREFIX: &str = "highstate-rune:";
 const FRAMES: &str = "rune.window_state";
 const PLUGINS: &str = "rune.plugin";
 const TRUST: &str = "rune.plugin_trust";
@@ -91,10 +93,8 @@ impl Storage {
         if let Some(ls) = &ls {
             for i in 0..ls.length().unwrap_or(0) {
                 let Some(full) = ls.key(i).ok().flatten() else { continue };
-                let Some((name, key)) = full.split_once(':') else { continue };
-                if !(name.starts_with("opencode.") || name.starts_with("plugin.") || name.starts_with("rune.")) {
-                    continue;
-                }
+                let Some(row) = full.strip_prefix(PROFILE_PREFIX) else { continue };
+                let Some((name, key)) = row.split_once(':') else { continue };
                 let Some(value) = ls.get_item(&full).ok().flatten() else { continue };
                 report.keys += 1;
                 match name {
@@ -175,12 +175,13 @@ fn offline(cmd: Cmd) {
     }
 }
 
-fn ls_set(web: &Rc<RefCell<Web>>, key: &str, value: Option<&str>) -> Result<(), String> {
+fn ls_set(web: &Rc<RefCell<Web>>, name: &str, key: &str, value: Option<&str>) -> Result<(), String> {
     let w = web.borrow();
     let Some(ls) = &w.ls else { return Ok(()) };
+    let key = format!("{PROFILE_PREFIX}{name}:{key}");
     match value {
-        Some(v) => ls.set_item(key, v),
-        None => ls.remove_item(key),
+        Some(v) => ls.set_item(&key, v),
+        None => ls.remove_item(&key),
     }
     .map_err(|e| format!("{e:?}"))
 }
@@ -193,21 +194,26 @@ fn handle(web: &Rc<RefCell<Web>>, cmd: Cmd) {
         Cmd::ClearState { name } => {
             let n = name.clone();
             state_event(web, WriteBehindEvent::Drop(Box::new(move |k: &StateKey, _: &Value| k.0 == n)));
-            let prefix = format!("{name}:");
+            let prefix = format!("{PROFILE_PREFIX}{name}:");
             let keys: Vec<String> = {
                 let w = web.borrow();
                 let Some(ls) = &w.ls else { return };
-                (0..ls.length().unwrap_or(0)).filter_map(|i| ls.key(i).ok().flatten()).filter(|k| k.starts_with(&prefix)).collect()
+                (0..ls.length().unwrap_or(0))
+                    .filter_map(|i| {
+                        let full = ls.key(i).ok().flatten()?;
+                        full.strip_prefix(&prefix).map(str::to_owned)
+                    })
+                    .collect()
             };
             for k in keys {
-                ls_set(web, &k, None).ok();
+                ls_set(web, &name, &k, None).ok();
             }
         }
         Cmd::Window { id, frame } => {
-            ls_set(web, &format!("{FRAMES}:{id}"), frame.map(|f| f.to_json().to_string()).as_deref()).ok();
+            ls_set(web, FRAMES, &id, frame.map(|f| f.to_json().to_string()).as_deref()).ok();
         }
         Cmd::PluginRecord { id, record, done } => {
-            let r = ls_set(web, &format!("{PLUGINS}:{id}"), record.enabled.map(|on| if on { "1" } else { "0" })).and_then(|()| ls_set(web, &format!("{TRUST}:{id}"), record.trusted.as_deref()));
+            let r = ls_set(web, PLUGINS, &id, record.enabled.map(|on| if on { "1" } else { "0" })).and_then(|()| ls_set(web, TRUST, &id, record.trusted.as_deref()));
             if let Some(done) = done {
                 done(r.map_err(crate::StorageError));
             }
@@ -257,7 +263,7 @@ fn state_event(web: &Rc<RefCell<Web>>, event: WriteBehindEvent<StateKey, Value>)
 
 fn write_state(web: &Rc<RefCell<Web>>, batch: &IndexMap<StateKey, Value>) -> Result<(), String> {
     for ((name, key), value) in batch {
-        ls_set(web, &format!("{name}:{key}"), value.as_deref())?;
+        ls_set(web, name, key, value.as_deref())?;
     }
     Ok(())
 }

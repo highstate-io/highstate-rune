@@ -17,7 +17,12 @@ const locales = join(root, "crates", "opencode-i18n", "locales")
 const SHARED = ["common.connect", "common.ok"]
 
 const wasm = readFileSync(join(out, "app_bg.wasm"))
-const build = createHash("sha256").update(wasm).digest("hex").slice(0, 12)
+const htmlTemplate = readFileSync(join(root, "apps", "web", "index.html"), "utf8")
+const workerTemplate = readFileSync(join(root, "apps", "web", "sw.js"), "utf8")
+const bodyReader = readFileSync(join(root, "crates", "ureq-web", "src", "body.js"), "utf8")
+// Page-only changes also need a fresh worker cache.
+const build = createHash("sha256").update(wasm).update(htmlTemplate).update(workerTemplate).update(bodyReader)
+  .update(readFileSync(join(out, "manifest.webmanifest"))).digest("hex").slice(0, 12)
 const english = {}
 for (const layer of JSON.parse(readFileSync(join(locales, "locales.json"), "utf8")).layers) {
   const file = join(locales, layer, "en.json")
@@ -34,8 +39,8 @@ const page = {
 }
 // `</` can't end the script element early: JSON never needs it raw.
 const json = JSON.stringify(page).replaceAll("</", "<\\/")
-const html = readFileSync(join(root, "apps", "web", "index.html"), "utf8")
-  .replace('/* bounded-response-reader */', () => readFileSync(join(root, 'crates', 'ureq-web', 'src', 'body.js'), 'utf8'))
+const html = htmlTemplate
+  .replace('/* bounded-response-reader */', () => bodyReader)
   .replace('<script id="page" type="application/json">{}</script>', `<script id="page" type="application/json">${json}</script>`)
 writeFileSync(join(out, "index.html"), html)
 
@@ -50,6 +55,6 @@ const shell = [
   ...files(join(out, "icons")).map(rel),
   ...files(join(out, "fonts")).map(rel).filter((f) => /CommitMono-.*\.otf$/.test(f)),
 ]
-const worker = readFileSync(join(root, "apps", "web", "sw.js"), "utf8").replace("'__BUILD__'", JSON.stringify(build)).replace("__SHELL__", JSON.stringify(shell))
+const worker = workerTemplate.replace("'__BUILD__'", JSON.stringify(build)).replace("__SHELL__", JSON.stringify(shell))
 writeFileSync(join(out, "sw.js"), worker)
 console.log(`web page: build ${build}, ${Object.keys(english).length} messages, ${shell.length} files in the shell`)

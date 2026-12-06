@@ -94,7 +94,8 @@
     const arg = params.get('language');
     if (known(arg)) return arg;
     try {
-      const saved = JSON.parse(localStorage.getItem('opencode.global.dat:language') ?? 'null')?.locale;
+      // Same profile prefix as crates/highstate-storage/src/web.rs.
+      const saved = JSON.parse(localStorage.getItem('highstate-rune:opencode.global.dat:language') ?? 'null')?.locale;
       if (known(saved)) return saved;
     } catch {}
     for (const wanted of navigator.languages ?? [navigator.language]) {
@@ -262,9 +263,9 @@
         const box = document.querySelector('#stay');
         document.querySelector('#stay-body').textContent = say('rune.web.stay.body', { server: offer.server });
         box.style.display = 'block';
-        document.querySelector('#stay-yes').onclick = async () => {
+        document.querySelector('#stay-yes').onclick = () => {
           box.remove();
-          await keep(offer.server, offer.password);
+          keep(offer.server, offer.password);
           notice();
         };
         document.querySelector('#stay-no').onclick = () => {
@@ -293,15 +294,12 @@
   // this page's storage and in a cookie of the page's folder, because iOS copies a tab's cookies,
   // and nothing else, into a Home Screen app added from it, which then opens signed in. The cookie
   // is renewed on each open (Safari keeps a script's cookie for 7 days). Sign out (Settings ›
-  // Server) and a password the server turns down remove it. Where the browser has a password
-  // store a page can offer to (`PasswordCredential`: Chrome, Edge, Android) it's offered there
-  // too, so its own autofill has it, but never relied on: `store()` resolves whether or not the
-  // user saved it, and a silent `get()` answers nothing without the browser's auto sign-in.
+  // Server) and a password the server turns down remove it. Only use Highstate's own saved
+  // entries here: the browser's credential API shares entries across apps on an origin.
   const SIGNIN_KEY = 'highstate-rune.signin';
   const DECLINED_KEY = 'highstate-rune.signin-declined';
   const COOKIE = 'highstate-rune-signin';
   const folder = location.pathname.replace(/[^/]*$/, '');
-  const credentials = 'PasswordCredential' in window && !!navigator.credentials;
   const readJson = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key) ?? 'null') ?? fallback; } catch { return fallback; } };
   const writeJson = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
   function readCookie(name) {
@@ -317,32 +315,27 @@
     try { return JSON.parse(readCookie(COOKIE) ?? '{}') ?? {}; } catch { return {}; }
   }
   const setCookie = kept => writeCookie(COOKIE, Object.keys(kept).length ? JSON.stringify(kept) : null);
-  async function keptPassword(server) {
+  function keptPassword(server) {
     const page = readJson(SIGNIN_KEY, {});
     // A Home Screen app's first open: nothing in its own storage, the cookie copied from Safari.
     const kept = page[server] ?? cookieKept()[server] ?? null;
     if (kept) {
       writeJson(SIGNIN_KEY, { ...page, [server]: kept });
       setCookie({ ...cookieKept(), [server]: kept });
-      return kept;
     }
-    if (!credentials) return null;
-    const found = await navigator.credentials.get({ password: true, mediation: 'silent' }).catch(() => null);
-    return found?.id === 'opencode' && found.name === server ? found.password : null;
+    return kept;
   }
-  async function keep(server, pw) {
+  function keep(server, pw) {
     writeJson(SIGNIN_KEY, { ...readJson(SIGNIN_KEY, {}), [server]: pw });
     setCookie({ ...cookieKept(), [server]: pw });
-    if (credentials) await navigator.credentials.store(new PasswordCredential({ id: 'opencode', password: pw, name: server })).catch(() => {});
   }
-  async function forget(server) {
+  function forget(server) {
     const page = readJson(SIGNIN_KEY, {});
     delete page[server];
     writeJson(SIGNIN_KEY, page);
     const cookie = cookieKept();
     delete cookie[server];
     setCookie(cookie);
-    if (credentials) await navigator.credentials.preventSilentAccess().catch(() => {});
   }
   const remembered = () => { try { return localStorage.getItem(SERVER_KEY) ?? readCookie(SERVER_COOKIE); } catch { return readCookie(SERVER_COOKIE); } };
   const basic = pw => `Basic ${btoa(String.fromCharCode(...new TextEncoder().encode(`opencode:${pw.trim()}`)))}`;
@@ -402,8 +395,8 @@
   let signIn = 'none';
   let server = params.get('server') ?? remembered();
   // Settings › Server › Sign out (the app calls it): the kept password goes, and the page asks again.
-  window.highstateSignOut = async () => {
-    if (server) await forget(server);
+  window.highstateSignOut = () => {
+    if (server) forget(server);
     location.replace(server ? `${folder}?server=${encodeURIComponent(server)}` : folder);
   };
   // Remembered only once it answered, so a mistyped address never becomes the next start.
@@ -474,12 +467,12 @@
   // kept one it turned down is forgotten). A server that doesn't answer starts too: the app says
   // it can't reach it, and keeps trying.
   async function open(at) {
-    const kept = password?.trim() ? null : await keptPassword(at);
+    const kept = password?.trim() ? null : keptPassword(at);
     const given = password?.trim() ? password : kept;
     const result = await knockAny(at, given);
     if (result.answer === 'password') {
       if (given) report('open', at, given, kept ? 'kept' : 'address');
-      if (kept) await forget(at);
+      if (kept) forget(at);
       ask(at, given ? () => refused(at, given) : () => say('rune.web.connect.needsPassword'), given ? (kept ? 'kept password refused' : 'password in the address refused') : 'needs a password');
       return;
     }

@@ -8,8 +8,10 @@ const BUILD = '__BUILD__';
 const SHELL = __SHELL__;
 // Kept the first time the page asks for one: fonts, catalogs, the dictionary and sounds.
 const LATER = /^(fonts|i18n|spell|sounds|icons|snippets)\//;
-const CACHE = `rune-${BUILD}`;
 const scope = new URL(self.registration.scope);
+// CacheStorage is shared by the origin. Only retire Highstate builds for this mount.
+const CACHE_PREFIX = `highstate-rune:${encodeURIComponent(scope.pathname)}:`;
+const CACHE = CACHE_PREFIX + BUILD;
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -28,7 +30,7 @@ self.addEventListener('install', event => {
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
-    for (const name of await caches.keys()) if (name.startsWith('rune-') && name !== CACHE) await caches.delete(name);
+    for (const name of await caches.keys()) if (name.startsWith(CACHE_PREFIX) && name !== CACHE) await caches.delete(name);
     await self.clients.claim();
   })());
 });
