@@ -429,7 +429,9 @@ impl App {
     }
 
     pub fn open_reply_link(&mut self, href: &str, tx: &mut Tx) {
-        open_reply_link(self, href, tx);
+        if !Self::is_root_relative_artifact_link(href) {
+            open_reply_link(self, href, tx);
+        }
     }
 
     /// Handles `Links:Open` from a third-party plugin or any tool-scoped call: refuses raw UNC,
@@ -451,6 +453,7 @@ impl App {
             || browser_policy::preview::is_preview_scheme(trimmed)
             || browser_policy::preview::is_workspace_scheme(trimmed)
             || browser_policy::preview::is_artifact_scheme(trimmed)
+            || Self::is_root_relative_artifact_link(trimmed)
         {
             return;
         }
