@@ -6,8 +6,8 @@
     "rules": [
       "A plugin names the contract it targets in plugin.toml: `contract = \"2.0\"`.",
       "Minor versions (2.1, 2.2, …) only add: new optional properties on `ui.*` nodes and specs, new semantic tokens (each with a 2.0 fallback token), new services, methods, signals, contribution kinds and enum values. A plugin that targets 2.0 runs unchanged on every 2.x host.",
-      "A host runs a plugin whose contract has the same major version. When the plugin targets a newer minor version than the host, the host still loads it and logs one warning in the console.",
-      "Unknown optional keys in a `ui.*` props table or a spec table log one warning per key in the console and fall back to the default. They never raise an error.",
+      "A host rejects manifests with a different contract major version: a 2.x host does not load 1.x plugins. The host accepts a newer minor version within the same major, but APIs added in that minor version may be unavailable.",
+      "Unknown `ui.*` props cause render errors in debug builds. Release builds warn and ignore them. Unknown keys in contribution spec tables warn and are ignored.",
       "A deprecated property, method or token carries `@deprecated` in highstate.d.luau and in the docs, and keeps working for the whole 2.x line. Only a new major version can remove it.",
       "Names never change meaning within a major version: a token, enum value or method keeps its behavior and its type."
     ]

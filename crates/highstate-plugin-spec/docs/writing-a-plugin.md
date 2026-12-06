@@ -37,7 +37,7 @@ description = "A session's tokens, spend and last 20 tool calls"
 name = "show-spend"
 ```
 
-- `contract` names the [contract version](api.md#versioning) the plugin targets. Highstate 2.x hosts run 2.0 plugins. To migrate a 1.x plugin, remove any dependency on the retired Browser service and browser surface before updating its manifest.
+- `contract` names the [contract version](api.md#versioning) the plugin targets. Hosts implementing contract 2.x reject 1.x manifests, including for installed plugins, overrides, and `--plugin-dir` plugins. Before setting `contract = "2.0"`, remove any use of the retired `Browser` service and `ui.browserSurface`, and replace any reliance on implicit redraws with [explicit redraw requests](#4-react-to-events-and-do-async-work).
 - `entry` defaults to `init.luau`, the window half. Add `app = "app.luau"` for an app half.
 - The `#:schema` line gives TOML editors completion and checks from [`plugin.schema.json`](../../../plugins/plugin.schema.json).
 
@@ -121,7 +121,7 @@ local function setTitle(nextTitle: string)
 end
 ```
 
-Reactive service reads keep their own invalidation: for example, a render that reads `Terminal:List` can follow a host-side title change. If you *copy* the title into plugin state and draw that copy instead, notify on changes to the copy. A coroutine resuming is not a redraw request. Installed plugins, override folders, and `--plugin-dir` plugins using contract 1.0 keep their legacy implicit invalidation; they do not need to migrate to keep working. Do not rely on that fallback in new code.
+Reactive service reads keep their own invalidation: for example, a render that reads `Terminal:List` can follow a host-side title change. If you *copy* the title into plugin state and draw that copy instead, notify on changes to the copy. A coroutine resuming is not a redraw request.
 
 ```luau
 local Server = ctx:GetService("Server")
