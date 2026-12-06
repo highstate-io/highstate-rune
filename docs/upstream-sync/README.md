@@ -3,3 +3,21 @@
 `ledger.json` records the pre-fork comparison of OpenCode and OpenCode Rune. It is input to [upstream-sync-check.ts](../../scripts/upstream-sync-check.ts), not a Highstate backlog or compatibility checklist. For Highstate development, compare the Rune fork with the upstream change under consideration and evaluate its relevance to Designer.
 
 Paths in the ledger’s evidence refer to the repositories and revisions under review. The [archived Rune reports](https://github.com/anomalyco/opencode-rune/tree/f9f9b93ac9d2f3d7fb8ff90cbac1558bb08c64c7/docs/upstream-sync) include the browser, keyboard and port-verification notes cited there.
+
+## Rune imports and PR review
+
+`rune.rev` pins the exact imported commit from `anomalyco/opencode-rune:dev`
+(initially the fork point). Merge the upstream revision preserving its ancestry,
+update the pin in the same PR, and keep downstream adaptations separate where
+possible. Do not squash/rebase an import when landing it: the shared commit is
+the provenance. A cherry-pick without upstream ancestry is reviewed as a local
+patch. CI verifies the pin against the common history; missing, ambiguous or
+inconsistent provenance fails preparation rather than silently skipping review.
+
+For ordinary PRs both reviewers inspect the three-dot PR diff. For an import
+CI reconstructs Git's merge of the PR merge base and pinned upstream revision;
+only the difference from that expected tree is reviewed. Conflict resolutions
+are ours. An exact import plus its verified pin needs no model calls. PR builds
+still apply. The correctness and architecture passes publish one advisory
+comment on the reviewed revision; the architecture criteria are maintained in
+[the project reviewer](../../.opencode/agents/architecture-reviewer.md).
