@@ -21,3 +21,10 @@ are ours. An exact import plus its verified pin needs no model calls. PR builds
 still apply. The correctness and architecture passes publish one advisory
 comment on the reviewed revision; the architecture criteria are maintained in
 [the project reviewer](../../.opencode/agents/architecture-reviewer.md).
+
+Before posting, CI checks that the PR remains eligible and its head is unchanged.
+When `main` advances, CI skips the comment if the PR diff changed or if the
+reviewed and current base tips differ in `AGENTS.md`, `ARCHITECTURE.md`, the
+architecture reviewer, or the review workflow (which supplies the shared prompt
+and pins the correctness template version). Unrelated base advances do not
+prevent posting when the PR diff is unchanged.
