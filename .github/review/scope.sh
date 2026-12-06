@@ -37,17 +37,6 @@ if [[ "$actual" != "$imported" ]] || ! git merge-base --is-ancestor "$previous" 
   exit 1
 fi
 
-baseline=$merge_base
-if [[ "$imported" != "$previous" ]]; then
-  # Reconstruct the unadapted import. In a conflicted merge Git writes an
-  # expected tree with conflict markers; resolutions are downstream decisions.
-  merge_status=0
-  merge_result=$(git merge-tree --write-tree "$merge_base" "$imported") || merge_status=$?
-  (( merge_status <= 1 )) || exit "$merge_status"
-  baseline=${merge_result%%$'\n'*}
-  git cat-file -e "$baseline^{tree}"
-fi
-git diff --no-ext-diff --no-textconv --no-color --find-renames "$baseline" "$head" -- . ":(exclude)$pin" > "$output/pr.diff"
-git diff --no-ext-diff --no-textconv --no-renames --name-only -z "$baseline" "$head" -- . ":(exclude)$pin" > "$output/pr-paths"
+python3 "$(dirname "$0")/scope-diff.py" "$merge_base" "$head" "$previous" "$imported" "$pin" "$output"
 printf '%s\n' "$merge_base" > "$output/merge-base"
 printf '%s\n' "$imported" > "$output/rune-revision"
