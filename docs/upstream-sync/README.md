@@ -107,6 +107,10 @@ a build. Official build workflows have no `pull_request` trigger.
 Opening, synchronizing, reopening, marking ready, or retargeting to `main`
 requests a fresh review for an eligible same-repository PR. The read-only build
 plan applies the desktop and WebGPU path filters to the reviewed three-dot diff.
+Before dispatch and again before planning, CI evaluates Rune freshness against
+a fresh fetch of canonical `dev` from a trusted checkout. An older verdict
+without the freshness check cannot authorize a build. A conflict-only import
+also needs certification from that exact review attempt.
 Compiling guardrails and macOS, Windows, Linux and WebGPU jobs recheck the
 current PR lifecycle, review attempt and exact checkout SHA before running PR
 code. The base SHA must still be current; update the PR branch after a base
@@ -118,8 +122,16 @@ revision, which must be the current reviewed `main` SHA. The worker plan and
 candidate jobs check the same workflow SHA and use the exact reviewed candidate
 SHA only as build input. Candidate jobs have read-only tokens, no environment
 or secrets, and a per-tag cache scope that cannot write `main` caches. They only
-restore caches and produce artifacts; a separate cleanup job removes the tag.
-Reserve this tag prefix for the dispatcher.
+restore caches and produce artifacts. The dispatcher cancels older workers for
+the same PR; a separate trusted workflow removes disposable tags even when
+those workers are cancelled. Reserve this tag prefix for the dispatcher.
+
+The trusted workflows report `Highstate PR Build` as a commit status on the
+reviewed head. The dispatcher sets it pending. Completion reports success only
+when all selected builds pass or no build paths match. Dispatch failure,
+unexpected skips, cancellation and supersession finish it as a failure. Status
+writes are ordered on the reviewed SHA so older attempts cannot replace a newer
+result. No repository protection settings are changed by these workflows.
 
 A failed or cancelled review can be retried; successful completion starts
 dispatch automatically. To retry a build after tag cleanup, rerun its trusted

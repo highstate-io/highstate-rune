@@ -3,8 +3,8 @@ import argparse
 import json
 import os
 import re
-import secrets
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -12,10 +12,14 @@ WORKFLOW = "opencode-review.yml"
 BUILD_WORKFLOW = "highstate-rune-pr-build.yml"
 RUN_PREFIX = "Highstate review v1 |"
 PROOF_STEPS = {"Both independent review passes passed", "Verified pure Rune import"}
+FRESHNESS_STEP = "Check Rune freshness and determine review scope"
+RESOLUTIONS_STEP = "Certify Rune merge resolutions only"
 REFRESH_ACTIONS = {"opened", "reopened", "synchronize", "ready_for_review", "edited"}
 REVIEW_ENVIRONMENT = "opencode-review"
 TAG_PREFIX = "highstate-pr-ci-"
-TAG = re.compile(rf"refs/tags/{TAG_PREFIX}([1-9][0-9]*)-([1-9][0-9]*)-[0-9a-f]{{32}}")
+TAG = re.compile(rf"refs/tags/{TAG_PREFIX}(?P<pr>[1-9][0-9]*)-(?P<review>[1-9][0-9]*)-"
+                 r"(?P<review_attempt>[1-9][0-9]*)-(?P<dispatch>[1-9][0-9]*)-"
+                 r"(?P<dispatch_attempt>[1-9][0-9]*)-[0-9a-f]{32}")
 SHA = re.compile(r"[0-9a-f]{40}")
 TIMESTAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
 
@@ -134,8 +138,9 @@ class Gate:
         return max(reviews, key=lambda run: run["run_number"], default=None)
 
 class BuildGate(Gate):
-    def __init__(self, repository, run_id, attempt):
-        run = api(f"repos/{repository}/actions/runs/{run_id}")
+    def __init__(self, repository, run_id, attempt, *, historical=False):
+        resource = f"repos/{repository}/actions/runs/{run_id}"
+        run = api(f"{resource}/attempts/{attempt}" if historical else resource)
         if not identified_run(repository, run) or run["run_attempt"] != attempt:
             raise Blocked("This event is not the latest attempt of the trusted review workflow.")
         title = run["display_title"]
@@ -150,6 +155,8 @@ class BuildGate(Gate):
         if self.title != title or run["head_sha"] != self.head:
             raise Blocked("The review run does not match its event or candidate revision.")
         self.check_suite_id = run["check_suite_id"]
+        self.run_number = run["run_number"]
+        self.run = run
         self.run_id = run_id
         self.attempt = attempt
 
@@ -186,6 +193,15 @@ class BuildGate(Gate):
     def require_success(self):
         self.require_latest_success()
         self.require_current()
+        verdict = self.require_review_proof()
+        live = self.require_current()
+        self.require_latest_success()
+        print(f"Review {self.run_id} attempt {self.attempt}, PR #{self.number}: {verdict}.")
+        return live
+
+    def require_review_proof(self, *, resolutions_only=False):
+        if self.run["status"] != "completed" or self.run["conclusion"] != "success":
+            raise Blocked("The review attempt did not complete successfully.")
         jobs = api(f"repos/{self.repo}/actions/runs/{self.run_id}/attempts/{self.attempt}/jobs")["jobs"]
         proofs = [(job, step) for job in jobs for step in (job.get("steps") or [])
                   if step["name"] in PROOF_STEPS and step["status"] == "completed" and step["conclusion"] == "success"]
@@ -195,11 +211,14 @@ class BuildGate(Gate):
         if (job["run_id"] != self.run_id or job["run_attempt"] != self.attempt or job["head_sha"] != self.head
                 or job["status"] != "completed" or job["conclusion"] != "success"):
             raise Blocked("The latest attempt has no successful review verdict job.")
+        successful = {step["name"] for step in (job.get("steps") or [])
+                      if step["status"] == "completed" and step["conclusion"] == "success"}
+        if FRESHNESS_STEP not in successful:
+            raise Blocked("The review did not use the Rune freshness check. Request a fresh review.")
+        if resolutions_only and RESOLUTIONS_STEP not in successful:
+            raise Blocked("The review did not certify Rune merge resolutions. Request a fresh review.")
         self.require_main_deployment(job)
-        live = self.require_current()
-        self.require_latest_success()
-        print(f"Review {self.run_id} attempt {self.attempt}, PR #{self.number}: {step['name']}.")
-        return live
+        return step["name"]
 
     def require_main_deployment(self, job):
         # GitHub attaches a deployment to the actual job check run when it runs
@@ -229,65 +248,61 @@ class BuildGate(Gate):
                 or environment["updated_at"] > deployment["created_at"]):
             raise Blocked("The review environment must allow only main and predate the review deployment.")
 
-    def changed_paths(self):
+    def require_fresh_checkout(self):
         # Fetch objects into a trusted checkout. Candidate files are never checked out here.
+        if subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip() != self.base:
+            raise Blocked("Freshness must be evaluated using the reviewed main checkout.")
         subprocess.run(["git", "-c", "credential.helper=!gh auth git-credential", "fetch", "--no-tags", "origin",
                         f"refs/pull/{self.number}/head"], check=True)
         fetched = subprocess.check_output(["git", "rev-parse", "FETCH_HEAD"], text=True).strip()
         if fetched != self.head:
             raise Blocked("The pull request head changed before path selection.")
+        subprocess.run(["git", "fetch", "--no-tags", "https://github.com/anomalyco/opencode-rune.git", "refs/heads/dev"],
+                       check=True)
+        upstream = subprocess.check_output(["git", "rev-parse", "FETCH_HEAD"], text=True).strip()
+        if not SHA.fullmatch(upstream):
+            raise Blocked("Could not resolve the current canonical Rune dev revision.")
+        with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as scope:
+            try:
+                subprocess.run(["bash", ".github/review/scope.sh", self.base, self.head, upstream, scope], check=True)
+                mode = (Path(scope) / "freshness-mode").read_text().strip()
+            except (OSError, subprocess.CalledProcessError) as error:
+                raise Blocked("The reviewed commit did not pass the current Rune freshness and scope checks.") from error
+        if mode not in {"standard", "clean-import", "conflict-import"}:
+            raise Blocked("The Rune freshness check did not report a recognized mode.")
+        if mode == "conflict-import":
+            self.require_review_proof(resolutions_only=True)
+
+    def changed_paths(self):
         merge_base = unique_merge_base(self.base, self.head)
         paths = subprocess.check_output(["git", "diff", "--no-ext-diff", "--no-textconv", "--no-renames",
                                          "--name-only", "-z", merge_base, self.head, "--"])
         return [os.fsdecode(path) for path in paths.split(b"\0") if path]
 
 
-def read_event(mode):
+def read_worker_event():
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
-    name = os.environ["GITHUB_EVENT_NAME"]
-    ref = os.environ["GITHUB_REF"]
-    if mode == "dispatch" and name == "workflow_run" and ref == "refs/heads/main" and event["action"] == "completed":
-        source = event["workflow_run"]
-        if source["conclusion"] != "success":
-            raise Blocked("Only successful review completions can request dispatch.")
-        return int(source["id"]), int(source["run_attempt"])
-    if mode != "dispatch" and name == "workflow_dispatch" and os.environ["GITHUB_ACTOR"] == "github-actions[bot]":
-        match = TAG.fullmatch(ref)
-        if match and match.groups() == (event["inputs"]["review-run"], event["inputs"]["review-attempt"]):
-            return tuple(map(int, match.groups()))
-    raise Blocked("Untrusted orchestration event or candidate build ref.")
-
-
-def dispatch(repository, run_id, attempt, trusted_sha):
-    tag = f"{TAG_PREFIX}{run_id}-{attempt}-{secrets.token_hex(16)}"
-    ref = f"refs/tags/{tag}"
-    if not SHA.fullmatch(trusted_sha) or os.environ["GITHUB_SHA"] != trusted_sha:
-        raise Blocked("The dispatcher is not running from the reviewed main revision.")
-    created = json.loads(gh("--method", "POST", f"repos/{repository}/git/refs", "--input", "-",
-                            payload={"ref": ref, "sha": trusted_sha}))
-    if created["ref"] != ref or created["object"]["type"] != "commit" or created["object"]["sha"] != trusted_sha:
-        raise Blocked("GitHub did not create an isolated tag at the trusted main revision.")
-    try:
-        # The worker must load the trusted workflow at the dispatch ref, never a PR branch or tag.
-        gh("--method", "POST", f"repos/{repository}/actions/workflows/{BUILD_WORKFLOW}/dispatches", "--input", "-",
-           payload={"ref": tag, "inputs": {"review-run": str(run_id), "review-attempt": str(attempt)}})
-    except ApiUnavailable:
-        gh("--method", "DELETE", f"repos/{repository}/git/{ref}")
-        raise
-    print(f"Dispatched read-only PR candidate jobs on {ref}.")
+    if (os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch" and os.environ["GITHUB_ACTOR"] == "github-actions[bot]"
+            and os.environ["GITHUB_RUN_ATTEMPT"] == "1"):
+        match = TAG.fullmatch(os.environ["GITHUB_REF"])
+        inputs = event["inputs"]
+        if (match and match["pr"] == inputs["pr-number"] and match["review"] == inputs["review-run"]
+                and match["review_attempt"] == inputs["review-attempt"]):
+            return int(match["pr"]), int(match["review"]), int(match["review_attempt"])
+    raise Blocked("Untrusted candidate build ref.")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("dispatch", "plan", "check"))
+    parser.add_argument("mode", choices=("plan", "check"))
     parser.add_argument("--candidate", help="Exact checkout SHA of the candidate job")
     args = parser.parse_args()
     repo = os.environ["GITHUB_REPOSITORY"]
-    run_id, attempt = read_event(args.mode)
+    pr_number, run_id, attempt = read_worker_event()
     for retry in range(3):
         try:
             gate = BuildGate(repo, run_id, attempt)
-            if os.environ["GITHUB_SHA"] != gate.base:
+            if os.environ["GITHUB_SHA"] != gate.base or pr_number != gate.number:
                 raise Blocked("This workflow is not running from the reviewed main revision.")
             if args.mode == "check" and args.candidate != gate.head:
                 raise Blocked("The build checkout SHA is not the reviewed candidate.")
@@ -297,9 +312,8 @@ def main():
             if retry == 2:
                 raise
             time.sleep(3)
-    if args.mode == "dispatch":
-        dispatch(repo, run_id, attempt, gate.base)
     if args.mode == "plan":
+        gate.require_fresh_checkout()
         desktop, web = read_path_selection(gate.changed_paths())
         gate.require_current()
         gate.require_latest_success()

@@ -1,4 +1,8 @@
 name: Highstate PR Build
+run-name: >-
+  ${{ github.event_name == 'workflow_run' &&
+      format('Dispatch reviewed PR | {0} | {1}', github.event.workflow_run.id, github.event.workflow_run.run_attempt) ||
+      format('Reviewed PR build | {0}', github.ref_name) }}
 
 # Builds matching same-repository PRs targeting main as a side-by-side
 # macOS app ("Highstate · <branch>.app", io.highstate.rune.pr.<N>, badged icon)
@@ -13,6 +17,10 @@ on:
     types: [completed]
   workflow_dispatch:
     inputs:
+      pr-number:
+        description: Reviewed pull request number
+        required: true
+        type: string
       review-run:
         description: Trusted review run ID
         required: true
@@ -33,33 +41,61 @@ defaults:
     shell: bash
 
 jobs:
-  dispatch:
+  prepare:
     if: >-
       github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' &&
       github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request_target'
-    permissions:
-      actions: write
-      checks: read
-      contents: write
-      pull-requests: read
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      head-sha: ${{ steps.review.outputs.head-sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Identify the reviewed commit
+        id: review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/review/build_status.py prepare
+
+  dispatch:
+    needs: prepare
+    concurrency:
+      group: highstate-pr-status-${{ needs.prepare.outputs.head-sha }}
+      queue: max
+    permissions:
+      actions: write
+      checks: read
+      contents: write
+      pull-requests: read
+      statuses: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
       - name: Verify the completed review and dispatch on an isolated tag
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 .github/review/build_gate.py dispatch
+        run: python3 .github/review/build_status.py dispatch
 
   plan:
     if: >-
       github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]' &&
-      startsWith(github.ref, 'refs/tags/highstate-pr-ci-')
+      github.run_attempt == '1' && startsWith(github.ref, 'refs/tags/highstate-pr-ci-')
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      pull-requests: read
+      statuses: read
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 12
     outputs:
       desktop: ${{ steps.gate.outputs.desktop }}
       web: ${{ steps.gate.outputs.web }}
@@ -79,6 +115,10 @@ jobs:
           fetch-depth: 0
           fetch-tags: false
           persist-credentials: false
+      - name: Confirm the pending status belongs to this dispatcher
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/review/build_status.py authorize-worker
       - name: Verify review and select builds from the exact PR diff
         id: gate
         env:
@@ -288,24 +328,34 @@ jobs:
       ref: ${{ needs.plan.outputs.head-sha }}
       reviewed: true
 
-  cleanup:
+  aggregate:
+    name: Aggregate selected builds
     needs: [plan, guardrails, build-macos, build-windows, build-linux, build-web]
     if: >-
       always() && github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]' &&
-      startsWith(github.ref, 'refs/tags/highstate-pr-ci-')
-    permissions:
-      contents: write
+      github.run_attempt == '1' && startsWith(github.ref, 'refs/tags/highstate-pr-ci-')
+    permissions: {}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Remove the disposable CI tag
+      - name: Require each selected build to succeed
         env:
-          GH_TOKEN: ${{ github.token }}
+          PLAN: ${{ needs.plan.result }}
+          DESKTOP: ${{ needs.plan.outputs.desktop }}
+          WEB: ${{ needs.plan.outputs.web }}
+          GUARDRAILS: ${{ needs.guardrails.result }}
+          MACOS: ${{ needs.build-macos.result }}
+          WINDOWS: ${{ needs.build-windows.result }}
+          LINUX: ${{ needs.build-linux.result }}
+          WEB_BUILD: ${{ needs.build-web.result }}
         run: |
-          [[ "$GITHUB_REF" =~ ^refs/tags/highstate-pr-ci-[1-9][0-9]*-[1-9][0-9]*-[0-9a-f]{32}$ ]]
-          if ! response=$(gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/$GITHUB_REF" 2>&1); then
-            if [[ "$response" != *'(HTTP 404)'* ]]; then
-              printf '%s\n' "$response" >&2
-              exit 1
-            fi
-          fi
+          [[ "$PLAN" == success && "$DESKTOP" =~ ^(true|false)$ && "$WEB" =~ ^(true|false)$ ]]
+          desktop_result=skipped
+          web_result=skipped
+          if [[ "$DESKTOP" == true ]]; then desktop_result=success; fi
+          if [[ "$WEB" == true ]]; then web_result=success; fi
+          [[ "$GUARDRAILS" == "$desktop_result" && "$MACOS" == "$desktop_result" &&
+             "$WINDOWS" == "$desktop_result" && "$LINUX" == "$desktop_result" && "$WEB_BUILD" == "$web_result" ]]
+      - name: No build paths matched
+        if: needs.plan.outputs.desktop == 'false' && needs.plan.outputs.web == 'false'
+        run: echo 'The reviewed diff did not match a build path.'
