@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from build_gate import ApiUnavailable, Blocked, Gate
+from build_gate import ApiUnavailable, Blocked, Gate, unique_merge_base
 
 env = os.environ
 marker = "<!-- highstate-opencode-review:v1 -->\n"
@@ -50,9 +50,7 @@ def is_current():
                           stderr=subprocess.DEVNULL).returncode:
             subprocess.run(["git", "-C", "base", "-c", "credential.helper=!gh auth git-credential",
                             "fetch", "--no-tags", "origin", current_base], check=True)
-        current_merge_base = subprocess.check_output(
-            ["git", "-C", "base", "merge-base", head, current_base], text=True,
-        ).strip()
+        current_merge_base = unique_merge_base(current_base, head, cwd="base")
         if current_merge_base != merge_base and changed(merge_base, current_merge_base):
             print("The PR diff changed.")
             return False

@@ -3,7 +3,11 @@
 set -euo pipefail
 base=$1 head=$2 upstream=$3 output=$4
 pin=docs/upstream-sync/rune.rev
-merge_base=$(git merge-base "$base" "$head")
+if ! merge_base=$(git merge-base --all "$base" "$head") || [[ ! "$merge_base" =~ ^[0-9a-f]{40}$ ]]; then
+  echo 'Cannot determine a unique PR merge base. Update the PR branch by merging the current base branch, then rerun review.' >&2
+  exit 1
+fi
+
 read_pin() {
   local revision
   if [[ "$(git ls-tree --format='%(objectmode)' "$1" -- "$pin")" != 100644 ]]; then

@@ -20,7 +20,11 @@ the provenance. A cherry-pick without upstream ancestry is reviewed as a local
 patch. CI verifies the pin against the common history; missing, ambiguous or
 inconsistent provenance fails preparation rather than silently skipping review.
 
-For ordinary PRs both reviewers inspect the three-dot PR diff. For an import
+Review and build path selection require exactly one best common ancestor of
+the PR head and base branch. If Git cannot find a unique merge base, for
+example after parallel Rune imports, merge the current base branch into the
+PR branch and rerun review. For ordinary PRs both reviewers inspect the
+three-dot PR diff. For an import
 CI reconstructs Git's merge of the PR merge base and pinned upstream revision;
 only the difference from that expected tree is reviewed. Conflict resolutions
 are ours. An exact import plus its verified pin needs no model calls and receives
@@ -54,8 +58,9 @@ downstream diff passes without model output. Repository merge protection is
 configured separately.
 
 Before publishing or dismissing requests, CI checks that the PR remains eligible
-and its head is unchanged. When `main` advances, CI fails the stale review if the
-PR diff changed or if the reviewed and current base tips differ in `AGENTS.md`, `ARCHITECTURE.md`, the
+and its head is unchanged. When `main` advances, CI requires a unique merge
+base with the PR head and fails the stale review if the PR diff changed or if
+the reviewed and current base tips differ in `AGENTS.md`, `ARCHITECTURE.md`, the
 architecture reviewer, the review workflow (which supplies the shared prompt
 and pins the correctness template version), or any helper in `.github/review/`.
 Unrelated base advances do not prevent posting when the PR diff is unchanged.

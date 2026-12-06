@@ -72,6 +72,16 @@ def api(*args):
     return json.loads(gh(*args))
 
 
+def unique_merge_base(base, head, *, cwd=None):
+    result = subprocess.run(["git", "merge-base", "--all", base, head], cwd=cwd,
+                            stdout=subprocess.PIPE, text=True)
+    revision = result.stdout.strip()
+    if result.returncode or not SHA.fullmatch(revision):
+        raise Blocked("Cannot determine a unique PR merge base. "
+                      "Update the PR branch by merging the current base branch, then rerun review.")
+    return revision
+
+
 def read_path_selection(paths):
     desktop = any(path.startswith(DESKTOP_PATHS) or path in DESKTOP_FILES for path in paths)
     web = any(path.startswith(WEB_PATHS) or path in WEB_FILES
@@ -226,8 +236,9 @@ class BuildGate(Gate):
         fetched = subprocess.check_output(["git", "rev-parse", "FETCH_HEAD"], text=True).strip()
         if fetched != self.head:
             raise Blocked("The pull request head changed before path selection.")
+        merge_base = unique_merge_base(self.base, self.head)
         paths = subprocess.check_output(["git", "diff", "--no-ext-diff", "--no-textconv", "--no-renames",
-                                         "--name-only", "-z", f"{self.base}...{self.head}", "--"])
+                                         "--name-only", "-z", merge_base, self.head, "--"])
         return [os.fsdecode(path) for path in paths.split(b"\0") if path]
 
 
