@@ -167,7 +167,9 @@ if a newer review owns the current status. The dispatcher and worker titles also
 number and event time. If the historical review returns 404, the result job
 can fail the exact pending status and clean any bound worker tag, even if
 dispatch stopped before a worker was launched. It cannot grant build
-permission or publish success.
+permission or publish success. If the dispatcher itself was removed, the
+completed worker can only fail its own pending status and clean its bound
+tag, using the bot's recorded binding and the worker's verified run.
 Reserve this tag prefix for the dispatcher.
 
 The trusted workflows report `Highstate PR Build / PR #<number>` on the

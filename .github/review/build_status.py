@@ -116,6 +116,29 @@ class Worker:
                 f"-worker-{self.run_id}-{self.nonce}")
 
 
+@dataclass(frozen=True)
+class WorkerWithoutDispatcher:
+    gate: MissingReview
+    tag: re.Match
+    run_id: int
+
+    @property
+    def ref(self):
+        return self.tag.string
+
+    def owns_pending(self, status):
+        if not status or status["creator"]["login"] != "github-actions[bot]" or status["state"] != "pending":
+            return False
+        try:
+            dispatcher, owner, binding = status_identity(self.gate, status["target_url"])
+        except Blocked:
+            return False
+        return (binding == (self.run_id, self.ref.rsplit("-", 1)[-1])
+                and dispatcher == int(self.tag["dispatch"]) and owner.dispatch_attempt == int(self.tag["dispatch_attempt"])
+                and owner.dispatch > 0 and owner.epoch == self.gate.epoch
+                and owner.review == self.gate.run_number and owner.review_attempt == self.gate.attempt)
+
+
 def build_run(repository, run, event):
     return (run["event"] == event and run["path"].split("@", 1)[0] == f".github/workflows/{BUILD_WORKFLOW}"
             and (run["repository"] or {}).get("full_name") == repository)
@@ -178,8 +201,16 @@ def dispatch_metadata(repository, run, *, completion=False):
 
 
 def worker_metadata(repository, run, tag, *, completion=False):
-    router = api(f"repos/{repository}/actions/runs/{int(tag['dispatch'])}/attempts/{int(tag['dispatch_attempt'])}")
     record = REVIEW_RECORD.fullmatch(run["display_title"].rsplit(" | ", 1)[-1])
+    try:
+        router = api(f"repos/{repository}/actions/runs/{int(tag['dispatch'])}/attempts/{int(tag['dispatch_attempt'])}")
+    except ApiNotFound:
+        if not completion or not record or run["run_attempt"] != 1:
+            raise
+        head, review_number, epoch = record.groups()
+        gate = MissingReview(repository, int(tag["pr"]), head, run["head_sha"], epoch,
+                             int(review_number), int(tag["review"]), int(tag["review_attempt"]))
+        return WorkerWithoutDispatcher(gate, tag, run["id"])
     try:
         dispatch = dispatch_metadata(repository, router, completion=completion)
     except ApiNotFound:
@@ -552,11 +583,14 @@ def matching_refs(repository, prefix):
     return api(f"repos/{repository}/git/matching-refs/tags/{prefix}")
 
 
-def remove_tag(repository, ref):
+def remove_tag(repository, ref, *, commit=None):
     if not TAG.fullmatch(ref):
         raise Blocked("Ref is not a disposable PR build tag.")
     tag = ref.removeprefix("refs/tags/")
-    if any(row["ref"] == ref for row in matching_refs(repository, tag)):
+    row = next((row for row in matching_refs(repository, tag) if row["ref"] == ref), None)
+    if row:
+        if commit is not None and (row["object"]["type"], row["object"]["sha"]) != ("commit", commit):
+            raise Blocked("The worker tag no longer points at its recorded workflow commit.")
         try:
             gh("--method", "DELETE", f"repos/{repository}/git/{ref}")
         except ApiUnavailable:
@@ -605,7 +639,7 @@ def launch(dispatch):
 
 def verify_build_completion(repository, run, reporting):
     stored = api(f"repos/{repository}/actions/runs/{int(run['id'])}/attempts/{int(run['run_attempt'])}")
-    ref = reporting.ref if isinstance(reporting, Worker) else "refs/heads/main"
+    ref = reporting.ref if isinstance(reporting, (Worker, WorkerWithoutDispatcher)) else "refs/heads/main"
     require_canonical_runs(repository, BUILD_WORKFLOW, ref, run, stored)
     require_completed_source(run, stored)
 
@@ -653,6 +687,11 @@ def await_worker_aggregate(repository, worker):
 def completed_build(repository, run, reporting):
     verify_build_completion(repository, run, reporting)
     gate = reporting.gate
+    if isinstance(reporting, WorkerWithoutDispatcher):
+        previous = previous_status(gate)
+        if reporting.owns_pending(previous):
+            write_status(gate, "failure", "The dispatcher for this completed worker is no longer available", previous["target_url"])
+        return
     if not isinstance(reporting, Worker):
         # Success means the dispatcher handed off; only the worker can finish that status.
         if run["conclusion"] != "success":
@@ -714,6 +753,10 @@ def completed_build(repository, run, reporting):
 
 def cleanup_build(repository, run, reporting):
     verify_build_completion(repository, run, reporting)
+    if isinstance(reporting, WorkerWithoutDispatcher):
+        if any(reporting.owns_pending(row) for row in status_history(reporting.gate)):
+            remove_tag(repository, reporting.ref, commit=run["head_sha"])
+        return
     if isinstance(reporting, Worker):
         if run["run_attempt"] != 1:
             return
@@ -797,6 +840,8 @@ def main():
         if mode == "cleanup":
             cleanup_build(repository, source, reporting)
             return
+        if isinstance(reporting, WorkerWithoutDispatcher):
+            verify_build_completion(repository, source, reporting)
     with open(os.environ["GITHUB_OUTPUT"], "a") as output:
         print(f"pr-number={gate.number}", file=output)
         print(f"head-sha={gate.head}", file=output)
