@@ -79,7 +79,7 @@
 </div>
 <div id="notice" class="box" role="status"><span data-say="rune.web.limits"></span><br><button type="button" data-say="common.ok"></button></div>
 <div id="offline-ready" class="box" hidden>
-  <p role="status" data-say="rune.web.offline.ready"></p>
+  <p id="offline-message" role="status" data-say="rune.web.offline.ready"></p>
   <div class="actions">
     <button type="button" id="offline-reload" data-say="rune.web.offline.reload"></button>
     <button type="button" id="offline-later" class="quiet" data-say="rune.web.stay.no"></button>
@@ -239,15 +239,21 @@
     body: JSON.stringify({ stage, source: String(words ?? '').slice(0, 300), ua: navigator.userAgent, standalone: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true }) }).catch(() => {});
   async function registerOfflineWorker() {
     const workers = navigator.serviceWorker;
-    if (!workers) return;
+    if (!workers) return false;
     const registration = await workers.register('sw.js', { scope: './' });
-    if (workers.controller) return;
+    if (workers.controller) return false;
     const ready = await workers.ready;
-    if (ready.scope !== registration.scope || workers.controller) return;
+    return ready.scope === registration.scope && !workers.controller;
+  }
 
+  function offerOfflineReload(reloadNeedsPassword) {
+    if (navigator.serviceWorker.controller) return;
     // A first visit loaded from the network. Reload by choice, rather than
     // swapping future asset requests to a different build in the middle of a tab.
     const notice = document.querySelector('#offline-ready');
+    if (reloadNeedsPassword) {
+      document.querySelector('#offline-message').textContent = say('rune.web.offline.passwordNotSaved');
+    }
     document.querySelector('#offline-reload').onclick = () => location.reload();
     document.querySelector('#offline-later').onclick = () => notice.remove();
     notice.hidden = false;
@@ -272,10 +278,17 @@
       // "Loading" stays until the first frame is on screen. Then the page offers to stay signed
       // in, once, if this open came with a password; then the preview notice, until its OK is
       // pressed once (the connect form says the same each time it shows).
-      const offer = signIn === 'offer' && !readJson(DECLINED_KEY, []).includes(server) ? { server, password } : null;
+      const entered = signIn === 'offer' ? { server, password } : null;
+      const offer = entered && !readJson(DECLINED_KEY, []).includes(server) ? entered : null;
       document.addEventListener('runepresent', () => {
         status.remove();
+        // Install in the background, but ask to reload only after sign-in consent.
+        const offline = registerOfflineWorker().catch(() => false);
         const notice = () => {
+          const reloadNeedsPassword = entered !== null && entered.password !== (
+            readJson(SIGNIN_KEY, {})[entered.server] ?? cookieKept()[entered.server]
+          );
+          offline.then(ready => { if (ready) offerOfflineReload(reloadNeedsPassword); });
           const box = document.querySelector('#notice');
           try { if (localStorage.getItem(NOTICE_KEY)) { box.remove(); return; } } catch {}
           box.style.display = 'block';
@@ -284,8 +297,6 @@
             try { localStorage.setItem(NOTICE_KEY, '1'); } catch {}
           };
         };
-        // The page's files on the device, once the first frame is up (`sw.js`).
-        registerOfflineWorker().catch(() => {});
         if (!offer) { notice(); return; }
         const box = document.querySelector('#stay');
         document.querySelector('#stay-body').textContent = say('rune.web.stay.body', { server: offer.server });

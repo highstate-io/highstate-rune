@@ -341,6 +341,7 @@
   "rune.web.limits": "A preview: dictation and updates don't work in the browser yet. Sessions you open are the server's own: what you send, rename and delete reaches it.",
   "rune.web.loading": "Loading…",
   "rune.web.needsJspi": "Update your browser to use Highstate: Chrome or Edge 137, Firefox 153, Safari 27 or newer. On iPhone and iPad every browser needs iOS 27.",
+  "rune.web.offline.passwordNotSaved": "Offline copy ready. Your password wasn’t saved, so you’ll need to sign in again after reloading.",
   "rune.web.offline.ready": "Highstate is ready to open from this device. Reload when you're ready to use the offline copy.",
   "rune.web.offline.reload": "Reload",
   "rune.web.signOut": "Sign out",
