@@ -88,6 +88,13 @@ async function retireOtherBuilds(keep) {
   }
 }
 
+async function waitForInstall(worker) {
+  if (worker.state === 'installing') {
+    await new Promise(resolve => worker.addEventListener('statechange', resolve, { once: true }));
+  }
+  return worker.state;
+}
+
 self.addEventListener('message', event => {
   const { installing, waiting } = self.registration;
   const candidate = event.source;
@@ -97,15 +104,20 @@ self.addEventListener('message', event => {
       typeof cache !== 'string' || !cache.startsWith(CACHE_PREFIX)) return;
 
   event.waitUntil((async () => {
-    if (candidate.state === 'installing') {
-      await new Promise(resolve => candidate.addEventListener('statechange', resolve, { once: true }));
-    }
-    // A rollback may reuse an old cache name. Don't race the next install's writes.
-    await navigator.locks.request(CACHE_PREFIX, async () => {
-      if (self.registration.waiting === candidate && !self.registration.installing) {
+    await waitForInstall(candidate);
+    for (;;) {
+      // A rollback may reuse an old cache name. Don't race the next install's writes.
+      const competing = await navigator.locks.request(CACHE_PREFIX, async () => {
+        if (self.registration.waiting !== candidate) return null;
+        const installing = self.registration.installing;
+        if (installing && installing.state !== 'redundant') return installing;
         await retireOtherBuilds([CACHE, cache]);
-      }
-    });
+        return null;
+      });
+      // A successful replacement owns the next cleanup. On failure this
+      // candidate still waits, so recheck under the lock after that install.
+      if (!competing || await waitForInstall(competing) !== 'redundant') return;
+    }
   })());
 });
 
