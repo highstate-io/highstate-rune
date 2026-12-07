@@ -9,11 +9,15 @@ use highstate_i18n::t;
 use rune::{PointerPress, Tx};
 
 fn target(app: &App, href: &str) -> Option<(String, Link)> {
-    if App::is_root_relative_artifact_link(href) || browser_policy::is_raw_unc_href(href) {
+    if browser_policy::is_raw_unc_href(href) {
         return None;
     }
     let href = href.strip_prefix(highstate_ui::style::CODE_LINK).unwrap_or(href).trim();
-    let raw_dir = links::link_directory(app, app.active_session_id()?);
+    let sid = app.active_session_id()?;
+    if app.is_root_relative_artifact_link(Some(sid), href) {
+        return None;
+    }
+    let raw_dir = links::link_directory(app, sid);
     let pinned = if app.can_reveal_outside() {
         app.pinned_local_root(&raw_dir)
     } else {
@@ -178,10 +182,12 @@ pub(crate) fn load_video(app: &mut App, href: &str) -> Option<String> {
 
 pub(crate) fn menu(app: &mut App, href: &str, press: PointerPress, tx: &mut Tx) -> bool {
     let menu = Menu::new(t!("ui.message.moreActions")).min_width(160.0);
-    if App::is_root_relative_artifact_link(href) || web_url(href) {
+    let sid = app.active_session_id();
+    let artifact = app.is_server_artifact_link(sid, href);
+    if artifact || web_url(href) {
         let url = href.to_owned();
-        let sid = app.active_session_id().map(str::to_owned);
-        let menu = if app.is_server_artifact_link(sid.as_deref(), &url) {
+        let sid = sid.map(str::to_owned);
+        let menu = if artifact {
             menu
         } else {
             menu.item(Item::new("external", t!("rune.browser.menu.external")))

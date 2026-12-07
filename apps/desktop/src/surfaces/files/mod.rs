@@ -302,7 +302,8 @@ impl FilesHost for App {
 
     fn plugin_open_link(&mut self, href: &str, tx: &mut Tx) -> bool {
         // Let registered handlers take the link before suppressing unhandled artifact routes.
-        crate::plugin_host::open_link(self, href, tx) || Self::is_root_relative_artifact_link(href)
+        crate::plugin_host::open_link(self, href, tx)
+            || self.is_root_relative_artifact_link(self.active_session_id(), href)
     }
 
     fn plugin_file_viewer(&self, p: &Pal, sid: &str, directory: &str, path: &str) -> Option<El> {
@@ -452,7 +453,7 @@ impl App {
             || browser_policy::preview::is_preview_scheme(trimmed)
             || browser_policy::preview::is_workspace_scheme(trimmed)
             || browser_policy::preview::is_artifact_scheme(trimmed)
-            || Self::is_root_relative_artifact_link(trimmed)
+            || self.is_root_relative_artifact_link(sid, trimmed)
         {
             return;
         }
@@ -488,7 +489,7 @@ impl App {
 
     pub fn open_link(&mut self, sid: &str, from: Option<&str>, href: &str, tx: &mut Tx) {
         // Direct file opens (e.g. terminal links) need not pass through the plugin hook.
-        if !Self::is_root_relative_artifact_link(href) {
+        if !self.is_root_relative_artifact_link(Some(sid), href) {
             open_link(self, sid, from, href, tx);
         }
     }

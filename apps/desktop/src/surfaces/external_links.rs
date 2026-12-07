@@ -9,41 +9,44 @@ use url::Url;
 
 const ARTIFACT_ROUTE: &str = "/api/experimental/artifacts/";
 
-impl App {
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) fn link_server(&self, sid: Option<&str>) -> ServerKey {
-        sid.and_then(|id| runtime::session_server_key(self, id))
-            .unwrap_or_else(|| runtime::active(self).clone())
-    }
+fn is_root_relative(href: &str) -> bool {
+    href.strip_prefix('/').is_some_and(|path| !path.starts_with(['/', '\\']))
+}
 
-    #[cfg(target_arch = "wasm32")]
-    fn link_server(&self, sid: Option<&str>) -> ServerKey {
+impl App {
+    pub(crate) fn link_server(&self, sid: Option<&str>) -> ServerKey {
+        // The visible session's route identifies its server even if a parked tab shares its ID.
         if let crate::Route::Session { id, server } = &*self.route
             && sid == Some(id.as_str())
         {
             return server.clone();
         }
-        self.tabs
+        #[cfg(not(target_arch = "wasm32"))]
+        let owner = sid.and_then(|id| runtime::session_server_key(self, id));
+        #[cfg(target_arch = "wasm32")]
+        let owner = self.tabs
             .iter()
             .find(|tab| tab.kind == crate::tabs::TabKind::Session && sid == Some(tab.id.as_str()))
-            .map_or_else(|| runtime::active(self).clone(), |tab| tab.server.clone())
+            .map(|tab| tab.server.clone());
+        owner.unwrap_or_else(|| runtime::active(self).clone())
     }
 
-    /// Root-relative artifact routes have no web origin and must be caught before file dispatch.
-    pub(crate) fn is_root_relative_artifact_link(href: &str) -> bool {
-        href.trim().starts_with(ARTIFACT_ROUTE)
+    /// Catch artifact URLs without a scheme before they can be classified as files.
+    pub(crate) fn is_root_relative_artifact_link(&self, sid: Option<&str>, href: &str) -> bool {
+        let href = href.trim();
+        is_root_relative(href) && self.is_server_artifact_link(sid, href)
     }
 
     pub(crate) fn is_server_artifact_link(&self, sid: Option<&str>, href: &str) -> bool {
-        Self::is_root_relative_artifact_link(href)
-            || self.is_artifact_for_server(&self.link_server(sid), href.trim())
+        let href = href.trim();
+        // Keep recognizing the unmounted route even without a known server.
+        href.starts_with(ARTIFACT_ROUTE)
+            || ((is_root_relative(href) || destination_origin(href).is_some())
+                && self.is_artifact_for_server(&self.link_server(sid), href))
     }
 
+    /// `href` is a root-relative reference or a validated absolute HTTP(S) URL.
     fn is_artifact_for_server(&self, key: &ServerKey, href: &str) -> bool {
-        if destination_origin(href).is_none() {
-            return false;
-        }
-        let Ok(link) = Url::parse(href) else { return false };
         #[cfg(not(target_arch = "wasm32"))]
         let live = runtime::live_server_for_key(self, key);
         #[cfg(target_arch = "wasm32")]
@@ -56,6 +59,7 @@ impl App {
         });
         let base = server.as_ref().map_or_else(|| key.as_str(), |server| server.base.as_str());
         let Ok(base) = Url::parse(base) else { return false };
+        let Ok(link) = base.join(href) else { return false };
         base.origin() == link.origin()
             && link.path().strip_prefix(base.path().trim_end_matches('/'))
                 .is_some_and(|path| path.starts_with(ARTIFACT_ROUTE))
@@ -94,7 +98,7 @@ impl App {
             || browser_policy::preview::is_artifact_scheme(trimmed)
             || browser_policy::preview::is_preview_scheme(trimmed)
             || browser_policy::preview::is_workspace_scheme(trimmed)
-            || Self::is_root_relative_artifact_link(trimmed)
+            || self.is_root_relative_artifact_link(sid, trimmed)
         {
             return;
         }
