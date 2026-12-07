@@ -6,15 +6,67 @@
 // - the worker gets the first-frame files, their expected digests, and an offline cache version.
 // Usage: node (or bun) scripts/web-page.mjs <built folder>
 import { createHash } from "node:crypto"
+import { spawnSync } from "node:child_process"
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
-import { join, relative, sep } from "node:path"
-import { fileURLToPath } from "node:url"
+import { extname, join, relative, sep } from "node:path"
+import { fileURLToPath, pathToFileURL } from "node:url"
+import * as vm from "node:vm"
 
 const out = process.argv[2]
 if (!out) throw new Error("usage: node scripts/web-page.mjs <built folder>")
+// Node's public VM module parser needs this flag. Bun can scan imports directly.
+if (!process.versions.bun && !vm.SourceTextModule && !process.execArgv.includes("--experimental-vm-modules")) {
+  const result = spawnSync(process.execPath, ["--experimental-vm-modules", ...process.argv.slice(1)], { stdio: "inherit" })
+  if (result.error) throw result.error
+  process.exit(result.status ?? 1)
+}
+
 const root = fileURLToPath(new URL("..", import.meta.url))
 const locales = join(root, "crates", "opencode-i18n", "locales")
 const SHARED = ["common.connect", "common.ok"]
+
+function moduleScanner() {
+  if (process.versions.bun) {
+    const parser = new Bun.Transpiler({ loader: "js" })
+    return (source) => parser.scanImports(source)
+      .filter(({ kind }) => kind === "import-statement")
+      .map(({ path }) => path)
+  }
+  return (source) => {
+    // Construction parses static imports and re-exports without linking or executing the module.
+    const module = new vm.SourceTextModule(source)
+    return module.moduleRequests?.map(({ specifier }) => specifier) ?? module.dependencySpecifiers
+  }
+}
+
+function packagedModules(packaged) {
+  const scan = moduleScanner()
+  const available = new Set(packaged)
+  const modules = new Set(["app.js"])
+  for (const path of modules) {
+    // JSON imports are assets too, but have no JS module dependencies.
+    if (extname(path) === ".json") continue
+    const file = pathToFileURL(join(out, path))
+    let imports
+    try {
+      imports = scan(readFileSync(file, "utf8"))
+    } catch (error) {
+      throw new Error(`Could not read packaged module ${path}: ${error.message}`)
+    }
+    for (const specifier of imports) {
+      if (specifier.startsWith("/") && !specifier.startsWith("//")) {
+        throw new Error(`Packaged module ${path} imports ${specifier} from the origin root; use a relative path`)
+      }
+      if (!specifier.startsWith("./") && !specifier.startsWith("../")) continue
+      const target = relative(out, fileURLToPath(new URL(specifier, file))).split(sep).join("/")
+      if (!available.has(target) || target === "index.html" || target === "sw.js") {
+        throw new Error(`Missing packaged module ${specifier} imported by ${path} (resolved to ${target})`)
+      }
+      modules.add(target)
+    }
+  }
+  return [...modules].sort()
+}
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex")
 const wasmDigest = sha256(readFileSync(join(out, "app_bg.wasm")))
@@ -40,15 +92,17 @@ const html = readFileSync(join(root, "apps", "web", "index.html"), "utf8")
   .replace('<script id="page" type="application/json">{}</script>', `<script id="page" type="application/json">${json}</script>`)
 const files = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : [join(dir, e.name)]))
 const packaged = files(out).map((file) => relative(out, file).split(sep).join("/")).sort()
-const shell = [
+// Keep the required package layout even when a directory has no matching shell files.
+for (const dir of ["icons", "fonts"]) readdirSync(join(out, dir))
+const shell = [...new Set([
   "",
-  "app.js",
+  ...packagedModules(packaged),
   "app_bg.wasm",
   "manifest.webmanifest",
   ...packaged.filter((f) => f.startsWith("snippets/") && f.endsWith(".js")),
   ...packaged.filter((f) => f.startsWith("icons/")),
   ...packaged.filter((f) => f.startsWith("fonts/") && /CommitMono-.*\.otf$/.test(f)),
-]
+])]
 // Version the Highstate cache independently of the legacy Wasm build id. Include on-demand
 // assets (the worker's LATER paths) and Brotli variants the host can use in responses.
 const cacheFiles = new Set(shell.slice(1))
