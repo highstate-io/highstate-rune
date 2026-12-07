@@ -126,9 +126,11 @@ candidate jobs check the same workflow SHA and use the exact reviewed candidate
 SHA only as build input. Candidate jobs have read-only tokens, no environment
 or secrets, and a per-tag cache scope that cannot write `main` caches. They only
 restore caches and produce artifacts. The dispatcher cancels older workers for
-the same review when retrying a dispatch. A separate trusted workflow removes
-disposable tags even when workers are cancelled. Reserve this tag prefix for
-the dispatcher.
+the same review when retrying a dispatch. It records GitHub's returned worker
+run ID and tag in the pending status. Only that run can build, finish the
+status, or clean up its bound tag. A separate trusted cleanup job uses the
+recorded binding even if a newer review owns the current status. Reserve this
+tag prefix for the dispatcher.
 
 The trusted workflows report `Highstate PR Build / PR #<number>` on the
 reviewed head. The PR number in the context keeps reviews and builds separate

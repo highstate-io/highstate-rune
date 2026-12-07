@@ -68,6 +68,29 @@ class Dispatch:
         return status_target(self.gate, self.run["id"], self.owner.dispatch_attempt, self.owner)
 
 
+@dataclass(frozen=True)
+class Worker:
+    dispatch: Dispatch
+    run_id: int
+    nonce: str
+
+    @property
+    def gate(self):
+        return self.dispatch.gate
+
+    @property
+    def owner(self):
+        return self.dispatch.owner
+
+    @property
+    def ref(self):
+        return f"refs/tags/{self.dispatch.tag_prefix}{self.nonce}"
+
+    @property
+    def target(self):
+        return f"{self.dispatch.target}-worker-{self.run_id}-{self.nonce}"
+
+
 def build_run(repository, run, event):
     return (run["event"] == event and run["path"].split("@", 1)[0] == f".github/workflows/{BUILD_WORKFLOW}"
             and (run["repository"] or {}).get("full_name") == repository)
@@ -118,10 +141,10 @@ def dispatch_metadata(repository, run):
 def worker_metadata(repository, run, tag):
     router = api(f"repos/{repository}/actions/runs/{int(tag['dispatch'])}/attempts/{int(tag['dispatch_attempt'])}")
     dispatch = dispatch_metadata(repository, router)
-    if (not tag.string.startswith(f"refs/tags/{dispatch.tag_prefix}")
-            or run["head_sha"] != dispatch.gate.base):
+    prefix = f"refs/tags/{dispatch.tag_prefix}"
+    if not tag.string.startswith(prefix) or run["head_sha"] != dispatch.gate.base:
         raise Blocked("Worker tag does not match the dispatcher and reviewed main revision.")
-    return dispatch
+    return Worker(dispatch, int(run["id"]), tag.string.removeprefix(prefix))
 
 
 def event_source():
@@ -205,22 +228,28 @@ def current_dispatch(repository, source):
 
 def status_identity(gate, target):
     repo = re.escape(f"{os.environ['GITHUB_SERVER_URL']}/{gate.repo}/actions/runs/")
-    match = re.fullmatch(repo + rf"([1-9][0-9]*)/attempts/([0-9]+)#pr-{gate.number}-review-([0-9]+)-([0-9]+)-build-([0-9]+)",
+    match = re.fullmatch(repo + rf"([1-9][0-9]*)/attempts/([0-9]+)#pr-{gate.number}-review-([0-9]+)-([0-9]+)-build-([0-9]+)"
+                         r"(?:-worker-([1-9][0-9]*)-([0-9a-f]{32}))?",
                          target or "")
     if not match:
         raise Blocked(f"Unexpected owner of the {status_context(gate)} status.")
-    run, attempt, review, review_attempt, router = map(int, match.groups())
-    return run, Owner(review, review_attempt, router, attempt)
+    run, attempt, review, review_attempt, router = map(int, match.groups()[:5])
+    binding = (int(match[6]), match[7]) if match[6] else None
+    return run, Owner(review, review_attempt, router, attempt), binding
 
 
 def describe_owner(reporting, target):
     return status_identity(reporting.gate, target)[1]
 
 
-def previous_status(gate):
+def status_history(gate):
     pages = api(f"repos/{gate.repo}/commits/{gate.head}/statuses?per_page=100", "--paginate", "--slurp")
     context = status_context(gate)
-    return next((row for page in pages for row in page if row["context"] == context), None)
+    return (row for page in pages for row in page if row["context"] == context)
+
+
+def previous_status(gate):
+    return next(status_history(gate), None)
 
 
 def write_status(gate, state, description, target):
@@ -275,13 +304,14 @@ def previous_green_dispatch(gate):
     previous = previous_status(gate)
     if not previous or previous["state"] != "success" or previous["creator"]["login"] != "github-actions[bot]":
         return None
-    run_id, owner = status_identity(gate, previous["target_url"])
+    run_id, owner, binding = status_identity(gate, previous["target_url"])
     if owner.dispatch <= 0:
         return None
     router = api(f"repos/{gate.repo}/actions/runs/{run_id}/attempts/{owner.dispatch_attempt}")
     require_canonical_runs(gate.repo, BUILD_WORKFLOW, "refs/heads/main", router)
     old = dispatch_metadata(gate.repo, router)
-    if (old.target != previous["target_url"] or old.gate.head != gate.head
+    target = Worker(old, *binding).target if binding is not None else old.target
+    if (target != previous["target_url"] or old.gate.head != gate.head
             or router["status"] != "completed" or router["conclusion"] != "success"):
         return None
     require_canonical_runs(gate.repo, WORKFLOW, "refs/heads/main", old.gate.run)
@@ -327,8 +357,7 @@ def publish_status(reporting, state, description):
             raise Blocked(f"The {status_context(reporting.gate)} status was not created by GitHub Actions.")
         if previous and describe_owner(reporting, previous.get("target_url")) >= reporting.owner:
             return False
-    elif (previous is None or previous["creator"]["login"] != "github-actions[bot]"
-          or previous["target_url"] != reporting.target or previous["state"] != "pending"):
+    elif not owns_pending_status(reporting, previous):
         return False
     write_status(reporting.gate, state, description, reporting.target)
     return True
@@ -347,18 +376,34 @@ def require_review_claim(dispatch):
     raise Blocked("The exact review attempt does not own the PR build status.")
 
 
+def owns_pending_status(reporting, status):
+    return (status is not None and status["creator"]["login"] == "github-actions[bot]"
+            and status["state"] == "pending" and status["target_url"] == reporting.target)
+
+
 def require_pending_status(reporting):
-    for retry in range(3):
+    worker = isinstance(reporting, Worker)
+    retries = 10 if worker else 3
+    for retry in range(retries):
         status = previous_status(reporting.gate)
-        if status is not None:
-            if (status["target_url"] == reporting.target and status["state"] == "pending"
-                    and status["creator"]["login"] == "github-actions[bot]"):
-                return
-            if describe_owner(reporting, status["target_url"]) >= reporting.owner:
-                break
-        if retry < 2:
+        if owns_pending_status(reporting, status):
+            return
+        # A dispatched runner can see the initial pending status before the
+        # dispatcher records the returned ID. An already bound ID is final.
+        awaiting_binding = worker and owns_pending_status(reporting.dispatch, status)
+        if status is not None and not awaiting_binding and describe_owner(reporting, status["target_url"]) >= reporting.owner:
+            break
+        if retry < retries - 1:
             time.sleep(2)
     raise Blocked("This attempt no longer owns the pending PR build status.")
+
+
+def bound_worker(dispatch, status):
+    if (not status or status["creator"]["login"] != "github-actions[bot]" or status["state"] != "pending"
+            or not (status["target_url"] or "").startswith(dispatch.target + "-worker-")):
+        return None
+    _, _, binding = status_identity(dispatch.gate, status["target_url"])
+    return Worker(dispatch, *binding)
 
 
 def cancel_superseded(dispatch):
@@ -407,8 +452,10 @@ def launch(dispatch):
     if not publish_status(dispatch, "pending", "Waiting for the selected PR builds"):
         print("A newer or terminal status already owns this build.")
         return
-    tag = f"{dispatch.tag_prefix}{secrets.token_hex(16)}"
+    nonce = secrets.token_hex(16)
+    tag = f"{dispatch.tag_prefix}{nonce}"
     ref = f"refs/tags/{tag}"
+    worker = None
     try:
         cancel_superseded(dispatch)
         gate.require_fresh_checkout()
@@ -418,24 +465,40 @@ def launch(dispatch):
                                 payload={"ref": ref, "sha": gate.base}))
         if created["ref"] != ref or created["object"]["type"] != "commit" or created["object"]["sha"] != gate.base:
             raise Blocked("GitHub did not create an isolated tag at the trusted main revision.")
-        gh("--method", "POST", f"repos/{gate.repo}/actions/workflows/{BUILD_WORKFLOW}/dispatches", "--input", "-",
-           payload={"ref": tag, "inputs": {"pr-number": str(gate.number), "review-run": str(gate.run_id),
-                                          "review-attempt": str(gate.attempt)}})
+        response = json.loads(gh("--method", "POST", f"repos/{gate.repo}/actions/workflows/{BUILD_WORKFLOW}/dispatches",
+                                 "-H", "X-GitHub-Api-Version: 2026-03-10", "--input", "-",
+                                 payload={"ref": tag,
+                                          "inputs": {"pr-number": str(gate.number), "review-run": str(gate.run_id),
+                                                     "review-attempt": str(gate.attempt)}}))
+        run_id = response.get("workflow_run_id") if isinstance(response, dict) else None
+        if type(run_id) is not int or run_id <= 0:
+            raise Blocked("GitHub did not return a valid dispatched worker run ID.")
+        worker = Worker(dispatch, run_id, nonce)
+        require_pending_status(dispatch)
+        write_status(gate, "pending", "Waiting for the selected PR builds", worker.target)
     except (ApiUnavailable, Blocked, ValueError, KeyError, subprocess.CalledProcessError):
-        publish_status(dispatch, "failure", "PR build dispatch failed or was superseded")
+        reason = "PR build dispatch or worker binding failed or was superseded"
+        if worker is None or not publish_status(worker, "failure", reason):
+            publish_status(dispatch, "failure", reason)
         raise
-    print(f"Dispatched read-only PR candidate jobs on {ref}.")
+    print(f"Dispatched read-only PR candidate jobs on {ref} in run {worker.run_id}.")
 
 
-def completed_build(repository, run, dispatch, tag):
+def verify_build_completion(repository, run, reporting):
     stored = api(f"repos/{repository}/actions/runs/{int(run['id'])}/attempts/{int(run['run_attempt'])}")
-    require_canonical_runs(repository, BUILD_WORKFLOW, tag.string if tag is not None else "refs/heads/main", run, stored)
+    ref = reporting.ref if isinstance(reporting, Worker) else "refs/heads/main"
+    require_canonical_runs(repository, BUILD_WORKFLOW, ref, run, stored)
     require_completed_source(run, stored)
-    if tag is None:
+
+
+def completed_build(repository, run, reporting):
+    verify_build_completion(repository, run, reporting)
+    gate = reporting.gate
+    if not isinstance(reporting, Worker):
         # Success means the dispatcher handed off; only the worker can finish that status.
         if run["conclusion"] != "success":
-            gate = dispatch.gate
-            if not publish_status(dispatch, "failure", "PR build dispatcher failed or was cancelled"):
+            worker = bound_worker(reporting, previous_status(gate))
+            if not publish_status(worker or reporting, "failure", "PR build dispatcher failed or was cancelled"):
                 # The dispatcher can reject an obsolete base before it
                 # takes over the review's pending status. An exact lease
                 # is sufficient for failure, not for granting build permission.
@@ -443,31 +506,59 @@ def completed_build(repository, run, dispatch, tag):
         return
     if run["run_attempt"] != 1:
         return
-    gate = dispatch.gate
+    try:
+        require_pending_status(reporting)
+    except Blocked as error:
+        print(f"Ignoring unassigned or superseded worker completion: {error}")
+        return
     if run["conclusion"] != "success":
-        publish_status(dispatch, "failure", "Selected PR builds failed, were skipped, or were cancelled")
+        publish_status(reporting, "failure", "Selected PR builds failed, were skipped, or were cancelled")
         return
     jobs = api(f"repos/{repository}/actions/runs/{int(run['id'])}/attempts/1/jobs")["jobs"]
     results = [job for job in jobs if job["name"] == AGGREGATE_JOB]
     if (len(results) != 1 or results[0]["run_id"] != run["id"] or results[0]["run_attempt"] != 1
             or results[0]["head_sha"] != gate.base or results[0]["status"] != "completed"
             or results[0]["conclusion"] != "success"):
-        publish_status(dispatch, "failure", "PR builds did not report all selected results")
+        publish_status(reporting, "failure", "PR builds did not report all selected results")
         return
     try:
-        await_successful_dispatch(dispatch)
+        await_successful_dispatch(reporting.dispatch)
     except Blocked as error:
         print(error)
-        publish_status(dispatch, "failure", "PR build dispatcher did not verifiably succeed")
+        publish_status(reporting, "failure", "PR build dispatcher did not verifiably succeed")
         return
     try:
         gate.require_success()
     except (Blocked, ApiUnavailable):
-        publish_status(dispatch, "failure", "PR build was superseded or its review is no longer verifiable")
+        publish_status(reporting, "failure", "PR build was superseded or its review is no longer verifiable")
         return
     steps = results[0].get("steps") or []
     no_builds = any(step["name"] == "No build paths matched" and step["conclusion"] == "success" for step in steps)
-    publish_status(dispatch, "success", "No build paths matched" if no_builds else "All selected PR builds passed")
+    publish_status(reporting, "success", "No build paths matched" if no_builds else "All selected PR builds passed")
+
+
+def cleanup_build(repository, run, reporting):
+    verify_build_completion(repository, run, reporting)
+    if isinstance(reporting, Worker):
+        if run["run_attempt"] != 1:
+            return
+        for retry in range(3):
+            history = list(status_history(reporting.gate))
+            if any(owns_pending_status(reporting, row) for row in history):
+                remove_tag(repository, reporting.ref)
+                return
+            if history and not owns_pending_status(reporting.dispatch, history[0]):
+                return
+            if retry < 2:
+                time.sleep(2)
+        return
+    # A failed dispatcher can clean up tags it never bound to a worker. Bound
+    # tags are the responsibility of that exact worker's completion, even if
+    # another PR attempt already replaced its pending status.
+    bound_refs = {worker.ref for row in status_history(reporting.gate) if (worker := bound_worker(reporting, row))}
+    for row in matching_refs(repository, reporting.tag_prefix):
+        if row["ref"] not in bound_refs:
+            remove_tag(repository, row["ref"])
 
 
 def main():
@@ -489,13 +580,15 @@ def main():
         require_pending_status(review)
         return
     if mode == "authorize-worker":
-        run = api(f"repos/{repository}/actions/runs/{int(os.environ['GITHUB_RUN_ID'])}")
+        run_id = int(os.environ["GITHUB_RUN_ID"])
+        run = api(f"repos/{repository}/actions/runs/{run_id}")
         tag = worker_tag(repository, run)
-        if (tag is None or tag.string != os.environ["GITHUB_REF"] or run["run_attempt"] != 1):
+        if (run["id"] != run_id or tag is None or tag.string != os.environ["GITHUB_REF"] or run["run_attempt"] != 1):
             raise Blocked("This is not the first attempt at an isolated PR worker.")
-        dispatch = worker_metadata(repository, run, tag)
-        await_successful_dispatch(dispatch)
-        require_pending_status(dispatch)
+        worker = worker_metadata(repository, run, tag)
+        require_canonical_runs(repository, BUILD_WORKFLOW, worker.ref, run)
+        await_successful_dispatch(worker.dispatch)
+        require_pending_status(worker)
         return
     source = event_source()
     if mode in ("inspect", "complete") and source["event"] == "pull_request_target":
@@ -517,21 +610,17 @@ def main():
         if tag is None and not build_run(repository, source, "workflow_run"):
             return
         if tag is not None:
-            dispatch = worker_metadata(repository, source, tag)
+            reporting = worker_metadata(repository, source, tag)
         else:
             if source["conclusion"] == "success" or not DISPATCH_TITLE.fullmatch(source["display_title"]):
                 return
-            dispatch = dispatch_metadata(repository, source)
-        gate = dispatch.gate
+            reporting = dispatch_metadata(repository, source)
+        gate = reporting.gate
         if mode == "complete":
-            completed_build(repository, source, dispatch, tag)
+            completed_build(repository, source, reporting)
             return
         if mode == "cleanup":
-            if tag is not None:
-                remove_tag(repository, tag.string)
-            else:
-                for row in matching_refs(repository, dispatch.tag_prefix):
-                    remove_tag(repository, row["ref"])
+            cleanup_build(repository, source, reporting)
             return
     with open(os.environ["GITHUB_OUTPUT"], "a") as output:
         print(f"pr-number={gate.number}", file=output)

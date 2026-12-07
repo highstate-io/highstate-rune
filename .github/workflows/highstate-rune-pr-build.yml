@@ -117,7 +117,7 @@ jobs:
           fetch-depth: 0
           fetch-tags: false
           persist-credentials: false
-      - name: Confirm the pending status belongs to this dispatcher
+      - name: Confirm this worker owns the pending status
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/review/build_status.py authorize-worker

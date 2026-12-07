@@ -58,13 +58,18 @@ jobs:
 
   cleanup:
     # Separate from both the cancelled worker and the serialized status publisher.
+    needs: inspect
     if: >-
-      github.ref == 'refs/heads/main' &&
+      needs.inspect.outputs.head-sha != '' && github.ref == 'refs/heads/main' &&
       (github.event.workflow_run.event == 'workflow_dispatch' ||
        (github.event.workflow_run.event == 'workflow_run' && github.event.workflow_run.conclusion != 'success'))
+    concurrency:
+      group: highstate-pr-status-${{ needs.inspect.outputs.pr-number }}-${{ needs.inspect.outputs.head-sha }}
+      queue: max
     permissions:
       actions: read
       contents: write
+      statuses: read
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
