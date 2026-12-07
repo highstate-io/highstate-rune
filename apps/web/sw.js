@@ -49,6 +49,8 @@ async function reclaimLegacyWasm() {
   for (const name of legacyNames) {
     try {
       const legacy = await caches.open(name);
+      const wasm = await legacy.match(wasmUrl);
+      if (!wasm?.ok || wasm.url !== wasmUrl.href) continue;
       const index = await legacy.match(scope);
       if (!index?.ok || index.url !== scope.href) continue;
       const html = await index.text();
@@ -59,8 +61,6 @@ async function reclaimLegacyWasm() {
           || !html.includes("const SIGNIN_KEY = 'highstate-rune.signin';")
           || !html.includes(`<script id="page" type="application/json">{"build":"${build}",`)) continue;
 
-      const wasm = await legacy.match(wasmUrl);
-      if (!wasm?.ok || wasm.url !== wasmUrl.href) continue;
       const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', await wasm.arrayBuffer()));
       const wasmBuild = Array.from(digest.subarray(0, 6), byte => byte.toString(16).padStart(2, '0')).join('');
       // Delete just this mount's module, never the shared cache or any path prefix.
@@ -77,7 +77,8 @@ self.addEventListener('fetch', event => {
   const path = url.pathname.slice(scope.pathname.length);
   // The page itself, whatever its query (`?server=…&session=…`): the folder's index.
   const page = request.mode === 'navigate' && (path === '' || path === 'index.html');
-  if (!page && !SHELL.includes(path) && !LATER.test(path)) return;
+  const shellAsset = page || SHELL.includes(path);
+  if (!shellAsset && !LATER.test(path)) return;
   // The module goes to the browser's own fetch while there's a network: Chrome keeps its compiled
   // code only beside the HTTP cache's copy, so one answered from here compiles again on every open
   // (11,250 functions, 290-450 ms; from the HTTP cache, about 450 and 45 ms). Offline, it's here.
@@ -88,7 +89,12 @@ self.addEventListener('fetch', event => {
     const kept = await cache.match(key);
     if (kept) return kept;
     const response = await fetch(page ? key : request);
-    if (response.ok && (page || SHELL.includes(path) || LATER.test(path))) await cache.put(key, response.clone());
+    if (response.ok) {
+      await cache.put(key, response.clone());
+      // This fill may complete a shell that was incomplete at activation. Keep cleanup alive
+      // without waiting for it before returning the asset; cache hits need no retry.
+      if (shellAsset) event.waitUntil(reclaimLegacyWasm().catch(() => {}));
+    }
     return response;
   })());
 });
