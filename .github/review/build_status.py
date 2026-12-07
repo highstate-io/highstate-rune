@@ -17,6 +17,7 @@ DISPATCH_TITLE = re.compile(r"Dispatch reviewed PR \| ([1-9][0-9]*) \| ([1-9][0-
 WORKER_TITLE = "Reviewed PR build | "
 ACTIVE = ("queued", "in_progress", "waiting", "requested", "pending")
 AGGREGATE_JOB = "Aggregate selected builds"
+JOB_CONCLUSIONS = ("success", "failure", "cancelled", "timed_out", "skipped", "neutral", "action_required", "stale", "startup_failure")
 DISPATCH_COMPLETION_TIMEOUT = 90
 AGGREGATE_LOOKUP_TIMEOUT = 30
 
@@ -514,8 +515,29 @@ def verify_build_completion(repository, run, reporting):
     require_completed_source(run, stored)
 
 
-def await_worker_jobs(repository, run_id):
-    resource = f"repos/{repository}/actions/runs/{run_id}/attempts/1/jobs"
+def terminal_aggregate(jobs, worker):
+    if any(not isinstance(job, dict) or not isinstance(job.get("name"), str) for job in jobs):
+        raise Blocked("GitHub returned malformed PR build jobs.")
+    matches = [job for job in jobs if job["name"] == AGGREGATE_JOB]
+    if not matches:
+        return None
+    if len(matches) != 1:
+        raise Blocked("GitHub returned duplicate PR build aggregate jobs.")
+    job = matches[0]
+    if (type(job.get("run_id")) is not int or job["run_id"] != worker.run_id
+            or type(job.get("run_attempt")) is not int or job["run_attempt"] != 1
+            or job.get("head_sha") != worker.gate.base):
+        raise Blocked("The PR build aggregate job does not match the authorized worker attempt.")
+    status, conclusion = job.get("status"), job.get("conclusion")
+    if status in ACTIVE or (status == "completed" and conclusion is None):
+        return None
+    if status != "completed" or conclusion not in JOB_CONCLUSIONS:
+        raise Blocked("The PR build aggregate job has an invalid status or conclusion.")
+    return job
+
+
+def await_worker_aggregate(repository, worker):
+    resource = f"repos/{repository}/actions/runs/{worker.run_id}/attempts/1/jobs"
     deadline = time.monotonic() + AGGREGATE_LOOKUP_TIMEOUT
     while (remaining := deadline - time.monotonic()) > 0:
         try:
@@ -523,13 +545,14 @@ def await_worker_jobs(repository, run_id):
         except (ApiUnavailable, json.JSONDecodeError):
             response = None
         jobs = response.get("jobs") if isinstance(response, dict) else None
+        aggregate = terminal_aggregate(jobs, worker) if isinstance(jobs, list) else None
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             break
-        if isinstance(jobs, list):
-            return jobs
+        if aggregate is not None:
+            return aggregate
         time.sleep(min(2, remaining))
-    raise Blocked("Could not retrieve PR build job results before timeout.")
+    raise Blocked("Could not verify the completed PR build aggregate job before timeout.")
 
 
 def completed_build(repository, run, reporting):
@@ -556,15 +579,12 @@ def completed_build(repository, run, reporting):
         publish_status(reporting, "failure", "Selected PR builds failed, were skipped, or were cancelled")
         return
     try:
-        jobs = await_worker_jobs(repository, reporting.run_id)
+        aggregate = await_worker_aggregate(repository, reporting)
     except Blocked as error:
         print(error)
         publish_status(reporting, "failure", "Could not verify selected PR build results")
         return
-    results = [job for job in jobs if job["name"] == AGGREGATE_JOB]
-    if (len(results) != 1 or results[0]["run_id"] != run["id"] or results[0]["run_attempt"] != 1
-            or results[0]["head_sha"] != gate.base or results[0]["status"] != "completed"
-            or results[0]["conclusion"] != "success"):
+    if aggregate["conclusion"] != "success":
         publish_status(reporting, "failure", "PR builds did not report all selected results")
         return
     try:
@@ -578,8 +598,11 @@ def completed_build(repository, run, reporting):
     except (Blocked, ApiUnavailable):
         publish_status(reporting, "failure", "PR build was superseded or its review is no longer verifiable")
         return
-    steps = results[0].get("steps") or []
-    no_builds = any(step["name"] == "No build paths matched" and step["conclusion"] == "success" for step in steps)
+    steps = aggregate.get("steps")
+    no_builds = isinstance(steps, list) and any(
+        isinstance(step, dict) and step.get("name") == "No build paths matched" and step.get("conclusion") == "success"
+        for step in steps
+    )
     publish_status(reporting, "success", "No build paths matched" if no_builds else "All selected PR builds passed")
 
 
