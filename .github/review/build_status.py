@@ -18,6 +18,7 @@ WORKER_TITLE = "Reviewed PR build | "
 ACTIVE = ("queued", "in_progress", "waiting", "requested", "pending")
 AGGREGATE_JOB = "Aggregate selected builds"
 DISPATCH_COMPLETION_TIMEOUT = 90
+AGGREGATE_LOOKUP_TIMEOUT = 30
 
 
 @dataclass(frozen=True, order=True)
@@ -496,6 +497,19 @@ def verify_build_completion(repository, run, reporting):
     require_completed_source(run, stored)
 
 
+def await_worker_jobs(repository, run_id):
+    resource = f"repos/{repository}/actions/runs/{run_id}/attempts/1/jobs"
+    deadline = time.monotonic() + AGGREGATE_LOOKUP_TIMEOUT
+    while (remaining := deadline - time.monotonic()) > 0:
+        try:
+            return api(resource, timeout=min(GITHUB_API_TIMEOUT, remaining))["jobs"]
+        except (ApiUnavailable, json.JSONDecodeError):
+            remaining = deadline - time.monotonic()
+            if remaining > 0:
+                time.sleep(min(2, remaining))
+    raise Blocked("Could not retrieve PR build job results before timeout.")
+
+
 def completed_build(repository, run, reporting):
     verify_build_completion(repository, run, reporting)
     gate = reporting.gate
@@ -519,7 +533,12 @@ def completed_build(repository, run, reporting):
     if run["conclusion"] != "success":
         publish_status(reporting, "failure", "Selected PR builds failed, were skipped, or were cancelled")
         return
-    jobs = api(f"repos/{repository}/actions/runs/{int(run['id'])}/attempts/1/jobs")["jobs"]
+    try:
+        jobs = await_worker_jobs(repository, reporting.run_id)
+    except Blocked as error:
+        print(error)
+        publish_status(reporting, "failure", "Could not verify selected PR build results")
+        return
     results = [job for job in jobs if job["name"] == AGGREGATE_JOB]
     if (len(results) != 1 or results[0]["run_id"] != run["id"] or results[0]["run_attempt"] != 1
             or results[0]["head_sha"] != gate.base or results[0]["status"] != "completed"
