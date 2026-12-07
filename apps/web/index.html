@@ -79,7 +79,7 @@
 </div>
 <div id="notice" class="box" role="status"><span data-say="rune.web.limits"></span><br><button type="button" data-say="common.ok"></button></div>
 <div id="offline-ready" class="box" hidden>
-  <p id="offline-message" role="status" data-say="rune.web.offline.ready"></p>
+  <p id="offline-message" role="status"></p>
   <div class="actions">
     <button type="button" id="offline-reload" data-say="rune.web.offline.reload"></button>
     <button type="button" id="offline-later" class="quiet" data-say="rune.web.stay.no"></button>
@@ -239,27 +239,42 @@
     body: JSON.stringify({ stage, source: String(words ?? '').slice(0, 300), ua: navigator.userAgent, standalone: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true }) }).catch(() => {});
   async function registerOfflineWorker() {
     const workers = navigator.serviceWorker;
-    if (!workers) return null;
-    const registration = await workers.register('sw.js', { scope: './' });
-    const worker = registration.active ?? registration.waiting ?? registration.installing;
-    if (!worker || workers.controller === worker) return null;
-    // `ready` can resolve to a parent mount whose worker still controls this tab.
-    while (worker.state !== 'activated' && worker.state !== 'redundant') {
-      await new Promise(resolve => worker.addEventListener('statechange', resolve, { once: true }));
+    if (!workers) return;
+    try {
+      const registration = await workers.register('sw.js', { scope: './' });
+      const worker = registration.active ?? registration.waiting ?? registration.installing;
+      // `ready` can resolve to a parent mount whose worker still controls this tab.
+      while (worker && worker.state !== 'activated' && worker.state !== 'redundant') {
+        await new Promise(resolve => worker.addEventListener('statechange', resolve, { once: true }));
+      }
+    } catch {
+      // A failed registration can still leave a usable previous worker.
+      // Check the mount's registration after the sign-in choice.
     }
-    return worker.state === 'activated' && registration.active === worker ? registration : null;
   }
 
-  function offerOfflineReload(registration, reloadNeedsPassword) {
-    if (registration.active?.state !== 'activated' || navigator.serviceWorker.controller === registration.active) return;
-    // A first visit loaded from the network. Reload by choice, rather than
-    // swapping future asset requests to a different build in the middle of a tab.
+  async function showOfflineStatus(reloadNeedsPassword) {
+    const workers = navigator.serviceWorker;
+    if (!workers) return;
+    const scope = new URL('./', location.href).href;
+    const registration = await workers.getRegistration(scope).catch(() => undefined);
+    const active = registration?.scope === scope ? registration.active : null;
+    if (active && workers.controller === active) return;
+
     const notice = document.querySelector('#offline-ready');
-    if (reloadNeedsPassword) {
-      document.querySelector('#offline-message').textContent = say('rune.web.offline.passwordNotSaved');
+    const reload = document.querySelector('#offline-reload');
+    const dismiss = document.querySelector('#offline-later');
+    const message = document.querySelector('#offline-message');
+    if (active?.state === 'activated') {
+      // Reload by choice rather than swapping later requests to a different build.
+      message.textContent = say(reloadNeedsPassword ? 'rune.web.offline.passwordNotSaved' : 'rune.web.offline.ready');
+      reload.onclick = () => location.reload();
+    } else {
+      message.textContent = say('rune.web.offline.unavailable');
+      reload.hidden = true;
+      dismiss.textContent = say('common.ok');
     }
-    document.querySelector('#offline-reload').onclick = () => location.reload();
-    document.querySelector('#offline-later').onclick = () => notice.remove();
+    dismiss.onclick = () => notice.remove();
     notice.hidden = false;
   }
   async function boot() {
@@ -287,12 +302,12 @@
       document.addEventListener('runepresent', () => {
         status.remove();
         // Install in the background, but ask to reload only after sign-in consent.
-        const offline = registerOfflineWorker().catch(() => null);
+        const offline = registerOfflineWorker();
         const notice = () => {
           const reloadNeedsPassword = entered !== null && entered.password !== (
             readJson(SIGNIN_KEY, {})[entered.server] ?? cookieKept()[entered.server]
           );
-          offline.then(registration => { if (registration) offerOfflineReload(registration, reloadNeedsPassword); });
+          offline.then(() => showOfflineStatus(reloadNeedsPassword));
           const box = document.querySelector('#notice');
           try { if (localStorage.getItem(NOTICE_KEY)) { box.remove(); return; } } catch {}
           box.style.display = 'block';

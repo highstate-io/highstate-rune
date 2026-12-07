@@ -344,6 +344,7 @@
   "rune.web.offline.passwordNotSaved": "Offline copy ready. Your password wasn’t saved, so you’ll need to sign in again after reloading.",
   "rune.web.offline.ready": "Highstate is ready to open from this device. Reload when you're ready to use the offline copy.",
   "rune.web.offline.reload": "Reload",
+  "rune.web.offline.unavailable": "Offline copy unavailable. Reopen Highstate while online to try again.",
   "rune.web.signOut": "Sign out",
   "rune.web.stay.body": "This browser keeps your password for {{server}} on this device, and a Home Screen app you add from here gets it too, so the app opens without asking for it. Anyone who can use this device unlocked can use it. Sign out, in Settings › Server, removes it.",
   "rune.web.stay.no": "Not now",
