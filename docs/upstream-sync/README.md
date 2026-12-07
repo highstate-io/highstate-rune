@@ -188,6 +188,9 @@ review pass runs. The dispatcher can take over only for the exact review
 attempt that passed. Status ownership orders reviews by PR event time. For
 different runs tied on time, both must be visible: the live head and base
 take precedence over run number, just as they do when selecting a review.
+An unclaimed lifecycle marker carries its event time and identity. A newer
+event can replace it before protected review starts, and the latest verified
+review failure can settle it even if the newer lifecycle job arrives later.
 Writes are serialized by PR number and SHA.
 
 These statuses are informational: a fixed branch-protection context on
@@ -198,7 +201,7 @@ and builds after `main` advances.
 
 | Outcome | Status on the reviewed SHA |
 | --- | --- |
-| A new eligible PR event supersedes an earlier green status | Pending for that event. If the latest matching review is verified failed or cancelled before claiming the status, the result records failure. A different event or unverifiable result cannot close it. |
+| A new eligible PR event supersedes an earlier green status or unclaimed lifecycle marker | Pending for the newer event. If its latest review is verified failed or cancelled before claiming the status, the result records failure. An earlier event or unverifiable result cannot close it. |
 | A cancelled retry is for the same authenticated review run that produced an earlier green status | Pending until a trusted review starts again; the retry cannot invent a terminal result. |
 | A review, dispatcher or worker fails or is cancelled after taking ownership | Failure, only if its exact bot-created status is still pending. A branch, head, or protected-environment change does not prevent this closure. |
 | Dispatch fails before taking over a passing review's status | Failure on the exact pending review status. |

@@ -27,6 +27,7 @@ JOB_CONCLUSIONS = ("success", "failure", "cancelled", "timed_out", "skipped", "n
 DISPATCH_COMPLETION_TIMEOUT = 90
 AGGREGATE_LOOKUP_TIMEOUT = 30
 REVIEW_START_TIMEOUT = 25
+LIFECYCLE_MARKER = rf"-lifecycle-(?P<event_time>{TIMESTAMP.pattern})-(?P<event_key>[0-9a-f]{{64}})"
 
 
 @dataclass(frozen=True, order=True)
@@ -36,6 +37,12 @@ class Owner:
     review_attempt: int
     dispatch: int
     dispatch_attempt: int
+
+
+@dataclass(frozen=True)
+class LifecycleMarker:
+    epoch: str
+    key: str
 
 
 def status_context(gate):
@@ -313,7 +320,8 @@ def complete_review(review):
         write_status(gate, "failure", reason, review.target)
         return
     older_green, old = superseded_green(gate, previous)
-    if pending_lifecycle_event(gate, previous) or older_green:
+    marker = pending_lifecycle_marker(gate, previous)
+    if marker_matches(gate, marker) or marker_precedes(gate, marker) or older_green:
         # The result can also reach the serialized queue before the lifecycle
         # job. In that case settle the older green directly.
         live = gate.require_current_pr()
@@ -351,7 +359,7 @@ def status_identity(gate, target):
         rf"-event-(?P<epoch>{TIMESTAMP.pattern}|none)-review-(?P<review>[0-9]+)-(?P<review_attempt>[0-9]+)"
         r"-build-(?P<dispatch>[0-9]+)(?:-dispatcher-(?P<dispatcher_id>[1-9][0-9]*)"
         r"-(?P<dispatcher_attempt>[1-9][0-9]*)-worker-(?P<worker_id>[1-9][0-9]*)-(?P<nonce>[0-9a-f]{32}))?"
-        r"(?:-lifecycle-(?P<lifecycle>[0-9a-f]{64}))?",
+        rf"(?:{LIFECYCLE_MARKER})?",
         target or "",
     )
     if not match:
@@ -364,7 +372,7 @@ def status_identity(gate, target):
         if review or review_attempt or dispatch_number or match["worker_id"]:
             raise Blocked(f"Unexpected neutral owner of the {status_context(gate)} status.")
         return run, Owner("", 0, 0, 0, attempt), None
-    if match["lifecycle"]:
+    if match["event_key"]:
         raise Blocked("Only a neutral status can carry a lifecycle event.")
     # Worker links carry the dispatcher's identity separately from the page they open.
     if match["worker_id"]:
@@ -473,14 +481,32 @@ def lifecycle_event_key(gate):
     return sha256(gate.title.encode()).hexdigest()
 
 
-def pending_lifecycle_event(gate, status):
+def pending_lifecycle_marker(gate, status):
     if not status or status["state"] != "pending" or status["creator"]["login"] != "github-actions[bot]":
-        return False
+        return None
     target = status.get("target_url") or ""
-    if not target.endswith(f"-lifecycle-{lifecycle_event_key(gate)}"):
+    match = re.search(LIFECYCLE_MARKER + "$", target)
+    if not match:
+        return None
+    status_identity(gate, target)
+    return LifecycleMarker(match["event_time"], match["event_key"])
+
+
+def marker_matches(gate, marker):
+    return marker is not None and marker.epoch == gate.epoch and marker.key == lifecycle_event_key(gate)
+
+
+def marker_precedes(gate, marker):
+    if marker is None or marker_matches(gate, marker):
         return False
-    _, owner, _ = status_identity(gate, target)
-    return not owner.epoch
+    if marker.epoch != gate.epoch:
+        return marker.epoch < gate.epoch
+    # GitHub timestamps have second precision. A different event at the same
+    # time can be superseded only when both events are visible in run history.
+    reviews = gate.eligible_review_runs()
+    if not any(sha256(run["display_title"].encode()).hexdigest() == marker.key for run in reviews):
+        return False
+    return gate.matches_review(gate.select_latest_review(reviews))
 
 
 def require_new_review(gate, *, lifecycle=False):
@@ -489,7 +515,7 @@ def require_new_review(gate, *, lifecycle=False):
     attempt = int(os.environ["GITHUB_RUN_ATTEMPT"])
     target = status_target(gate, int(os.environ["GITHUB_RUN_ID"]), attempt, Owner("", 0, 0, 0, attempt))
     if lifecycle:
-        target += f"-lifecycle-{lifecycle_event_key(gate)}"
+        target += f"-lifecycle-{gate.epoch}-{lifecycle_event_key(gate)}"
     write_status(gate, "pending", "A new trusted PR review is required", target)
 
 
@@ -513,8 +539,10 @@ def superseded_green(gate, previous):
 
 def invalidate_older_success(gate):
     gate.require_current_pr()
-    older, _ = superseded_green(gate, previous_status(gate))
-    if older:
+    previous = previous_status(gate)
+    older_green, _ = superseded_green(gate, previous)
+    marker = pending_lifecycle_marker(gate, previous)
+    if older_green or marker_precedes(gate, marker):
         gate.require_current_pr()
         require_new_review(gate, lifecycle=True)
 
@@ -527,6 +555,9 @@ def publish_status(reporting, state, description):
         if previous and previous["creator"]["login"] != "github-actions[bot]":
             raise Blocked(f"The {status_context(reporting.gate)} status was not created by GitHub Actions.")
         if previous and not outranks(reporting, describe_owner(reporting, previous.get("target_url"))):
+            return False
+        marker = pending_lifecycle_marker(reporting.gate, previous)
+        if marker is not None and not (marker_matches(reporting.gate, marker) or marker_precedes(reporting.gate, marker)):
             return False
     elif not owns_pending_status(previous, reporting.target):
         return False
