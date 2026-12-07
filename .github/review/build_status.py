@@ -562,6 +562,7 @@ def terminal_aggregate(jobs, worker):
 def await_worker_aggregate(repository, worker):
     resource = f"repos/{repository}/actions/runs/{worker.run_id}/attempts/1/jobs"
     deadline = time.monotonic() + AGGREGATE_LOOKUP_TIMEOUT
+    jobs = None
     while (remaining := deadline - time.monotonic()) > 0:
         try:
             response = api(resource, timeout=min(GITHUB_API_TIMEOUT, remaining))
@@ -575,6 +576,8 @@ def await_worker_aggregate(repository, worker):
         if aggregate is not None:
             return aggregate
         time.sleep(min(2, remaining))
+    if not isinstance(jobs, list):
+        raise ApiUnavailable("Could not retrieve the worker jobs before timeout. Retry the result job.")
     raise Blocked("Could not verify the completed PR build aggregate job before timeout.")
 
 

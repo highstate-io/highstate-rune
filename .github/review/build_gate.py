@@ -162,7 +162,7 @@ class Gate:
             raise Blocked("The latest eligible review does not resolve the lifecycle timestamp tie.")
         if kind == "ReopenedEvent" and not any(
             self.review_event(run)[2:4] == ("reopened", self.epoch)
-            and run["run_number"] < latest["run_number"]
+            and (run["head_sha"] != live["head"]["sha"] or run["run_number"] < latest["run_number"])
             for run in reviews
         ):
             # Closing and reopening can leave the revision unchanged. An
