@@ -53,7 +53,9 @@ async function verifiedAsset(response, path) {
 }
 
 self.addEventListener('install', event => {
-  event.waitUntil((async () => {
+  event.waitUntil(navigator.locks.request(CACHE_PREFIX, async () => {
+    // A rollback can reinstall the exact build still serving open tabs.
+    const reuse = await caches.has(CACHE);
     const cache = await caches.open(CACHE);
     // `no-cache` revalidates with the server, so what the page just downloaded comes from the
     // browser's cache (a 304) instead of the network a second time.
@@ -70,18 +72,48 @@ self.addEventListener('install', event => {
     const precache = await Promise.allSettled(Array.from({ length: 6 }, cacheFiles));
     const failure = precache.find(result => result.status === 'rejected');
     if (failure) {
-      // The version includes the worker and shell, so only this candidate owns its cache.
-      // Wait for every cache write before discarding it.
-      await caches.delete(CACHE).catch(() => {});
+      if (!reuse) await caches.delete(CACHE).catch(() => {});
       throw failure.reason;
     }
-    // Let existing controlled pages finish with the worker that served their HTML.
+    // The active worker knows its own cache and can observe when this candidate
+    // actually replaces the waiting worker. Older workers clean up at activation.
+    try { self.registration.active?.postMessage({ type: 'offline-build-installed', cache: CACHE }); }
+    catch { /* The active worker has already retired; activation also cleans up. */ }
+  }));
+});
+
+async function retireOtherBuilds(keep) {
+  for (const name of await caches.keys()) {
+    if (name.startsWith(CACHE_PREFIX) && !keep.includes(name)) await caches.delete(name);
+  }
+}
+
+self.addEventListener('message', event => {
+  const { installing, waiting } = self.registration;
+  const candidate = event.source;
+  const cache = event.data?.cache;
+  if (event.data?.type !== 'offline-build-installed' || !candidate ||
+      (candidate !== installing && candidate !== waiting) ||
+      typeof cache !== 'string' || !cache.startsWith(CACHE_PREFIX)) return;
+
+  event.waitUntil((async () => {
+    if (candidate.state === 'installing') {
+      await new Promise(resolve => candidate.addEventListener('statechange', resolve, { once: true }));
+    }
+    // A rollback may reuse an old cache name. Don't race the next install's writes.
+    await navigator.locks.request(CACHE_PREFIX, async () => {
+      if (self.registration.waiting === candidate && !self.registration.installing) {
+        await retireOtherBuilds([CACHE, cache]);
+      }
+    });
   })());
 });
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
-    for (const name of await caches.keys()) if (name.startsWith(CACHE_PREFIX) && name !== CACHE) await caches.delete(name);
+    await navigator.locks.request(CACHE_PREFIX, async () => {
+      if (!self.registration.installing && !self.registration.waiting) await retireOtherBuilds([CACHE]);
+    });
     // Reclaim legacy modules after activation. Pages already loading stay uncontrolled until
     // their next navigation rather than switching to a cached shell midway through startup.
     await reclaimLegacyWasm().catch(() => {});

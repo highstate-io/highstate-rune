@@ -21,7 +21,9 @@ Changes to Highstate are listed here. Rune imports have their own section.
   Each deployment path has its own installed PWA identity. Offline updates
   verify the new bundle before switching versions, including when a static
   host serves WebAssembly as `application/octet-stream`. Open tabs can still load
-  their language catalogs and other packaged assets after a deployment. See the
+  their language catalogs and other packaged assets after a deployment. While
+  a tab stays open, a newer verified update replaces the previous waiting
+  build's cached files without removing the active build. See the
   [web upgrade instructions](docs/trying-highstate-rune.md#browser-and-installed-web-app).
 - `/feature` plans end with a ready-to-copy `/goal` that states the outcome
   and how to verify it. Ordinary PR builds
