@@ -161,7 +161,7 @@ class BuildGate(Gate):
         self.run_id = run_id
         self.attempt = attempt
 
-    def require_current(self):
+    def require_current_pr(self):
         owner, repo = self.repo.split("/")
         data = api("graphql", "-f", f"query={LIFECYCLE_QUERY}", "-f", f"owner={owner}",
                    "-f", f"repo={repo}", "-F", f"number={self.number}")
@@ -171,7 +171,7 @@ class BuildGate(Gate):
         for item in timeline:
             when = item["createdAt"]
             if when > self.epoch or (when == self.epoch and item["__typename"] != lifecycle_types.get(self.action)):
-                raise Blocked("A newer pull request lifecycle event superseded this build.")
+                raise Blocked("A newer pull request lifecycle event superseded this attempt.")
 
         live = api(f"repos/{self.repo}/pulls/{self.number}")
         if (live["state"] != "open" or live["draft"] is not False or live["base"]["ref"] != "main"
@@ -179,6 +179,10 @@ class BuildGate(Gate):
                 or live["base"]["repo"]["full_name"] != self.repo or live["head"]["sha"] != self.head
                 or live["head"]["ref"] != self.pr["head"]["ref"]):
             raise Blocked("The pull request is ineligible or its head was superseded.")
+        return live
+
+    def require_exact_base(self):
+        live = self.require_current_pr()
         if live["base"]["sha"] != self.base:
             raise Blocked("The base SHA changed since this event. Request a fresh review and build.")
         return live
@@ -197,9 +201,9 @@ class BuildGate(Gate):
 
     def require_success(self):
         self.require_latest_success()
-        self.require_current()
+        self.require_exact_base()
         verdict = self.require_review_proof()
-        live = self.require_current()
+        live = self.require_exact_base()
         self.require_latest_success()
         print(f"Review {self.run_id} attempt {self.attempt}, PR #{self.number}: {verdict}.")
         return live
@@ -334,7 +338,7 @@ def main():
     if args.mode == "plan":
         gate.require_fresh_checkout()
         desktop, web = read_path_selection(gate.changed_paths())
-        gate.require_current()
+        gate.require_exact_base()
         gate.require_latest_success()
         with open(os.environ["GITHUB_OUTPUT"], "a") as output:
             print(f"pr-number={gate.number}\nhead-ref={live['head']['ref']}\nhead-sha={gate.head}\nbase-sha={gate.base}",

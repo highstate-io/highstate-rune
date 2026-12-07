@@ -113,8 +113,11 @@ without the freshness check cannot authorize a build. A conflict-only import
 also needs certification from that exact review attempt.
 Compiling guardrails and macOS, Windows, Linux and WebGPU jobs recheck the
 current PR lifecycle, review attempt and exact checkout SHA before running PR
-code. The base SHA must still be current; update the PR branch after a base
-advance to trigger a fresh review and build.
+code. A commit-bound review can publish after a `main` advance when the PR
+diff and trusted review inputs are unchanged. Builds still require the exact
+reviewed base. If the dispatcher rejects that base, the pending build status
+finishes as a failure even though the review passed. Update the PR branch to
+trigger a fresh review and build.
 
 The dispatcher does not check out or execute candidate code. It launches a
 separate run at a disposable `highstate-pr-ci-*` tag of the trusted workflow
@@ -136,8 +139,9 @@ calls. The dispatcher can only take over the status of the exact review
 attempt that passed. Build completion reports success only when all selected
 builds pass or no build paths match. Dispatch failure, unexpected skips,
 cancellation and supersession finish it as a failure. Status writes are ordered
-on the reviewed SHA so older attempts cannot replace a newer result. No
-repository protection settings are changed by these workflows.
+on the reviewed SHA. A terminal result can close only its own pending status,
+including after the PR moves; it cannot claim a status or replace a newer result.
+No repository protection settings are changed by these workflows.
 
 A failed or cancelled review can be retried by rerunning all its jobs;
 successful completion starts dispatch automatically. To retry a build after

@@ -116,14 +116,14 @@ def current_review(repository):
     gate = BuildGate(repository, int(os.environ["GITHUB_RUN_ID"]), int(os.environ["GITHUB_RUN_ATTEMPT"]))
     if gate.title != expected.title or gate.base != os.environ["GITHUB_SHA"]:
         raise Blocked("The review does not match the authorized main event and revision.")
-    gate.require_current()
+    gate.require_current_pr()
     if gate.require_latest()["status"] != "in_progress":
         raise Blocked("Only the current running review can begin a build status.")
     return Review(gate)
 
 
 def start_review(review):
-    if not publish_status(review, "pending", "Waiting for Rune freshness and PR review", claim=True):
+    if not publish_status(review, "pending", "Waiting for Rune freshness and PR review"):
         raise Blocked("A newer or terminal status already owns this review.")
     cancel_superseded(review)
 
@@ -142,15 +142,9 @@ def failed_review(repository, source):
 
 
 def complete_review(review):
-    # A failed checkout or runner can prevent the initial claim. A proven
-    # completion may still retire an older status, but never for a stale attempt.
-    try:
-        review.gate.require_current()
-        review.gate.require_latest()
-    except Blocked as error:
-        print(f"Ignoring stale review completion: {error}")
-        return
-    publish_status(review, "failure", "Rune freshness or PR review failed, was skipped, or was cancelled", claim=True)
+    # Historical proof authorizes closing this attempt's pending status even
+    # after the PR moves. A completion cannot create a new status owner.
+    publish_status(review, "failure", "Rune freshness or PR review failed, was skipped, or was cancelled")
 
 
 def current_dispatch(repository, source):
@@ -183,34 +177,33 @@ def previous_status(dispatch):
     return next((row for page in pages for row in page if row["context"] == CONTEXT), None)
 
 
-def publish_status(dispatch, state, description, *, claim=False):
-    # The dispatcher and completion share a queue on the SHA so this read and
-    # write cannot race each other. A terminal result can only finish its lease.
-    previous = previous_status(dispatch)
-    if previous:
-        if previous["creator"]["login"] != "github-actions[bot]":
+def publish_status(reporting, state, description):
+    # All writers share a queue on the SHA. Only pending may change the owner;
+    # a terminal result must close the exact pending status it already owns.
+    previous = previous_status(reporting)
+    if state == "pending":
+        if previous and previous["creator"]["login"] != "github-actions[bot]":
             raise Blocked(f"The {CONTEXT} status was not created by GitHub Actions.")
-        owner = describe_owner(dispatch, previous.get("target_url"))
-        if owner > dispatch.owner or (owner != dispatch.owner and not claim):
+        if previous and describe_owner(reporting, previous.get("target_url")) >= reporting.owner:
             return False
-        if owner == dispatch.owner:
-            if previous["target_url"] != dispatch.target or previous["state"] != "pending" or state == "pending":
-                return False
-    elif not claim:
+    elif (previous is None or previous["creator"]["login"] != "github-actions[bot]"
+          or previous["target_url"] != reporting.target or previous["state"] != "pending"):
         return False
-    gate = dispatch.gate
+    gate = reporting.gate
     gh("--method", "POST", f"repos/{gate.repo}/statuses/{gate.head}", "--input", "-",
-       payload={"context": CONTEXT, "state": state, "description": description, "target_url": dispatch.target})
+       payload={"context": CONTEXT, "state": state, "description": description, "target_url": reporting.target})
     return True
 
 
 def require_review_claim(dispatch):
+    # An authorized retry can resume after an earlier dispatcher closed the
+    # passing review's pending status without starting a worker.
     previous = previous_status(dispatch)
     if previous and previous["creator"]["login"] == "github-actions[bot]":
         review = Review(dispatch.gate)
         owner = describe_owner(dispatch, previous["target_url"])
         if (owner.review == review.owner.review and owner.review_attempt == review.owner.review_attempt
-                and (owner.dispatch > 0 or (previous["target_url"] == review.target and previous["state"] == "pending"))):
+                and (owner.dispatch > 0 or (previous["target_url"] == review.target and previous["state"] in {"pending", "failure"}))):
             return
     raise Blocked("The exact review attempt does not own the PR build status.")
 
@@ -227,16 +220,6 @@ def require_pending_status(reporting):
         if retry < 2:
             time.sleep(2)
     raise Blocked("This attempt no longer owns the pending PR build status.")
-
-
-def finish_build(dispatch, state, description, *, claim=False):
-    gate = dispatch.gate
-    latest = gate.latest_review()
-    if (latest and latest["head_sha"] == gate.head
-            and (latest["id"], latest["run_attempt"]) != (gate.run_id, gate.attempt)):
-        print("A newer review of this commit owns status publication.")
-        return
-    publish_status(dispatch, state, description, claim=claim)
 
 
 def cancel_superseded(dispatch):
@@ -282,7 +265,7 @@ def remove_tag(repository, ref):
 def launch(dispatch):
     gate = dispatch.gate
     require_review_claim(dispatch)
-    if not publish_status(dispatch, "pending", "Waiting for the selected PR builds", claim=True):
+    if not publish_status(dispatch, "pending", "Waiting for the selected PR builds"):
         print("A newer or terminal status already owns this build.")
         return
     tag = f"{dispatch.tag_prefix}{secrets.token_hex(16)}"
@@ -290,7 +273,7 @@ def launch(dispatch):
     try:
         cancel_superseded(dispatch)
         gate.require_fresh_checkout()
-        gate.require_current()
+        gate.require_exact_base()
         gate.require_latest_success()
         created = json.loads(gh("--method", "POST", f"repos/{gate.repo}/git/refs", "--input", "-",
                                 payload={"ref": ref, "sha": gate.base}))
@@ -300,7 +283,7 @@ def launch(dispatch):
            payload={"ref": tag, "inputs": {"pr-number": str(gate.number), "review-run": str(gate.run_id),
                                           "review-attempt": str(gate.attempt)}})
     except (ApiUnavailable, Blocked, ValueError, KeyError, subprocess.CalledProcessError):
-        finish_build(dispatch, "failure", "PR build dispatch failed or was superseded")
+        publish_status(dispatch, "failure", "PR build dispatch failed or was superseded")
         raise
     print(f"Dispatched read-only PR candidate jobs on {ref}.")
 
@@ -312,35 +295,33 @@ def completed_build(repository, run, dispatch, tag):
             gate = dispatch.gate
             gate.require_review_proof()
             if gate.started_in_review_environment():
-                try:
-                    require_review_claim(dispatch)
-                except Blocked as error:
-                    print(f"Ignoring dispatcher completion: {error}")
-                    return
-                finish_build(dispatch, "failure", "PR build dispatcher failed or was cancelled", claim=True)
+                if not publish_status(dispatch, "failure", "PR build dispatcher failed or was cancelled"):
+                    # The dispatcher can reject an obsolete base before it
+                    # takes over the passing review's pending status.
+                    publish_status(Review(gate), "failure", "Review passed, but the build dispatcher failed or did not start")
         return
     if run["run_attempt"] != 1:
         return
     gate = dispatch.gate
     if run["conclusion"] != "success":
-        finish_build(dispatch, "failure", "Selected PR builds failed, were skipped, or were cancelled")
+        publish_status(dispatch, "failure", "Selected PR builds failed, were skipped, or were cancelled")
         return
     jobs = api(f"repos/{repository}/actions/runs/{int(run['id'])}/attempts/1/jobs")["jobs"]
     results = [job for job in jobs if job["name"] == AGGREGATE_JOB]
     if (len(results) != 1 or results[0]["run_id"] != run["id"] or results[0]["run_attempt"] != 1
             or results[0]["head_sha"] != gate.base or results[0]["status"] != "completed"
             or results[0]["conclusion"] != "success"):
-        finish_build(dispatch, "failure", "PR builds did not report all selected results")
+        publish_status(dispatch, "failure", "PR builds did not report all selected results")
         return
     try:
-        gate.require_current()
+        gate.require_exact_base()
         gate.require_latest_success()
     except Blocked:
-        finish_build(dispatch, "failure", "PR build was superseded")
+        publish_status(dispatch, "failure", "PR build was superseded")
         return
     steps = results[0].get("steps") or []
     no_builds = any(step["name"] == "No build paths matched" and step["conclusion"] == "success" for step in steps)
-    finish_build(dispatch, "success", "No build paths matched" if no_builds else "All selected PR builds passed")
+    publish_status(dispatch, "success", "No build paths matched" if no_builds else "All selected PR builds passed")
 
 
 def main():
