@@ -10,7 +10,9 @@ gh workflow run highstate-rune-linux-build.yml -R highstate-io/highstate-rune -f
 
 ## What CI builds
 
-The [PR workflow](../.github/workflows/highstate-rune-pr-build.yml) runs guardrails and packages macOS, Windows and Linux builds for matching same-repository PRs into `main`. The [web workflow](../.github/workflows/highstate-rune-web.yml) uploads the WebGPU build for matching same-repository PRs and pushes to `main`, or on manual dispatch. The workflows produce build artifacts; none signs with release credentials, deploys or publishes a release.
+For matching same-repository PRs into `main`, the [PR workflow](../.github/workflows/highstate-rune-pr-build.yml) starts a worker after review passes. Open **Details** on the **Highstate PR Build / PR #…** status to find the selected desktop packages or WebGPU build in the worker's artifacts.
+
+The standalone [web workflow](../.github/workflows/highstate-rune-web.yml) uploads the WebGPU build on pushes to `main` and on manual dispatch. These workflows produce build artifacts; none signs with release credentials, deploys or publishes a release.
 
 Keep release credentials out of build jobs. A signing job must verify the artifact against the digest from the build job before signing it.
 

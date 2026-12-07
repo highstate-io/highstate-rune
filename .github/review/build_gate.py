@@ -341,6 +341,8 @@ class BuildGate(Gate):
                 or deployment.get("environment") != REVIEW_ENVIRONMENT):
             raise Blocked("The review check has no GitHub deployment in the protected review environment.")
         root = f"repos/{self.repo}/environments/{REVIEW_ENVIRONMENT}"
+        # GitHub documents Actions: read for these two GET endpoints,
+        # including the deployment branch policies.
         environment = api(root)
         policies = api(f"{root}/deployment-branch-policies")
         branch_policy = environment.get("deployment_branch_policy") or {}
