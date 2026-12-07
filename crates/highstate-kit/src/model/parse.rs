@@ -77,7 +77,7 @@ fn parse_part(c: &Value) -> Option<Part> {
         "tool" => {
             let name = s(&c["name"]);
             let input = c["state"]["input"].clone();
-            let mut metadata = c["state"]["metadata"].clone();
+            let mut metadata = tool::server_tool_metadata(&c["state"]["metadata"]);
             keep_tool_error(&mut metadata, &c["state"]["error"]);
             keep_tool_output(&mut metadata, &c["state"]["content"]);
             keep_tool_ran(&mut metadata, &c["time"]);

@@ -68,6 +68,17 @@ pub(super) fn keep_tool_output(metadata: &mut Value, content: &Value) {
 /// Where a composer shell command's call is marked in its `metadata` (see [`shell_message`]).
 const SHELL_MESSAGE: &str = "highstate-kit.shellMessage";
 
+/// Copies server metadata without letting it supply Highstate's own tool fields.
+pub(super) fn server_tool_metadata(metadata: &Value) -> Value {
+    let mut metadata = metadata.clone();
+    if let Some(fields) = metadata.as_object_mut() {
+        for key in [TOOL_ERROR, TOOL_RAN, TOOL_OUTPUT, SHELL_MESSAGE] {
+            fields.remove(key);
+        }
+    }
+    metadata
+}
+
 /// Returns whether the shell command was launched from the composer. For these calls, Highstate
 /// uses the `status` and `exit` metadata to show an error card beneath a failed command.
 pub fn shell_message(metadata: &Value) -> bool {
@@ -112,7 +123,7 @@ pub(super) fn shell_step(id: &str, m: &Value) -> super::Assistant {
 /// began running, and its result and error, which a late progress event mustn't wipe.
 pub(super) fn replace_tool_metadata(metadata: &mut Value, new: &Value) {
     let kept: Vec<(&str, Value)> = [TOOL_RAN, TOOL_OUTPUT, TOOL_ERROR].into_iter().map(|k| (k, metadata[k].clone())).filter(|(_, v)| !v.is_null()).collect();
-    *metadata = new.clone();
+    *metadata = server_tool_metadata(new);
     if kept.is_empty() {
         return;
     }

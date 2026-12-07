@@ -2,9 +2,9 @@ name: Highstate Web Build
 
 # Produce a WebGPU build artifact without deploying it.
 on:
-  pull_request:
+  push:
     branches: [main]
-    paths: &web-paths
+    paths:
       - "apps/web/**"
       - "apps/desktop/**"
       - "crates/**"
@@ -17,13 +17,28 @@ on:
       - "rust-toolchain.toml"
       - ".cargo/**"
       - ".github/workflows/highstate-rune-web.yml"
-  push:
-    branches: [main]
-    paths: *web-paths
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: Reviewed candidate SHA
+        required: true
+        type: string
+      reviewed:
+        description: Build the reviewed PR from an isolated dispatch tag
+        required: true
+        type: boolean
+      worker-target:
+        description: Pending worker status URL verified by the trusted plan
+        required: true
+        type: string
 
 permissions:
+  actions: read
+  checks: read
   contents: read
+  pull-requests: read
+  statuses: read
 
 concurrency:
   group: highstate-rune-web-${{ github.ref }}
@@ -31,7 +46,9 @@ concurrency:
 
 jobs:
   web:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      (github.workflow == 'Highstate Web Build' || inputs.reviewed)
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -39,9 +56,21 @@ jobs:
       # wasi-sdk-34.0-x86_64-linux.tar.gz, as its release lists it.
       WASI_SDK_SHA256: b761e3a0721dbae9c09a0059e5fdb2bf917d1b4a8a7b430fb3b5aafb0984b2c4
     steps:
+      - name: Recheck the live PR and worker ownership before running PR code
+        if: inputs.reviewed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_REF: ${{ inputs.ref }}
+          WORKER_TARGET: ${{ inputs.worker-target }}
+        run: |
+          for script in build_gate build_status; do
+            gh api -H 'Accept: application/vnd.github.raw+json' \
+              "repos/$GITHUB_REPOSITORY/contents/.github/review/$script.py?ref=$GITHUB_SHA" > "$RUNNER_TEMP/$script.py"
+          done
+          python3 "$RUNNER_TEMP/build_status.py" recheck-worker
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
       # rust-toolchain.toml picks the toolchain.
       - name: Rust toolchain
@@ -51,10 +80,10 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: web-wasm32
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: ${{ !inputs.reviewed && github.ref == 'refs/heads/main' }}
       # Luau's C++ builds for the web with WASI SDK's clang (LLVM and the WASI sysroot in one).
       - id: wasi-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/wasi-sdk-${{ env.WASI_SDK_VERSION }}.0-x86_64-linux
           key: wasi-sdk-${{ env.WASI_SDK_VERSION }}-${{ env.WASI_SDK_SHA256 }}
@@ -73,7 +102,7 @@ jobs:
         id: bindgen
         run: echo "version=$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock | sed -n 's/^version = "\(.*\)"/\1/p')" >> "$GITHUB_OUTPUT"
       - id: bindgen-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cargo/bin/wasm-bindgen
           key: wasm-bindgen-cli-${{ steps.bindgen.outputs.version }}-linux
@@ -82,7 +111,8 @@ jobs:
         run: cargo install wasm-bindgen-cli --version "${{ steps.bindgen.outputs.version }}" --locked
       # The terminal's libghostty-vt for wasm32, and the Zig that builds it (crates/terminal/build.rs),
       # outside target/: about 2.5 minutes when it isn't cached.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - id: ghostty-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/seer/ghostty-vt
           key: ghostty-vt-wasm32-${{ hashFiles('crates/terminal/build.rs', 'crates/terminal/build_support.rs') }}
@@ -91,6 +121,24 @@ jobs:
         run: scripts/web.ps1 -NoServe -Out "$env:RUNNER_TEMP/web"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: highstate-rune-web-${{ github.event.pull_request.head.sha || github.sha }}
+          name: highstate-rune-web-${{ inputs.ref || github.sha }}
           path: ${{ runner.temp }}/web
           retention-days: 14
+      - name: Save WASI SDK cache
+        if: ${{ !inputs.reviewed && steps.wasi-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/wasi-sdk-${{ env.WASI_SDK_VERSION }}.0-x86_64-linux
+          key: ${{ steps.wasi-cache.outputs.cache-primary-key }}
+      - name: Save wasm-bindgen cache
+        if: ${{ !inputs.reviewed && steps.bindgen-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/wasm-bindgen
+          key: ${{ steps.bindgen-cache.outputs.cache-primary-key }}
+      - name: Save Ghostty cache
+        if: ${{ !inputs.reviewed && steps.ghostty-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/seer/ghostty-vt
+          key: ${{ steps.ghostty-cache.outputs.cache-primary-key }}

@@ -31,6 +31,11 @@ Build and run the affected workflow in the app. Use a story or `--fixture` for r
 
 ## Working here
 
+- Follow the [commit and PR rules](README.md#commits-and-pull-requests).
+  Every PR lands with **Squash and merge**, including Rune imports.
+- In PRs that change Highstate behaviour or compatibility, add an `Unreleased`
+  entry to [`CHANGELOG.md`](CHANGELOG.md). Follow the
+  [changelog rules](docs/releasing.md#changelog) for wording and Rune imports.
 - **Before pushing (cheap guardrails):** run `scripts/guardrails.sh` (macOS/Linux/Git Bash) or `pwsh scripts/guardrails.ps1` (Windows PowerShell). Requires Bun or Node.js 18+ (no Python) and exits non-zero on any failure. Full rule list and conventions live in [`ARCHITECTURE.md`](ARCHITECTURE.md):
   - `scripts/arch-check.sh`: enforces resolved transitive downward crate layers and zero cycles (`cargo metadata`), zero cross-feature deps, core-crate isolation (temporary exceptions in `scripts/arch-check-exceptions.txt`), core/feature `#![forbid(unsafe_code)]` (including `highstate-platform`), `<= 10` root `.rs` files in `apps/desktop/src/`, `struct App` `<= 94` effective fields (counting through `shell/app_state.rs` and any `Tracked` wrappers), `apps/web` depending directly on `highstate-desktop` with zero duplicated `features/*` deps, zero automated tests (`#[test]`, `#[cfg(...test...)]`, `tests.rs`, `*_tests.rs`, `*_test.rs`, `tests/`), hard `<= 800`-line cap in `apps/desktop/`, `features/`, and hand-written workspace `crates/`, zero `use crate::*;` wildcards in `apps/desktop/src/`, `highstate-feature-*` naming, workspace manifest completeness, a single `anomalyco/rune` rev pin, and `--!strict` built-in Luau plugins.
   - `scripts/file-size.sh`: repo-wide line-count monitor and 1,500-line ratchet across every tracked `.rs` file under `apps/`, `crates/`, and `features/` (including `apps/web/`, `apps/installer/`, and generated files outside `arch-check.sh` Rule 8); warns `> 800`, errors `> 1500` unless ratcheted in `scripts/file-size-exceptions.txt`.
@@ -49,6 +54,42 @@ Build and run the affected workflow in the app. Use a story or `--fixture` for r
 
 Use OpenCode source as a reference when maintaining an inherited integration or diagnosing a compatibility issue. Design Highstate screens and interactions around the Designer workflow described above. An upstream UI, shortcut or state machine is not a product requirement.
 
+**OpenCode Rune is the foundation of the Highstate client.** Adapt inherited
+code in this fork when a Highstate requirement calls for different behaviour.
+If a bug already exists at the pinned Rune revision and the PR introduces no
+Highstate-specific regression, cite the upstream path, lines and SHA. Ask to
+withdraw a fork-local fix if the PR contains one. Maintainers decide separately
+whether to open a PR in [OpenCode Rune](https://github.com/anomalyco/opencode-rune);
+agents and CI do not open one automatically. A merged fix comes into Highstate
+through a Rune import.
+
+- Establish ownership at the level of the changed behaviour: compare with the
+  imported revision in [`rune.rev`](docs/upstream-sync/rune.rev), following
+  renames if necessary. A renamed crate, edited comment, neighbouring hunk or
+  Highstate call site does not make the inherited implementation ours.
+- For example, if the Highstate installer writes the wrong receipt, fix it
+  here. If Rune's directory replacement fails in OpenCode Rune itself,
+  fix that algorithm upstream.
+- Apply this boundary to humans, agents, subagents and CI. A review finding
+  must identify the Highstate change that causes the problem. Request changes
+  if a PR contains even one unrelated improvement, refactor or fix to
+  inherited Rune behaviour, including in an otherwise valid Highstate PR.
+  Cite the changed path and lines, the matching implementation at the exact
+  imported Rune SHA (following renames), and why the edit serves no specific
+  Highstate requirement. Say exactly which edit to withdraw. Do not repair it.
+  Any reviewer finding such an edit blocks the PR. Every Rune import also
+  requires a compatibility review of Highstate consumers, even if Git reports
+  no conflicts. Include necessary Highstate adaptations in the import.
+  If Highstate is waiting on a Rune fix, link the upstream PR when available.
+
+See [Rune imports and PR review](docs/upstream-sync/README.md#rune-imports-and-pr-review)
+for how the review diff is calculated.
+
+Use the project OpenCode command `/feature <desired behaviour>` for a plan.
+When replacing a Highstate path, trace its consumers, remove obsolete wiring
+and identify any compatibility behaviour that must survive. Update the
+document that owns a changed fact in the same change.
+
 ## Explicit state machines
 
 No implicit state machines. Any behaviour with modes or phases is an explicit state machine. Examples: lifecycle, connection and reconnect, streaming, send/queue/steer, drag, popovers and menus, focus, dialogs, quit, update, animation, and request/retry.
@@ -58,4 +99,4 @@ No implicit state machines. Any behaviour with modes or phases is an explicit st
   - One `enum State` whose variants carry only the data valid in that state, so illegal states can't be represented.
   - One transition function, `step(&mut State, Event) -> Effects`. Effects (I/O, timers, redraws, focus moves) are returned for the caller to run, not performed inside the transition.
   - Timers and async completions arrive as events.
-- **Touched code:** if you touch code that contains an implicit state machine, convert it in the same change.
+- **Changed Highstate behaviour:** if the Highstate behaviour you change uses an implicit state machine, convert it in the same change. An adjacent inherited implementation is not part of that refactor.

@@ -91,7 +91,7 @@ impl ReviewHost for App {
     }
 
     fn open_file_in_files_panel(&mut self, sid: &str, path: &str, tx: &mut Tx) {
-        self.open_link(sid, None, path, tx);
+        crate::files::open_link(self, sid, None, path, tx);
     }
 
     fn spawn_job(&mut self, job: ReviewJob) {

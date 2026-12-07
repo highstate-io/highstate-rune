@@ -306,6 +306,10 @@ pub trait FilesHost: highstate_kernel::AppEnv + highstate_kernel::AppFeedback {
         let _ = (href, tx);
         false
     }
+    /// An ordinary Markdown URL may belong to a host route rather than the filesystem.
+    fn handle_markdown_url(&mut self, _sid: Option<&str>, href: &str, tx: &mut Tx) -> bool {
+        self.plugin_open_link(href, tx)
+    }
     /// Returns a plugin-contributed custom file viewer element for `(sid, directory, path)`, if any.
     fn plugin_file_viewer(&self, p: &Pal, sid: &str, directory: &str, path: &str) -> Option<El> {
         let _ = (p, sid, directory, path);

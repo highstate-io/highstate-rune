@@ -1,7 +1,7 @@
 //! Browser storage backend for `wasm32`.
 //!
-//! `localStorage` holds namespaced state (`<name>:<key>`), window frames, plugin overrides, and
-//! trust records. Open reads it synchronously so the state cache is ready for the first frame.
+//! `localStorage` holds state, window frames, plugin overrides, and trust records under
+//! `highstate-rune:<name>:<key>`. Open reads it synchronously so the cache is ready for the first frame.
 //! `WriteBehind` batches state writes on a 250 ms delay; the other records are written
 //! immediately.
 //!
@@ -27,6 +27,8 @@ use crate::{Cmd, FlushReason, FlushReport, OutboxRow, Storage, WindowFrame};
 
 const DB: &str = "highstate-rune-storage";
 const STORES: [&str; 5] = ["documents", "blobs", "outbox", "previews", "caches"];
+// Keep the early language reader in apps/web/index.html in sync. Unprefixed rows may belong to Rune.
+const PROFILE_PREFIX: &str = "highstate-rune:";
 const FRAMES: &str = "rune.window_state";
 const PLUGINS: &str = "rune.plugin";
 const TRUST: &str = "rune.plugin_trust";
@@ -91,7 +93,8 @@ impl Storage {
         if let Some(ls) = &ls {
             for i in 0..ls.length().unwrap_or(0) {
                 let Some(full) = ls.key(i).ok().flatten() else { continue };
-                let Some((name, key)) = full.split_once(':') else { continue };
+                let Some(row) = full.strip_prefix(PROFILE_PREFIX) else { continue };
+                let Some((name, key)) = row.split_once(':') else { continue };
                 if !(name.starts_with("opencode.") || name.starts_with("plugin.") || name.starts_with("rune.")) {
                     continue;
                 }
@@ -178,9 +181,10 @@ fn offline(cmd: Cmd) {
 fn ls_set(web: &Rc<RefCell<Web>>, key: &str, value: Option<&str>) -> Result<(), String> {
     let w = web.borrow();
     let Some(ls) = &w.ls else { return Ok(()) };
+    let key = format!("{PROFILE_PREFIX}{key}");
     match value {
-        Some(v) => ls.set_item(key, v),
-        None => ls.remove_item(key),
+        Some(v) => ls.set_item(&key, v),
+        None => ls.remove_item(&key),
     }
     .map_err(|e| format!("{e:?}"))
 }
@@ -197,7 +201,13 @@ fn handle(web: &Rc<RefCell<Web>>, cmd: Cmd) {
             let keys: Vec<String> = {
                 let w = web.borrow();
                 let Some(ls) = &w.ls else { return };
-                (0..ls.length().unwrap_or(0)).filter_map(|i| ls.key(i).ok().flatten()).filter(|k| k.starts_with(&prefix)).collect()
+                (0..ls.length().unwrap_or(0))
+                    .filter_map(|i| {
+                        let full = ls.key(i).ok().flatten()?;
+                        let key = full.strip_prefix(PROFILE_PREFIX)?;
+                        key.starts_with(&prefix).then(|| key.to_owned())
+                    })
+                    .collect()
             };
             for k in keys {
                 ls_set(web, &k, None).ok();

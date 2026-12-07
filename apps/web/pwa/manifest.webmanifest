@@ -1,8 +1,7 @@
 {
-  "id": "./",
   "name": "Highstate",
   "short_name": "Highstate",
-  "start_url": "./",
+  "start_url": "./?pwa=highstate",
   "scope": "./",
   "display": "standalone",
   "background_color": "#fafafa",

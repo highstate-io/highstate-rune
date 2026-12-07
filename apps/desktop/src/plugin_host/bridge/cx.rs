@@ -81,6 +81,7 @@ pub enum Request {
     OpenProject { server: String, title: String },
     RunCommand { id: String, input: Option<String> },
     OpenLink { href: String, tool_sid: Option<Option<String>>, in_tool: bool },
+    OpenDetailsFile(String),
     OpenExternal(String),
     Reveal(String),
     CopyText(String),

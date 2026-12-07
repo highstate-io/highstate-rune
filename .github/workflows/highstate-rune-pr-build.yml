@@ -1,4 +1,9 @@
 name: Highstate PR Build
+run-name: >-
+  ${{ github.event_name == 'workflow_run' &&
+      format('Dispatch reviewed PR | {0} | {1} | {2} | {3}', github.event.workflow_run.id,
+        github.event.workflow_run.run_attempt, github.event.workflow_run.run_number, github.event.workflow_run.display_title) ||
+      format('Reviewed PR build | {0} | {1}', github.ref_name, inputs.review-record) }}
 
 # Builds matching same-repository PRs targeting main as a side-by-side
 # macOS app ("Highstate · <branch>.app", io.highstate.rune.pr.<N>, badged icon)
@@ -8,93 +13,177 @@ name: Highstate PR Build
 # 7 days. Nothing is published as a GitHub release.
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened]
-    branches: [main]
-    paths:
-      - "apps/desktop/**"
-      - "apps/desktop-thin/**"
-      - "apps/desktop-library/**"
-      - "vendor/**"
-      - "apps/installer/**"
-      - "crates/**"
-      - "features/**"
-      - "scripts/**"
-      - "plugins/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "rust-toolchain.toml"
-      - ".cargo/**"
-      - ".github/workflows/highstate-rune-pr-build.yml"
-      - ".github/workflows/highstate-rune-linux-build.yml"
-      - ".github/release/**"
+  workflow_run:
+    workflows: [OpenCode Review]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      pr-number:
+        description: Reviewed pull request number
+        required: true
+        type: string
+      review-run:
+        description: Trusted review run ID
+        required: true
+        type: string
+      review-attempt:
+        description: Trusted review attempt
+        required: true
+        type: string
+      review-record:
+        description: Reviewed head, review run number and event timestamp for terminal status recovery
+        required: true
+        type: string
 
 permissions:
+  actions: read
+  checks: read
   contents: read
-
-concurrency:
-  group: highstate-rune-pr-build-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  pull-requests: read
+  statuses: read
 
 defaults:
   run:
     shell: bash
 
 jobs:
-  guardrails:
-    if: github.event.pull_request.head.repo.full_name == github.repository
+  prepare:
+    if: >-
+      github.event_name == 'workflow_run' && github.ref == 'refs/heads/main' &&
+      github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request_target' &&
+      github.event.workflow_run.display_title != 'Highstate review skipped'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 5
+    outputs:
+      pr-number: ${{ steps.review.outputs.pr-number }}
+      head-sha: ${{ steps.review.outputs.head-sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Identify the reviewed commit
+        id: review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/review/build_status.py prepare
+
+  dispatch:
+    needs: prepare
+    concurrency:
+      group: highstate-pr-status-${{ needs.prepare.outputs.pr-number }}-${{ needs.prepare.outputs.head-sha }}
+      queue: max
+    permissions:
+      actions: write
+      checks: read
+      contents: write
+      pull-requests: read
+      statuses: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the completed review and dispatch on an isolated tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/review/build_status.py dispatch
+
+  plan:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]' &&
+      github.run_attempt == '1' && startsWith(github.ref, 'refs/tags/highstate-pr-ci-')
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      pull-requests: read
+      statuses: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    outputs:
+      desktop: ${{ steps.gate.outputs.desktop }}
+      web: ${{ steps.gate.outputs.web }}
+      pr-number: ${{ steps.gate.outputs.pr-number }}
+      head-ref: ${{ steps.gate.outputs.head-ref }}
+      head-sha: ${{ steps.gate.outputs.head-sha }}
+      base-sha: ${{ steps.gate.outputs.base-sha }}
+      worker-target: ${{ steps.worker.outputs.worker-target }}
+      app-name: Highstate · ${{ steps.plan.outputs.branch-slug }}
+      bundle-id: io.highstate.rune.pr.${{ steps.gate.outputs.pr-number }}
+      url-scheme: highstate-rune-pr-${{ steps.gate.outputs.pr-number }}
+      version: ${{ steps.plan.outputs.version }}
+      channel: ${{ steps.plan.outputs.channel }}
+      file-stem: Highstate-PR-${{ steps.gate.outputs.pr-number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          fetch-tags: false
+          persist-credentials: false
+      - name: Confirm this worker owns the pending status
+        id: worker
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/review/build_status.py authorize-worker
+      - name: Verify review and select builds from the exact PR diff
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/review/build_gate.py plan
+      - id: plan
+        if: steps.gate.outputs.desktop == 'true'
+        run: bash .github/release/highstate-rune-pr-plan.sh
+        env:
+          PR_NUMBER: ${{ steps.gate.outputs.pr-number }}
+          HEAD_REF: ${{ steps.gate.outputs.head-ref }}
+          HEAD_SHA: ${{ steps.gate.outputs.head-sha }}
+          BASE_SHA: ${{ steps.gate.outputs.base-sha }}
+
+  guardrails:
+    needs: plan
+    if: needs.plan.outputs.desktop == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - &recheck-review
+        name: Recheck the live PR and worker ownership before running PR code
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_REF: ${{ needs.plan.outputs.head-sha }}
+          WORKER_TARGET: ${{ needs.plan.outputs.worker-target }}
+        run: |
+          for script in build_gate build_status; do
+            gh api -H 'Accept: application/vnd.github.raw+json' \
+              "repos/$GITHUB_REPOSITORY/contents/.github/review/$script.py?ref=$GITHUB_SHA" > "$RUNNER_TEMP/$script.py"
+          done
+          python=python3
+          if [[ "$RUNNER_OS" == Windows ]]; then python=python; fi
+          "$python" "$RUNNER_TEMP/build_status.py" recheck-worker
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.head-sha }}
           persist-credentials: false
       - name: Rust toolchain
         run: rustup toolchain install
       - name: Run cheap guardrails
         run: bash scripts/guardrails.sh
 
-  plan:
-    if: github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-24.04
-    outputs:
-      pr-number: ${{ steps.plan.outputs.pr-number }}
-      head-sha: ${{ steps.plan.outputs.head-sha }}
-      app-name: Highstate · ${{ steps.plan.outputs.branch-slug }}
-      bundle-id: io.highstate.rune.pr.${{ steps.plan.outputs.pr-number }}
-      url-scheme: highstate-rune-pr-${{ steps.plan.outputs.pr-number }}
-      version: ${{ steps.plan.outputs.version }}
-      channel: ${{ steps.plan.outputs.channel }}
-      file-stem: Highstate-PR-${{ steps.plan.outputs.pr-number }}
-    steps:
-      # The plan script from the base branch: its outputs come only from the event, never PR files.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          sparse-checkout: /.github/release/
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - id: plan
-        run: |
-          # The first fork PR still has the upstream planner on its base.
-          if [[ -f .github/release/highstate-rune-pr-plan.sh ]]; then
-            bash .github/release/highstate-rune-pr-plan.sh
-          else
-            GITHUB_STEP_SUMMARY=/dev/null bash .github/release/opencode-rune-pr-plan.sh
-          fi
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-
   # ---- Build: PR code; zero environment, secrets, or write tokens -------------
 
   build-macos:
     needs: plan
+    if: needs.plan.outputs.desktop == 'true'
     runs-on: macos-26
     timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: candidate
     env:
       PR_NUMBER: ${{ needs.plan.outputs.pr-number }}
       OPENCODE_RUNE_VERSION: ${{ needs.plan.outputs.version }}
@@ -107,14 +196,23 @@ jobs:
     outputs:
       digest: ${{ steps.upload.outputs.digest }}
     steps:
+      - &trusted-upload
+        name: Fetch the upload action from the trusted workflow revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: /.github/release/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - *recheck-review
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.plan.outputs.head-sha }}
+          path: candidate
           persist-credentials: false
       - name: Read base link-order list for comparison
-        if: github.event_name == 'pull_request'
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ needs.plan.outputs.base-sha }}
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api -H "Accept: application/vnd.github.raw+json" \
@@ -135,7 +233,15 @@ jobs:
           path: ~/.cache/seer/ghostty-vt/zig-*-${{ steps.zig.outputs.version }}
           key: zig-${{ runner.os }}-${{ runner.arch }}-${{ steps.zig.outputs.version }}
       - name: Build side-by-side badged PR app
+        env:
+          REVIEWED_HEAD_REF: ${{ needs.plan.outputs.head-ref }}
         run: |
+          # Match the macOS packager's case-sensitive PR shortcuts.
+          case "$REVIEWED_HEAD_REF" in *thin-build*) export OPENCODE_RUNE_PROFILE=release-thin ;; esac
+          case "$REVIEWED_HEAD_REF" in *office-library*) export OPENCODE_RUNE_OFFICE_LIBRARY=1 ;; esac
+          case "$REVIEWED_HEAD_REF" in *code-layers*) export OPENCODE_RUNE_LAYERS=1 ;; esac
+          case "$REVIEWED_HEAD_REF" in *order-train*) export OPENCODE_RUNE_PGO_TRAIN=1 ;; esac
+          case "$REVIEWED_HEAD_REF" in *no-profile*) export OPENCODE_RUNE_PGO_USE=0 ;; esac
           apps/desktop/scripts/set-crate-version.sh "$PWD" "$OPENCODE_RUNE_VERSION"
           mkdir -p "$RUNNER_TEMP/app" "$RUNNER_TEMP/macos" "$RUNNER_TEMP/dmg-stage"
           swift apps/desktop/scripts/badge-icon.swift "#$PR_NUMBER" "$RUNNER_TEMP/pr-icon.icns"
@@ -158,12 +264,16 @@ jobs:
 
   build-windows:
     needs: plan
+    if: needs.plan.outputs.desktop == 'true'
     strategy:
       fail-fast: false
       matrix:
         arch: [x64, arm64]
     runs-on: windows-2025
     timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: candidate
     env:
       OPENCODE_RUNE_VERSION: ${{ needs.plan.outputs.version }}
       OPENCODE_RUNE_BUILD_CHANNEL: ${{ needs.plan.outputs.channel }}
@@ -175,9 +285,12 @@ jobs:
       digest-x64: ${{ steps.digest.outputs.digest-x64 }}
       digest-arm64: ${{ steps.digest.outputs.digest-arm64 }}
     steps:
+      - *trusted-upload
+      - *recheck-review
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.plan.outputs.head-sha }}
+          path: candidate
           persist-credentials: false
       # rust-toolchain.toml picks the toolchain; arm64 cross-builds on the x64 runner.
       - name: Rust toolchain
@@ -188,12 +301,13 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: windows-${{ matrix.arch }}
+          workspaces: candidate
           save-if: false
       # The terminal's libghostty-vt, and the Zig that builds it, from the build cache.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/AppData/Local/seer/ghostty-vt
-          key: ghostty-vt-windows-${{ matrix.arch }}-${{ hashFiles('crates/terminal/build.rs', 'crates/terminal/build_support.rs') }}
+          key: ghostty-vt-windows-${{ matrix.arch }}-${{ hashFiles('candidate/crates/terminal/build.rs', 'candidate/crates/terminal/build_support.rs') }}
       - id: zig
         name: Zig version
         run: |
@@ -206,7 +320,14 @@ jobs:
           key: zig-${{ runner.os }}-${{ runner.arch }}-${{ steps.zig.outputs.version }}
       - name: Build side-by-side PR setup
         shell: pwsh
-        run: apps/installer/scripts/package.ps1 -Out "$env:RUNNER_TEMP/windows" -Arch ${{ matrix.arch }}
+        env:
+          REVIEWED_HEAD_REF: ${{ needs.plan.outputs.head-ref }}
+        run: |
+          # PowerShell's -match keeps the Windows shortcuts case-insensitive.
+          if ($env:REVIEWED_HEAD_REF -match 'one-file') { $env:OPENCODE_RUNE_ONE_FILE = '1' }
+          if ($env:REVIEWED_HEAD_REF -match '^pgo-train/') { $env:OPENCODE_RUNE_PGO_GENERATE = '1' }
+          if ($env:REVIEWED_HEAD_REF -match 'symbols') { $env:OPENCODE_RUNE_SYMBOLS = '1' }
+          apps/installer/scripts/package.ps1 -Out "$env:RUNNER_TEMP/windows" -Arch ${{ matrix.arch }}
       - id: upload
         uses: ./.github/release/upload
         with:
@@ -218,9 +339,74 @@ jobs:
 
   build-linux:
     needs: plan
+    if: needs.plan.outputs.desktop == 'true'
     uses: ./.github/workflows/highstate-rune-linux-build.yml
     with:
       ref: ${{ needs.plan.outputs.head-sha }}
       version: ${{ needs.plan.outputs.version }}
       channel: ${{ needs.plan.outputs.channel }}
       artifact: build-highstate-rune-pr-linux
+      base-sha: ${{ needs.plan.outputs.base-sha }}
+      worker-target: ${{ needs.plan.outputs.worker-target }}
+      reviewed: true
+
+  build-web:
+    needs: plan
+    if: needs.plan.outputs.web == 'true'
+    uses: ./.github/workflows/highstate-rune-web.yml
+    with:
+      ref: ${{ needs.plan.outputs.head-sha }}
+      worker-target: ${{ needs.plan.outputs.worker-target }}
+      reviewed: true
+
+  aggregate:
+    name: Aggregate selected builds
+    needs: [plan, guardrails, build-macos, build-windows, build-linux, build-web]
+    if: >-
+      always() && github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]' &&
+      github.run_attempt == '1' && startsWith(github.ref, 'refs/tags/highstate-pr-ci-')
+    permissions:
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require each selected build to succeed
+        env:
+          PLAN: ${{ needs.plan.result }}
+          DESKTOP: ${{ needs.plan.outputs.desktop }}
+          WEB: ${{ needs.plan.outputs.web }}
+          GUARDRAILS: ${{ needs.guardrails.result }}
+          MACOS: ${{ needs.build-macos.result }}
+          WINDOWS: ${{ needs.build-windows.result }}
+          LINUX: ${{ needs.build-linux.result }}
+          WEB_BUILD: ${{ needs.build-web.result }}
+        run: |
+          [[ "$PLAN" == success && "$DESKTOP" =~ ^(true|false)$ && "$WEB" =~ ^(true|false)$ ]]
+          desktop_result=skipped
+          web_result=skipped
+          if [[ "$DESKTOP" == true ]]; then desktop_result=success; fi
+          if [[ "$WEB" == true ]]; then web_result=success; fi
+          [[ "$GUARDRAILS" == "$desktop_result" && "$MACOS" == "$desktop_result" &&
+             "$WINDOWS" == "$desktop_result" && "$LINUX" == "$desktop_result" && "$WEB_BUILD" == "$web_result" ]]
+      - name: Verify the selected packages were uploaded to this worker run
+        if: needs.plan.outputs.desktop == 'true' || needs.plan.outputs.web == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DESKTOP: ${{ needs.plan.outputs.desktop }}
+          WEB: ${{ needs.plan.outputs.web }}
+          HEAD_SHA: ${{ needs.plan.outputs.head-sha }}
+        run: |
+          expected=()
+          if [[ "$DESKTOP" == true ]]; then
+            expected+=(build-highstate-rune-pr-{macos-arm64,windows-x64,windows-arm64,linux-x64})
+          fi
+          if [[ "$WEB" == true ]]; then expected+=("highstate-rune-web-$HEAD_SHA"); fi
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" > "$RUNNER_TEMP/artifacts.json"
+          for name in "${expected[@]}"; do
+            jq -e --arg name "$name" '
+              [.[].artifacts[] | select(.name == $name and .expired == false and .size_in_bytes > 0)] | length == 1
+            ' "$RUNNER_TEMP/artifacts.json" >/dev/null || { echo "::error::Missing or invalid artifact: $name"; exit 1; }
+          done
+      - name: No build paths matched
+        if: needs.plan.outputs.desktop == 'false' && needs.plan.outputs.web == 'false'
+        run: echo 'The reviewed diff did not match a build path.'

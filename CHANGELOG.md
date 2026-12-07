@@ -1,0 +1,43 @@
+# Highstate Changelog
+
+Changes to Highstate are listed here. Rune imports have their own section.
+
+## Unreleased
+
+### Highstate
+
+- The desktop and web clients use Highstate branding. On Windows, Highstate
+  registers its own project-link scheme and leaves `opencode://` to OpenCode.
+- Removed the embedded Chromium browser. External links and OAuth still open in
+  the system browser. When restoring a workspace, Highstate drops retired
+  browser tabs and keeps the remaining panels.
+- The plugin host requires contract 2.x. Plugins using 1.x must follow the
+  [migration guidance](crates/highstate-plugin-spec/docs/writing-a-plugin.md#1-lay-out-the-folder).
+- Highstate no longer treats internal server artifact URLs as file paths or
+  offers to open them in the browser. The reply menu can still copy them.
+  Verified file links and the Details panel's configuration and skill actions
+  still open files whose paths match an artifact URL.
+- Saved Highstate tool previews keep their format across upgrades and rollback.
+  Server metadata cannot override the client-recorded result in new previews.
+- Highstate’s web preferences and sign-in records are separate from Rune’s.
+  Re-add servers previously saved through **Settings → Servers** after upgrading.
+  Each deployment path has its own installed PWA identity. Offline updates
+  verify the new bundle before switching versions, including when a static
+  host serves WebAssembly with a missing or incorrect MIME type. The first tab
+  offers to reload into the verified offline copy, or reports that offline
+  setup failed. Tabs using that copy can still load their language catalogs
+  and other packaged assets after a deployment. While
+  a tab stays open, a newer verified update replaces the previous waiting
+  build's cached files without removing the active build. See the
+  [web upgrade instructions](docs/trying-highstate-rune.md#browser-and-installed-web-app).
+- `/feature` plans end with a ready-to-copy `/goal` that states the outcome
+  and how to verify it. Ordinary PR builds
+  wait for the Rune freshness check and independent correctness and architecture
+  reviews. An overdue Rune import is handled in its own PR.
+- Every PR lands as one squash commit. Rune imports record the upstream SHA
+  and get a compatibility review before builds, even when Git merges cleanly.
+  Required changes to Highstate callers land with the import.
+
+### Upstream
+
+- OpenCode Rune fork point: [`f9f9b93ac`](https://github.com/anomalyco/opencode-rune/commit/f9f9b93ac9d2f3d7fb8ff90cbac1558bb08c64c7).

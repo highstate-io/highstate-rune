@@ -304,6 +304,10 @@ impl FilesHost for App {
         crate::plugin_host::open_link(self, href, tx)
     }
 
+    fn handle_markdown_url(&mut self, sid: Option<&str>, href: &str, tx: &mut Tx) -> bool {
+        self.plugin_open_link(href, tx) || self.is_root_relative_artifact_link(sid, href)
+    }
+
     fn plugin_file_viewer(&self, p: &Pal, sid: &str, directory: &str, path: &str) -> Option<El> {
         crate::plugin_host::file_viewer(self, p, sid, directory, path)
     }
@@ -451,6 +455,7 @@ impl App {
             || browser_policy::preview::is_preview_scheme(trimmed)
             || browser_policy::preview::is_workspace_scheme(trimmed)
             || browser_policy::preview::is_artifact_scheme(trimmed)
+            || self.is_root_relative_artifact_link(sid, trimmed)
         {
             return;
         }
@@ -485,7 +490,9 @@ impl App {
     }
 
     pub fn open_link(&mut self, sid: &str, from: Option<&str>, href: &str, tx: &mut Tx) {
-        open_link(self, sid, from, href, tx);
+        if !self.is_root_relative_artifact_link(Some(sid), href) {
+            open_link(self, sid, from, href, tx);
+        }
     }
 
     pub fn reply_code_links(&self, body: &str, live: bool) -> Option<Rc<HashSet<String>>> {

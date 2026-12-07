@@ -1,0 +1,83 @@
+name: Highstate PR Build Result
+
+on:
+  workflow_run:
+    workflows: [OpenCode Review, Highstate PR Build]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  inspect:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event.workflow_run.event == 'workflow_dispatch' ||
+       ((github.event.workflow_run.event == 'workflow_run' || github.event.workflow_run.event == 'pull_request_target') &&
+        github.event.workflow_run.conclusion != 'success'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      pr-number: ${{ steps.result.outputs.pr-number }}
+      head-sha: ${{ steps.result.outputs.head-sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Identify the reviewed commit from the completed run
+        id: result
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/review/build_status.py inspect
+
+  publish:
+    needs: inspect
+    if: needs.inspect.outputs.head-sha != ''
+    concurrency:
+      group: highstate-pr-status-${{ needs.inspect.outputs.pr-number }}-${{ needs.inspect.outputs.head-sha }}
+      queue: max
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      pull-requests: read
+      statuses: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Publish the result on the reviewed PR commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/review/build_status.py complete
+
+  cleanup:
+    # Separate from both the cancelled worker and the serialized status publisher.
+    needs: inspect
+    if: >-
+      needs.inspect.outputs.head-sha != '' && github.ref == 'refs/heads/main' &&
+      (github.event.workflow_run.event == 'workflow_dispatch' ||
+       (github.event.workflow_run.event == 'workflow_run' && github.event.workflow_run.conclusion != 'success'))
+    concurrency:
+      group: highstate-pr-status-${{ needs.inspect.outputs.pr-number }}-${{ needs.inspect.outputs.head-sha }}
+      queue: max
+    permissions:
+      actions: read
+      contents: write
+      statuses: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Remove disposable CI tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/review/build_status.py cleanup

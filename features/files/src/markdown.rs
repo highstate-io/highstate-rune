@@ -1,17 +1,19 @@
 //! Markdown files read as prose in the file viewer: drawn with the replies' renderer and look,
 //! a toolbar toggle to the source, ⌘F over the rendered text, and which files wrap by default.
 
+use std::collections::HashSet;
 use std::ops::Range;
+use std::rc::Rc;
 
 use highstate_code_view::CodeDocState;
 use rune::{El, Icon, Tx, col, el, memo};
 use rune_kit::Markdown;
-use rune_kit::markdown::Case;
+use rune_kit::markdown::{Block, Case};
 use serde_json::Value;
 use highstate_ui::palette::{Elevate as _, Pal, kit};
-use highstate_ui::style::{markdown_mark, markdown_style};
+use highstate_ui::style::{CODE_LINK, markdown_mark, markdown_style};
 
-use super::links::slug;
+use super::links::{MarkdownTarget, slug};
 use crate::{FilesHost, SessionFiles};
 
 /// The rendered column's width: a comfortable line for reading.
@@ -231,6 +233,39 @@ fn headings(src: &str) -> Vec<(usize, String)> {
     out
 }
 
+/// Rune delivers all link destinations as strings. Reserve a prefix that does
+/// not occur on any authored link in the renderer's parsed document.
+fn code_link_prefix(src: &str) -> String {
+    let parsed = rune_kit::markdown::parse_cached(src);
+    let mut blocks: Vec<_> = parsed.iter().collect();
+    let mut used = HashSet::<usize>::new();
+    let mut record = |inline: &rune_kit::markdown::Inline| {
+        used.extend(inline.links.iter().filter_map(|(_, _, href)| {
+            let (id, _) = href.strip_prefix(CODE_LINK)?.split_once(':')?;
+            id.parse::<usize>().ok()
+        }));
+    };
+    while let Some(block) = blocks.pop() {
+        match block {
+            Block::Para(inline) | Block::Heading(_, inline) => record(inline),
+            Block::List { items, .. } => blocks.extend(items.iter().flatten()),
+            Block::Quote(children) => blocks.extend(children),
+            Block::Table(table) => table.head.iter().chain(table.rows.iter().flatten()).for_each(&mut record),
+            Block::Code(_) | Block::Rule | Block::Diff(_) | Block::Mermaid(_) | Block::Image { .. } => {}
+        }
+    }
+    let id = (0..=used.len()).find(|id| !used.contains(id)).expect("at least one unused prefix");
+    format!("{CODE_LINK}{id}:")
+}
+
+fn preview_target<'a>(href: &'a str, code_prefix: Option<&str>) -> Option<MarkdownTarget<'a>> {
+    if let Some(path) = code_prefix.and_then(|prefix| href.strip_prefix(prefix)) {
+        return Some(MarkdownTarget::File(path));
+    }
+    let reserved = href.trim_start().get(..CODE_LINK.len()).is_some_and(|start| start.eq_ignore_ascii_case(CODE_LINK));
+    (!reserved).then_some(MarkdownTarget::Url(href))
+}
+
 /// Render Markdown in a scrollable reading column, resolving links against the file’s folder. In page
 /// mode, the raised sheet stays fixed while its contents scroll and fade beneath the top edge.
 pub fn rendered<H: FilesHost + 'static>(
@@ -247,9 +282,9 @@ pub fn rendered<H: FilesHost + 'static>(
     let find_ver = find.map(|v| (v.applied.clone(), v.matches.len(), v.active));
     let shown = view.map_or_else(PropertiesShown::default, |v| v.properties);
     let (sid_link, path_link) = (sid.to_owned(), path.to_owned());
-    let base = std::rc::Rc::new(highstate_kit::path::parent(path).to_owned());
+    let base = Rc::new(highstate_kit::path::parent(path).to_owned());
     // Inline code naming a file there is a link to it, in `text-code-path`.
-    let found: std::rc::Rc<std::collections::HashSet<String>> = std::rc::Rc::new(
+    let found: Rc<HashSet<String>> = Rc::new(
         paths
             .map(|c| c.found().map(str::to_owned).collect())
             .unwrap_or_default(),
@@ -269,6 +304,7 @@ pub fn rendered<H: FilesHost + 'static>(
                         .collect()
                 })
                 .unwrap_or_default();
+            let code_prefix: Option<Rc<str>> = (!found.is_empty()).then(|| code_link_prefix(src).into());
             let text = Markdown::new(src)
                 // Outside the timeline, so not its selection colour.
                 .style(markdown_style(p, p.text, READ_W).selection(p.selection))
@@ -277,16 +313,28 @@ pub fn rendered<H: FilesHost + 'static>(
                 .selectable(true)
                 // Allow long words and URLs to break within the reading column.
                 .wrap_anywhere(true)
-                .on_link_tx(move |s: &mut H, url: &str, tx: &mut Tx| {
-                    crate::links::open_link(s, &sid_link, Some(&path_link), url, tx);
+                .on_link_tx({
+                    let code_prefix = code_prefix.clone();
+                    move |s: &mut H, href: &str, tx: &mut Tx| {
+                        if let Some(target) = preview_target(href, code_prefix.as_deref()) {
+                            crate::links::follow_link(s, &sid_link, Some(&path_link), target, tx);
+                        }
+                    }
                 })
                 .link_help({
                     let base = base.clone();
-                    move |url| crate::link_tip::tip(url, base.as_str())
+                    let code_prefix = code_prefix.clone();
+                    move |href| {
+                        let (MarkdownTarget::File(path) | MarkdownTarget::Url(path)) = preview_target(href, code_prefix.as_deref())?;
+                        crate::link_tip::tip(path, base.as_str())
+                    }
                 })
                 .code_link(p.v2.text_code_path, {
                     let found = found.clone();
-                    move |code| found.contains(code).then(|| code.to_owned())
+                    move |code| {
+                        let prefix = code_prefix.as_deref()?;
+                        found.contains(code).then(|| format!("{prefix}{code}"))
+                    }
                 })
                 .build(kit(p));
             match &split.properties {
