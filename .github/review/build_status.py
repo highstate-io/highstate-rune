@@ -20,6 +20,7 @@ AGGREGATE_JOB = "Aggregate selected builds"
 JOB_CONCLUSIONS = ("success", "failure", "cancelled", "timed_out", "skipped", "neutral", "action_required", "stale", "startup_failure")
 DISPATCH_COMPLETION_TIMEOUT = 90
 AGGREGATE_LOOKUP_TIMEOUT = 30
+REVIEW_START_TIMEOUT = 25
 
 
 @dataclass(frozen=True, order=True)
@@ -174,13 +175,35 @@ def trusted_pr_event(repository, workflow):
 
 def current_review(repository):
     expected = trusted_pr_event(repository, WORKFLOW)
-    gate = BuildGate(repository, int(os.environ["GITHUB_RUN_ID"]), int(os.environ["GITHUB_RUN_ATTEMPT"]))
-    if gate.title != expected.title:
-        raise Blocked("The review does not match the authorized main event and revision.")
-    gate.require_current_pr()
-    if gate.require_latest()["status"] != "in_progress":
-        raise Blocked("Only the current running review can begin a build status.")
-    return Review(gate)
+    run_id = int(os.environ["GITHUB_RUN_ID"])
+    attempt = int(os.environ["GITHUB_RUN_ATTEMPT"])
+    deadline = time.monotonic() + REVIEW_START_TIMEOUT
+    while time.monotonic() < deadline:
+        try:
+            gate = BuildGate(repository, run_id, attempt)
+            if gate.title != expected.title:
+                raise Blocked("The review does not match the authorized main event and revision.")
+            live = gate.require_current_pr()
+            if time.monotonic() >= deadline:
+                break
+            # Compare against the authenticated run even when the listing lags.
+            # Only a running row from the listing can authorize status ownership.
+            reviews = gate.eligible_review_runs()
+            visible = any(gate.matches_review(run) for run in reviews)
+            latest = gate.select_latest_review(reviews if visible else [*reviews, gate.run], live=live)
+            if not gate.matches_review(latest):
+                raise Blocked("This review run or attempt was superseded.")
+            if visible:
+                if latest["status"] == "in_progress" and time.monotonic() < deadline:
+                    return Review(gate)
+                if latest["status"] not in ACTIVE:
+                    raise Blocked("Only the current running review can begin a build status.")
+        except ApiUnavailable:
+            pass
+        remaining = deadline - time.monotonic()
+        if remaining > 0:
+            time.sleep(min(2, remaining))
+    raise Blocked("GitHub did not list the current review attempt as running before timeout.")
 
 
 def start_review(review):
