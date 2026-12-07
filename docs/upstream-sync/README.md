@@ -138,6 +138,13 @@ freshness or either review pass runs. The dispatcher can take over only for the
 exact review attempt that passed. Status writes are serialized on the reviewed
 SHA. No repository protection settings are changed by these workflows.
 
+If GitHub branch protection uses `Highstate PR Build` as a required status
+check, also enable **Require branches to be up to date before merging** on
+`main`. GitHub attaches commit statuses to the PR head, so a green status can
+remain visible after `main` advances without a new PR head. A required status
+alone does not enforce that the PR was reviewed and built against current
+`main`. Update the PR branch to request a fresh review and builds.
+
 | Outcome | Status on the reviewed SHA |
 | --- | --- |
 | A new eligible PR event supersedes an earlier green status | Pending, even if the review is cancelled before any protected job starts. With no review lease, cancellation does not publish a terminal result. |
