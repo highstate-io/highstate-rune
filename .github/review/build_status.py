@@ -287,6 +287,19 @@ def describe_owner(reporting, target):
     return status_identity(reporting.gate, target)[1]
 
 
+def outranks(reporting, other):
+    owner = reporting.owner
+    if owner.epoch != other.epoch or owner.review == other.review:
+        return owner > other
+    # Event time and the status URL alone cannot distinguish two reviewed
+    # bases. Use the same live-revision ordering as the review gate, but never
+    # take a lease from a run that hasn't appeared in the listing yet.
+    gate = reporting.gate
+    reviews = gate.eligible_review_runs()
+    return (any(run["run_number"] == other.review for run in reviews)
+            and gate.matches_review(gate.select_latest_review(reviews)))
+
+
 def status_history(gate):
     pages = api(f"repos/{gate.repo}/commits/{gate.head}/statuses?per_page=100", "--paginate", "--slurp")
     context = status_context(gate)
@@ -400,7 +413,7 @@ def publish_status(reporting, state, description):
     if state == "pending":
         if previous and previous["creator"]["login"] != "github-actions[bot]":
             raise Blocked(f"The {status_context(reporting.gate)} status was not created by GitHub Actions.")
-        if previous and describe_owner(reporting, previous.get("target_url")) >= reporting.owner:
+        if previous and not outranks(reporting, describe_owner(reporting, previous.get("target_url"))):
             return False
     elif not owns_pending_status(reporting, previous):
         return False
@@ -437,7 +450,7 @@ def require_pending_status(reporting):
         # A dispatched runner can see the initial pending status before the
         # dispatcher records the returned ID. An already bound ID is final.
         awaiting_binding = worker and owns_pending_status(reporting.dispatch, status)
-        if status is not None and not awaiting_binding and describe_owner(reporting, status["target_url"]) >= reporting.owner:
+        if status is not None and not awaiting_binding and not outranks(reporting, describe_owner(reporting, status["target_url"])):
             break
         if retry < retries - 1:
             time.sleep(2)
@@ -467,7 +480,7 @@ def cancel_superseded(dispatch):
                 if tag is None or int(tag["pr"]) != gate.number or run["id"] in visited:
                     continue
                 visited.add(run["id"])
-                if worker_metadata(gate.repo, run, tag).owner >= dispatch.owner:
+                if not outranks(dispatch, worker_metadata(gate.repo, run, tag).owner):
                     continue
                 resource = f"repos/{gate.repo}/actions/runs/{int(run['id'])}"
                 try:

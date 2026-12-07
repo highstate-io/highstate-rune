@@ -176,8 +176,10 @@ verify that the owning review predates the event. Tied or unverifiable review
 timestamps leave the status alone. The protected review start claims the
 status and cancels older workers for that PR before Rune freshness or either
 review pass runs. The dispatcher can take over only for the exact review
-attempt that passed. Status ownership orders reviews by PR event time before
-GitHub run number. Writes are serialized by PR number and SHA.
+attempt that passed. Status ownership orders reviews by PR event time. For
+different runs tied on time, both must be visible: the live head and base
+take precedence over run number, just as they do when selecting a review.
+Writes are serialized by PR number and SHA.
 
 These statuses are informational: a fixed branch-protection context on
 `main` cannot require the correct PR-specific status for every PR. `main`
