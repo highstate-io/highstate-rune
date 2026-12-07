@@ -183,7 +183,7 @@ def current_review(repository):
             gate = BuildGate(repository, run_id, attempt)
             if gate.title != expected.title:
                 raise Blocked("The review does not match the authorized main event and revision.")
-            live = gate.require_current_pr()
+            live = gate.require_current_pr(startup_run=gate.run)
             if time.monotonic() >= deadline:
                 break
             # Compare against the authenticated run even when the listing lags.

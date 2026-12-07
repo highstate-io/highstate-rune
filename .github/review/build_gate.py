@@ -123,7 +123,7 @@ class Gate:
     def live_pr(self):
         return api(f"repos/{self.repo}/pulls/{self.number}")
 
-    def require_current_pr(self):
+    def require_current_pr(self, *, startup_run=None):
         owner, repo = self.repo.split("/")
         data = api("graphql", "-f", f"query={LIFECYCLE_QUERY}", "-f", f"owner={owner}",
                    "-f", f"repo={repo}", "-F", f"number={self.number}")
@@ -142,17 +142,22 @@ class Gate:
         for item in timeline:
             kind = item["__typename"]
             if item["createdAt"] == self.epoch and kind != lifecycle_types.get(self.action):
-                self.require_lifecycle_tie(kind, live)
+                self.require_lifecycle_tie(kind, live, startup_run=startup_run)
         return live
 
-    def require_lifecycle_tie(self, kind, live):
+    def require_lifecycle_tie(self, kind, live, *, startup_run=None):
         # A normal push can share a second with a visible lifecycle event but
         # have no timeline entry. Resolve that tie against the live revision
         # and the run order, never against the event type alone.
         if kind in {"ClosedEvent", "ConvertToDraftEvent"}:
             raise Blocked("The live pull request does not resolve the lifecycle timestamp tie.")
         reviews = self.eligible_review_runs()
-        latest = self.select_latest_review(reviews, live=live)
+        # Startup polls for a running row separately. Account for the exact
+        # by-ID run when ranking a lagging list, but only use listed reopen evidence.
+        candidates = reviews
+        if self.matches_review(startup_run) and not any(self.matches_review(run) for run in reviews):
+            candidates = [*reviews, startup_run]
+        latest = self.select_latest_review(candidates, live=live)
         if not self.matches_review(latest):
             raise Blocked("The latest eligible review does not resolve the lifecycle timestamp tie.")
         if kind == "ReopenedEvent" and not any(
