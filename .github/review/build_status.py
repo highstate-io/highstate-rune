@@ -7,6 +7,7 @@ import secrets
 import subprocess
 import time
 from dataclasses import dataclass
+from hashlib import sha256
 from pathlib import Path
 
 from build_gate import (ApiNotFound, ApiUnavailable, Blocked, BuildGate, Gate, BUILD_WORKFLOW, GITHUB_API_TIMEOUT, RUN_PREFIX, SHA, TAG, TAG_PREFIX,
@@ -298,21 +299,30 @@ def failed_review(repository, source):
     gate = BuildGate(repository, int(source["id"]), int(source["run_attempt"]), historical=True)
     require_canonical_runs(repository, WORKFLOW, "refs/heads/main", source, gate.run)
     require_completed_source(source, gate.run)
-    # The API does not always identify the base workflow ref. This record can
-    # only name an existing pending lease minted by trusted start-review.
+    # This proves a result for the event, not that the review entered the
+    # protected environment or acquired the right to authorize a build.
     return Review(gate)
 
 
 def complete_review(review):
-    # Historical proof and an exact pending lease are enough even after the
-    # PR moves or the protected environment changes.
-    if publish_status(review, "failure", "Rune freshness or PR review failed, was skipped, or was cancelled"):
+    gate = review.gate
+    previous = previous_status(gate)
+    reason = "Rune freshness or PR review failed, was skipped, or was cancelled"
+    if owns_pending_status(previous, review.target):
+        # An exact lease can be closed even after the PR moves.
+        write_status(gate, "failure", reason, review.target)
+        return
+    older_green, old = superseded_green(gate, previous)
+    if pending_lifecycle_event(gate, previous) or older_green:
+        # The result can also reach the serialized queue before the lifecycle
+        # job. In that case settle the older green directly.
+        live = gate.require_current_pr()
+        gate.require_latest(live=live)
+        write_status(gate, "failure", reason, review.target)
         return
     # GitHub re-runs the same workflow revision on the same run ID. If this
     # was a retry of the review behind an authenticated green status, we can
     # invalidate that green without pretending the retry ever held a lease.
-    gate = review.gate
-    old = previous_green_dispatch(gate)
     if old is not None and old.gate.run_id == gate.run_id and old.gate.attempt < gate.attempt:
         gate.require_current_pr()
         gate.require_latest()
@@ -340,7 +350,8 @@ def status_identity(gate, target):
         repo + rf"(?P<run>[1-9][0-9]*)/attempts/(?P<attempt>[1-9][0-9]*)#pr-{gate.number}"
         rf"-event-(?P<epoch>{TIMESTAMP.pattern}|none)-review-(?P<review>[0-9]+)-(?P<review_attempt>[0-9]+)"
         r"-build-(?P<dispatch>[0-9]+)(?:-dispatcher-(?P<dispatcher_id>[1-9][0-9]*)"
-        r"-(?P<dispatcher_attempt>[1-9][0-9]*)-worker-(?P<worker_id>[1-9][0-9]*)-(?P<nonce>[0-9a-f]{32}))?",
+        r"-(?P<dispatcher_attempt>[1-9][0-9]*)-worker-(?P<worker_id>[1-9][0-9]*)-(?P<nonce>[0-9a-f]{32}))?"
+        r"(?:-lifecycle-(?P<lifecycle>[0-9a-f]{64}))?",
         target or "",
     )
     if not match:
@@ -353,6 +364,8 @@ def status_identity(gate, target):
         if review or review_attempt or dispatch_number or match["worker_id"]:
             raise Blocked(f"Unexpected neutral owner of the {status_context(gate)} status.")
         return run, Owner("", 0, 0, 0, attempt), None
+    if match["lifecycle"]:
+        raise Blocked("Only a neutral status can carry a lifecycle event.")
     # Worker links carry the dispatcher's identity separately from the page they open.
     if match["worker_id"]:
         if match["run"] != match["worker_id"] or attempt != 1:
@@ -440,10 +453,7 @@ def await_successful_dispatch(dispatch):
         time.sleep(min(3, remaining_budget()))
 
 
-def previous_green_dispatch(gate):
-    previous = previous_status(gate)
-    if not previous or previous["state"] != "success" or previous["creator"]["login"] != "github-actions[bot]":
-        return None
+def previous_green_dispatch(gate, previous):
     run_id, owner, binding = status_identity(gate, previous["target_url"])
     if owner.dispatch <= 0:
         return None
@@ -459,34 +469,54 @@ def previous_green_dispatch(gate):
     return old if job and job["conclusion"] == "success" else None
 
 
-def require_new_review(gate):
+def lifecycle_event_key(gate):
+    return sha256(gate.title.encode()).hexdigest()
+
+
+def pending_lifecycle_event(gate, status):
+    if not status or status["state"] != "pending" or status["creator"]["login"] != "github-actions[bot]":
+        return False
+    target = status.get("target_url") or ""
+    if not target.endswith(f"-lifecycle-{lifecycle_event_key(gate)}"):
+        return False
+    _, owner, _ = status_identity(gate, target)
+    return not owner.epoch
+
+
+def require_new_review(gate, *, lifecycle=False):
     # This is not a review attempt's lease. It only prevents an older green
     # from remaining valid until an authenticated review claims the status.
     attempt = int(os.environ["GITHUB_RUN_ATTEMPT"])
     target = status_target(gate, int(os.environ["GITHUB_RUN_ID"]), attempt, Owner("", 0, 0, 0, attempt))
+    if lifecycle:
+        target += f"-lifecycle-{lifecycle_event_key(gate)}"
     write_status(gate, "pending", "A new trusted PR review is required", target)
 
 
-def invalidate_older_success(gate):
-    gate.require_current_pr()
-    previous = previous_status(gate)
+def superseded_green(gate, previous):
     if not previous or previous["state"] != "success" or previous["creator"]["login"] != "github-actions[bot]":
-        return
+        return False, None
     created = previous.get("created_at")
     if not isinstance(created, str) or not TIMESTAMP.fullmatch(created):
         raise Blocked("GitHub did not report a valid creation timestamp for the PR build status.")
     # A worker may post green just after a newer PR event. Only consult run
     # history when the status timestamp alone cannot establish that it is old.
-    if created >= gate.epoch:
-        try:
-            owner = previous_green_dispatch(gate)
-        except (ApiUnavailable, Blocked) as error:
-            print(f"Leaving the build status unchanged because its owner could not be verified: {error}")
-            return
-        if owner is None or owner.gate.epoch >= gate.epoch:
-            return
+    if created < gate.epoch:
+        return True, None
+    try:
+        owner = previous_green_dispatch(gate, previous)
+    except (ApiUnavailable, Blocked) as error:
+        print(f"Leaving the build status unchanged because its owner could not be verified: {error}")
+        return False, None
+    return owner is not None and owner.gate.epoch < gate.epoch, owner
+
+
+def invalidate_older_success(gate):
     gate.require_current_pr()
-    require_new_review(gate)
+    older, _ = superseded_green(gate, previous_status(gate))
+    if older:
+        gate.require_current_pr()
+        require_new_review(gate, lifecycle=True)
 
 
 def publish_status(reporting, state, description):

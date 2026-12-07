@@ -198,7 +198,7 @@ and builds after `main` advances.
 
 | Outcome | Status on the reviewed SHA |
 | --- | --- |
-| A new eligible PR event supersedes an earlier green status | Pending, even if the review is cancelled before any protected job starts. With no review lease, cancellation does not publish a terminal result. |
+| A new eligible PR event supersedes an earlier green status | Pending for that event. If the latest matching review is verified failed or cancelled before claiming the status, the result records failure. A different event or unverifiable result cannot close it. |
 | A cancelled retry is for the same authenticated review run that produced an earlier green status | Pending until a trusted review starts again; the retry cannot invent a terminal result. |
 | A review, dispatcher or worker fails or is cancelled after taking ownership | Failure, only if its exact bot-created status is still pending. A branch, head, or protected-environment change does not prevent this closure. |
 | Dispatch fails before taking over a passing review's status | Failure on the exact pending review status. |
