@@ -4,7 +4,7 @@ Highstate Designer is being brought to a native client built on [Rune](https://g
 
 - [Highstate documentation](https://highstate.io)
 - [Highstate changelog](CHANGELOG.md)
-- [Upstream desktop client](https://github.com/anomalyco/opencode-rune)
+- [Upstream (anomalyco/opencode-rune)](https://github.com/anomalyco/opencode-rune)
 - [Contribution boundary](AGENTS.md#upstream-behaviour): we maintain only Highstate's changes. OpenCode Rune is a trusted dependency maintained by its own team; its code stays read-only even in this fork.
 - [License](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md)
 
