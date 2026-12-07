@@ -24,7 +24,7 @@ const JAVASCRIPT_MIME = new Set([
 
 function usableAssetMime(path, mime) {
   if (path === '') return mime === 'text/html';
-  if (path.endsWith('.wasm')) return mime === 'application/wasm' || (path === 'app_bg.wasm' && mime === 'application/octet-stream');
+  if (path.endsWith('.wasm')) return path === 'app_bg.wasm' || mime === 'application/wasm';
   if (path.endsWith('.js')) return JAVASCRIPT_MIME.has(mime);
   // JSON modules are in the shell. Catalogs fetched as data don't need a JSON MIME type.
   if (JSON_MODULES.has(path)) {
@@ -37,7 +37,7 @@ async function verifiedAsset(response, path) {
   if (!response.ok) throw new Error(`Could not cache ${path || './'}: HTTP ${response.status}`);
   const mime = (response.headers.get('content-type') ?? '').split(';', 1)[0].trim().toLowerCase();
   if (!usableAssetMime(path, mime)) throw new Error(`Unexpected MIME type for ${path || './'}: ${mime || '(missing)'}`);
-  const normalizeWasm = path === 'app_bg.wasm' && mime === 'application/octet-stream';
+  const normalizeWasm = path === 'app_bg.wasm' && response.headers.get('content-type') !== 'application/wasm';
   const bytes = await (normalizeWasm ? response : response.clone()).arrayBuffer();
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
   const actual = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
