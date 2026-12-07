@@ -105,6 +105,7 @@ const shell = [...new Set([
   ...modules,
   "app_bg.wasm",
   "manifest.webmanifest",
+  ...manifest.locales.filter(({ id }) => id !== "en").map(({ id }) => `i18n/${id}.json`),
   ...packaged.filter((f) => /^(fonts|i18n|spell|sounds|icons|snippets)\//.test(f) && !f.endsWith(".br")),
 ])]
 // Brotli sidecars affect the build version, but fetch the ordinary URLs:
