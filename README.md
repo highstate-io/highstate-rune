@@ -5,7 +5,7 @@ Highstate Designer is being brought to a native client built on [Rune](https://g
 - [Highstate documentation](https://highstate.io)
 - [Highstate changelog](CHANGELOG.md)
 - [Upstream (anomalyco/opencode-rune)](https://github.com/anomalyco/opencode-rune)
-- [Contribution boundary](AGENTS.md#upstream-behaviour): we maintain only Highstate's changes. OpenCode Rune is a trusted dependency maintained by its own team; its code stays read-only even in this fork.
+- [Where to contribute](AGENTS.md#upstream-behaviour): OpenCode Rune is the foundation of the Highstate client. Adapt it for Highstate here. If a bug also affects OpenCode Rune itself, submit the fix as a PR to [upstream](https://github.com/anomalyco/opencode-rune).
 - [License](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md)
 
 ## Run locally

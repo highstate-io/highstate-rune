@@ -8,8 +8,9 @@ Paths in the ledger’s evidence refer to the repositories and revisions under r
 
 The [upstream ownership rule](../../AGENTS.md#upstream-behaviour) applies
 inside this checkout as well as on GitHub. Sync imports the upstream team's
-work as provided. Resolve integration differences on the Highstate side; if a
-resolution requires changing Rune-owned behaviour, surface it as a dependency.
+work as provided. Adapt inherited code here when Highstate needs different
+behaviour. Fix bugs in OpenCode Rune itself through an upstream PR, then
+import the revision containing the fix.
 The diff identifies candidate changes, not ownership of a whole file or module.
 
 `rune.rev` pins the exact imported commit from `anomalyco/opencode-rune:dev`.

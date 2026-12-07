@@ -54,19 +54,19 @@ Build and run the affected workflow in the app. Use a story or `--fixture` for r
 
 Use OpenCode source as a reference when maintaining an inherited integration or diagnosing a compatibility issue. Design Highstate screens and interactions around the Designer workflow described above. An upstream UI, shortcut or state machine is not a product requirement.
 
-**OpenCode Rune is trusted, read-only upstream, including its copy in this
-fork. Its team owns it. We plan, implement, review and fix only changes made
-by Highstate.** Importing an upstream revision does not transfer ownership.
+**OpenCode Rune is the foundation of the Highstate client.** Adapt inherited
+code in this fork when a Highstate requirement calls for different behaviour.
+If the bug also exists in OpenCode Rune without Highstate's changes, submit
+the fix as a PR to [OpenCode Rune](https://github.com/anomalyco/opencode-rune)
+and bring the merged fix into Highstate with a Rune import.
 
 - Establish ownership at the level of the changed behaviour: compare with the
   imported revision in [`rune.rev`](docs/upstream-sync/rune.rev), following
   renames if necessary. A renamed crate, edited comment, neighbouring hunk or
   Highstate call site does not make the inherited implementation ours.
-- Read upstream to understand an interface or trace a caller. Do not patch,
-  audit, refactor or clean up its implementation, even locally. If our change
-  misuses the interface, fix our caller or adapter. For example, changing a
-  Highstate installer receipt does not give us ownership of Rune's directory
-  replacement algorithm.
+- For example, if the Highstate installer writes the wrong receipt, fix it
+  here. If Rune's directory replacement fails in OpenCode Rune itself,
+  fix that algorithm upstream.
 - Apply this boundary to humans, agents, subagents and CI. A review finding
   must identify the Highstate change that causes the problem. Request changes
   if a PR contains even one unrelated improvement, refactor or fix to
@@ -77,8 +77,7 @@ by Highstate.** Importing an upstream revision does not transfer ownership.
   Any reviewer finding such an edit blocks the PR. Every Rune import also
   requires a compatibility review of Highstate consumers, even if Git reports
   no conflicts. Include necessary Highstate adaptations in the import.
-  If the only solution requires an upstream change, stop at that dependency;
-  do not implement it here or open an upstream PR on our behalf.
+  If Highstate is waiting on a Rune fix, link the upstream PR when available.
 
 See [Rune imports and PR review](docs/upstream-sync/README.md#rune-imports-and-pr-review)
 for how the review diff is calculated.

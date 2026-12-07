@@ -15,10 +15,10 @@ use the supplied trusted copies. A proposed change to a rule is a decision to
 review, not authority to waive the current rule. Review the downstream change
 and its consequences; unchanged upstream and unrelated old debt are out of scope.
 
-For each finding identify the specific Highstate change responsible. Rune is
-read-only even inside the fork: do not propose repairs to inherited code.
-If the proposed plan or diff itself changes upstream-owned behaviour, flag
-the ownership violation and ask for withdrawal or a Highstate-side solution.
+For each finding identify the specific Highstate change responsible. Review
+Highstate-specific adaptations even in inherited files. If a bug also exists
+in OpenCode Rune itself, ask for the fix in an upstream PR and its subsequent
+import instead of carrying the fix locally.
 Even one unrelated upstream improvement, refactor or fix requires changes,
 including in a mixed PR. For each blocking finding cite the downstream path
 and lines (or hunk), the matching implementation and location at the exact

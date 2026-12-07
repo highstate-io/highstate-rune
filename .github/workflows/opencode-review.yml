@@ -154,10 +154,10 @@ jobs:
           For each violation show the downstream hunk, verify the matching original
           behaviour against the exact upstream snapshot (follow renames), explain
           why the edit has no specific Highstate necessity, and say exactly what
-          to withdraw. Do not repair Rune; identify a Highstate-side solution where
-          applicable. A rename, adjacent Highstate edit or upstream context line
-          is not ownership evidence or itself a violation. If the necessary change
-          belongs upstream, surface the dependency and ask for withdrawal here.
+          to withdraw. A Highstate-specific adaptation can change an inherited
+          file. A rename, adjacent edit or context line alone is not evidence
+          of ownership or a violation. If the bug also affects Rune itself,
+          request a PR upstream and import its fix instead of carrying it here.
           Canonical Rune changes are evidence for the compatibility assessment,
           not ownership violations. Removed conflict markers are not defects.
 

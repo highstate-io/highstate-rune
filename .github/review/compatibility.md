@@ -18,8 +18,8 @@ Git merged everything cleanly. Rune is trusted: do not audit or repair Rune.
    omitted upstream changes, a missing migration, or a broken Highstate
    caller, even if that caller is unchanged in the PR. Cite the upstream
    transition, the Highstate path/symbol and scenario, and the smallest
-   necessary Highstate-side fix. If a fix requires a Rune change, identify that
-   dependency and block the import. Do not propose changing Rune in the fork.
+   necessary adaptation, including in inherited files. If a bug in Rune itself
+   prevents integration, block on an upstream fix and import the fixed revision.
 4. In the report, explain the impact on Highstate, the adaptations checked
    (or why none are needed), and how to verify the affected workflow. Distinguish
    source evidence from checks actually run. Return INCONCLUSIVE if you cannot
