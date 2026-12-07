@@ -97,8 +97,11 @@ def publish(gate):
             if created_request is not None:
                 # The lifecycle or Actions fence may fail before reporting a
                 # live head. Only a confirmed change permits this compensation.
-                live_head = gate.live_pr()["head"]["sha"]
-                if isinstance(live_head, str) and SHA.fullmatch(live_head) and live_head != head:
+                live = gate.live_pr()
+                live_head, live_base = live["head"]["sha"], live["base"]["ref"]
+                if isinstance(live_base, str) and live_base and live_base != gate.pr["base"]["ref"]:
+                    dismiss(reviews_api, created_request, "The PR target branch changed during publication.")
+                elif isinstance(live_head, str) and SHA.fullmatch(live_head) and live_head != head:
                     dismiss(reviews_api, created_request, "The reviewed head changed during publication.")
             raise
         if created_request is not None:
