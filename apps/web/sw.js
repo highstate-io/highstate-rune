@@ -14,8 +14,29 @@ const scope = new URL(self.registration.scope);
 const CACHE_PREFIX = `highstate-rune:${encodeURIComponent(scope.pathname)}:`;
 const CACHE = `${CACHE_PREFIX}${BUILD}:${OFFLINE_VERSION}`;
 
+// HTML's module loader uses the JavaScript MIME types from the MIME Sniffing Standard.
+const JAVASCRIPT_MIME = new Set([
+  'application/ecmascript', 'application/javascript', 'application/x-ecmascript', 'application/x-javascript',
+  'text/ecmascript', 'text/javascript', 'text/javascript1.0', 'text/javascript1.1',
+  'text/javascript1.2', 'text/javascript1.3', 'text/javascript1.4', 'text/javascript1.5',
+  'text/jscript', 'text/livescript', 'text/x-ecmascript', 'text/x-javascript',
+]);
+
+function usableAssetMime(path, mime) {
+  if (path === '') return mime === 'text/html';
+  if (path.endsWith('.wasm')) return mime === 'application/wasm';
+  if (path.endsWith('.js')) return JAVASCRIPT_MIME.has(mime);
+  // JSON modules are in the shell. Catalogs fetched as data don't need a JSON MIME type.
+  if (path.endsWith('.json') && SHELL.includes(path)) {
+    return mime === 'application/json' || mime === 'text/json' || /^[a-z0-9!#$%&'*+.^_`|~-]+\/[a-z0-9!#$%&'*+.^_`|~-]*\+json$/.test(mime);
+  }
+  return true;
+}
+
 async function verifyAsset(response, path) {
   if (!response.ok) throw new Error(`Could not cache ${path || './'}: HTTP ${response.status}`);
+  const mime = (response.headers.get('content-type') ?? '').split(';', 1)[0].trim().toLowerCase();
+  if (!usableAssetMime(path, mime)) throw new Error(`Unexpected MIME type for ${path || './'}: ${mime || '(missing)'}`);
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', await response.arrayBuffer()));
   const actual = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
   if (actual !== ASSET_DIGESTS[path]) throw new Error(`Asset digest mismatch for ${path || './'}`);
