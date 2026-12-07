@@ -7,7 +7,7 @@
 // Usage: node (or bun) scripts/web-page.mjs <built folder>
 import { createHash } from "node:crypto"
 import { spawnSync } from "node:child_process"
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs"
 import { extname, join, relative, sep } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import * as vm from "node:vm"
@@ -97,6 +97,9 @@ const html = readFileSync(join(root, "apps", "web", "index.html"), "utf8")
   .replace('<script id="page" type="application/json">{}</script>', `<script id="page" type="application/json">${json}</script>`)
 const files = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : [join(dir, e.name)]))
 const packaged = files(out).map((file) => relative(out, file).split(sep).join("/")).sort()
+// A bridge replaces the manifest and rewrites the page and worker. A static
+// host must not negotiate an older compressed copy of any of those files.
+const staleSidecars = new Set(packaged.filter(path => /^(index\.html|sw\.js|manifest\.webmanifest)\.(br|gz)$/.test(path)))
 // Keep the required package layout even when a directory has no matching shell files.
 for (const dir of ["icons", "fonts"]) readdirSync(join(out, dir))
 const modules = packagedModules(packaged)
@@ -112,7 +115,7 @@ const shell = [...new Set([
 // the server negotiates the encoding and the browser verifies decoded bytes.
 const cacheFiles = new Set(shell.slice(1))
 for (const path of packaged) {
-  if (path.endsWith(".br") && shell.includes(path.slice(0, -3))) {
+  if (!staleSidecars.has(path) && path.endsWith(".br") && shell.includes(path.slice(0, -3))) {
     cacheFiles.add(path)
   }
 }
@@ -133,6 +136,7 @@ const worker = readFileSync(join(root, "apps", "web", "sw.js"), "utf8")
 // The worker participates with its offline version placeholder still present.
 const offlineVersion = sha256(JSON.stringify([...digests, ["sw.js", sha256(worker)]]))
 
+for (const path of staleSidecars) unlinkSync(join(out, path))
 writeFileSync(join(out, "index.html"), html)
 writeFileSync(join(out, "sw.js"), worker.replace("'__OFFLINE_VERSION__'", JSON.stringify(offlineVersion)))
 console.log(`web page: build ${build}, ${Object.keys(english).length} messages, ${shell.length} files in the shell`)
