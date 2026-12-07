@@ -160,8 +160,11 @@ or secrets, and a per-tag cache scope that cannot write `main` caches. They only
 restore caches and produce artifacts. The dispatcher cancels older workers for
 the same review when retrying a dispatch. It records GitHub's returned worker
 run ID and tag in the pending status. Its Details link opens that worker
-attempt. Each candidate job rechecks that exact pending status before checking
-out the candidate commit. Only that run can build, finish the status, or clean
+attempt. The trusted plan verifies the completed review's protected deployment
+and the dispatcher and passes the exact status URL to its candidate jobs.
+Before checking out candidate code, each job rechecks the live PR revision,
+latest review attempt and pending worker binding. Publication still verifies
+the full proof. Only that run can build, finish the status, or clean
 up its bound tag. A separate trusted cleanup job uses the recorded binding even
 if a newer review owns the current status. The dispatcher and worker titles also identify the reviewed head, run
 number and event time. If the historical review returns 404, the result job

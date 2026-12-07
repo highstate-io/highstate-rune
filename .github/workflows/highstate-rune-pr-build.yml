@@ -111,6 +111,7 @@ jobs:
       head-ref: ${{ steps.gate.outputs.head-ref }}
       head-sha: ${{ steps.gate.outputs.head-sha }}
       base-sha: ${{ steps.gate.outputs.base-sha }}
+      worker-target: ${{ steps.worker.outputs.worker-target }}
       app-name: Highstate · ${{ steps.plan.outputs.branch-slug }}
       bundle-id: io.highstate.rune.pr.${{ steps.gate.outputs.pr-number }}
       url-scheme: highstate-rune-pr-${{ steps.gate.outputs.pr-number }}
@@ -125,6 +126,7 @@ jobs:
           fetch-tags: false
           persist-credentials: false
       - name: Confirm this worker owns the pending status
+        id: worker
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/review/build_status.py authorize-worker
@@ -149,11 +151,12 @@ jobs:
     timeout-minutes: 10
     steps:
       - &recheck-review
-        name: Recheck the trusted review and worker ownership before running PR code
+        name: Recheck the live PR and worker ownership before running PR code
         working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
           BUILD_REF: ${{ needs.plan.outputs.head-sha }}
+          WORKER_TARGET: ${{ needs.plan.outputs.worker-target }}
         run: |
           for script in build_gate build_status; do
             gh api -H 'Accept: application/vnd.github.raw+json' \
@@ -161,8 +164,7 @@ jobs:
           done
           python=python3
           if [[ "$RUNNER_OS" == Windows ]]; then python=python; fi
-          "$python" "$RUNNER_TEMP/build_gate.py" check --candidate "$BUILD_REF"
-          "$python" "$RUNNER_TEMP/build_status.py" authorize-worker
+          "$python" "$RUNNER_TEMP/build_status.py" recheck-worker
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.plan.outputs.head-sha }}
@@ -345,6 +347,7 @@ jobs:
       channel: ${{ needs.plan.outputs.channel }}
       artifact: build-highstate-rune-pr-linux
       base-sha: ${{ needs.plan.outputs.base-sha }}
+      worker-target: ${{ needs.plan.outputs.worker-target }}
       reviewed: true
 
   build-web:
@@ -353,6 +356,7 @@ jobs:
     uses: ./.github/workflows/highstate-rune-web.yml
     with:
       ref: ${{ needs.plan.outputs.head-sha }}
+      worker-target: ${{ needs.plan.outputs.worker-target }}
       reviewed: true
 
   aggregate:

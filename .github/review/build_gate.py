@@ -237,8 +237,8 @@ class Gate:
 
         return max(tied, key=revision_order)[1]
 
-    def latest_review(self):
-        return self.select_latest_review(self.eligible_review_runs())
+    def latest_review(self, *, live=None):
+        return self.select_latest_review(self.eligible_review_runs(), live=live)
 
 class BuildGate(Gate):
     def __init__(self, repository, run_id, attempt, *, historical=False):
@@ -272,14 +272,14 @@ class BuildGate(Gate):
     def matches_review(self, run):
         return super().matches_review(run) and run["id"] == self.run_id and run["run_attempt"] == self.attempt
 
-    def require_latest(self):
-        latest = self.latest_review()
+    def require_latest(self, *, live=None):
+        latest = self.latest_review(live=live)
         if not self.matches_review(latest):
             raise Blocked("This review run or attempt was superseded.")
         return latest
 
-    def require_latest_success(self):
-        latest = self.require_latest()
+    def require_latest_success(self, *, live=None):
+        latest = self.require_latest(live=live)
         if latest["status"] != "completed" or latest["conclusion"] != "success":
             raise Blocked(f"Review {self.run_id} attempt {self.attempt} has not successfully completed.")
 
@@ -399,9 +399,8 @@ def read_worker_event():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("plan", "check"))
-    parser.add_argument("--candidate", help="Exact checkout SHA of the candidate job")
-    args = parser.parse_args()
+    parser.add_argument("mode", choices=("plan",))
+    parser.parse_args()
     repo = os.environ["GITHUB_REPOSITORY"]
     pr_number, run_id, attempt = read_worker_event()
     for retry in range(3):
@@ -409,23 +408,20 @@ def main():
             gate = BuildGate(repo, run_id, attempt)
             if os.environ["GITHUB_SHA"] != gate.base or pr_number != gate.number:
                 raise Blocked("This workflow is not running from the reviewed main revision.")
-            if args.mode == "check" and args.candidate != gate.head:
-                raise Blocked("The build checkout SHA is not the reviewed candidate.")
             live = gate.require_success()
             break
         except ApiUnavailable:
             if retry == 2:
                 raise
             time.sleep(3)
-    if args.mode == "plan":
-        gate.require_fresh_checkout()
-        desktop, web = read_path_selection(gate.changed_paths())
-        gate.require_exact_base()
-        gate.require_latest_success()
-        with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-            print(f"pr-number={gate.number}\nhead-ref={live['head']['ref']}\nhead-sha={gate.head}\nbase-sha={gate.base}",
-                  file=output)
-            print(f"desktop={str(desktop).lower()}\nweb={str(web).lower()}", file=output)
+    gate.require_fresh_checkout()
+    desktop, web = read_path_selection(gate.changed_paths())
+    gate.require_exact_base()
+    gate.require_latest_success()
+    with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+        print(f"pr-number={gate.number}\nhead-ref={live['head']['ref']}\nhead-sha={gate.head}\nbase-sha={gate.base}",
+              file=output)
+        print(f"desktop={str(desktop).lower()}\nweb={str(web).lower()}", file=output)
 
 
 if __name__ == "__main__":

@@ -43,6 +43,10 @@ on:
         description: Build the reviewed PR from an isolated dispatch tag
         required: true
         type: boolean
+      worker-target:
+        description: Pending worker status URL verified by the trusted plan
+        required: true
+        type: string
     outputs:
       digest:
         description: SHA-256 of the x64 artifact's SHA256SUMS
@@ -96,19 +100,19 @@ jobs:
           sparse-checkout: /.github/release/
           sparse-checkout-cone-mode: false
           persist-credentials: false
-      - name: Recheck the trusted review and worker ownership before running PR code
+      - name: Recheck the live PR and worker ownership before running PR code
         if: env.WANTED == 'true' && inputs.reviewed
         working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
           BUILD_REF: ${{ inputs.ref }}
+          WORKER_TARGET: ${{ inputs.worker-target }}
         run: |
           for script in build_gate build_status; do
             gh api -H 'Accept: application/vnd.github.raw+json' \
               "repos/$GITHUB_REPOSITORY/contents/.github/review/$script.py?ref=$GITHUB_SHA" > "$RUNNER_TEMP/$script.py"
           done
-          python3 "$RUNNER_TEMP/build_gate.py" check --candidate "$BUILD_REF"
-          python3 "$RUNNER_TEMP/build_status.py" authorize-worker
+          python3 "$RUNNER_TEMP/build_status.py" recheck-worker
       - if: env.WANTED == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

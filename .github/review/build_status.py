@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from build_gate import (ApiNotFound, ApiUnavailable, Blocked, BuildGate, Gate, BUILD_WORKFLOW, GITHUB_API_TIMEOUT, RUN_PREFIX, SHA, TAG, TAG_PREFIX,
-                        TIMESTAMP, WORKFLOW, api, gh, identified_run)
+                        TIMESTAMP, WORKFLOW, api, gh, identified_run, read_worker_event)
 
 LIFECYCLE_WORKFLOW = "highstate-rune-pr-lifecycle.yml"
 DISPATCH_TITLE = re.compile(r"Dispatch reviewed PR \| (?P<review>[1-9][0-9]*) \| (?P<attempt>[1-9][0-9]*)(?: \| (?P<number>[1-9][0-9]*) \| (?P<title>.+))?")
@@ -498,7 +498,7 @@ def publish_status(reporting, state, description):
             raise Blocked(f"The {status_context(reporting.gate)} status was not created by GitHub Actions.")
         if previous and not outranks(reporting, describe_owner(reporting, previous.get("target_url"))):
             return False
-    elif not owns_pending_status(reporting, previous):
+    elif not owns_pending_status(previous, reporting.target):
         return False
     write_status(reporting.gate, state, description, reporting.target)
     return True
@@ -518,9 +518,9 @@ def require_review_claim(dispatch):
     raise Blocked("The exact review attempt does not own the PR build status.")
 
 
-def owns_pending_status(reporting, status):
+def owns_pending_status(status, target):
     return (status is not None and status["creator"]["login"] == "github-actions[bot]"
-            and status["state"] == "pending" and status["target_url"] == reporting.target)
+            and status["state"] == "pending" and status["target_url"] == target)
 
 
 def require_pending_status(reporting):
@@ -528,11 +528,11 @@ def require_pending_status(reporting):
     retries = 10 if worker else 3
     for retry in range(retries):
         status = previous_status(reporting.gate)
-        if owns_pending_status(reporting, status):
+        if owns_pending_status(status, reporting.target):
             return
         # A dispatched runner can see the initial pending status before the
         # dispatcher records the returned ID. An already bound ID is final.
-        awaiting_binding = worker and owns_pending_status(reporting.dispatch, status)
+        awaiting_binding = worker and owns_pending_status(status, reporting.dispatch.target)
         if status is not None and not awaiting_binding and not outranks(reporting, describe_owner(reporting, status["target_url"])):
             break
         if retry < retries - 1:
@@ -762,10 +762,10 @@ def cleanup_build(repository, run, reporting):
             return
         for retry in range(3):
             history = list(status_history(reporting.gate))
-            if any(owns_pending_status(reporting, row) for row in history):
+            if any(owns_pending_status(row, reporting.target) for row in history):
                 remove_tag(repository, reporting.ref)
                 return
-            if history and not owns_pending_status(reporting.dispatch, history[0]):
+            if history and not owns_pending_status(history[0], reporting.dispatch.target):
                 return
             if retry < 2:
                 time.sleep(2)
@@ -779,10 +779,31 @@ def cleanup_build(repository, run, reporting):
             remove_tag(repository, row["ref"])
 
 
+def recheck_worker(repository, candidate, target):
+    # The required plan checked the completed review's deployment and the
+    # dispatcher before producing this exact worker status URL. Only mutable
+    # eligibility, review order and status ownership need rechecking per job.
+    pr, review, attempt = read_worker_event()
+    tag = TAG.fullmatch(os.environ["GITHUB_REF"])
+    run_id = int(os.environ["GITHUB_RUN_ID"])
+    gate = BuildGate(repository, review, attempt)
+    if pr != gate.number or candidate != gate.head or os.environ["GITHUB_SHA"] != gate.base:
+        raise Blocked("The build job does not match the reviewed PR revision.")
+    dispatch, owner, binding = status_identity(gate, target)
+    if (binding != (run_id, tag.string.rsplit("-", 1)[-1]) or dispatch != int(tag["dispatch"])
+            or owner.dispatch_attempt != int(tag["dispatch_attempt"]) or owner.dispatch <= 0
+            or (owner.epoch, owner.review, owner.review_attempt) != (gate.epoch, gate.run_number, gate.attempt)):
+        raise Blocked("The trusted build plan does not bind this worker and review attempt.")
+    live = gate.require_exact_base()
+    gate.require_latest_success(live=live)
+    if not owns_pending_status(previous_status(gate), target):
+        raise Blocked("This worker no longer owns the pending PR build status.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("invalidate-older-success", "start-review", "require-review-start", "prepare", "dispatch",
-                                         "authorize-worker", "inspect", "complete", "cleanup"))
+                                         "authorize-worker", "recheck-worker", "inspect", "complete", "cleanup"))
     mode = parser.parse_args().mode
     repository = os.environ["GITHUB_REPOSITORY"]
     if mode == "invalidate-older-success":
@@ -807,6 +828,18 @@ def main():
         require_canonical_runs(repository, BUILD_WORKFLOW, worker.ref, run)
         await_successful_dispatch(worker.dispatch)
         require_pending_status(worker)
+        with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+            print(f"worker-target={worker.target}", file=output)
+        return
+    if mode == "recheck-worker":
+        for retry in range(3):
+            try:
+                recheck_worker(repository, os.environ["BUILD_REF"], os.environ["WORKER_TARGET"])
+                break
+            except ApiUnavailable:
+                if retry == 2:
+                    raise
+                time.sleep(3)
         return
     source = event_source()
     if mode in ("inspect", "complete") and source["event"] == "pull_request_target":
