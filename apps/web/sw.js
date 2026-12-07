@@ -2,11 +2,12 @@
 // here instead of the network, and an open with no network still starts the app, which then says
 // it can't reach the server. Only this build's files under the page's folder are answered; the
 // server's API (on the same origin when the page is mounted beside it) always goes to the network.
-// `scripts/web-page.mjs` inserts the Wasm build id, offline cache version and shell file list.
+// `scripts/web-page.mjs` inserts the Wasm build id, offline cache version and shell digests.
 const BUILD = '__BUILD__';
 const OFFLINE_VERSION = '__OFFLINE_VERSION__';
 // Fetched when the worker installs: what the first frame needs.
 const SHELL = __SHELL__;
+const SHELL_DIGESTS = __SHELL_DIGESTS__;
 // Kept the first time the page asks for one: fonts, catalogs, the dictionary and sounds.
 const LATER = /^(fonts|i18n|spell|sounds|icons|snippets)\//;
 const scope = new URL(self.registration.scope);
@@ -21,11 +22,15 @@ self.addEventListener('install', event => {
     // browser's cache (a 304) instead of the network a second time.
     const precache = await Promise.allSettled(SHELL.map(async path => {
       const url = new URL(path, scope);
-      if ((await cache.match(url))?.ok) return;
-      const response = await fetch(url, { cache: 'no-cache' });
+      const cached = await cache.match(url);
+      const response = cached ?? await fetch(url, { cache: 'no-cache' });
       // Reject an incomplete Highstate cache so the browser keeps the prior worker in control.
       if (!response.ok) throw new Error(`Could not precache ${url.pathname}: HTTP ${response.status}`);
-      await cache.put(url, response);
+      const bytes = await (cached ?? response.clone()).arrayBuffer();
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+      const actual = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
+      if (actual !== SHELL_DIGESTS[path]) throw new Error(`Precache digest mismatch for ${url.pathname}`);
+      if (!cached) await cache.put(url, response);
     }));
     const failure = precache.find(result => result.status === 'rejected');
     if (failure) {
@@ -34,15 +39,15 @@ self.addEventListener('install', event => {
       await caches.delete(CACHE).catch(() => {});
       throw failure.reason;
     }
-    await self.skipWaiting();
+    // Let existing controlled pages finish with the worker that served their HTML.
   })());
 });
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     for (const name of await caches.keys()) if (name.startsWith(CACHE_PREFIX) && name !== CACHE) await caches.delete(name);
-    await self.clients.claim();
-    // Reclaim the verified legacy module only after the replacement takes control.
+    // Reclaim legacy modules after activation. Pages already loading stay uncontrolled until
+    // their next navigation rather than switching to a cached shell midway through startup.
     await reclaimLegacyWasm().catch(() => {});
   })());
 });

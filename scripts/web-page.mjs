@@ -3,7 +3,7 @@
 //   (the `rune.web.*` keys and the shared ones it uses), with the catalog's locales, so it picks
 //   the user's language as the app does and fetches that locale's `i18n/<id>.json` (the module
 //   reads the same file a moment later);
-// - the worker gets the files the first frame needs and a version for the Highstate offline cache.
+// - the worker gets the first-frame files, their expected digests, and an offline cache version.
 // Usage: node (or bun) scripts/web-page.mjs <built folder>
 import { createHash } from "node:crypto"
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
@@ -49,8 +49,6 @@ const shell = [
   ...packaged.filter((f) => f.startsWith("icons/")),
   ...packaged.filter((f) => f.startsWith("fonts/") && /CommitMono-.*\.otf$/.test(f)),
 ]
-const worker = readFileSync(join(root, "apps", "web", "sw.js"), "utf8").replace("'__BUILD__'", JSON.stringify(build)).replace("__SHELL__", JSON.stringify(shell))
-
 // Version the Highstate cache independently of the legacy Wasm build id. Include on-demand
 // assets (the worker's LATER paths) and Brotli variants the host can use in responses.
 const cacheFiles = new Set(shell.slice(1))
@@ -59,10 +57,16 @@ for (const path of packaged) {
     cacheFiles.add(path)
   }
 }
-const digests = [...cacheFiles].sort().map((path) => [path, path === "app_bg.wasm" ? wasmDigest : sha256(readFileSync(join(out, path)))])
-// Use the generated page and worker bytes before inserting the offline version into the worker.
-digests.push(["index.html", sha256(html)], ["sw.js", sha256(worker)])
-const offlineVersion = sha256(JSON.stringify(digests))
+const digests = new Map([...cacheFiles].sort().map((path) => [path, path === "app_bg.wasm" ? wasmDigest : sha256(readFileSync(join(out, path)))]))
+digests.set("index.html", sha256(html))
+// Use the uncompressed package bytes: fetch decodes HTTP content encodings before validation.
+const shellDigests = Object.fromEntries(shell.map((path) => [path, digests.get(path || "index.html")]))
+const worker = readFileSync(join(root, "apps", "web", "sw.js"), "utf8")
+  .replace("'__BUILD__'", JSON.stringify(build))
+  .replace("__SHELL__", JSON.stringify(shell))
+  .replace("__SHELL_DIGESTS__", JSON.stringify(shellDigests))
+// The worker participates with its offline version placeholder still present.
+const offlineVersion = sha256(JSON.stringify([...digests, ["sw.js", sha256(worker)]]))
 
 writeFileSync(join(out, "index.html"), html)
 writeFileSync(join(out, "sw.js"), worker.replace("'__OFFLINE_VERSION__'", JSON.stringify(offlineVersion)))
