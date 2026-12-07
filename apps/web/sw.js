@@ -33,23 +33,56 @@ function usableAssetMime(path, mime) {
   return true;
 }
 
-async function verifiedAsset(response, path) {
+async function verifyAsset(response, path) {
+  if (!response) throw new Error(`Missing response for ${path || './'}`);
   if (!response.ok) throw new Error(`Could not cache ${path || './'}: HTTP ${response.status}`);
   const mime = (response.headers.get('content-type') ?? '').split(';', 1)[0].trim().toLowerCase();
   if (!usableAssetMime(path, mime)) throw new Error(`Unexpected MIME type for ${path || './'}: ${mime || '(missing)'}`);
-  const normalizeWasm = path === 'app_bg.wasm' && response.headers.get('content-type') !== 'application/wasm';
-  const bytes = await (normalizeWasm ? response : response.clone()).arrayBuffer();
+  const bytes = await response.arrayBuffer();
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
   const actual = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
   if (actual !== ASSET_DIGESTS[path]) throw new Error(`Asset digest mismatch for ${path || './'}`);
-  if (!normalizeWasm) return response;
+  return bytes;
+}
 
-  // The host may negotiate compression. These verified bytes are already decoded.
+function needsWasmMime(response) {
+  return response.headers.get('content-type') !== 'application/wasm';
+}
+
+function withWasmMime(response, body, size) {
+  // The host may negotiate compression. The supplied body is already decoded.
   const headers = new Headers(response.headers);
   headers.set('Content-Type', 'application/wasm');
   headers.delete('Content-Encoding');
-  headers.set('Content-Length', String(bytes.byteLength));
-  return new Response(bytes, { status: response.status, statusText: response.statusText, headers });
+  headers.set('Content-Length', String(size));
+  return new Response(body, { status: response.status, statusText: response.statusText, headers });
+}
+
+async function verifiedAsset(response, path) {
+  const normalizeWasm = path === 'app_bg.wasm' && needsWasmMime(response);
+  const bytes = await verifyAsset(normalizeWasm ? response : response.clone(), path);
+  return normalizeWasm ? withWasmMime(response, bytes, bytes.byteLength) : response;
+}
+
+async function installWasm(cache, url, cached) {
+  if (cached) {
+    const bytes = await verifyAsset(cached, 'app_bg.wasm');
+    if (needsWasmMime(cached)) await cache.put(url, withWasmMime(cached, bytes, bytes.byteLength));
+    return;
+  }
+  // Stream to a temporary cache so hashing doesn't tee the download and
+  // buffer a second full body. Only copy it into the build cache after verification.
+  const stageName = `${CACHE}:wasm-install`;
+  const stage = await caches.open(stageName);
+  try {
+    await stage.put(url, await fetch(url, { cache: 'no-cache' }));
+    const { byteLength } = await verifyAsset(await stage.match(url), 'app_bg.wasm');
+    const response = await stage.match(url);
+    if (!response) throw new Error('Verified Wasm was evicted before installation');
+    await cache.put(url, needsWasmMime(response) ? withWasmMime(response, response.body, byteLength) : response);
+  } finally {
+    await caches.delete(stageName).catch(() => {});
+  }
 }
 
 self.addEventListener('install', event => {
@@ -64,6 +97,10 @@ self.addEventListener('install', event => {
       for (const path of remaining) {
         const url = new URL(path, scope);
         const cached = await cache.match(url);
+        if (path === 'app_bg.wasm') {
+          await installWasm(cache, url, cached);
+          continue;
+        }
         const response = await verifiedAsset(cached ?? await fetch(url, { cache: 'no-cache' }), path);
         if (response !== cached) await cache.put(url, response);
       }
