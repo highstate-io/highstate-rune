@@ -304,11 +304,18 @@ def invalidate_older_success(gate):
     created = previous.get("created_at")
     if not isinstance(created, str) or not TIMESTAMP.fullmatch(created):
         raise Blocked("GitHub did not report a valid creation timestamp for the PR build status.")
-    # Event and status timestamps have second precision; equality does not
-    # establish that the status is older. No historical run lookup is needed.
-    if created < gate.epoch:
-        gate.require_current_pr()
-        require_new_review(gate)
+    # A worker may post green just after a newer PR event. Only consult run
+    # history when the status timestamp alone cannot establish that it is old.
+    if created >= gate.epoch:
+        try:
+            owner = previous_green_dispatch(gate)
+        except (ApiUnavailable, Blocked) as error:
+            print(f"Leaving the build status unchanged because its owner could not be verified: {error}")
+            return
+        if owner is None or owner.gate.epoch >= gate.epoch:
+            return
+    gate.require_current_pr()
+    require_new_review(gate)
 
 
 def publish_status(reporting, state, description):

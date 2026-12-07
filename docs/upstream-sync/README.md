@@ -135,10 +135,12 @@ reviewed head. The PR number in the context keeps reviews and builds separate
 even when two PRs share the same commit. A trusted lifecycle job returns an
 earlier bot-owned green status to pending when GitHub recorded it strictly
 before the current PR event, even if the linked build run was deleted.
-Same-second and later statuses are left alone. The protected review start
-claims the status and cancels older workers for that PR before Rune freshness
-or either review pass runs. The dispatcher can take over only for the exact
-review attempt that passed. Writes are serialized by PR number and SHA.
+For a status posted at or after the event, the job only revokes it if it can
+verify that the owning review predates the event. Tied or unverifiable review
+timestamps leave the status alone. The protected review start claims the
+status and cancels older workers for that PR before Rune freshness or either
+review pass runs. The dispatcher can take over only for the exact review
+attempt that passed. Writes are serialized by PR number and SHA.
 
 These statuses are informational: a fixed branch-protection context on
 `main` cannot require the correct PR-specific status for every PR. `main`
