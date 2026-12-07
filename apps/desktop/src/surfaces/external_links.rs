@@ -40,7 +40,8 @@ impl App {
     pub(crate) fn is_server_artifact_link(&self, sid: Option<&str>, href: &str) -> bool {
         let href = href.trim();
         // Keep recognizing the unmounted route even without a known server.
-        href.starts_with(ARTIFACT_ROUTE)
+        (is_root_relative(href) && Url::parse(&format!("https://localhost{href}"))
+            .is_ok_and(|url| url.path().starts_with(ARTIFACT_ROUTE)))
             || ((is_root_relative(href) || destination_origin(href).is_some())
                 && self.is_artifact_for_server(&self.link_server(sid), href))
     }
