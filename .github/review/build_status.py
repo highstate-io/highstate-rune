@@ -7,6 +7,7 @@ import secrets
 import subprocess
 import time
 from dataclasses import dataclass
+from enum import Enum, auto
 from hashlib import sha256
 from pathlib import Path
 
@@ -43,6 +44,11 @@ class Owner:
 class LifecycleMarker:
     epoch: str
     key: str
+
+
+class CompletionEvidence(Enum):
+    STORED_RUN = auto()
+    DELETED_WORKER = auto()
 
 
 def status_context(gate):
@@ -699,10 +705,25 @@ def launch(dispatch):
 
 
 def verify_build_completion(repository, run, reporting):
-    stored = api(f"repos/{repository}/actions/runs/{int(run['id'])}/attempts/{int(run['run_attempt'])}")
-    ref = reporting.ref if isinstance(reporting, (Worker, WorkerWithoutDispatcher)) else "refs/heads/main"
+    worker = isinstance(reporting, (Worker, WorkerWithoutDispatcher))
+    ref = reporting.ref if worker else "refs/heads/main"
+    try:
+        stored = api(f"repos/{repository}/actions/runs/{int(run['id'])}/attempts/{int(run['run_attempt'])}")
+    except ApiNotFound:
+        if not worker or run["run_attempt"] != 1:
+            raise
+        tag = worker_tag(repository, run)
+        if (tag is None or tag.string != ref or run["id"] != reporting.run_id
+                or run["head_sha"] != reporting.gate.base or run["status"] != "completed"
+                or run["conclusion"] not in JOB_CONCLUSIONS):
+            raise Blocked("The deleted worker's event does not match the recorded completion.")
+        require_canonical_runs(repository, BUILD_WORKFLOW, ref, run)
+        # Only failure publication and cleanup may use the event and pending
+        # binding without a stored run. They check that binding separately.
+        return CompletionEvidence.DELETED_WORKER
     require_canonical_runs(repository, BUILD_WORKFLOW, ref, run, stored)
     require_completed_source(run, stored)
+    return CompletionEvidence.STORED_RUN
 
 
 def terminal_aggregate(jobs, worker):
@@ -746,12 +767,14 @@ def await_worker_aggregate(repository, worker):
 
 
 def completed_build(repository, run, reporting):
-    verify_build_completion(repository, run, reporting)
+    evidence = verify_build_completion(repository, run, reporting)
     gate = reporting.gate
     if isinstance(reporting, WorkerWithoutDispatcher):
         previous = previous_status(gate)
         if reporting.owns_pending(previous):
-            write_status(gate, "failure", "The dispatcher for this completed worker is no longer available", previous["target_url"])
+            reason = ("The completed worker run was deleted" if evidence is CompletionEvidence.DELETED_WORKER
+                      else "The dispatcher for this completed worker is no longer available")
+            write_status(gate, "failure", reason, previous["target_url"])
         return
     if not isinstance(reporting, Worker):
         # Success means the dispatcher handed off; only the worker can finish that status.
@@ -764,6 +787,9 @@ def completed_build(repository, run, reporting):
                 publish_status(Review(gate), "failure", "Review passed, but the build dispatcher failed or did not start")
         return
     if run["run_attempt"] != 1:
+        return
+    if evidence is CompletionEvidence.DELETED_WORKER:
+        publish_status(reporting, "failure", "The completed worker run was deleted")
         return
     if isinstance(gate, MissingReview):
         publish_status(reporting, "failure", "The review for this completed worker is no longer available")
@@ -813,7 +839,7 @@ def completed_build(repository, run, reporting):
 
 
 def cleanup_build(repository, run, reporting):
-    verify_build_completion(repository, run, reporting)
+    evidence = verify_build_completion(repository, run, reporting)
     if isinstance(reporting, WorkerWithoutDispatcher):
         if any(reporting.owns_pending(row) for row in status_history(reporting.gate)):
             remove_tag(repository, reporting.ref, commit=run["head_sha"])
@@ -824,7 +850,8 @@ def cleanup_build(repository, run, reporting):
         for retry in range(3):
             history = list(status_history(reporting.gate))
             if any(owns_pending_status(row, reporting.target) for row in history):
-                remove_tag(repository, reporting.ref)
+                commit = run["head_sha"] if evidence is CompletionEvidence.DELETED_WORKER else None
+                remove_tag(repository, reporting.ref, commit=commit)
                 return
             if history and not owns_pending_status(history[0], reporting.dispatch.target):
                 return

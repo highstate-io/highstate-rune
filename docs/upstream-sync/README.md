@@ -173,6 +173,9 @@ dispatch stopped before a worker was launched. It cannot grant build
 permission or publish success. If the dispatcher itself was removed, the
 completed worker can only fail its own pending status and clean its bound
 tag, using the bot's recorded binding and the worker's verified run.
+If the worker run was deleted, its canonical completion event and recorded
+binding can still be used for failure and cleanup. The tag is removed only
+if it still points at the worker's exact workflow commit.
 Reserve this tag prefix for the dispatcher.
 
 The trusted workflows report `Highstate PR Build / PR #<number>` on the
