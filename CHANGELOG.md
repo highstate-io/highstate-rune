@@ -19,6 +19,7 @@ Changes to Highstate are listed here. Rune imports have their own section.
   still open files whose paths match an artifact URL.
 - Saved tool previews restore results and errors written with either spelling
   of the metadata keys and remain readable after rolling back Highstate.
+  Server metadata cannot override the recorded result through those keys.
 - Highstate’s web preferences and sign-in records are separate from Rune’s.
   Each deployment path has its own installed PWA identity. Offline updates
   verify the new bundle before switching versions, including when a static

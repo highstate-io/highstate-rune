@@ -6,13 +6,13 @@ use serde_json::Value;
 use super::ToolStatus;
 
 /// Where a failed tool call's error message is kept in its `metadata`.
-const TOOL_ERROR: &str = "opencode-kit.error";
+const TOOL_ERROR: &str = "highstate-kit.error";
 
 /// Where a tool call's start, in Unix milliseconds, is kept in its `metadata`.
-const TOOL_RAN: &str = "opencode-kit.ran";
+const TOOL_RAN: &str = "highstate-kit.ran";
 
 /// Where a finished tool call's text result is kept in its `metadata`.
-const TOOL_OUTPUT: &str = "opencode-kit.output";
+const TOOL_OUTPUT: &str = "highstate-kit.output";
 
 /// A failed tool call's error message, from its `metadata`.
 pub fn tool_error(metadata: &Value) -> Option<&str> {
@@ -66,23 +66,39 @@ pub(super) fn keep_tool_output(metadata: &mut Value, content: &Value) {
 }
 
 /// Where a composer shell command's call is marked in its `metadata` (see [`shell_message`]).
-const SHELL_MESSAGE: &str = "opencode-kit.shellMessage";
+const SHELL_MESSAGE: &str = "highstate-kit.shellMessage";
 
-pub(super) const PREVIEW_METADATA_KEYS: [(&str, &str); 4] = [
-    ("highstate-kit.error", TOOL_ERROR),
-    ("highstate-kit.ran", TOOL_RAN),
-    ("highstate-kit.output", TOOL_OUTPUT),
-    ("highstate-kit.shellMessage", SHELL_MESSAGE),
+const PREVIEW_METADATA_KEYS: [(&str, &str); 4] = [
+    (TOOL_ERROR, "opencode-kit.error"),
+    (TOOL_RAN, "opencode-kit.ran"),
+    (TOOL_OUTPUT, "opencode-kit.output"),
+    (SHELL_MESSAGE, "opencode-kit.shellMessage"),
 ];
 
-/// Accepts both the version-2 on-disk keys and the runtime keys written by earlier encoders.
-/// The on-disk key wins: an older build could also have saved server-provided runtime keys.
+/// Copies server metadata without letting it supply fields reserved for the client and previews.
+pub(super) fn server_tool_metadata(metadata: &Value) -> Value {
+    let mut metadata = metadata.clone();
+    if let Some(fields) = metadata.as_object_mut() {
+        for (canonical, alias) in PREVIEW_METADATA_KEYS {
+            fields.remove(canonical);
+            fields.remove(alias);
+        }
+    }
+    metadata
+}
+
+/// Accepts aliases when restoring previews, but prefers the version-2 keys.
 pub(super) fn restore_preview_metadata(mut metadata: Value) -> Value {
     if let Some(fields) = metadata.as_object_mut() {
-        for (on_disk, runtime) in PREVIEW_METADATA_KEYS {
-            if let Some(value) = fields.remove(on_disk) {
-                fields.insert(runtime.to_owned(), value);
+        for (canonical, alias) in PREVIEW_METADATA_KEYS {
+            let Some(value) = fields.remove(alias) else { continue };
+            // A promoted text result replaces the plain streamed output.
+            // If that output is still present in an old preview, keep it
+            // rather than promoting a possibly server-provided alias.
+            if canonical == TOOL_OUTPUT && fields.get("output").and_then(Value::as_str).is_some() {
+                continue;
             }
+            fields.entry(canonical).or_insert(value);
         }
     }
     metadata
@@ -132,7 +148,7 @@ pub(super) fn shell_step(id: &str, m: &Value) -> super::Assistant {
 /// began running, and its result and error, which a late progress event mustn't wipe.
 pub(super) fn replace_tool_metadata(metadata: &mut Value, new: &Value) {
     let kept: Vec<(&str, Value)> = [TOOL_RAN, TOOL_OUTPUT, TOOL_ERROR].into_iter().map(|k| (k, metadata[k].clone())).filter(|(_, v)| !v.is_null()).collect();
-    *metadata = new.clone();
+    *metadata = server_tool_metadata(new);
     if kept.is_empty() {
         return;
     }
