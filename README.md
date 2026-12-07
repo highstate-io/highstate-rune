@@ -15,3 +15,10 @@ cargo run --locked --profile dev-fast -p highstate-desktop -- --live
 ```
 
 To use an existing OpenCode server for the agent integration, pass `--server <url>`.
+
+## Contributing
+
+Use [`/feature`](.opencode/commands/feature.md) to plan Highstate changes. Ordinary
+PR builds start only after the [Rune freshness check](docs/upstream-sync/README.md#pr-check-order)
+and both independent reviews (correctness and architecture) pass. If the Rune
+import is overdue, update Rune in a separate PR first.
