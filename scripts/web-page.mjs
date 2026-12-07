@@ -3,7 +3,7 @@
 //   (the `rune.web.*` keys and the shared ones it uses), with the catalog's locales, so it picks
 //   the user's language as the app does and fetches that locale's `i18n/<id>.json` (the module
 //   reads the same file a moment later);
-// - the worker gets the first-frame files, packaged asset digests, and an offline cache version.
+// - the worker gets the offline asset list, packaged asset digests, and an offline cache version.
 // Usage: node (or bun) scripts/web-page.mjs <built folder>
 import { createHash } from "node:crypto"
 import { spawnSync } from "node:child_process"
@@ -99,20 +99,19 @@ const files = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => 
 const packaged = files(out).map((file) => relative(out, file).split(sep).join("/")).sort()
 // Keep the required package layout even when a directory has no matching shell files.
 for (const dir of ["icons", "fonts"]) readdirSync(join(out, dir))
+const modules = packagedModules(packaged)
 const shell = [...new Set([
   "",
-  ...packagedModules(packaged),
+  ...modules,
   "app_bg.wasm",
   "manifest.webmanifest",
-  ...packaged.filter((f) => f.startsWith("snippets/") && f.endsWith(".js")),
-  ...packaged.filter((f) => f.startsWith("icons/")),
-  ...packaged.filter((f) => f.startsWith("fonts/") && /CommitMono-.*\.otf$/.test(f)),
+  ...packaged.filter((f) => /^(fonts|i18n|spell|sounds|icons|snippets)\//.test(f) && !f.endsWith(".br")),
 ])]
-// Version the Highstate cache independently of the legacy Wasm build id. Include on-demand
-// packaged assets and Brotli variants the host can use in responses.
+// Brotli sidecars affect the build version, but fetch the ordinary URLs:
+// the server negotiates the encoding and the browser verifies decoded bytes.
 const cacheFiles = new Set(shell.slice(1))
 for (const path of packaged) {
-  if (/^(fonts|i18n|spell|sounds|icons|snippets)\//.test(path) || (path.endsWith(".br") && shell.includes(path.slice(0, -3)))) {
+  if (path.endsWith(".br") && shell.includes(path.slice(0, -3))) {
     cacheFiles.add(path)
   }
 }
@@ -124,10 +123,11 @@ for (const path of cacheFiles) {
 const digests = new Map([...cacheFiles].sort().map((path) => [path, path === "app_bg.wasm" ? wasmDigest : sha256(readFileSync(join(out, path)))]))
 digests.set("index.html", sha256(html))
 // Use the uncompressed package bytes: fetch decodes HTTP content encodings before validation.
-const assetDigests = Object.fromEntries([...digests].map(([path, digest]) => [path === "index.html" ? "" : path, digest]))
+const assetDigests = Object.fromEntries(shell.map(path => [path, digests.get(path || "index.html")]))
 const worker = readFileSync(join(root, "apps", "web", "sw.js"), "utf8")
   .replace("'__BUILD__'", JSON.stringify(build))
   .replace("__SHELL__", JSON.stringify(shell))
+  .replace("__JSON_MODULES__", JSON.stringify(modules.filter(path => path.endsWith(".json"))))
   .replace("__ASSET_DIGESTS__", JSON.stringify(assetDigests))
 // The worker participates with its offline version placeholder still present.
 const offlineVersion = sha256(JSON.stringify([...digests, ["sw.js", sha256(worker)]]))

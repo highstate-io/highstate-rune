@@ -5,9 +5,9 @@
 // `scripts/web-page.mjs` inserts the Wasm build id, offline cache version and asset digests.
 const BUILD = '__BUILD__';
 const OFFLINE_VERSION = '__OFFLINE_VERSION__';
-// Fetched when the worker installs: what the first frame needs.
+// Cache the whole installed build, including assets a tab may first need after a deployment.
 const SHELL = __SHELL__;
-// Includes assets kept on demand, such as catalogs and sounds.
+const JSON_MODULES = new Set(__JSON_MODULES__);
 const ASSET_DIGESTS = __ASSET_DIGESTS__;
 const scope = new URL(self.registration.scope);
 // CacheStorage is shared by the origin. Only retire Highstate builds for this mount.
@@ -27,7 +27,7 @@ function usableAssetMime(path, mime) {
   if (path.endsWith('.wasm')) return mime === 'application/wasm';
   if (path.endsWith('.js')) return JAVASCRIPT_MIME.has(mime);
   // JSON modules are in the shell. Catalogs fetched as data don't need a JSON MIME type.
-  if (path.endsWith('.json') && SHELL.includes(path)) {
+  if (JSON_MODULES.has(path)) {
     return mime === 'application/json' || mime === 'text/json' || /^[a-z0-9!#$%&'*+.^_`|~-]+\/[a-z0-9!#$%&'*+.^_`|~-]*\+json$/.test(mime);
   }
   return true;
@@ -47,14 +47,18 @@ self.addEventListener('install', event => {
     const cache = await caches.open(CACHE);
     // `no-cache` revalidates with the server, so what the page just downloaded comes from the
     // browser's cache (a 304) instead of the network a second time.
-    const precache = await Promise.allSettled(SHELL.map(async path => {
-      const url = new URL(path, scope);
-      const cached = await cache.match(url);
-      const response = cached ?? await fetch(url, { cache: 'no-cache' });
-      // Reject an incomplete Highstate cache so the browser keeps the prior worker in control.
-      await verifyAsset(cached ?? response.clone(), path);
-      if (!cached) await cache.put(url, response);
-    }));
+    const remaining = SHELL.values();
+    async function cacheFiles() {
+      for (const path of remaining) {
+        const url = new URL(path, scope);
+        const cached = await cache.match(url);
+        const response = cached ?? await fetch(url, { cache: 'no-cache' });
+        await verifyAsset(cached ?? response.clone(), path);
+        if (!cached) await cache.put(url, response);
+      }
+    }
+    // Bound the number of files being downloaded and hashed at once.
+    const precache = await Promise.allSettled(Array.from({ length: 6 }, cacheFiles));
     const failure = precache.find(result => result.status === 'rejected');
     if (failure) {
       // The version includes the worker and shell, so only this candidate owns its cache.
