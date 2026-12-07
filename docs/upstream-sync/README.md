@@ -198,7 +198,7 @@ and builds after `main` advances.
 
 Before reporting selected builds as successful, the aggregate job checks GitHub's
 artifact inventory for that worker run, including both Windows architectures.
-If the dispatcher result is not yet visible or GitHub is unavailable during
+If the aggregate or dispatcher result is not yet visible or GitHub is unavailable during
 the final checks, the status stays pending: rerun the result job to verify the
 existing builds. A superseded or invalid review still fails immediately.
 
