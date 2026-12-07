@@ -3,7 +3,7 @@
 //   (the `rune.web.*` keys and the shared ones it uses), with the catalog's locales, so it picks
 //   the user's language as the app does and fetches that locale's `i18n/<id>.json` (the module
 //   reads the same file a moment later);
-// - the worker gets the first-frame files, their expected digests, and an offline cache version.
+// - the worker gets the first-frame files, packaged asset digests, and an offline cache version.
 // Usage: node (or bun) scripts/web-page.mjs <built folder>
 import { createHash } from "node:crypto"
 import { spawnSync } from "node:child_process"
@@ -110,7 +110,7 @@ const shell = [...new Set([
   ...packaged.filter((f) => f.startsWith("fonts/") && /CommitMono-.*\.otf$/.test(f)),
 ])]
 // Version the Highstate cache independently of the legacy Wasm build id. Include on-demand
-// assets (the worker's LATER paths) and Brotli variants the host can use in responses.
+// packaged assets and Brotli variants the host can use in responses.
 const cacheFiles = new Set(shell.slice(1))
 for (const path of packaged) {
   if (/^(fonts|i18n|spell|sounds|icons|snippets)\//.test(path) || (path.endsWith(".br") && shell.includes(path.slice(0, -3)))) {
@@ -125,11 +125,11 @@ for (const path of cacheFiles) {
 const digests = new Map([...cacheFiles].sort().map((path) => [path, path === "app_bg.wasm" ? wasmDigest : sha256(readFileSync(join(out, path)))]))
 digests.set("index.html", sha256(html))
 // Use the uncompressed package bytes: fetch decodes HTTP content encodings before validation.
-const shellDigests = Object.fromEntries(shell.map((path) => [path, digests.get(path || "index.html")]))
+const assetDigests = Object.fromEntries([...digests].map(([path, digest]) => [path === "index.html" ? "" : path, digest]))
 const worker = readFileSync(join(root, "apps", "web", "sw.js"), "utf8")
   .replace("'__BUILD__'", JSON.stringify(build))
   .replace("__SHELL__", JSON.stringify(shell))
-  .replace("__SHELL_DIGESTS__", JSON.stringify(shellDigests))
+  .replace("__ASSET_DIGESTS__", JSON.stringify(assetDigests))
 // The worker participates with its offline version placeholder still present.
 const offlineVersion = sha256(JSON.stringify([...digests, ["sw.js", sha256(worker)]]))
 

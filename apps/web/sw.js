@@ -2,24 +2,23 @@
 // here instead of the network, and an open with no network still starts the app, which then says
 // it can't reach the server. Only this build's files under the page's folder are answered; the
 // server's API (on the same origin when the page is mounted beside it) always goes to the network.
-// `scripts/web-page.mjs` inserts the Wasm build id, offline cache version and shell digests.
+// `scripts/web-page.mjs` inserts the Wasm build id, offline cache version and asset digests.
 const BUILD = '__BUILD__';
 const OFFLINE_VERSION = '__OFFLINE_VERSION__';
 // Fetched when the worker installs: what the first frame needs.
 const SHELL = __SHELL__;
-const SHELL_DIGESTS = __SHELL_DIGESTS__;
-// Kept the first time the page asks for one: fonts, catalogs, the dictionary and sounds.
-const LATER = /^(fonts|i18n|spell|sounds|icons|snippets)\//;
+// Includes assets kept on demand, such as catalogs and sounds.
+const ASSET_DIGESTS = __ASSET_DIGESTS__;
 const scope = new URL(self.registration.scope);
 // CacheStorage is shared by the origin. Only retire Highstate builds for this mount.
 const CACHE_PREFIX = `highstate-rune:${encodeURIComponent(scope.pathname)}:`;
 const CACHE = `${CACHE_PREFIX}${BUILD}:${OFFLINE_VERSION}`;
 
-async function verifyShell(response, path) {
+async function verifyAsset(response, path) {
   if (!response.ok) throw new Error(`Could not cache ${path || './'}: HTTP ${response.status}`);
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', await response.arrayBuffer()));
   const actual = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
-  if (actual !== SHELL_DIGESTS[path]) throw new Error(`Shell digest mismatch for ${path || './'}`);
+  if (actual !== ASSET_DIGESTS[path]) throw new Error(`Asset digest mismatch for ${path || './'}`);
 }
 
 self.addEventListener('install', event => {
@@ -32,7 +31,7 @@ self.addEventListener('install', event => {
       const cached = await cache.match(url);
       const response = cached ?? await fetch(url, { cache: 'no-cache' });
       // Reject an incomplete Highstate cache so the browser keeps the prior worker in control.
-      await verifyShell(cached ?? response.clone(), path);
+      await verifyAsset(cached ?? response.clone(), path);
       if (!cached) await cache.put(url, response);
     }));
     const failure = precache.find(result => result.status === 'rejected');
@@ -86,7 +85,7 @@ async function reclaimLegacyWasm() {
   }
 }
 
-async function serveShell(event, path) {
+async function serveAsset(event, path) {
   const key = new URL(path, scope);
   const kept = await caches.match(key, { cacheName: CACHE }).catch(() => undefined);
   if (kept) return kept;
@@ -95,7 +94,7 @@ async function serveShell(event, path) {
   // this build; the server may already be serving a replacement.
   try {
     const response = await fetch(key, { cache: 'no-cache' });
-    await verifyShell(response.clone(), path);
+    await verifyAsset(response.clone(), path);
     // A verified response can still serve the page if storage is unavailable or full.
     await caches.open(CACHE).then(cache => cache.put(key, response.clone())).catch(() => {});
     return response;
@@ -113,18 +112,7 @@ self.addEventListener('fetch', event => {
   const path = url.pathname.slice(scope.pathname.length);
   // The page itself, whatever its query (`?server=…&session=…`): the folder's index.
   const page = request.mode === 'navigate' && (path === '' || path === 'index.html');
-  if (page || SHELL.includes(path)) {
-    event.respondWith(serveShell(event, page ? '' : path));
-    return;
+  if (page || Object.hasOwn(ASSET_DIGESTS, path)) {
+    event.respondWith(serveAsset(event, page ? '' : path));
   }
-  if (!LATER.test(path)) return;
-  event.respondWith((async () => {
-    const cache = await caches.open(CACHE);
-    const key = new URL(path, scope);
-    const kept = await cache.match(key);
-    if (kept) return kept;
-    const response = await fetch(request);
-    if (response.ok) await cache.put(key, response.clone());
-    return response;
-  })());
 });
