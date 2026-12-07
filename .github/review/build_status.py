@@ -502,11 +502,16 @@ def await_worker_jobs(repository, run_id):
     deadline = time.monotonic() + AGGREGATE_LOOKUP_TIMEOUT
     while (remaining := deadline - time.monotonic()) > 0:
         try:
-            return api(resource, timeout=min(GITHUB_API_TIMEOUT, remaining))["jobs"]
+            response = api(resource, timeout=min(GITHUB_API_TIMEOUT, remaining))
         except (ApiUnavailable, json.JSONDecodeError):
-            remaining = deadline - time.monotonic()
-            if remaining > 0:
-                time.sleep(min(2, remaining))
+            response = None
+        jobs = response.get("jobs") if isinstance(response, dict) else None
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        if isinstance(jobs, list):
+            return jobs
+        time.sleep(min(2, remaining))
     raise Blocked("Could not retrieve PR build job results before timeout.")
 
 
