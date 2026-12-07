@@ -22,8 +22,9 @@ Changes to Highstate are listed here. Rune imports have their own section.
 - Highstate’s web preferences and sign-in records are separate from Rune’s.
   Each deployment path has its own installed PWA identity. Offline updates
   verify the new bundle before switching versions, including when a static
-  host serves WebAssembly with a missing or incorrect MIME type. Open tabs can still load
-  their language catalogs and other packaged assets after a deployment. While
+  host serves WebAssembly with a missing or incorrect MIME type. The first tab
+  offers to reload into the verified offline copy. Tabs using that copy can
+  still load their language catalogs and other packaged assets after a deployment. While
   a tab stays open, a newer verified update replaces the previous waiting
   build's cached files without removing the active build. See the
   [web upgrade instructions](docs/trying-highstate-rune.md#browser-and-installed-web-app).
