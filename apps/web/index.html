@@ -239,15 +239,19 @@
     body: JSON.stringify({ stage, source: String(words ?? '').slice(0, 300), ua: navigator.userAgent, standalone: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true }) }).catch(() => {});
   async function registerOfflineWorker() {
     const workers = navigator.serviceWorker;
-    if (!workers) return false;
+    if (!workers) return null;
     const registration = await workers.register('sw.js', { scope: './' });
-    if (workers.controller) return false;
-    const ready = await workers.ready;
-    return ready.scope === registration.scope && !workers.controller;
+    const worker = registration.active ?? registration.waiting ?? registration.installing;
+    if (!worker || workers.controller === worker) return null;
+    // `ready` can resolve to a parent mount whose worker still controls this tab.
+    while (worker.state !== 'activated' && worker.state !== 'redundant') {
+      await new Promise(resolve => worker.addEventListener('statechange', resolve, { once: true }));
+    }
+    return worker.state === 'activated' && registration.active === worker ? registration : null;
   }
 
-  function offerOfflineReload(reloadNeedsPassword) {
-    if (navigator.serviceWorker.controller) return;
+  function offerOfflineReload(registration, reloadNeedsPassword) {
+    if (registration.active?.state !== 'activated' || navigator.serviceWorker.controller === registration.active) return;
     // A first visit loaded from the network. Reload by choice, rather than
     // swapping future asset requests to a different build in the middle of a tab.
     const notice = document.querySelector('#offline-ready');
@@ -283,12 +287,12 @@
       document.addEventListener('runepresent', () => {
         status.remove();
         // Install in the background, but ask to reload only after sign-in consent.
-        const offline = registerOfflineWorker().catch(() => false);
+        const offline = registerOfflineWorker().catch(() => null);
         const notice = () => {
           const reloadNeedsPassword = entered !== null && entered.password !== (
             readJson(SIGNIN_KEY, {})[entered.server] ?? cookieKept()[entered.server]
           );
-          offline.then(ready => { if (ready) offerOfflineReload(reloadNeedsPassword); });
+          offline.then(registration => { if (registration) offerOfflineReload(registration, reloadNeedsPassword); });
           const box = document.querySelector('#notice');
           try { if (localStorage.getItem(NOTICE_KEY)) { box.remove(); return; } } catch {}
           box.style.display = 'block';
