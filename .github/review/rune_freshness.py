@@ -22,6 +22,29 @@ def git(*args):
     return subprocess.check_output(["git", *args], text=True).strip()
 
 
+def read_pin(revision):
+    entry = git("ls-tree", "--full-tree", "--format=%(objectmode) %(objecttype) %(objectname)",
+                f"{revision}^{{commit}}", "--", PIN)
+    if not entry:
+        return None
+    mode, kind, oid = entry.split()
+    location = f"{revision}:{PIN}"
+    if (mode, kind) != ("100644", "blob"):
+        raise FreshnessError(f"Invalid Rune pin at {location}: expected a regular non-executable file.")
+    invalid_sha = f"Invalid Rune pin at {location}: expected a full lowercase SHA with at most one final LF."
+    if git("cat-file", "-s", oid) not in ("40", "41"):
+        raise FreshnessError(invalid_sha)
+    data = subprocess.check_output(["git", "cat-file", "blob", oid])
+    # Keep supporting a bare SHA as well as the usual one-line text file.
+    if not re.fullmatch(rb"[0-9a-f]{40}\n?", data):
+        raise FreshnessError(invalid_sha)
+    pin = data.removesuffix(b"\n").decode("ascii")
+    kind = subprocess.check_output(["git", "cat-file", "--batch-check=%(objecttype)"], input=pin + "\n", text=True)
+    if kind != "commit\n":
+        raise FreshnessError(f"Invalid Rune pin at {location}: {pin} does not name a commit in fetched history.")
+    return pin
+
+
 def oldest_outstanding(pin, upstream):
     if pin == upstream:
         return None
@@ -38,10 +61,10 @@ def base_age(base, upstream, *, now=None):
         now = int(time.time())
     if not SHA.fullmatch(base) or not SHA.fullmatch(upstream) or git("rev-parse", "--is-shallow-repository") != "false":
         raise FreshnessError("Full trusted base and canonical Rune history are required.")
-    if git("ls-tree", "--format=%(objectmode)", base, "--", PIN) != "100644":
-        raise FreshnessError(f"Trusted base {base} has no regular Rune pin at {PIN}.")
-    pin = subprocess.check_output(["git", "show", f"{base}:{PIN}"], text=True).rstrip("\n")
-    if not SHA.fullmatch(pin) or git("merge-base", "--all", base, upstream) != pin:
+    pin = read_pin(base)
+    if pin is None:
+        raise FreshnessError(f"Trusted base {base} has no Rune pin at {PIN}.")
+    if git("merge-base", "--all", base, upstream) != pin:
         raise FreshnessError(f"Trusted base {base} does not have verified canonical Rune ancestry for its pin.")
     return oldest_outstanding(pin, upstream), now
 
@@ -79,6 +102,10 @@ if __name__ == "__main__":
     try:
         if sys.argv[1] == "certify-conflicts":
             certify_conflicts(Path(sys.argv[2]))
+        elif sys.argv[1] == "read-pin":
+            pin = read_pin(sys.argv[2])
+            if pin is not None:
+                print(pin)
         else:
             oldest, now = base_age(*sys.argv[1:])
             print("overdue" if is_overdue(oldest, now) else "current")
