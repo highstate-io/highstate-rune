@@ -34,6 +34,7 @@ permissions:
   checks: read
   contents: read
   pull-requests: read
+  statuses: read
 
 concurrency:
   group: highstate-rune-web-${{ github.ref }}
@@ -51,15 +52,18 @@ jobs:
       # wasi-sdk-34.0-x86_64-linux.tar.gz, as its release lists it.
       WASI_SDK_SHA256: b761e3a0721dbae9c09a0059e5fdb2bf917d1b4a8a7b430fb3b5aafb0984b2c4
     steps:
-      - name: Recheck the trusted review before running PR code
+      - name: Recheck the trusted review and worker ownership before running PR code
         if: inputs.reviewed
         env:
           GH_TOKEN: ${{ github.token }}
           BUILD_REF: ${{ inputs.ref }}
         run: |
-          gh api -H 'Accept: application/vnd.github.raw+json' \
-            "repos/$GITHUB_REPOSITORY/contents/.github/review/build_gate.py?ref=$GITHUB_SHA" > "$RUNNER_TEMP/build_gate.py"
+          for script in build_gate build_status; do
+            gh api -H 'Accept: application/vnd.github.raw+json' \
+              "repos/$GITHUB_REPOSITORY/contents/.github/review/$script.py?ref=$GITHUB_SHA" > "$RUNNER_TEMP/$script.py"
+          done
           python3 "$RUNNER_TEMP/build_gate.py" check --candidate "$BUILD_REF"
+          python3 "$RUNNER_TEMP/build_status.py" authorize-worker
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref || github.sha }}

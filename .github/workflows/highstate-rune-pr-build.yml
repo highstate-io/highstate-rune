@@ -35,6 +35,7 @@ permissions:
   checks: read
   contents: read
   pull-requests: read
+  statuses: read
 
 defaults:
   run:
@@ -143,17 +144,20 @@ jobs:
     timeout-minutes: 10
     steps:
       - &recheck-review
-        name: Recheck the trusted review before running PR code
+        name: Recheck the trusted review and worker ownership before running PR code
         working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
           BUILD_REF: ${{ needs.plan.outputs.head-sha }}
         run: |
-          gh api -H 'Accept: application/vnd.github.raw+json' \
-            "repos/$GITHUB_REPOSITORY/contents/.github/review/build_gate.py?ref=$GITHUB_SHA" > "$RUNNER_TEMP/build_gate.py"
+          for script in build_gate build_status; do
+            gh api -H 'Accept: application/vnd.github.raw+json' \
+              "repos/$GITHUB_REPOSITORY/contents/.github/review/$script.py?ref=$GITHUB_SHA" > "$RUNNER_TEMP/$script.py"
+          done
           python=python3
           if [[ "$RUNNER_OS" == Windows ]]; then python=python; fi
           "$python" "$RUNNER_TEMP/build_gate.py" check --candidate "$BUILD_REF"
+          "$python" "$RUNNER_TEMP/build_status.py" authorize-worker
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.plan.outputs.head-sha }}
@@ -185,7 +189,6 @@ jobs:
     outputs:
       digest: ${{ steps.upload.outputs.digest }}
     steps:
-      - *recheck-review
       - &trusted-upload
         name: Fetch the upload action from the trusted workflow revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -194,6 +197,7 @@ jobs:
           sparse-checkout: /.github/release/
           sparse-checkout-cone-mode: false
           persist-credentials: false
+      - *recheck-review
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.plan.outputs.head-sha }}
@@ -274,8 +278,8 @@ jobs:
       digest-x64: ${{ steps.digest.outputs.digest-x64 }}
       digest-arm64: ${{ steps.digest.outputs.digest-arm64 }}
     steps:
-      - *recheck-review
       - *trusted-upload
+      - *recheck-review
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.plan.outputs.head-sha }}
