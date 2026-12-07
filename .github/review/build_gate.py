@@ -127,10 +127,8 @@ class Gate:
         timeline = data["data"]["repository"]["pullRequest"]["timelineItems"]["nodes"]
         lifecycle_types = {"edited": "BaseRefChangedEvent", "ready_for_review": "ReadyForReviewEvent",
                            "reopened": "ReopenedEvent", "synchronize": "HeadRefForcePushedEvent"}
-        for item in timeline:
-            when = item["createdAt"]
-            if when > self.epoch or (when == self.epoch and item["__typename"] != lifecycle_types.get(self.action)):
-                raise Blocked("A newer pull request lifecycle event superseded this attempt.")
+        if any(item["createdAt"] > self.epoch for item in timeline):
+            raise Blocked("A newer pull request lifecycle event superseded this attempt.")
 
         live = api(f"repos/{self.repo}/pulls/{self.number}")
         if (live["state"] != "open" or live["draft"] is not False or live["base"]["ref"] != "main"
@@ -138,9 +136,35 @@ class Gate:
                 or live["base"]["repo"]["full_name"] != self.repo or live["head"]["sha"] != self.head
                 or live["head"]["ref"] != self.pr["head"]["ref"]):
             raise Blocked("The pull request is ineligible or its head was superseded.")
+        for item in timeline:
+            kind = item["__typename"]
+            if item["createdAt"] == self.epoch and kind != lifecycle_types.get(self.action):
+                self.require_lifecycle_tie(kind, live)
         return live
 
-    def latest_review(self):
+    def require_lifecycle_tie(self, kind, live):
+        # A normal push can share a second with a visible lifecycle event but
+        # have no timeline entry. Resolve that tie against the live revision
+        # and the run order, never against the event type alone.
+        if kind in {"ClosedEvent", "ConvertToDraftEvent"} or live["base"]["sha"] != self.base:
+            raise Blocked("The live pull request does not resolve the lifecycle timestamp tie.")
+        reviews = self.eligible_review_runs()
+        latest = max(reviews, key=lambda run: run["run_number"], default=None)
+        if not self.matches_review(latest):
+            raise Blocked("The latest eligible review does not resolve the lifecycle timestamp tie.")
+        if kind == "ReopenedEvent" and not any(
+            run["run_number"] < latest["run_number"]
+            and run["display_title"].removeprefix(self.prefix).split(" | ")[2:4] == ["reopened", self.epoch]
+            for run in reviews
+        ):
+            # Closing and reopening can leave the revision unchanged. An
+            # earlier run can still look latest until the reopen run appears.
+            raise Blocked("The same-second reopen must have an eligible review before it can be superseded.")
+
+    def matches_review(self, run):
+        return run is not None and run["display_title"] == self.title and run["head_sha"] == self.head
+
+    def eligible_review_runs(self):
         pages = api(f"repos/{self.repo}/actions/workflows/{WORKFLOW}/runs", "--method", "GET",
                     "--paginate", "--slurp", "-f", "event=pull_request_target",
                     "-f", f"branch={self.pr['head']['ref']}", "-f", f"created=>={self.epoch}",
@@ -157,7 +181,10 @@ class Gate:
                 _, _, action, _, previous_base = title.removeprefix(self.prefix).split(" | ")
                 if action in REFRESH_ACTIONS and (action != "edited" or previous_base != "-"):
                     reviews.append(run)
-        return max(reviews, key=lambda run: run["run_number"], default=None)
+        return reviews
+
+    def latest_review(self):
+        return max(self.eligible_review_runs(), key=lambda run: run["run_number"], default=None)
 
 class BuildGate(Gate):
     def __init__(self, repository, run_id, attempt, *, historical=False):
@@ -188,10 +215,12 @@ class BuildGate(Gate):
             raise Blocked("The base SHA changed since this event. Request a fresh review and build.")
         return live
 
+    def matches_review(self, run):
+        return super().matches_review(run) and run["id"] == self.run_id and run["run_attempt"] == self.attempt
+
     def require_latest(self):
         latest = self.latest_review()
-        if (latest is None or latest["id"] != self.run_id or latest["run_attempt"] != self.attempt
-                or latest["display_title"] != self.title or latest["head_sha"] != self.head):
+        if not self.matches_review(latest):
             raise Blocked("This review run or attempt was superseded.")
         return latest
 
