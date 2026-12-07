@@ -163,10 +163,11 @@ run ID and tag in the pending status. Its Details link opens that worker
 attempt. Each candidate job rechecks that exact pending status before checking
 out the candidate commit. Only that run can build, finish the status, or clean
 up its bound tag. A separate trusted cleanup job uses the recorded binding even
-if a newer review owns the current status. The worker title also records the
-reviewed head, review run number and event time. If the historical review
-returns 404, the result job can still fail that worker's exact pending status
-and clean its bound tag; it cannot grant build permission or publish success.
+if a newer review owns the current status. The dispatcher and worker titles also identify the reviewed head, run
+number and event time. If the historical review returns 404, the result job
+can fail the exact pending status and clean any bound worker tag, even if
+dispatch stopped before a worker was launched. It cannot grant build
+permission or publish success.
 Reserve this tag prefix for the dispatcher.
 
 The trusted workflows report `Highstate PR Build / PR #<number>` on the

@@ -1,7 +1,8 @@
 name: Highstate PR Build
 run-name: >-
   ${{ github.event_name == 'workflow_run' &&
-      format('Dispatch reviewed PR | {0} | {1}', github.event.workflow_run.id, github.event.workflow_run.run_attempt) ||
+      format('Dispatch reviewed PR | {0} | {1} | {2} | {3}', github.event.workflow_run.id,
+        github.event.workflow_run.run_attempt, github.event.workflow_run.run_number, github.event.workflow_run.display_title) ||
       format('Reviewed PR build | {0} | {1}', github.ref_name, inputs.review-record) }}
 
 # Builds matching same-repository PRs targeting main as a side-by-side

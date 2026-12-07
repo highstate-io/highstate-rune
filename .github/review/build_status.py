@@ -13,9 +13,13 @@ from build_gate import (ApiNotFound, ApiUnavailable, Blocked, BuildGate, Gate, B
                         TIMESTAMP, WORKFLOW, api, gh, identified_run)
 
 LIFECYCLE_WORKFLOW = "highstate-rune-pr-lifecycle.yml"
-DISPATCH_TITLE = re.compile(r"Dispatch reviewed PR \| ([1-9][0-9]*) \| ([1-9][0-9]*)")
+DISPATCH_TITLE = re.compile(r"Dispatch reviewed PR \| (?P<review>[1-9][0-9]*) \| (?P<attempt>[1-9][0-9]*)(?: \| (?P<number>[1-9][0-9]*) \| (?P<title>.+))?")
 WORKER_TITLE = "Reviewed PR build | "
 REVIEW_RECORD = re.compile(rf"({SHA.pattern}) ([1-9][0-9]*) ({TIMESTAMP.pattern})")
+REVIEW_TITLE_RECORD = re.compile(
+    rf"{re.escape(RUN_PREFIX)} ([1-9][0-9]*) \| ({SHA.pattern}) \| ({SHA.pattern})"
+    rf" \| [a-z_]+ \| ({TIMESTAMP.pattern}) \| .+"
+)
 ACTIVE = ("queued", "in_progress", "waiting", "requested", "pending")
 AGGREGATE_JOB = "Aggregate selected builds"
 JOB_CONCLUSIONS = ("success", "failure", "cancelled", "timed_out", "skipped", "neutral", "action_required", "stale", "startup_failure")
@@ -44,21 +48,8 @@ def status_target(gate, run_id, attempt, owner):
 
 
 @dataclass(frozen=True)
-class Review:
-    gate: BuildGate
-
-    @property
-    def owner(self):
-        return Owner(self.gate.epoch, self.gate.run_number, self.gate.attempt, 0, self.gate.attempt)
-
-    @property
-    def target(self):
-        return status_target(self.gate, self.gate.run_id, self.gate.attempt, self.owner)
-
-
-@dataclass(frozen=True)
 class MissingReview:
-    # Enough to compare the exact worker binding; never authorizes a build or success.
+    # Enough to compare exact status bindings; never authorizes a build or success.
     repo: str
     number: int
     head: str
@@ -67,6 +58,19 @@ class MissingReview:
     run_number: int
     run_id: int
     attempt: int
+
+
+@dataclass(frozen=True)
+class Review:
+    gate: BuildGate | MissingReview
+
+    @property
+    def owner(self):
+        return Owner(self.gate.epoch, self.gate.run_number, self.gate.attempt, 0, self.gate.attempt)
+
+    @property
+    def target(self):
+        return status_target(self.gate, self.gate.run_id, self.gate.attempt, self.owner)
 
 
 @dataclass(frozen=True)
@@ -151,13 +155,25 @@ def worker_tag(repository, run):
     return TAG.fullmatch(f"refs/tags/{tag}")
 
 
-def dispatch_metadata(repository, run):
+def dispatch_metadata(repository, run, *, completion=False):
     if not build_run(repository, run, "workflow_run"):
         raise Blocked("This is not a trusted PR build dispatcher.")
     review = DISPATCH_TITLE.fullmatch(run["display_title"])
     if not review:
         raise Blocked("The dispatcher did not identify a review attempt.")
-    gate = BuildGate(repository, *map(int, review.groups()), historical=True)
+    run_id, attempt = int(review["review"]), int(review["attempt"])
+    try:
+        gate = BuildGate(repository, run_id, attempt, historical=True)
+    except ApiNotFound:
+        record = REVIEW_TITLE_RECORD.fullmatch(review["title"] or "")
+        if not completion or not record:
+            raise
+        require_canonical_runs(repository, BUILD_WORKFLOW, "refs/heads/main", run)
+        pr, head, base, epoch = record.groups()
+        gate = MissingReview(repository, int(pr), head, base, epoch, int(review["number"]), run_id, attempt)
+    else:
+        if review["title"] and (review["title"] != gate.title or int(review["number"]) != gate.run_number):
+            raise Blocked("The dispatcher does not match the reviewed event.")
     return Dispatch(gate, run)
 
 
@@ -165,13 +181,14 @@ def worker_metadata(repository, run, tag, *, completion=False):
     router = api(f"repos/{repository}/actions/runs/{int(tag['dispatch'])}/attempts/{int(tag['dispatch_attempt'])}")
     record = REVIEW_RECORD.fullmatch(run["display_title"].rsplit(" | ", 1)[-1])
     try:
-        dispatch = dispatch_metadata(repository, router)
+        dispatch = dispatch_metadata(repository, router, completion=completion)
     except ApiNotFound:
         # dispatch_metadata's only lookup is the historical review attempt.
         if not completion or not record:
             raise
         require_canonical_runs(repository, BUILD_WORKFLOW, "refs/heads/main", router)
-        if (router["display_title"] != f"Dispatch reviewed PR | {tag['review']} | {tag['review_attempt']}"
+        title = DISPATCH_TITLE.fullmatch(router["display_title"])
+        if (not title or title["review"] != tag["review"] or title["attempt"] != tag["review_attempt"]
                 or router["id"] != int(tag["dispatch"]) or router["run_attempt"] != int(tag["dispatch_attempt"])):
             raise Blocked("The worker does not match the recorded dispatcher attempt.")
         head, review_number, epoch = record.groups()
@@ -772,7 +789,7 @@ def main():
         else:
             if source["conclusion"] == "success" or not DISPATCH_TITLE.fullmatch(source["display_title"]):
                 return
-            reporting = dispatch_metadata(repository, source)
+            reporting = dispatch_metadata(repository, source, completion=True)
         gate = reporting.gate
         if mode == "complete":
             completed_build(repository, source, reporting)
