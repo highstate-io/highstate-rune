@@ -23,6 +23,7 @@ AGGREGATE_LOOKUP_TIMEOUT = 30
 
 @dataclass(frozen=True, order=True)
 class Owner:
+    epoch: str
     review: int
     review_attempt: int
     dispatch: int
@@ -35,7 +36,8 @@ def status_context(gate):
 
 def status_target(gate, run_id, attempt, owner):
     base = f"{os.environ['GITHUB_SERVER_URL']}/{gate.repo}/actions/runs/{run_id}/attempts/{attempt}"
-    return f"{base}#pr-{gate.number}-review-{owner.review}-{owner.review_attempt}-build-{owner.dispatch}"
+    return (f"{base}#pr-{gate.number}-event-{owner.epoch or 'none'}"
+            f"-review-{owner.review}-{owner.review_attempt}-build-{owner.dispatch}")
 
 
 @dataclass(frozen=True)
@@ -44,7 +46,7 @@ class Review:
 
     @property
     def owner(self):
-        return Owner(self.gate.run_number, self.gate.attempt, 0, self.gate.attempt)
+        return Owner(self.gate.epoch, self.gate.run_number, self.gate.attempt, 0, self.gate.attempt)
 
     @property
     def target(self):
@@ -58,7 +60,7 @@ class Dispatch:
 
     @property
     def owner(self):
-        return Owner(self.gate.run_number, self.gate.attempt, self.run["run_number"], self.run["run_attempt"])
+        return Owner(self.gate.epoch, self.gate.run_number, self.gate.attempt, self.run["run_number"], self.run["run_attempt"])
 
     @property
     def tag_prefix(self):
@@ -231,16 +233,30 @@ def current_dispatch(repository, source):
 
 def status_identity(gate, target):
     repo = re.escape(f"{os.environ['GITHUB_SERVER_URL']}/{gate.repo}/actions/runs/")
-    match = re.fullmatch(repo + rf"([1-9][0-9]*)/attempts/([0-9]+)#pr-{gate.number}-review-([0-9]+)-([0-9]+)-build-([0-9]+)"
-                         r"(?:-dispatcher-([1-9][0-9]*)-([1-9][0-9]*)-worker-([1-9][0-9]*)-([0-9a-f]{32}))?",
-                         target or "")
-    if not match or (match[6] and (match[1] != match[8] or match[2] != "1")):
+    match = re.fullmatch(
+        repo + rf"(?P<run>[1-9][0-9]*)/attempts/(?P<attempt>[1-9][0-9]*)#pr-{gate.number}"
+        rf"-event-(?P<epoch>{TIMESTAMP.pattern}|none)-review-(?P<review>[0-9]+)-(?P<review_attempt>[0-9]+)"
+        r"-build-(?P<dispatch>[0-9]+)(?:-dispatcher-(?P<dispatcher_id>[1-9][0-9]*)"
+        r"-(?P<dispatcher_attempt>[1-9][0-9]*)-worker-(?P<worker_id>[1-9][0-9]*)-(?P<nonce>[0-9a-f]{32}))?",
+        target or "",
+    )
+    if not match:
         raise Blocked(f"Unexpected owner of the {status_context(gate)} status.")
-    run, attempt, review, review_attempt, dispatch_number = map(int, match.groups()[:5])
+    run, attempt, review, review_attempt, dispatch_number = (
+        int(match[field]) for field in ("run", "attempt", "review", "review_attempt", "dispatch")
+    )
+    epoch = match["epoch"]
+    if epoch == "none":
+        if review or review_attempt or dispatch_number or match["worker_id"]:
+            raise Blocked(f"Unexpected neutral owner of the {status_context(gate)} status.")
+        return run, Owner("", 0, 0, 0, attempt), None
     # Worker links carry the dispatcher's identity separately from the page they open.
-    if match[6]:
-        return int(match[6]), Owner(review, review_attempt, dispatch_number, int(match[7])), (run, match[9])
-    return run, Owner(review, review_attempt, dispatch_number, attempt), None
+    if match["worker_id"]:
+        if match["run"] != match["worker_id"] or attempt != 1:
+            raise Blocked(f"Unexpected worker binding of the {status_context(gate)} status.")
+        owner = Owner(epoch, review, review_attempt, dispatch_number, int(match["dispatcher_attempt"]))
+        return int(match["dispatcher_id"]), owner, (run, match["nonce"])
+    return run, Owner(epoch, review, review_attempt, dispatch_number, attempt), None
 
 
 def describe_owner(reporting, target):
@@ -327,7 +343,7 @@ def require_new_review(gate):
     # This is not a review attempt's lease. It only prevents an older green
     # from remaining valid until an authenticated review claims the status.
     attempt = int(os.environ["GITHUB_RUN_ATTEMPT"])
-    target = status_target(gate, int(os.environ["GITHUB_RUN_ID"]), attempt, Owner(0, 0, 0, attempt))
+    target = status_target(gate, int(os.environ["GITHUB_RUN_ID"]), attempt, Owner("", 0, 0, 0, attempt))
     write_status(gate, "pending", "A new trusted PR review is required", target)
 
 
@@ -375,7 +391,8 @@ def require_review_claim(dispatch):
     if previous and previous["creator"]["login"] == "github-actions[bot]":
         review = Review(dispatch.gate)
         owner = describe_owner(dispatch, previous["target_url"])
-        if (owner.review == review.owner.review and owner.review_attempt == review.owner.review_attempt
+        if (owner.epoch == review.owner.epoch and owner.review == review.owner.review
+                and owner.review_attempt == review.owner.review_attempt
                 and (owner.dispatch > 0 or (previous["target_url"] == review.target and previous["state"] in {"pending", "failure"}))):
             return
     raise Blocked("The exact review attempt does not own the PR build status.")
