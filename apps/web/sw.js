@@ -24,7 +24,7 @@ const JAVASCRIPT_MIME = new Set([
 
 function usableAssetMime(path, mime) {
   if (path === '') return mime === 'text/html';
-  if (path.endsWith('.wasm')) return mime === 'application/wasm';
+  if (path.endsWith('.wasm')) return mime === 'application/wasm' || (path === 'app_bg.wasm' && mime === 'application/octet-stream');
   if (path.endsWith('.js')) return JAVASCRIPT_MIME.has(mime);
   // JSON modules are in the shell. Catalogs fetched as data don't need a JSON MIME type.
   if (JSON_MODULES.has(path)) {
@@ -33,13 +33,23 @@ function usableAssetMime(path, mime) {
   return true;
 }
 
-async function verifyAsset(response, path) {
+async function verifiedAsset(response, path) {
   if (!response.ok) throw new Error(`Could not cache ${path || './'}: HTTP ${response.status}`);
   const mime = (response.headers.get('content-type') ?? '').split(';', 1)[0].trim().toLowerCase();
   if (!usableAssetMime(path, mime)) throw new Error(`Unexpected MIME type for ${path || './'}: ${mime || '(missing)'}`);
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', await response.arrayBuffer()));
+  const normalizeWasm = path === 'app_bg.wasm' && mime === 'application/octet-stream';
+  const bytes = await (normalizeWasm ? response : response.clone()).arrayBuffer();
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
   const actual = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
   if (actual !== ASSET_DIGESTS[path]) throw new Error(`Asset digest mismatch for ${path || './'}`);
+  if (!normalizeWasm) return response;
+
+  // The host may negotiate compression. These verified bytes are already decoded.
+  const headers = new Headers(response.headers);
+  headers.set('Content-Type', 'application/wasm');
+  headers.delete('Content-Encoding');
+  headers.set('Content-Length', String(bytes.byteLength));
+  return new Response(bytes, { status: response.status, statusText: response.statusText, headers });
 }
 
 self.addEventListener('install', event => {
@@ -52,9 +62,8 @@ self.addEventListener('install', event => {
       for (const path of remaining) {
         const url = new URL(path, scope);
         const cached = await cache.match(url);
-        const response = cached ?? await fetch(url, { cache: 'no-cache' });
-        await verifyAsset(cached ?? response.clone(), path);
-        if (!cached) await cache.put(url, response);
+        const response = await verifiedAsset(cached ?? await fetch(url, { cache: 'no-cache' }), path);
+        if (response !== cached) await cache.put(url, response);
       }
     }
     // Bound the number of files being downloaded and hashed at once.
@@ -118,8 +127,7 @@ async function serveAsset(event, path) {
   // A browser can evict the cache without unregistering the worker. Only restore bytes from
   // this build; the server may already be serving a replacement.
   try {
-    const response = await fetch(key, { cache: 'no-cache' });
-    await verifyAsset(response.clone(), path);
+    const response = await verifiedAsset(await fetch(key, { cache: 'no-cache' }), path);
     // A verified response can still serve the page if storage is unavailable or full.
     await caches.open(CACHE).then(cache => cache.put(key, response.clone())).catch(() => {});
     return response;
