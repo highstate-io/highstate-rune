@@ -15,6 +15,13 @@ const scope = new URL(self.registration.scope);
 const CACHE_PREFIX = `highstate-rune:${encodeURIComponent(scope.pathname)}:`;
 const CACHE = `${CACHE_PREFIX}${BUILD}:${OFFLINE_VERSION}`;
 
+async function verifyShell(response, path) {
+  if (!response.ok) throw new Error(`Could not cache ${path || './'}: HTTP ${response.status}`);
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', await response.arrayBuffer()));
+  const actual = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
+  if (actual !== SHELL_DIGESTS[path]) throw new Error(`Shell digest mismatch for ${path || './'}`);
+}
+
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
@@ -25,11 +32,7 @@ self.addEventListener('install', event => {
       const cached = await cache.match(url);
       const response = cached ?? await fetch(url, { cache: 'no-cache' });
       // Reject an incomplete Highstate cache so the browser keeps the prior worker in control.
-      if (!response.ok) throw new Error(`Could not precache ${url.pathname}: HTTP ${response.status}`);
-      const bytes = await (cached ?? response.clone()).arrayBuffer();
-      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-      const actual = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
-      if (actual !== SHELL_DIGESTS[path]) throw new Error(`Precache digest mismatch for ${url.pathname}`);
+      await verifyShell(cached ?? response.clone(), path);
       if (!cached) await cache.put(url, response);
     }));
     const failure = precache.find(result => result.status === 'rejected');
@@ -83,6 +86,26 @@ async function reclaimLegacyWasm() {
   }
 }
 
+async function serveShell(event, path) {
+  const key = new URL(path, scope);
+  const kept = await caches.match(key, { cacheName: CACHE });
+  if (kept) return kept;
+  if (!self.navigator.onLine) return Response.error();
+
+  // A browser can evict the cache without unregistering the worker. Only restore bytes from
+  // this build; the server may already be serving a replacement.
+  try {
+    const cache = await caches.open(CACHE);
+    const response = await fetch(key, { cache: 'no-cache' });
+    await verifyShell(response.clone(), path);
+    await cache.put(key, response.clone());
+    return response;
+  } catch {
+    if (self.navigator.onLine) event.waitUntil(self.registration.update().catch(() => {}));
+    return Response.error();
+  }
+}
+
 self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET') return;
@@ -92,10 +115,7 @@ self.addEventListener('fetch', event => {
   // The page itself, whatever its query (`?server=…&session=…`): the folder's index.
   const page = request.mode === 'navigate' && (path === '' || path === 'index.html');
   if (page || SHELL.includes(path)) {
-    // Keep the worker's page, JS and Wasm together, even online. A missing shell entry must not
-    // fall through to a deployment this worker hasn't installed.
-    const key = new URL(page ? './' : path, scope);
-    event.respondWith(caches.match(key, { cacheName: CACHE }).then(kept => kept ?? Response.error()));
+    event.respondWith(serveShell(event, page ? '' : path));
     return;
   }
   if (!LATER.test(path)) return;
