@@ -12,7 +12,7 @@ Changes to Highstate are listed here. Rune imports have their own section.
   the system browser. When restoring a workspace, Highstate drops retired
   browser tabs and keeps the remaining panels.
 - The plugin host requires contract 2.x. Plugins using 1.x must follow the
-  [migration guidance](crates/highstate-plugin-spec/docs/api.md#versioning).
+  [migration guidance](crates/highstate-plugin-spec/docs/writing-a-plugin.md#1-lay-out-the-folder).
 - Highstate no longer treats internal server artifact URLs as file paths or
   offers to open them in the browser. The reply menu can still copy them.
   Verified file links still open as files even when their paths match an artifact URL.
