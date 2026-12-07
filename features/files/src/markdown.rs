@@ -269,6 +269,7 @@ pub fn rendered<H: FilesHost + 'static>(
                         .collect()
                 })
                 .unwrap_or_default();
+            let verified = found.clone();
             let text = Markdown::new(src)
                 // Outside the timeline, so not its selection colour.
                 .style(markdown_style(p, p.text, READ_W).selection(p.selection))
@@ -278,15 +279,25 @@ pub fn rendered<H: FilesHost + 'static>(
                 // Allow long words and URLs to break within the reading column.
                 .wrap_anywhere(true)
                 .on_link_tx(move |s: &mut H, url: &str, tx: &mut Tx| {
-                    crate::links::open_link(s, &sid_link, Some(&path_link), url, tx);
+                    use crate::links::MarkdownTarget;
+                    let target = match url.strip_prefix(highstate_ui::style::CODE_LINK) {
+                        Some(path) if verified.contains(path) => MarkdownTarget::VerifiedFile(path),
+                        Some(_) => return,
+                        None => MarkdownTarget::Url(url),
+                    };
+                    crate::links::follow_link(s, &sid_link, Some(&path_link), target, tx);
                 })
                 .link_help({
                     let base = base.clone();
-                    move |url| crate::link_tip::tip(url, base.as_str())
+                    let found = found.clone();
+                    move |url| {
+                        let path = url.strip_prefix(highstate_ui::style::CODE_LINK).filter(|path| found.contains(*path));
+                        crate::link_tip::tip(path.unwrap_or(url), base.as_str())
+                    }
                 })
                 .code_link(p.v2.text_code_path, {
                     let found = found.clone();
-                    move |code| found.contains(code).then(|| code.to_owned())
+                    move |code| found.contains(code).then(|| format!("{}{code}", highstate_ui::style::CODE_LINK))
                 })
                 .build(kit(p));
             match &split.properties {

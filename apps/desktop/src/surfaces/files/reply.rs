@@ -12,11 +12,8 @@ fn target(app: &App, href: &str) -> Option<(String, Link)> {
     if browser_policy::is_raw_unc_href(href) {
         return None;
     }
-    let href = href.strip_prefix(highstate_ui::style::CODE_LINK).unwrap_or(href).trim();
     let sid = app.active_session_id()?;
-    if app.is_root_relative_artifact_link(Some(sid), href) {
-        return None;
-    }
+    let href = href.trim();
     let raw_dir = links::link_directory(app, sid);
     let pinned = if app.can_reveal_outside() {
         app.pinned_local_root(&raw_dir)
@@ -53,6 +50,13 @@ fn web_url(href: &str) -> bool {
     destination_origin(href).is_some()
 }
 
+// Video candidates come from authored Markdown URLs, not verified inline-code spans.
+fn video_target(app: &App, href: &str) -> Option<(String, Link)> {
+    let href = href.strip_prefix(highstate_ui::style::CODE_LINK).unwrap_or(href);
+    if app.is_root_relative_artifact_link(app.active_session_id(), href) { return None; }
+    target(app, href)
+}
+
 fn is_remote_session(app: &App) -> bool {
     let non_local = app.live_server().is_some_and(|s| !s.is_local());
     #[cfg(not(target_arch = "wasm32"))]
@@ -77,7 +81,7 @@ fn display_local_path(clean: String) -> String {
 /// network I/O on display. `http(s)` video links stay ordinary links and open in the browser pane.
 pub(crate) fn video(app: &App, href: &str) -> Option<String> {
     if !cfg!(any(target_os = "macos", target_os = "windows")) { return None; }
-    let (dir, link) = target(app, href)?;
+    let (dir, link) = video_target(app, href)?;
     let remote = is_remote_session(app);
     match link {
         Link::Inside { path, .. } if video::is_video(&path) => {
@@ -133,7 +137,7 @@ fn keep_reply_temp_media(temp: highstate_kit::client::TempMediaFile) -> Option<S
 ///   regular file only).
 pub(crate) fn load_video(app: &mut App, href: &str) -> Option<String> {
     if !cfg!(any(target_os = "macos", target_os = "windows")) { return None; }
-    let Some((dir, link)) = target(app, href) else {
+    let Some((dir, link)) = video_target(app, href) else {
         crate::status_toast::fail(app, t!("rune.openIn.failed"), t!("rune.files.link.outside"));
         return None;
     };
@@ -201,7 +205,10 @@ pub(crate) fn menu(app: &mut App, href: &str, press: PointerPress, tx: &mut Tx) 
         return true;
     }
     if !app.can_reveal_outside() { return false; }
-    let Some((dir, link)) = target(app, href) else { return false };
+    // The timeline validated the code marker before calling the menu. Keep the
+    // original href for Open, and resolve just its file path for local actions.
+    let file = href.strip_prefix(highstate_ui::style::CODE_LINK).unwrap_or(href);
+    let Some((dir, link)) = target(app, file) else { return false };
     let (inside, path) = match link {
         // Resolve workspace links against the pinned root when available, otherwise against the session
         // directory. Local file actions can use broad directories such as `$HOME` that are ineligible

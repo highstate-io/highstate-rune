@@ -301,9 +301,11 @@ impl FilesHost for App {
     }
 
     fn plugin_open_link(&mut self, href: &str, tx: &mut Tx) -> bool {
-        // Let registered handlers take the link before suppressing unhandled artifact routes.
         crate::plugin_host::open_link(self, href, tx)
-            || self.is_root_relative_artifact_link(self.active_session_id(), href)
+    }
+
+    fn handle_markdown_url(&mut self, sid: Option<&str>, href: &str, tx: &mut Tx) -> bool {
+        self.plugin_open_link(href, tx) || self.is_root_relative_artifact_link(sid, href)
     }
 
     fn plugin_file_viewer(&self, p: &Pal, sid: &str, directory: &str, path: &str) -> Option<El> {

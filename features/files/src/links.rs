@@ -268,10 +268,11 @@ pub fn click_reply_link(host: &mut dyn FilesHost, href: &str, click: ReplyFileCl
         return code_paths::open_code_path(host, code, tx);
     }
     // A plugin's link handler (`LinkHandler`) takes the links it matches first.
-    if host.plugin_open_link(href, tx) {
+    let sid = host.active_session_id().map(str::to_owned);
+    if host.handle_markdown_url(sid.as_deref(), href, tx) {
         return;
     }
-    if let Some(sid) = host.active_session_id().map(str::to_owned) {
+    if let Some(sid) = sid {
         if click == ReplyFileClick::FileManager && reveal_reply_file(host, &sid, href) {
             return;
         }
@@ -376,9 +377,19 @@ fn open_web(host: &mut dyn FilesHost, sid: Option<&str>, url: &str, from_file: b
     host.route_web_link(sid, url, from_file, tx);
 }
 
+pub(crate) enum MarkdownTarget<'a> {
+    Url(&'a str),
+    VerifiedFile(&'a str),
+}
+
 /// Follows `href` clicked in session `sid`'s timeline, or in its file `from` (`Some`) rendered
 /// in the viewer, whose folder relative links resolve against.
 pub fn open_link(host: &mut dyn FilesHost, sid: &str, from: Option<&str>, href: &str, tx: &mut Tx) {
+    follow_link(host, sid, from, MarkdownTarget::Url(href), tx);
+}
+
+pub(crate) fn follow_link(host: &mut dyn FilesHost, sid: &str, from: Option<&str>, target: MarkdownTarget<'_>, tx: &mut Tx) {
+    let href = match target { MarkdownTarget::Url(url) | MarkdownTarget::VerifiedFile(url) => url };
     // Refuse raw UNC/SMB/device paths BEFORE anything touches the filesystem or invokes plugins.
     if browser_policy::is_raw_unc_href(href) {
         host.toast_say(highstate_i18n::t!("rune.files.link.outside").to_owned(), href.trim().to_owned());
@@ -387,8 +398,12 @@ pub fn open_link(host: &mut dyn FilesHost, sid: &str, from: Option<&str>, href: 
     if tx.button() == rune::PointerButton::Middle {
         return open_middle_link(host, href, tx);
     }
-    if from.is_some() && host.plugin_open_link(href, tx) {
-        return;
+    if from.is_some() {
+        let handled = match target {
+            MarkdownTarget::VerifiedFile(path) => host.plugin_open_link(path, tx),
+            MarkdownTarget::Url(url) => host.handle_markdown_url(Some(sid), url, tx),
+        };
+        if handled { return; }
     }
     let base = from.map_or("", highstate_kit::path::parent);
     let dir = link_directory(host, sid);
