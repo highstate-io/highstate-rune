@@ -97,6 +97,29 @@ const html = readFileSync(join(root, "apps", "web", "index.html"), "utf8")
   .replace('<script id="page" type="application/json">{}</script>', `<script id="page" type="application/json">${json}</script>`)
 const files = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : [join(dir, e.name)]))
 const packaged = files(out).map((file) => relative(out, file).split(sep).join("/")).sort()
+
+function packagedIcons() {
+  const file = join(out, "manifest.webmanifest")
+  const base = pathToFileURL(file)
+  const icons = []
+  for (const icon of JSON.parse(readFileSync(file, "utf8")).icons ?? []) {
+    if (typeof icon?.src !== "string" || !icon.src.trim()) throw new Error("Missing icon src in manifest.webmanifest")
+    const src = icon.src.trim()
+    // Embedded and hosted icons don't name a file in this bundle.
+    if (/^(?:https?:|data:|\/\/)/i.test(src)) continue
+    const url = new URL(src, base)
+    if (url.protocol !== "file:" || /^[\/\\]|^file:/i.test(src)) {
+      throw new Error(`Manifest icon must be relative to the deployment mount: ${src}`)
+    }
+    const path = relative(out, fileURLToPath(url)).split(sep).join("/")
+    if (!packaged.includes(path) || staleSidecars.has(path) || path === "sw.js"
+        || url.pathname !== new URL(".", base).pathname + path) {
+      throw new Error(`Missing or unservable packaged icon in manifest.webmanifest: ${src}`)
+    }
+    icons.push(path)
+  }
+  return icons
+}
 // A bridge replaces the manifest and rewrites the page and worker. A static
 // host must not negotiate an older compressed copy of any of those files.
 const staleSidecars = new Set(packaged.filter(path => /^(index\.html|sw\.js|manifest\.webmanifest)\.(br|gz)$/.test(path)))
@@ -109,6 +132,7 @@ const shell = [...new Set([
   ...modules,
   "app_bg.wasm",
   "manifest.webmanifest",
+  ...packagedIcons(),
   ...manifest.locales.filter(({ id }) => id !== "en").map(({ id }) => `i18n/${id}.json`),
   ...packaged.filter((f) => /^(fonts|i18n|spell|sounds|icons|snippets)\//.test(f) && !compressedSuffix.test(f)),
 ])]
