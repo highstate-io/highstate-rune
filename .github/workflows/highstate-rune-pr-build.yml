@@ -100,6 +100,7 @@ jobs:
       desktop: ${{ steps.gate.outputs.desktop }}
       web: ${{ steps.gate.outputs.web }}
       pr-number: ${{ steps.gate.outputs.pr-number }}
+      head-ref: ${{ steps.gate.outputs.head-ref }}
       head-sha: ${{ steps.gate.outputs.head-sha }}
       base-sha: ${{ steps.gate.outputs.base-sha }}
       app-name: Highstate · ${{ steps.plan.outputs.branch-slug }}
@@ -219,7 +220,15 @@ jobs:
           path: ~/.cache/seer/ghostty-vt/zig-*-${{ steps.zig.outputs.version }}
           key: zig-${{ runner.os }}-${{ runner.arch }}-${{ steps.zig.outputs.version }}
       - name: Build side-by-side badged PR app
+        env:
+          REVIEWED_HEAD_REF: ${{ needs.plan.outputs.head-ref }}
         run: |
+          # Match the macOS packager's case-sensitive PR shortcuts.
+          case "$REVIEWED_HEAD_REF" in *thin-build*) export OPENCODE_RUNE_PROFILE=release-thin ;; esac
+          case "$REVIEWED_HEAD_REF" in *office-library*) export OPENCODE_RUNE_OFFICE_LIBRARY=1 ;; esac
+          case "$REVIEWED_HEAD_REF" in *code-layers*) export OPENCODE_RUNE_LAYERS=1 ;; esac
+          case "$REVIEWED_HEAD_REF" in *order-train*) export OPENCODE_RUNE_PGO_TRAIN=1 ;; esac
+          case "$REVIEWED_HEAD_REF" in *no-profile*) export OPENCODE_RUNE_PGO_USE=0 ;; esac
           apps/desktop/scripts/set-crate-version.sh "$PWD" "$OPENCODE_RUNE_VERSION"
           mkdir -p "$RUNNER_TEMP/app" "$RUNNER_TEMP/macos" "$RUNNER_TEMP/dmg-stage"
           swift apps/desktop/scripts/badge-icon.swift "#$PR_NUMBER" "$RUNNER_TEMP/pr-icon.icns"
@@ -298,7 +307,14 @@ jobs:
           key: zig-${{ runner.os }}-${{ runner.arch }}-${{ steps.zig.outputs.version }}
       - name: Build side-by-side PR setup
         shell: pwsh
-        run: apps/installer/scripts/package.ps1 -Out "$env:RUNNER_TEMP/windows" -Arch ${{ matrix.arch }}
+        env:
+          REVIEWED_HEAD_REF: ${{ needs.plan.outputs.head-ref }}
+        run: |
+          # PowerShell's -match keeps the Windows shortcuts case-insensitive.
+          if ($env:REVIEWED_HEAD_REF -match 'one-file') { $env:OPENCODE_RUNE_ONE_FILE = '1' }
+          if ($env:REVIEWED_HEAD_REF -match '^pgo-train/') { $env:OPENCODE_RUNE_PGO_GENERATE = '1' }
+          if ($env:REVIEWED_HEAD_REF -match 'symbols') { $env:OPENCODE_RUNE_SYMBOLS = '1' }
+          apps/installer/scripts/package.ps1 -Out "$env:RUNNER_TEMP/windows" -Arch ${{ matrix.arch }}
       - id: upload
         uses: ./.github/release/upload
         with:
