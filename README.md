@@ -18,7 +18,8 @@ To use an existing OpenCode server for the agent integration, pass `--server <ur
 
 ## Contributing
 
-Use [`/feature`](.opencode/commands/feature.md) to plan Highstate changes. Ordinary
+Use [`/feature`](.opencode/commands/feature.md) to plan Highstate changes. The
+finished plan ends with a `/goal` command you can copy to start the work. Ordinary
 PR builds start only after the [Rune freshness check](docs/upstream-sync/README.md#pr-check-order)
 and both independent reviews (correctness and architecture) pass. If the Rune
 import is overdue, update Rune in a separate PR first.

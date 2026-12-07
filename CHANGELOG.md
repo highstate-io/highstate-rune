@@ -21,7 +21,8 @@ Changes to Highstate are listed here. Rune imports have their own section.
   Each deployment path has its own installed PWA identity. Offline updates
   verify the new bundle before switching versions. See the
   [web upgrade instructions](docs/trying-highstate-rune.md#browser-and-installed-web-app).
-- Contributors can use `/feature` to plan Highstate changes. Ordinary PR builds
+- `/feature` plans end with a ready-to-copy `/goal` that states the outcome
+  and how to verify it. Ordinary PR builds
   wait for the Rune freshness check and independent correctness and architecture
   reviews. An overdue Rune import is handled in its own PR.
 

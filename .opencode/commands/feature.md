@@ -40,3 +40,12 @@ Plan this Highstate change with the user, in their language: $ARGUMENTS
    verify the result through the real entry point (story/fixture as applicable),
    guardrails and relevant target builds. State unresolved decisions. Do not
    implement the plan or create a plan file unless separately requested.
+7. End the finished plan with one copyable `/goal` command in a fenced text
+   block, with nothing after it. Write `/goal ` followed by a single line in
+   the user's language stating the observable outcome, the constraints that
+   matter for this change, and what evidence will demonstrate completion.
+   Name the relevant scenario and checks from the plan so the goal makes
+   sense on its own. Ask for the evidence to be shown in the conversation
+   (for example, fixture results or command output). Keep the objective
+   within OpenCode's 4,000-character limit. Print the command; do not run it
+   or emit it while still asking clarifying questions.
