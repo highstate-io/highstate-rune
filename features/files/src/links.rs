@@ -408,13 +408,12 @@ pub(crate) fn follow_link(host: &mut dyn FilesHost, sid: &str, from: Option<&str
         }
         return;
     }
-    if from.is_some() {
-        let handled = match target {
-            MarkdownTarget::File(path) => host.plugin_open_link(path, tx),
-            MarkdownTarget::Url(url) => host.handle_markdown_url(Some(sid), url, tx),
-        };
-        if handled { return; }
-    }
+    let handled = match target {
+        MarkdownTarget::File(path) => host.plugin_open_link(path, tx),
+        MarkdownTarget::Url(url) if from.is_some() => host.handle_markdown_url(Some(sid), url, tx),
+        MarkdownTarget::Url(_) => false,
+    };
+    if handled { return; }
     let base = from.map_or("", highstate_kit::path::parent);
     let dir = link_directory(host, sid);
     let home = host.home_directory().into_owned();
