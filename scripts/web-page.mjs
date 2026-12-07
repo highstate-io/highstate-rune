@@ -43,7 +43,8 @@ function packagedModules(packaged) {
   const scan = moduleScanner()
   const available = new Set(packaged)
   const packageUrl = new URL(".", pathToFileURL(join(out, "app.js")))
-  const modules = new Set(["app.js"])
+  // Both entry points are imported directly by index.html (check.js for ?check=1).
+  const modules = new Set(["app.js", "check.js"])
   for (const path of modules) {
     // JSON imports are assets too, but have no JS module dependencies.
     if (extname(path) === ".json") continue
