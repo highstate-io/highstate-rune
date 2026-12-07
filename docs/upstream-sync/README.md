@@ -131,17 +131,21 @@ disposable tags even when workers are cancelled. Reserve this tag prefix for
 the dispatcher.
 
 The trusted workflows report `Highstate PR Build` as a commit status on the
-reviewed head. The first job of each eligible current review sets it pending
-and cancels older workers for that PR, before Rune freshness or either review
-pass runs. A failed or cancelled review that started in the protected review
-environment reports failure, including when freshness fails before the model
-calls. The dispatcher can only take over the status of the exact review
-attempt that passed. Build completion reports success only when all selected
-builds pass or no build paths match. Dispatch failure, unexpected skips,
-cancellation and supersession finish it as a failure. Status writes are ordered
-on the reviewed SHA. A terminal result can close only its own pending status,
-including after the PR moves; it cannot claim a status or replace a newer result.
-No repository protection settings are changed by these workflows.
+reviewed head. An independent trusted job takes an older green status back to
+pending without waiting for review approval. The
+protected review start claims that status and cancels older workers before Rune
+freshness or either review pass runs. The dispatcher can take over only for the
+exact review attempt that passed. Status writes are serialized on the reviewed
+SHA. No repository protection settings are changed by these workflows.
+
+| Outcome | Status on the reviewed SHA |
+| --- | --- |
+| A new eligible PR event supersedes an earlier green status | Pending, even if the review is cancelled before any protected job starts. With no review lease, cancellation does not publish a terminal result. |
+| A cancelled retry is for the same authenticated review run that produced an earlier green status | Pending until a trusted review starts again; the retry cannot invent a terminal result. |
+| A review, dispatcher or worker fails or is cancelled after taking ownership | Failure, only if its exact bot-created status is still pending. A branch, head, or protected-environment change does not prevent this closure. |
+| Dispatch fails before taking over a passing review's status | Failure on the exact pending review status. |
+| The worker succeeds, including when no build paths match | Success only on its own pending status, with a current review and valid protected-environment proof. If that proof or eligibility is lost, the worker can finish its pending status as failure. |
+| The status has already finished, belongs to another attempt, was never claimed, or was not written by the bot | The completion leaves it alone. |
 
 A failed or cancelled review can be retried by rerunning all its jobs;
 successful completion starts dispatch automatically. To retry a build after

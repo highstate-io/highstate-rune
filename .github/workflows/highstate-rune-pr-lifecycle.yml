@@ -1,0 +1,38 @@
+name: Highstate PR Review Lifecycle
+
+# A new review request invalidates an earlier green status even if the review
+# workflow is cancelled before starting any environment-protected jobs.
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review, edited]
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: read
+  statuses: write
+
+jobs:
+  invalidate:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      github.workflow_ref == format('{0}/.github/workflows/highstate-rune-pr-lifecycle.yml@refs/heads/main', github.repository) &&
+      github.sha == github.event.pull_request.base.sha && !github.event.pull_request.draft &&
+      (github.event.action != 'edited' || github.event.changes.base.ref.from != null) &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    concurrency:
+      group: highstate-pr-status-${{ github.event.pull_request.head.sha }}
+      queue: max
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Require a new review before reporting green again
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/review/build_status.py invalidate-older-success

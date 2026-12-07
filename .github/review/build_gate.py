@@ -119,6 +119,26 @@ class Gate:
         self.prefix = f"{RUN_PREFIX} {self.number} | "
         self.title = self.prefix + " | ".join((self.head, self.base, self.action, self.epoch, previous_base))
 
+    def require_current_pr(self):
+        owner, repo = self.repo.split("/")
+        data = api("graphql", "-f", f"query={LIFECYCLE_QUERY}", "-f", f"owner={owner}",
+                   "-f", f"repo={repo}", "-F", f"number={self.number}")
+        timeline = data["data"]["repository"]["pullRequest"]["timelineItems"]["nodes"]
+        lifecycle_types = {"edited": "BaseRefChangedEvent", "ready_for_review": "ReadyForReviewEvent",
+                           "reopened": "ReopenedEvent", "synchronize": "HeadRefForcePushedEvent"}
+        for item in timeline:
+            when = item["createdAt"]
+            if when > self.epoch or (when == self.epoch and item["__typename"] != lifecycle_types.get(self.action)):
+                raise Blocked("A newer pull request lifecycle event superseded this attempt.")
+
+        live = api(f"repos/{self.repo}/pulls/{self.number}")
+        if (live["state"] != "open" or live["draft"] is not False or live["base"]["ref"] != "main"
+                or (live["head"]["repo"] or {}).get("full_name") != self.repo
+                or live["base"]["repo"]["full_name"] != self.repo or live["head"]["sha"] != self.head
+                or live["head"]["ref"] != self.pr["head"]["ref"]):
+            raise Blocked("The pull request is ineligible or its head was superseded.")
+        return live
+
     def latest_review(self):
         pages = api(f"repos/{self.repo}/actions/workflows/{WORKFLOW}/runs", "--method", "GET",
                     "--paginate", "--slurp", "-f", "event=pull_request_target",
@@ -160,26 +180,6 @@ class BuildGate(Gate):
         self.run = run
         self.run_id = run_id
         self.attempt = attempt
-
-    def require_current_pr(self):
-        owner, repo = self.repo.split("/")
-        data = api("graphql", "-f", f"query={LIFECYCLE_QUERY}", "-f", f"owner={owner}",
-                   "-f", f"repo={repo}", "-F", f"number={self.number}")
-        timeline = data["data"]["repository"]["pullRequest"]["timelineItems"]["nodes"]
-        lifecycle_types = {"edited": "BaseRefChangedEvent", "ready_for_review": "ReadyForReviewEvent",
-                           "reopened": "ReopenedEvent", "synchronize": "HeadRefForcePushedEvent"}
-        for item in timeline:
-            when = item["createdAt"]
-            if when > self.epoch or (when == self.epoch and item["__typename"] != lifecycle_types.get(self.action)):
-                raise Blocked("A newer pull request lifecycle event superseded this attempt.")
-
-        live = api(f"repos/{self.repo}/pulls/{self.number}")
-        if (live["state"] != "open" or live["draft"] is not False or live["base"]["ref"] != "main"
-                or (live["head"]["repo"] or {}).get("full_name") != self.repo
-                or live["base"]["repo"]["full_name"] != self.repo or live["head"]["sha"] != self.head
-                or live["head"]["ref"] != self.pr["head"]["ref"]):
-            raise Blocked("The pull request is ineligible or its head was superseded.")
-        return live
 
     def require_exact_base(self):
         live = self.require_current_pr()
