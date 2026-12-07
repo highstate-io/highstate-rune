@@ -10,9 +10,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from build_gate import (ApiUnavailable, Blocked, BuildGate, Gate, BUILD_WORKFLOW, GITHUB_API_TIMEOUT, RUN_PREFIX, TAG, TAG_PREFIX,
-                        WORKFLOW, api, gh, identified_run)
+                        TIMESTAMP, WORKFLOW, api, gh, identified_run)
 
-CONTEXT = "Highstate PR Build"
 LIFECYCLE_WORKFLOW = "highstate-rune-pr-lifecycle.yml"
 DISPATCH_TITLE = re.compile(r"Dispatch reviewed PR \| ([1-9][0-9]*) \| ([1-9][0-9]*)")
 WORKER_TITLE = "Reviewed PR build | "
@@ -29,9 +28,13 @@ class Owner:
     dispatch_attempt: int
 
 
+def status_context(gate):
+    return f"Highstate PR Build / PR #{gate.number}"
+
+
 def status_target(gate, run_id, attempt, owner):
     base = f"{os.environ['GITHUB_SERVER_URL']}/{gate.repo}/actions/runs/{run_id}/attempts/{attempt}"
-    return f"{base}#review-{owner.review}-{owner.review_attempt}-build-{owner.dispatch}"
+    return f"{base}#pr-{gate.number}-review-{owner.review}-{owner.review_attempt}-build-{owner.dispatch}"
 
 
 @dataclass(frozen=True)
@@ -200,27 +203,29 @@ def current_dispatch(repository, source):
     return dispatch
 
 
-def status_identity(repository, target):
-    repo = re.escape(f"{os.environ['GITHUB_SERVER_URL']}/{repository}/actions/runs/")
-    match = re.fullmatch(repo + r"([1-9][0-9]*)/attempts/([0-9]+)#review-([0-9]+)-([0-9]+)-build-([0-9]+)", target or "")
+def status_identity(gate, target):
+    repo = re.escape(f"{os.environ['GITHUB_SERVER_URL']}/{gate.repo}/actions/runs/")
+    match = re.fullmatch(repo + rf"([1-9][0-9]*)/attempts/([0-9]+)#pr-{gate.number}-review-([0-9]+)-([0-9]+)-build-([0-9]+)",
+                         target or "")
     if not match:
-        raise Blocked(f"Unexpected owner of the {CONTEXT} status.")
+        raise Blocked(f"Unexpected owner of the {status_context(gate)} status.")
     run, attempt, review, review_attempt, router = map(int, match.groups())
     return run, Owner(review, review_attempt, router, attempt)
 
 
 def describe_owner(reporting, target):
-    return status_identity(reporting.gate.repo, target)[1]
+    return status_identity(reporting.gate, target)[1]
 
 
 def previous_status(gate):
     pages = api(f"repos/{gate.repo}/commits/{gate.head}/statuses?per_page=100", "--paginate", "--slurp")
-    return next((row for page in pages for row in page if row["context"] == CONTEXT), None)
+    context = status_context(gate)
+    return next((row for page in pages for row in page if row["context"] == context), None)
 
 
 def write_status(gate, state, description, target):
     gh("--method", "POST", f"repos/{gate.repo}/statuses/{gate.head}", "--input", "-",
-       payload={"context": CONTEXT, "state": state, "description": description, "target_url": target})
+       payload={"context": status_context(gate), "state": state, "description": description, "target_url": target})
 
 
 def successful_dispatch_job(dispatch, *, request=None):
@@ -270,7 +275,7 @@ def previous_green_dispatch(gate):
     previous = previous_status(gate)
     if not previous or previous["state"] != "success" or previous["creator"]["login"] != "github-actions[bot]":
         return None
-    run_id, owner = status_identity(gate.repo, previous["target_url"])
+    run_id, owner = status_identity(gate, previous["target_url"])
     if owner.dispatch <= 0:
         return None
     router = api(f"repos/{gate.repo}/actions/runs/{run_id}/attempts/{owner.dispatch_attempt}")
@@ -293,19 +298,26 @@ def require_new_review(gate):
 
 def invalidate_older_success(gate):
     gate.require_current_pr()
-    old = previous_green_dispatch(gate)
-    if old is not None and old.gate.epoch < gate.epoch:
+    previous = previous_status(gate)
+    if not previous or previous["state"] != "success" or previous["creator"]["login"] != "github-actions[bot]":
+        return
+    created = previous.get("created_at")
+    if not isinstance(created, str) or not TIMESTAMP.fullmatch(created):
+        raise Blocked("GitHub did not report a valid creation timestamp for the PR build status.")
+    # Event and status timestamps have second precision; equality does not
+    # establish that the status is older. No historical run lookup is needed.
+    if created < gate.epoch:
         gate.require_current_pr()
         require_new_review(gate)
 
 
 def publish_status(reporting, state, description):
-    # All writers share a queue on the SHA. Only pending may change the owner;
+    # All writers for this PR and SHA share a queue. Only pending may change the owner;
     # a terminal result must close the exact pending status it already owns.
     previous = previous_status(reporting.gate)
     if state == "pending":
         if previous and previous["creator"]["login"] != "github-actions[bot]":
-            raise Blocked(f"The {CONTEXT} status was not created by GitHub Actions.")
+            raise Blocked(f"The {status_context(reporting.gate)} status was not created by GitHub Actions.")
         if previous and describe_owner(reporting, previous.get("target_url")) >= reporting.owner:
             return False
     elif (previous is None or previous["creator"]["login"] != "github-actions[bot]"
@@ -515,6 +527,7 @@ def main():
                     remove_tag(repository, row["ref"])
             return
     with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+        print(f"pr-number={gate.number}", file=output)
         print(f"head-sha={gate.head}", file=output)
 
 

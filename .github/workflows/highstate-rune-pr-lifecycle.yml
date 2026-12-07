@@ -23,7 +23,7 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.actor != 'dependabot[bot]'
     concurrency:
-      group: highstate-pr-status-${{ github.event.pull_request.head.sha }}
+      group: highstate-pr-status-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
       queue: max
     runs-on: ubuntu-24.04
     timeout-minutes: 5

@@ -35,7 +35,7 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.actor != 'dependabot[bot]'
     concurrency:
-      group: highstate-pr-status-${{ github.event.pull_request.head.sha }}
+      group: highstate-pr-status-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
       queue: max
     # Completion can verify that the exact job started on main even if it
     # subsequently failed or was cancelled. No model secrets are passed here.

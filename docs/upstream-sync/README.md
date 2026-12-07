@@ -130,20 +130,21 @@ the same review when retrying a dispatch. A separate trusted workflow removes
 disposable tags even when workers are cancelled. Reserve this tag prefix for
 the dispatcher.
 
-The trusted workflows report `Highstate PR Build` as a commit status on the
-reviewed head. An independent trusted job takes an older green status back to
-pending without waiting for review approval. The
-protected review start claims that status and cancels older workers before Rune
-freshness or either review pass runs. The dispatcher can take over only for the
-exact review attempt that passed. Status writes are serialized on the reviewed
-SHA. No repository protection settings are changed by these workflows.
+The trusted workflows report `Highstate PR Build / PR #<number>` on the
+reviewed head. The PR number in the context keeps reviews and builds separate
+even when two PRs share the same commit. A trusted lifecycle job returns an
+earlier bot-owned green status to pending when GitHub recorded it strictly
+before the current PR event, even if the linked build run was deleted.
+Same-second and later statuses are left alone. The protected review start
+claims the status and cancels older workers for that PR before Rune freshness
+or either review pass runs. The dispatcher can take over only for the exact
+review attempt that passed. Writes are serialized by PR number and SHA.
 
-If GitHub branch protection uses `Highstate PR Build` as a required status
-check, also enable **Require branches to be up to date before merging** on
-`main`. GitHub attaches commit statuses to the PR head, so a green status can
-remain visible after `main` advances without a new PR head. A required status
-alone does not enforce that the PR was reviewed and built against current
-`main`. Update the PR branch to request a fresh review and builds.
+These statuses are informational: a fixed branch-protection context on
+`main` cannot require the correct PR-specific status for every PR. `main`
+currently has no required status contexts, and these workflows do not change
+repository protection settings. Update the PR branch to request a fresh review
+and builds after `main` advances.
 
 | Outcome | Status on the reviewed SHA |
 | --- | --- |
