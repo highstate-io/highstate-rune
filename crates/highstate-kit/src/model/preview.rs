@@ -524,7 +524,7 @@ fn part(w: &mut W, p: &Part) {
             w.s(title);
             value(w, input);
             files(w, f);
-            value(w, metadata);
+            value(w, &super::tool::preview_metadata(metadata));
         }
     }
 }
