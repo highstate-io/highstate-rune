@@ -650,19 +650,26 @@ def matching_refs(repository, prefix):
     return api(f"repos/{repository}/git/matching-refs/tags/{prefix}")
 
 
-def remove_tag(repository, ref, *, commit=None):
-    if not TAG.fullmatch(ref):
-        raise Blocked("Ref is not a disposable PR build tag.")
-    tag = ref.removeprefix("refs/tags/")
-    row = next((row for row in matching_refs(repository, tag) if row["ref"] == ref), None)
-    if row:
-        if commit is not None and (row["object"]["type"], row["object"]["sha"]) != ("commit", commit):
-            raise Blocked("The worker tag no longer points at its recorded workflow commit.")
-        try:
-            gh("--method", "DELETE", f"repos/{repository}/git/{ref}")
-        except ApiUnavailable:
-            if any(row["ref"] == ref for row in matching_refs(repository, tag)):
-                raise
+def remove_tag(repository, ref, *, commit):
+    if not TAG.fullmatch(ref) or not SHA.fullmatch(commit):
+        raise Blocked("Cleanup requires a disposable PR build tag and its exact workflow commit.")
+    remote = f"{os.environ['GITHUB_SERVER_URL']}/{repository}.git"
+    # The lease compares the advertised ref with the expected commit; the
+    # receive-pack transaction rejects a ref that changes after advertisement.
+    try:
+        subprocess.run(
+            ["git", "-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential",
+             "push", "--no-follow-tags", f"--force-with-lease={ref}:{commit}", remote, f":{ref}"],
+            check=True, timeout=GITHUB_API_TIMEOUT,
+        )
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+        tag = ref.removeprefix("refs/tags/")
+        row = next((row for row in matching_refs(repository, tag) if row["ref"] == ref), None)
+        if row is None:
+            return
+        if (row["object"]["type"], row["object"]["sha"]) != ("commit", commit):
+            raise Blocked("The tag no longer points at its recorded workflow commit.") from error
+        raise ApiUnavailable("Could not delete the tag with its expected commit. Retry cleanup.") from error
 
 
 def launch(dispatch):
@@ -839,7 +846,7 @@ def completed_build(repository, run, reporting):
 
 
 def cleanup_build(repository, run, reporting):
-    evidence = verify_build_completion(repository, run, reporting)
+    verify_build_completion(repository, run, reporting)
     if isinstance(reporting, WorkerWithoutDispatcher):
         if any(reporting.owns_pending(row) for row in status_history(reporting.gate)):
             remove_tag(repository, reporting.ref, commit=run["head_sha"])
@@ -850,8 +857,7 @@ def cleanup_build(repository, run, reporting):
         for retry in range(3):
             history = list(status_history(reporting.gate))
             if any(owns_pending_status(row, reporting.target) for row in history):
-                commit = run["head_sha"] if evidence is CompletionEvidence.DELETED_WORKER else None
-                remove_tag(repository, reporting.ref, commit=commit)
+                remove_tag(repository, reporting.ref, commit=run["head_sha"])
                 return
             if history and not owns_pending_status(history[0], reporting.dispatch.target):
                 return
@@ -864,7 +870,7 @@ def cleanup_build(repository, run, reporting):
     bound_refs = {worker.ref for row in status_history(reporting.gate) if (worker := bound_worker(reporting, row))}
     for row in matching_refs(repository, reporting.tag_prefix):
         if row["ref"] not in bound_refs:
-            remove_tag(repository, row["ref"])
+            remove_tag(repository, row["ref"], commit=reporting.gate.base)
 
 
 def recheck_worker(repository, candidate, target):
