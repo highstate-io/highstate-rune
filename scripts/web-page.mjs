@@ -42,6 +42,7 @@ function moduleScanner() {
 function packagedModules(packaged) {
   const scan = moduleScanner()
   const available = new Set(packaged)
+  const packageUrl = new URL(".", pathToFileURL(join(out, "app.js")))
   const modules = new Set(["app.js"])
   for (const path of modules) {
     // JSON imports are assets too, but have no JS module dependencies.
@@ -58,9 +59,14 @@ function packagedModules(packaged) {
         throw new Error(`Packaged module ${path} imports ${specifier} from the origin root; use a relative path`)
       }
       if (!specifier.startsWith("./") && !specifier.startsWith("../")) continue
-      const target = relative(out, fileURLToPath(new URL(specifier, file))).split(sep).join("/")
+      const url = new URL(specifier, file)
+      const target = relative(out, fileURLToPath(url)).split(sep).join("/")
       if (!available.has(target) || target === "index.html" || target === "sw.js") {
         throw new Error(`Missing packaged module ${specifier} imported by ${path} (resolved to ${target})`)
+      }
+      // The bundled server reads the URL pathname literally and serves JS modules as .js.
+      if (url.pathname !== packageUrl.pathname + target || ![".js", ".json"].includes(extname(target))) {
+        throw new Error(`The bundled web server cannot serve ${specifier} imported by ${path}; use unescaped .js or .json paths`)
       }
       modules.add(target)
     }
@@ -109,6 +115,11 @@ const cacheFiles = new Set(shell.slice(1))
 for (const path of packaged) {
   if (/^(fonts|i18n|spell|sounds|icons|snippets)\//.test(path) || (path.endsWith(".br") && shell.includes(path.slice(0, -3)))) {
     cacheFiles.add(path)
+  }
+}
+for (const path of cacheFiles) {
+  if (path.split("/").some((segment) => encodeURIComponent(segment) !== segment)) {
+    throw new Error(`The bundled web server cannot serve asset ${JSON.stringify(path)}; use a filename that does not require URL escaping`)
   }
 }
 const digests = new Map([...cacheFiles].sort().map((path) => [path, path === "app_bg.wasm" ? wasmDigest : sha256(readFileSync(join(out, path)))]))
