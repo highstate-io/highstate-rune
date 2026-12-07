@@ -301,8 +301,8 @@ impl FilesHost for App {
     }
 
     fn plugin_open_link(&mut self, href: &str, tx: &mut Tx) -> bool {
-        // Replies and rendered files give this hook the link before file classification.
-        Self::is_root_relative_artifact_link(href) || crate::plugin_host::open_link(self, href, tx)
+        // Let registered handlers take the link before suppressing unhandled artifact routes.
+        crate::plugin_host::open_link(self, href, tx) || Self::is_root_relative_artifact_link(href)
     }
 
     fn plugin_file_viewer(&self, p: &Pal, sid: &str, directory: &str, path: &str) -> Option<El> {
