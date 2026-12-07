@@ -21,8 +21,8 @@ Plan this Highstate change with the user, in their language: $ARGUMENTS
    requires changes in a mixed PR. If a proposed edit crosses the boundary,
    cite its path, upstream provenance and lack of a specific Highstate need,
    and identify exactly what to withdraw. Plan Highstate-specific adaptations
-   here, including in inherited files. For a bug in Rune itself, identify
-   the upstream PR needed and how Highstate will import the fix.
+   here, including in inherited files. For a bug in Rune itself, cite the
+   pinned implementation and leave any upstream PR to a maintainer's decision.
 3. Ask the user only questions whose answers change behaviour, compatibility,
    placement or acceptance. Explain the decision each answer affects; wait for
    the answer instead of silently choosing a product requirement.

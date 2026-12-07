@@ -157,7 +157,8 @@ jobs:
           to withdraw. A Highstate-specific adaptation can change an inherited
           file. A rename, adjacent edit or context line alone is not evidence
           of ownership or a violation. If the bug also affects Rune itself,
-          request a PR upstream and import its fix instead of carrying it here.
+          cite the upstream location and ask to withdraw any unrelated local fix.
+          Leave the decision to open an upstream PR to a maintainer.
           Canonical Rune changes are evidence for the compatibility assessment,
           not ownership violations. Removed conflict markers are not defects.
 

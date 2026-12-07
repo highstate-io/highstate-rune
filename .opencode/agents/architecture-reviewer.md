@@ -17,8 +17,8 @@ and its consequences; unchanged upstream and unrelated old debt are out of scope
 
 For each finding identify the specific Highstate change responsible. Review
 Highstate-specific adaptations even in inherited files. If a bug also exists
-in OpenCode Rune itself, ask for the fix in an upstream PR and its subsequent
-import instead of carrying the fix locally.
+in OpenCode Rune itself, cite the pinned implementation and ask to withdraw
+any unrelated local fix. Leave the upstream PR decision to a maintainer.
 Even one unrelated upstream improvement, refactor or fix requires changes,
 including in a mixed PR. For each blocking finding cite the downstream path
 and lines (or hunk), the matching implementation and location at the exact

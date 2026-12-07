@@ -56,9 +56,12 @@ Use OpenCode source as a reference when maintaining an inherited integration or 
 
 **OpenCode Rune is the foundation of the Highstate client.** Adapt inherited
 code in this fork when a Highstate requirement calls for different behaviour.
-If the bug also exists in OpenCode Rune without Highstate's changes, submit
-the fix as a PR to [OpenCode Rune](https://github.com/anomalyco/opencode-rune)
-and bring the merged fix into Highstate with a Rune import.
+If a bug already exists at the pinned Rune revision and the PR introduces no
+Highstate-specific regression, cite the upstream path, lines and SHA. Ask to
+withdraw a fork-local fix if the PR contains one. Maintainers decide separately
+whether to open a PR in [OpenCode Rune](https://github.com/anomalyco/opencode-rune);
+agents and CI do not open one automatically. A merged fix comes into Highstate
+through a Rune import.
 
 - Establish ownership at the level of the changed behaviour: compare with the
   imported revision in [`rune.rev`](docs/upstream-sync/rune.rev), following
