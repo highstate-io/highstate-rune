@@ -138,7 +138,7 @@ for name in passes:
             ownership_heading: [ownership_entry(title, violation) for violation in violations],
             blocker_heading: [blocker_entry(title, blocker) for blocker in blockers],
         }
-    except (ValueError, OSError, subprocess.CalledProcessError) as error:
+    except (ValueError, RecursionError, OSError, subprocess.CalledProcessError) as error:
         print(f"Invalid {title.lower()} review result: {error}")
         invalid = True
         entries = {}
