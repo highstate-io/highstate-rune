@@ -127,8 +127,9 @@ SHA only as build input. Candidate jobs have read-only tokens, no environment
 or secrets, and a per-tag cache scope that cannot write `main` caches. They only
 restore caches and produce artifacts. The dispatcher cancels older workers for
 the same review when retrying a dispatch. It records GitHub's returned worker
-run ID and tag in the pending status. Only that run can build, finish the
-status, or clean up its bound tag. A separate trusted cleanup job uses the
+run ID and tag in the pending status. Its Details link opens that worker
+attempt. Only that run can build, finish the status, or clean up its bound
+tag. A separate trusted cleanup job uses the
 recorded binding even if a newer review owns the current status. Reserve this
 tag prefix for the dispatcher.
 
