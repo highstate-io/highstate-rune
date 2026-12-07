@@ -93,11 +93,12 @@ pub(super) fn preview_metadata(metadata: &Value) -> Cow<'_, Value> {
 }
 
 /// Accepts both the version-2 on-disk keys and the runtime keys written by earlier encoders.
+/// The on-disk key wins: an older build could also have saved server-provided runtime keys.
 pub(super) fn restore_preview_metadata(mut metadata: Value) -> Value {
     if let Some(fields) = metadata.as_object_mut() {
         for (on_disk, runtime) in PREVIEW_METADATA_KEYS {
             if let Some(value) = fields.remove(on_disk) {
-                fields.entry(runtime).or_insert(value);
+                fields.insert(runtime.to_owned(), value);
             }
         }
     }
