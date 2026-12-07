@@ -18,6 +18,7 @@ DISPATCH_TITLE = re.compile(r"Dispatch reviewed PR \| ([1-9][0-9]*) \| ([1-9][0-
 WORKER_TITLE = "Reviewed PR build | "
 ACTIVE = ("queued", "in_progress", "waiting", "requested", "pending")
 AGGREGATE_JOB = "Aggregate selected builds"
+DISPATCH_COMPLETION_TIMEOUT = 90
 
 
 @dataclass(frozen=True, order=True)
@@ -222,6 +223,41 @@ def write_status(gate, state, description, target):
        payload={"context": CONTEXT, "state": state, "description": description, "target_url": target})
 
 
+def successful_dispatch_job(dispatch):
+    run = dispatch.run
+    jobs = api(f"repos/{dispatch.gate.repo}/actions/runs/{run['id']}/attempts/{run['run_attempt']}/jobs")["jobs"]
+    return any(job["name"] == "dispatch" and job["run_id"] == run["id"] and job["run_attempt"] == run["run_attempt"]
+               and job["status"] == "completed" and job["conclusion"] == "success" for job in jobs)
+
+
+def await_successful_dispatch(dispatch):
+    # GitHub can start a dispatched worker before it has recorded the result
+    # of the dispatcher's last step. Wait for this exact historical attempt.
+    repository = dispatch.gate.repo
+    expected = dispatch.run
+    resource = f"repos/{repository}/actions/runs/{expected['id']}/attempts/{expected['run_attempt']}"
+    identity = ("id", "run_attempt", "run_number", "workflow_id", "event", "head_sha", "display_title")
+    deadline = time.monotonic() + DISPATCH_COMPLETION_TIMEOUT
+    while True:
+        try:
+            run = api(resource)
+            if any(run[key] != expected[key] for key in identity):
+                raise Blocked("The dispatcher attempt does not match the reviewed worker tag.")
+            if run["status"] == "completed" and run["conclusion"]:
+                require_canonical_runs(repository, BUILD_WORKFLOW, "refs/heads/main", run)
+                if run["conclusion"] != "success":
+                    raise Blocked("The dispatcher failed or was cancelled.")
+                if successful_dispatch_job(Dispatch(dispatch.gate, run)):
+                    return
+        except ApiUnavailable:
+            # The run and its jobs may become visible at different times.
+            pass
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise Blocked("Could not verify successful dispatcher completion before timeout.")
+        time.sleep(min(3, remaining))
+
+
 def previous_green_dispatch(gate):
     previous = previous_status(gate)
     if not previous or previous["state"] != "success" or previous["creator"]["login"] != "github-actions[bot]":
@@ -236,11 +272,7 @@ def previous_green_dispatch(gate):
             or router["status"] != "completed" or router["conclusion"] != "success"):
         return None
     require_canonical_runs(gate.repo, WORKFLOW, "refs/heads/main", old.gate.run)
-    jobs = api(f"repos/{gate.repo}/actions/runs/{run_id}/attempts/{owner.dispatch_attempt}/jobs")["jobs"]
-    if any(job["name"] == "dispatch" and job["run_id"] == run_id and job["run_attempt"] == owner.dispatch_attempt
-           and job["status"] == "completed" and job["conclusion"] == "success" for job in jobs):
-        return old
-    return None
+    return old if successful_dispatch_job(old) else None
 
 
 def require_new_review(gate):
@@ -396,6 +428,12 @@ def completed_build(repository, run, dispatch, tag):
         publish_status(dispatch, "failure", "PR builds did not report all selected results")
         return
     try:
+        await_successful_dispatch(dispatch)
+    except Blocked as error:
+        print(error)
+        publish_status(dispatch, "failure", "PR build dispatcher did not verifiably succeed")
+        return
+    try:
         gate.require_success()
     except (Blocked, ApiUnavailable):
         publish_status(dispatch, "failure", "PR build was superseded or its review is no longer verifiable")
@@ -429,6 +467,7 @@ def main():
         if (tag is None or tag.string != os.environ["GITHUB_REF"] or run["run_attempt"] != 1):
             raise Blocked("This is not the first attempt at an isolated PR worker.")
         dispatch = worker_metadata(repository, run, tag)
+        await_successful_dispatch(dispatch)
         require_pending_status(dispatch)
         return
     source = event_source()

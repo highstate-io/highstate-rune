@@ -144,7 +144,7 @@ SHA. No repository protection settings are changed by these workflows.
 | A cancelled retry is for the same authenticated review run that produced an earlier green status | Pending until a trusted review starts again; the retry cannot invent a terminal result. |
 | A review, dispatcher or worker fails or is cancelled after taking ownership | Failure, only if its exact bot-created status is still pending. A branch, head, or protected-environment change does not prevent this closure. |
 | Dispatch fails before taking over a passing review's status | Failure on the exact pending review status. |
-| The worker succeeds, including when no build paths match | Success only on its own pending status, with a current review and valid protected-environment proof. If that proof or eligibility is lost, the worker can finish its pending status as failure. |
+| The worker succeeds, including when no build paths match | Success only on its own pending status, after its exact dispatcher attempt completes successfully, with a current review and valid protected-environment proof. If dispatcher or review proof cannot be verified, the worker can finish its pending status as failure. |
 | The status has already finished, belongs to another attempt, was never claimed, or was not written by the bot | The completion leaves it alone. |
 
 A failed or cancelled review can be retried by rerunning all its jobs;
