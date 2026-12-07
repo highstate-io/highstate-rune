@@ -19,7 +19,7 @@ self.addEventListener('install', event => {
     const cache = await caches.open(CACHE);
     // `no-cache` revalidates with the server, so what the page just downloaded comes from the
     // browser's cache (a 304) instead of the network a second time.
-    await Promise.all(SHELL.map(async path => {
+    const precache = await Promise.allSettled(SHELL.map(async path => {
       const url = new URL(path, scope);
       if ((await cache.match(url))?.ok) return;
       const response = await fetch(url, { cache: 'no-cache' });
@@ -27,6 +27,13 @@ self.addEventListener('install', event => {
       if (!response.ok) throw new Error(`Could not precache ${url.pathname}: HTTP ${response.status}`);
       await cache.put(url, response);
     }));
+    const failure = precache.find(result => result.status === 'rejected');
+    if (failure) {
+      // The version includes the worker and shell, so only this candidate owns its cache.
+      // Wait for every cache write before discarding it.
+      await caches.delete(CACHE).catch(() => {});
+      throw failure.reason;
+    }
     await self.skipWaiting();
   })());
 });
@@ -79,18 +86,21 @@ self.addEventListener('fetch', event => {
   const path = url.pathname.slice(scope.pathname.length);
   // The page itself, whatever its query (`?server=…&session=…`): the folder's index.
   const page = request.mode === 'navigate' && (path === '' || path === 'index.html');
-  if (!page && !SHELL.includes(path) && !LATER.test(path)) return;
-  // The module goes to the browser's own fetch while there's a network: Chrome keeps its compiled
-  // code only beside the HTTP cache's copy, so one answered from here compiles again on every open
-  // (11,250 functions, 290-450 ms; from the HTTP cache, about 450 and 45 ms). Offline, it's here.
-  if (path === 'app_bg.wasm' && self.navigator.onLine) return;
+  if (page || SHELL.includes(path)) {
+    // Keep the worker's page, JS and Wasm together, even online. A missing shell entry must not
+    // fall through to a deployment this worker hasn't installed.
+    const key = new URL(page ? './' : path, scope);
+    event.respondWith(caches.match(key, { cacheName: CACHE }).then(kept => kept ?? Response.error()));
+    return;
+  }
+  if (!LATER.test(path)) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    const key = page ? new URL('./', scope) : new URL(path, scope);
+    const key = new URL(path, scope);
     const kept = await cache.match(key);
     if (kept) return kept;
-    const response = await fetch(page ? key : request);
-    if (response.ok && (page || SHELL.includes(path) || LATER.test(path))) await cache.put(key, response.clone());
+    const response = await fetch(request);
+    if (response.ok) await cache.put(key, response.clone());
     return response;
   })());
 });
