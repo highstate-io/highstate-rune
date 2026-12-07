@@ -545,7 +545,7 @@ fn read_part(r: &mut R<'_>) -> Option<Part> {
             title: r.s()?,
             input: read_value(r, 0)?,
             files: read_files(r)?,
-            metadata: super::tool::restore_preview_metadata(read_value(r, 0)?),
+            metadata: read_value(r, 0)?,
         },
         _ => return None,
     })

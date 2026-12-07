@@ -68,37 +68,12 @@ pub(super) fn keep_tool_output(metadata: &mut Value, content: &Value) {
 /// Where a composer shell command's call is marked in its `metadata` (see [`shell_message`]).
 const SHELL_MESSAGE: &str = "highstate-kit.shellMessage";
 
-const PREVIEW_METADATA_KEYS: [(&str, &str); 4] = [
-    (TOOL_ERROR, "opencode-kit.error"),
-    (TOOL_RAN, "opencode-kit.ran"),
-    (TOOL_OUTPUT, "opencode-kit.output"),
-    (SHELL_MESSAGE, "opencode-kit.shellMessage"),
-];
-
-/// Copies server metadata without letting it supply fields reserved for the client and previews.
+/// Copies server metadata without letting it supply Highstate's own tool fields.
 pub(super) fn server_tool_metadata(metadata: &Value) -> Value {
     let mut metadata = metadata.clone();
     if let Some(fields) = metadata.as_object_mut() {
-        for (canonical, alias) in PREVIEW_METADATA_KEYS {
-            fields.remove(canonical);
-            fields.remove(alias);
-        }
-    }
-    metadata
-}
-
-/// Accepts aliases when restoring previews, but prefers the version-2 keys.
-pub(super) fn restore_preview_metadata(mut metadata: Value) -> Value {
-    if let Some(fields) = metadata.as_object_mut() {
-        for (canonical, alias) in PREVIEW_METADATA_KEYS {
-            let Some(value) = fields.remove(alias) else { continue };
-            // A promoted text result replaces the plain streamed output.
-            // If that output is still present in an old preview, keep it
-            // rather than promoting a possibly server-provided alias.
-            if canonical == TOOL_OUTPUT && fields.get("output").and_then(Value::as_str).is_some() {
-                continue;
-            }
-            fields.entry(canonical).or_insert(value);
+        for key in [TOOL_ERROR, TOOL_RAN, TOOL_OUTPUT, SHELL_MESSAGE] {
+            fields.remove(key);
         }
     }
     metadata
