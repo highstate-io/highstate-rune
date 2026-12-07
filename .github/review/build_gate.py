@@ -149,12 +149,12 @@ class Gate:
         if kind in {"ClosedEvent", "ConvertToDraftEvent"} or live["base"]["sha"] != self.base:
             raise Blocked("The live pull request does not resolve the lifecycle timestamp tie.")
         reviews = self.eligible_review_runs()
-        latest = max(reviews, key=lambda run: run["run_number"], default=None)
+        latest = max(reviews, key=self.review_order, default=None)
         if not self.matches_review(latest):
             raise Blocked("The latest eligible review does not resolve the lifecycle timestamp tie.")
         if kind == "ReopenedEvent" and not any(
-            run["run_number"] < latest["run_number"]
-            and run["display_title"].removeprefix(self.prefix).split(" | ")[2:4] == ["reopened", self.epoch]
+            self.review_event(run)[:2] == ("reopened", self.epoch)
+            and run["run_number"] < latest["run_number"]
             for run in reviews
         ):
             # Closing and reopening can leave the revision unchanged. An
@@ -164,7 +164,20 @@ class Gate:
     def matches_review(self, run):
         return run is not None and run["display_title"] == self.title and run["head_sha"] == self.head
 
+    def review_event(self, run):
+        fields = run["display_title"].removeprefix(self.prefix).split(" | ")
+        if len(fields) != 5 or not TIMESTAMP.fullmatch(fields[3]):
+            raise Blocked("An eligible review run has an invalid PR event timestamp.")
+        return tuple(fields[2:])
+
+    def review_order(self, run):
+        _, epoch, _ = self.review_event(run)
+        # An attempt only breaks a tie between rows for the same workflow run.
+        return epoch, run["run_number"], run["run_attempt"]
+
     def eligible_review_runs(self):
+        # Run creation is a lower bound for discovery, not event ordering:
+        # GitHub can create a run for an older event after a newer one's run.
         pages = api(f"repos/{self.repo}/actions/workflows/{WORKFLOW}/runs", "--method", "GET",
                     "--paginate", "--slurp", "-f", "event=pull_request_target",
                     "-f", f"branch={self.pr['head']['ref']}", "-f", f"created=>={self.epoch}",
@@ -178,13 +191,13 @@ class Gate:
                 title = run["display_title"]
                 if not identified_run(self.repo, run) or not title.startswith(self.prefix):
                     continue
-                _, _, action, _, previous_base = title.removeprefix(self.prefix).split(" | ")
-                if action in REFRESH_ACTIONS and (action != "edited" or previous_base != "-"):
+                action, epoch, previous_base = self.review_event(run)
+                if epoch >= self.epoch and action in REFRESH_ACTIONS and (action != "edited" or previous_base != "-"):
                     reviews.append(run)
         return reviews
 
     def latest_review(self):
-        return max(self.eligible_review_runs(), key=lambda run: run["run_number"], default=None)
+        return max(self.eligible_review_runs(), key=self.review_order, default=None)
 
 class BuildGate(Gate):
     def __init__(self, repository, run_id, attempt, *, historical=False):
