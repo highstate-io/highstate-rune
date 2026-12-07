@@ -32,8 +32,42 @@ self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     for (const name of await caches.keys()) if (name.startsWith(CACHE_PREFIX) && name !== CACHE) await caches.delete(name);
     await self.clients.claim();
+    // Installation can succeed with failed precache requests. Keep the legacy copy until the
+    // replacement has a complete shell, and don't make activation depend on this cleanup.
+    await reclaimLegacyWasm().catch(() => {});
   })());
 });
+
+async function reclaimLegacyWasm() {
+  const legacyNames = (await caches.keys()).filter(name => /^rune-[0-9a-f]{12}$/.test(name));
+  if (!legacyNames.length) return;
+  const current = await caches.open(CACHE);
+  const shell = await Promise.all(SHELL.map(path => current.match(new URL(path, scope))));
+  if (shell.some(response => !response?.ok)) return;
+
+  const wasmUrl = new URL('app_bg.wasm', scope);
+  for (const name of legacyNames) {
+    try {
+      const legacy = await caches.open(name);
+      const index = await legacy.match(scope);
+      if (!index?.ok || index.url !== scope.href) continue;
+      const html = await index.text();
+      // The old Highstate page used these keys before the cache namespace changed. The pinned
+      // Rune page used opencode-rune.* instead. The old packager put the Wasm hash in both places.
+      const build = name.slice('rune-'.length);
+      if (!html.includes("const SERVER_KEY = 'highstate-rune.server';")
+          || !html.includes("const SIGNIN_KEY = 'highstate-rune.signin';")
+          || !html.includes(`<script id="page" type="application/json">{"build":"${build}",`)) continue;
+
+      const wasm = await legacy.match(wasmUrl);
+      if (!wasm?.ok || wasm.url !== wasmUrl.href) continue;
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', await wasm.arrayBuffer()));
+      const wasmBuild = Array.from(digest.subarray(0, 6), byte => byte.toString(16).padStart(2, '0')).join('');
+      // Delete just this mount's module, never the shared cache or any path prefix.
+      if (wasmBuild === build) await legacy.delete(wasmUrl);
+    } catch { /* Leave unreadable or inaccessible legacy entries alone. */ }
+  }
+}
 
 self.addEventListener('fetch', event => {
   const request = event.request;
