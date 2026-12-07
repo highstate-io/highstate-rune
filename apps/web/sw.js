@@ -12,6 +12,7 @@ const scope = new URL(self.registration.scope);
 // CacheStorage is shared by the origin. Only retire Highstate builds for this mount.
 const CACHE_PREFIX = `highstate-rune:${encodeURIComponent(scope.pathname)}:`;
 const CACHE = CACHE_PREFIX + BUILD;
+const wasmUrl = new URL('app_bg.wasm', scope);
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -38,14 +39,39 @@ self.addEventListener('activate', event => {
   })());
 });
 
+// The page signals a successful launch after the browser has fetched the module normally.
+self.addEventListener('message', event => {
+  if (event.data?.type !== 'highstate-legacy-wasm-cleanup' || event.data.build !== BUILD || !event.source?.url) return;
+  const client = new URL(event.source.url);
+  if (client.origin !== scope.origin || (client.pathname !== scope.pathname && client.pathname !== new URL('index.html', scope).pathname)) return;
+  event.waitUntil(reclaimLegacyWasm().catch(() => {}));
+});
+
+async function wasmBuild(response) {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', await response.arrayBuffer()));
+  return Array.from(digest.subarray(0, 6), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+async function repairWasmFromHttpCache(cache) {
+  if ((await cache.match(wasmUrl))?.ok) return true;
+  // The browser's own fetch still supplies the online response and compiled code cache. This
+  // lookup can only reuse its HTTP bytes; a miss must not download another copy.
+  const response = await fetch(wasmUrl, { mode: 'same-origin', cache: 'only-if-cached' });
+  if (!response.ok || response.url !== wasmUrl.href || await wasmBuild(response.clone()) !== BUILD) return false;
+  await cache.put(wasmUrl, response);
+  return true;
+}
+
 async function reclaimLegacyWasm() {
   const legacyNames = (await caches.keys()).filter(name => /^rune-[0-9a-f]{12}$/.test(name));
   if (!legacyNames.length) return;
   const current = await caches.open(CACHE);
-  const shell = await Promise.all(SHELL.map(path => current.match(new URL(path, scope))));
-  if (shell.some(response => !response?.ok)) return;
+  const missing = (await Promise.all(SHELL.map(async path => {
+    const response = await current.match(new URL(path, scope));
+    return response?.ok ? null : path;
+  }))).filter(path => path !== null);
+  if (missing.some(path => path !== 'app_bg.wasm')) return;
 
-  const wasmUrl = new URL('app_bg.wasm', scope);
   for (const name of legacyNames) {
     try {
       const legacy = await caches.open(name);
@@ -61,10 +87,10 @@ async function reclaimLegacyWasm() {
           || !html.includes("const SIGNIN_KEY = 'highstate-rune.signin';")
           || !html.includes(`<script id="page" type="application/json">{"build":"${build}",`)) continue;
 
-      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', await wasm.arrayBuffer()));
-      const wasmBuild = Array.from(digest.subarray(0, 6), byte => byte.toString(16).padStart(2, '0')).join('');
+      if (await wasmBuild(wasm) !== build) continue;
+      if (missing.length && !await repairWasmFromHttpCache(current)) return;
       // Delete just this mount's module, never the shared cache or any path prefix.
-      if (wasmBuild === build) await legacy.delete(wasmUrl);
+      await legacy.delete(wasmUrl);
     } catch { /* Leave unreadable or inaccessible legacy entries alone. */ }
   }
 }
