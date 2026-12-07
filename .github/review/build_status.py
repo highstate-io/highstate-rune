@@ -9,7 +9,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from build_gate import (ApiUnavailable, Blocked, BuildGate, Gate, BUILD_WORKFLOW, RUN_PREFIX, TAG, TAG_PREFIX,
+from build_gate import (ApiUnavailable, Blocked, BuildGate, Gate, BUILD_WORKFLOW, GITHUB_API_TIMEOUT, RUN_PREFIX, TAG, TAG_PREFIX,
                         WORKFLOW, api, gh, identified_run)
 
 CONTEXT = "Highstate PR Build"
@@ -70,9 +70,9 @@ def build_run(repository, run, event):
             and (run["repository"] or {}).get("full_name") == repository)
 
 
-def require_canonical_runs(repository, workflow, ref, *runs):
+def require_canonical_runs(repository, workflow, ref, *runs, request=None):
     path = f".github/workflows/{workflow}"
-    registered = api(f"repos/{repository}/actions/workflows/{workflow}")
+    registered = (request or api)(f"repos/{repository}/actions/workflows/{workflow}")
     if registered["path"] != path:
         raise Blocked("GitHub did not identify the canonical workflow file.")
     for run in runs:
@@ -223,9 +223,9 @@ def write_status(gate, state, description, target):
        payload={"context": CONTEXT, "state": state, "description": description, "target_url": target})
 
 
-def successful_dispatch_job(dispatch):
+def successful_dispatch_job(dispatch, *, request=None):
     run = dispatch.run
-    jobs = api(f"repos/{dispatch.gate.repo}/actions/runs/{run['id']}/attempts/{run['run_attempt']}/jobs")["jobs"]
+    jobs = (request or api)(f"repos/{dispatch.gate.repo}/actions/runs/{run['id']}/attempts/{run['run_attempt']}/jobs")["jobs"]
     return any(job["name"] == "dispatch" and job["run_id"] == run["id"] and job["run_attempt"] == run["run_attempt"]
                and job["status"] == "completed" and job["conclusion"] == "success" for job in jobs)
 
@@ -238,24 +238,32 @@ def await_successful_dispatch(dispatch):
     resource = f"repos/{repository}/actions/runs/{expected['id']}/attempts/{expected['run_attempt']}"
     identity = ("id", "run_attempt", "run_number", "workflow_id", "event", "head_sha", "display_title")
     deadline = time.monotonic() + DISPATCH_COMPLETION_TIMEOUT
+
+    def remaining_budget():
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise Blocked("Could not verify successful dispatcher completion before timeout.")
+        return remaining
+
+    def request(resource):
+        return api(resource, timeout=min(GITHUB_API_TIMEOUT, remaining_budget()))
+
     while True:
         try:
-            run = api(resource)
+            run = request(resource)
             if any(run[key] != expected[key] for key in identity):
                 raise Blocked("The dispatcher attempt does not match the reviewed worker tag.")
             if run["status"] == "completed" and run["conclusion"]:
-                require_canonical_runs(repository, BUILD_WORKFLOW, "refs/heads/main", run)
+                require_canonical_runs(repository, BUILD_WORKFLOW, "refs/heads/main", run, request=request)
                 if run["conclusion"] != "success":
                     raise Blocked("The dispatcher failed or was cancelled.")
-                if successful_dispatch_job(Dispatch(dispatch.gate, run)):
+                if successful_dispatch_job(Dispatch(dispatch.gate, run), request=request):
+                    remaining_budget()
                     return
         except ApiUnavailable:
             # The run and its jobs may become visible at different times.
             pass
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            raise Blocked("Could not verify successful dispatcher completion before timeout.")
-        time.sleep(min(3, remaining))
+        time.sleep(min(3, remaining_budget()))
 
 
 def previous_green_dispatch(gate):

@@ -10,6 +10,7 @@ from pathlib import Path
 
 WORKFLOW = "opencode-review.yml"
 BUILD_WORKFLOW = "highstate-rune-pr-build.yml"
+GITHUB_API_TIMEOUT = 20
 RUN_PREFIX = "Highstate review v1 |"
 PROOF_STEPS = {"Both independent review passes passed", "Verified pure Rune import"}
 FRESHNESS_STEP = "Check Rune freshness and determine review scope"
@@ -64,17 +65,17 @@ class ApiUnavailable(Exception):
     """Retry a limited number of GitHub API errors, never treating one as success."""
 
 
-def gh(*args, payload=None):
+def gh(*args, payload=None, timeout=GITHUB_API_TIMEOUT):
     try:
         return subprocess.check_output(
-            ["gh", "api", *args], input=None if payload is None else json.dumps(payload).encode(), timeout=20,
+            ["gh", "api", *args], input=None if payload is None else json.dumps(payload).encode(), timeout=timeout,
         )
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
         raise ApiUnavailable(str(error)) from error
 
 
-def api(*args):
-    return json.loads(gh(*args))
+def api(*args, timeout=GITHUB_API_TIMEOUT):
+    return json.loads(gh(*args, timeout=timeout))
 
 
 def unique_merge_base(base, head, *, cwd=None):
