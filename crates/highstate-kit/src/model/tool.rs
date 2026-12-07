@@ -1,8 +1,6 @@
 //! What a tool call keeps in its `metadata` besides the server's own: its error message, when it
 //! began running, and its text result, kept across the server's later metadata updates.
 
-use std::borrow::Cow;
-
 use serde_json::Value;
 
 use super::ToolStatus;
@@ -70,27 +68,12 @@ pub(super) fn keep_tool_output(metadata: &mut Value, content: &Value) {
 /// Where a composer shell command's call is marked in its `metadata` (see [`shell_message`]).
 const SHELL_MESSAGE: &str = "opencode-kit.shellMessage";
 
-const PREVIEW_METADATA_KEYS: [(&str, &str); 4] = [
+pub(super) const PREVIEW_METADATA_KEYS: [(&str, &str); 4] = [
     ("highstate-kit.error", TOOL_ERROR),
     ("highstate-kit.ran", TOOL_RAN),
     ("highstate-kit.output", TOOL_OUTPUT),
     ("highstate-kit.shellMessage", SHELL_MESSAGE),
 ];
-
-/// Keep version-2 previews readable by older Highstate builds.
-pub(super) fn preview_metadata(metadata: &Value) -> Cow<'_, Value> {
-    let Some(fields) = metadata.as_object() else { return Cow::Borrowed(metadata) };
-    if !PREVIEW_METADATA_KEYS.iter().any(|&(_, key)| fields.contains_key(key)) {
-        return Cow::Borrowed(metadata);
-    }
-    let mut fields = fields.clone();
-    for (on_disk, runtime) in PREVIEW_METADATA_KEYS {
-        if let Some(value) = fields.remove(runtime) {
-            fields.insert(on_disk.to_owned(), value);
-        }
-    }
-    Cow::Owned(Value::Object(fields))
-}
 
 /// Accepts both the version-2 on-disk keys and the runtime keys written by earlier encoders.
 /// The on-disk key wins: an older build could also have saved server-provided runtime keys.

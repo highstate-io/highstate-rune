@@ -524,7 +524,7 @@ fn part(w: &mut W, p: &Part) {
             w.s(title);
             value(w, input);
             files(w, f);
-            value(w, &super::tool::preview_metadata(metadata));
+            tool_metadata(w, metadata);
         }
     }
 }
@@ -656,6 +656,28 @@ fn read_notice(r: &mut R<'_>) -> Option<Notice> {
         _ => return None,
     };
     Some(Notice { id, kind })
+}
+
+/// Writes the version-2 metadata keys without copying the tool's values.
+fn tool_metadata(w: &mut W, metadata: &Value) {
+    use super::tool::PREVIEW_METADATA_KEYS;
+
+    let Some(fields) = metadata.as_object() else { return value(w, metadata) };
+    let collisions = PREVIEW_METADATA_KEYS.iter().filter(|&&(disk, runtime)| {
+        fields.contains_key(disk) && fields.contains_key(runtime)
+    }).count();
+    w.0.push(7);
+    w.n(fields.len() - collisions);
+    for (key, field) in fields {
+        if PREVIEW_METADATA_KEYS.iter().any(|&(disk, runtime)| key == disk && fields.contains_key(runtime)) {
+            continue;
+        }
+        let disk_key = PREVIEW_METADATA_KEYS.iter()
+            .find(|&&(_, runtime)| key == runtime)
+            .map_or(key.as_str(), |&(disk, _)| disk);
+        w.s(disk_key);
+        value(w, field);
+    }
 }
 
 /// A tool's input or state as a tagged tree (no text to parse back).
