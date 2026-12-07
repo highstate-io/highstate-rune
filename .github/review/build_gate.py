@@ -120,6 +120,9 @@ class Gate:
         self.prefix = f"{RUN_PREFIX} {self.number} | "
         self.title = self.prefix + " | ".join((self.head, self.base, self.action, self.epoch, previous_base))
 
+    def live_pr(self):
+        return api(f"repos/{self.repo}/pulls/{self.number}")
+
     def require_current_pr(self):
         owner, repo = self.repo.split("/")
         data = api("graphql", "-f", f"query={LIFECYCLE_QUERY}", "-f", f"owner={owner}",
@@ -130,7 +133,7 @@ class Gate:
         if any(item["createdAt"] > self.epoch for item in timeline):
             raise Blocked("A newer pull request lifecycle event superseded this attempt.")
 
-        live = api(f"repos/{self.repo}/pulls/{self.number}")
+        live = self.live_pr()
         if (live["state"] != "open" or live["draft"] is not False or live["base"]["ref"] != "main"
                 or (live["head"]["repo"] or {}).get("full_name") != self.repo
                 or live["base"]["repo"]["full_name"] != self.repo or live["head"]["sha"] != self.head
@@ -146,14 +149,14 @@ class Gate:
         # A normal push can share a second with a visible lifecycle event but
         # have no timeline entry. Resolve that tie against the live revision
         # and the run order, never against the event type alone.
-        if kind in {"ClosedEvent", "ConvertToDraftEvent"} or live["base"]["sha"] != self.base:
+        if kind in {"ClosedEvent", "ConvertToDraftEvent"}:
             raise Blocked("The live pull request does not resolve the lifecycle timestamp tie.")
         reviews = self.eligible_review_runs()
-        latest = max(reviews, key=self.review_order, default=None)
+        latest = self.select_latest_review(reviews, live=live)
         if not self.matches_review(latest):
             raise Blocked("The latest eligible review does not resolve the lifecycle timestamp tie.")
         if kind == "ReopenedEvent" and not any(
-            self.review_event(run)[:2] == ("reopened", self.epoch)
+            self.review_event(run)[2:4] == ("reopened", self.epoch)
             and run["run_number"] < latest["run_number"]
             for run in reviews
         ):
@@ -168,10 +171,10 @@ class Gate:
         fields = run["display_title"].removeprefix(self.prefix).split(" | ")
         if len(fields) != 5 or not TIMESTAMP.fullmatch(fields[3]):
             raise Blocked("An eligible review run has an invalid PR event timestamp.")
-        return tuple(fields[2:])
+        return tuple(fields)
 
     def review_order(self, run):
-        _, epoch, _ = self.review_event(run)
+        _, _, _, epoch, _ = self.review_event(run)
         # An attempt only breaks a tie between rows for the same workflow run.
         return epoch, run["run_number"], run["run_attempt"]
 
@@ -191,13 +194,34 @@ class Gate:
                 title = run["display_title"]
                 if not identified_run(self.repo, run) or not title.startswith(self.prefix):
                     continue
-                action, epoch, previous_base = self.review_event(run)
+                _, _, action, epoch, previous_base = self.review_event(run)
                 if epoch >= self.epoch and action in REFRESH_ACTIONS and (action != "edited" or previous_base != "-"):
                     reviews.append(run)
         return reviews
 
+    def select_latest_review(self, reviews, *, live=None):
+        options = [(self.review_event(run), run) for run in reviews]
+        if not options:
+            return None
+        newest_epoch = max(event[3] for event, _ in options)
+        tied = [(event, run) for event, run in options if event[3] == newest_epoch]
+        if len({event[:2] for event, _ in tied}) == 1:
+            return max((run for _, run in tied), key=self.review_order)
+        live = self.live_pr() if live is None else live
+        head, base = live["head"]["sha"], live["base"]["sha"]
+        if not all(isinstance(sha, str) and SHA.fullmatch(sha) for sha in (head, base)):
+            raise Blocked("GitHub did not report a valid live revision for the review timestamp tie.")
+
+        def revision_order(candidate):
+            event, run = candidate
+            # Prefer the live head even if main advanced after both reviews.
+            # The publisher checks the resulting scope; builds need the exact base.
+            return event[0] == run["head_sha"] == head, event[1] == base, *self.review_order(run)
+
+        return max(tied, key=revision_order)[1]
+
     def latest_review(self):
-        return max(self.eligible_review_runs(), key=self.review_order, default=None)
+        return self.select_latest_review(self.eligible_review_runs())
 
 class BuildGate(Gate):
     def __init__(self, repository, run_id, attempt, *, historical=False):

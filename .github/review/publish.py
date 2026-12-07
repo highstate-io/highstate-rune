@@ -80,14 +80,24 @@ def publish(gate):
     created_request = None
 
     def require_current():
-        if is_current(gate):
-            require_latest(gate)
-            return
+        try:
+            if is_current(gate):
+                require_latest(gate)
+                return
+            if created_request is not None:
+                gate.require_current_pr()
+                require_latest(gate)
+        except Blocked:
+            if created_request is not None:
+                # The lifecycle or Actions fence may fail before reporting a
+                # live head. Only a confirmed change permits this compensation.
+                live_head = gate.live_pr()["head"]["sha"]
+                if isinstance(live_head, str) and SHA.fullmatch(live_head) and live_head != head:
+                    dismiss(reviews_api, created_request, "The reviewed head changed during publication.")
+            raise
         if created_request is not None:
             # Only roll back our own just-posted request, and only while this
             # attempt still owns publication. The later run owns its verdict.
-            gate.require_current_pr()
-            require_latest(gate)
             dismiss(reviews_api, created_request, "The reviewed revision was superseded during publication.")
         raise SystemExit("Review is stale. Request a fresh review.")
 
@@ -107,8 +117,10 @@ def publish(gate):
             require_current()
             active = gh("api", "--method", "POST", reviews_api, "--input", "-",
                         payload={"commit_id": head, "event": event, "body": body})
-            if (active["commit_id"] != head or active["state"] != event_state[event]
-                    or active["user"]["login"] != bot):
+            if (type(active["id"]) is not int or active["id"] <= 0
+                    or active["commit_id"] != head or active["state"] != event_state[event]
+                    or active["user"]["login"] != bot
+                    or any(active["id"] == review["id"] for page in pages for review in page)):
                 raise ValueError("GitHub did not confirm the workflow's commit-bound review")
             if event == "REQUEST_CHANGES":
                 created_request = active
