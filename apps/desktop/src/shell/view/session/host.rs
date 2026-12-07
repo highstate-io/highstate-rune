@@ -213,9 +213,6 @@ impl session_view::TimelineHost for App {
         self.settings.fold_user
     }
     fn open_link(&mut self, url: &str, tx: &mut Tx) {
-        if Self::is_root_relative_artifact_link(url) {
-            return;
-        }
         let click = match self.settings.file_links {
             settings::FileLinks::SidePanel => crate::files::ReplyFileClick::SidePanel,
             settings::FileLinks::FileManager => crate::files::ReplyFileClick::FileManager,

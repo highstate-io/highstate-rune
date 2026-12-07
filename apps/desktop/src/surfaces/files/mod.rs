@@ -301,7 +301,8 @@ impl FilesHost for App {
     }
 
     fn plugin_open_link(&mut self, href: &str, tx: &mut Tx) -> bool {
-        crate::plugin_host::open_link(self, href, tx)
+        // Replies and rendered files give this hook the link before file classification.
+        Self::is_root_relative_artifact_link(href) || crate::plugin_host::open_link(self, href, tx)
     }
 
     fn plugin_file_viewer(&self, p: &Pal, sid: &str, directory: &str, path: &str) -> Option<El> {
@@ -429,9 +430,7 @@ impl App {
     }
 
     pub fn open_reply_link(&mut self, href: &str, tx: &mut Tx) {
-        if !Self::is_root_relative_artifact_link(href) {
-            open_reply_link(self, href, tx);
-        }
+        open_reply_link(self, href, tx);
     }
 
     /// Handles `Links:Open` from a third-party plugin or any tool-scoped call: refuses raw UNC,
@@ -488,7 +487,10 @@ impl App {
     }
 
     pub fn open_link(&mut self, sid: &str, from: Option<&str>, href: &str, tx: &mut Tx) {
-        open_link(self, sid, from, href, tx);
+        // Direct file opens (e.g. terminal links) need not pass through the plugin hook.
+        if !Self::is_root_relative_artifact_link(href) {
+            open_link(self, sid, from, href, tx);
+        }
     }
 
     pub fn reply_code_links(&self, body: &str, live: bool) -> Option<Rc<HashSet<String>>> {
