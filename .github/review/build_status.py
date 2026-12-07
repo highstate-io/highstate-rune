@@ -616,11 +616,19 @@ def completed_build(repository, run, reporting):
         print(error)
         publish_status(reporting, "failure", "PR build dispatcher did not verifiably succeed")
         return
-    try:
-        gate.require_success()
-    except (Blocked, ApiUnavailable):
-        publish_status(reporting, "failure", "PR build was superseded or its review is no longer verifiable")
-        return
+    for attempt in range(3):
+        try:
+            gate.require_success()
+            break
+        except Blocked:
+            publish_status(reporting, "failure", "PR build was superseded or its review is no longer verifiable")
+            return
+        except ApiUnavailable:
+            if attempt == 2:
+                # Leave the status pending: retrying this result job can
+                # verify the original worker without running its builds again.
+                raise
+            time.sleep(2 ** attempt)
     steps = aggregate.get("steps")
     no_builds = isinstance(steps, list) and any(
         isinstance(step, dict) and step.get("name") == "No build paths matched" and step.get("conclusion") == "success"

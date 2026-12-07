@@ -189,6 +189,12 @@ and builds after `main` advances.
 | The worker succeeds, including when no build paths match | Success only on its own pending status, after its exact dispatcher attempt completes successfully, with a current review and valid protected-environment proof. If dispatcher or review proof cannot be verified, the worker can finish its pending status as failure. |
 | The status has already finished, belongs to another attempt, was never claimed, or was not written by the bot | The completion leaves it alone. |
 
+Before reporting selected builds as successful, the aggregate job checks GitHub's
+artifact inventory for that worker run, including both Windows architectures.
+A temporary API error during the final review check is retried. If GitHub remains
+unavailable, the status stays pending: rerun the result job to verify the existing
+builds. A superseded or invalid review still fails immediately.
+
 A failed or cancelled review can be retried by rerunning all its jobs;
 successful completion starts dispatch automatically. To retry a build after
 tag cleanup, rerun its trusted dispatch job. If the review is no longer current,

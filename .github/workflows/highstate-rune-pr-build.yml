@@ -356,7 +356,8 @@ jobs:
     if: >-
       always() && github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]' &&
       github.run_attempt == '1' && startsWith(github.ref, 'refs/tags/highstate-pr-ci-')
-    permissions: {}
+    permissions:
+      actions: read
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -378,6 +379,25 @@ jobs:
           if [[ "$WEB" == true ]]; then web_result=success; fi
           [[ "$GUARDRAILS" == "$desktop_result" && "$MACOS" == "$desktop_result" &&
              "$WINDOWS" == "$desktop_result" && "$LINUX" == "$desktop_result" && "$WEB_BUILD" == "$web_result" ]]
+      - name: Verify the selected packages were uploaded to this worker run
+        if: needs.plan.outputs.desktop == 'true' || needs.plan.outputs.web == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DESKTOP: ${{ needs.plan.outputs.desktop }}
+          WEB: ${{ needs.plan.outputs.web }}
+          HEAD_SHA: ${{ needs.plan.outputs.head-sha }}
+        run: |
+          expected=()
+          if [[ "$DESKTOP" == true ]]; then
+            expected+=(build-highstate-rune-pr-{macos-arm64,windows-x64,windows-arm64,linux-x64})
+          fi
+          if [[ "$WEB" == true ]]; then expected+=("highstate-rune-web-$HEAD_SHA"); fi
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" > "$RUNNER_TEMP/artifacts.json"
+          for name in "${expected[@]}"; do
+            jq -e --arg name "$name" '
+              [.[].artifacts[] | select(.name == $name and .expired == false and .size_in_bytes > 0)] | length == 1
+            ' "$RUNNER_TEMP/artifacts.json" >/dev/null || { echo "::error::Missing or invalid artifact: $name"; exit 1; }
+          done
       - name: No build paths matched
         if: needs.plan.outputs.desktop == 'false' && needs.plan.outputs.web == 'false'
         run: echo 'The reviewed diff did not match a build path.'
