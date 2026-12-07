@@ -258,10 +258,7 @@
           };
         };
         // The page's files on the device, once the first frame is up (`sw.js`).
-        navigator.serviceWorker?.register('sw.js', { scope: './' }).then(registration => {
-          const worker = registration.installing ?? registration.waiting ?? registration.active;
-          worker?.postMessage({ type: 'highstate-legacy-wasm-cleanup', build: PAGE.build });
-        }).catch(() => {});
+        navigator.serviceWorker?.register('sw.js', { scope: './' }).catch(() => {});
         if (!offer) { notice(); return; }
         const box = document.querySelector('#stay');
         document.querySelector('#stay-body').textContent = say('rune.web.stay.body', { server: offer.server });
