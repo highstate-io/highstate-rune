@@ -6,13 +6,14 @@ import sys
 from pathlib import Path
 
 from build_gate import ApiUnavailable, Blocked, Gate, SHA, unique_merge_base
+from rune_freshness import PIN
 
 env = os.environ
 marker = "<!-- highstate-opencode-review:v1 -->\n"
 bot = "github-actions[bot]"
 trusted_inputs = (
     "AGENTS.md", "ARCHITECTURE.md", ".opencode/agents/architecture-reviewer.md",
-    ".github/workflows/opencode-review.yml", ".github/review/",
+    ".github/workflows/opencode-review.yml", ".github/review/", PIN,
 )
 
 
@@ -49,6 +50,9 @@ def is_current(gate):
         if changed(gate.base, current_base, *trusted_inputs):
             print("The trusted review inputs changed.")
             return False
+        if changed(gate.base, gate.head, PIN):
+            print("The Rune import must be reviewed against current main.")
+            return False
     return True
 
 
@@ -73,9 +77,8 @@ def publish(gate):
     head = gate.head
     reviews_api = f"repos/{gate.repo}/pulls/{gate.number}/reviews"
     temp = Path(env["RUNNER_TEMP"])
-    needs_review = {"true": True, "false": False}[env["REVIEW_NEEDED"]]
-    verdict = (temp / "verdict").read_text() if needs_review else "VERIFIED_EMPTY"
-    event = {"PASS": "COMMENT", "REQUEST_CHANGES": "REQUEST_CHANGES", "VERIFIED_EMPTY": None}[verdict]
+    verdict = (temp / "verdict").read_text()
+    event = {"PASS": "COMMENT", "REQUEST_CHANGES": "REQUEST_CHANGES"}[verdict]
     active = None
     created_request = None
 
@@ -109,26 +112,25 @@ def publish(gate):
              if (review.get("user") or {}).get("login") == bot and (review.get("body") or "").startswith(marker)]
     event_state = {"COMMENT": "COMMENTED", "REQUEST_CHANGES": "CHANGES_REQUESTED"}
 
-    if event:
-        body = marker + (temp / "comment.md").read_text()
-        active = next((review for review in reversed(owned) if review["commit_id"] == head
-                       and review["state"] == event_state[event] and review["body"] == body), None)
-        if active is None:
-            require_current()
-            active = gh("api", "--method", "POST", reviews_api, "--input", "-",
-                        payload={"commit_id": head, "event": event, "body": body})
-            if (type(active["id"]) is not int or active["id"] <= 0
-                    or active["commit_id"] != head or active["state"] != event_state[event]
-                    or active["user"]["login"] != bot
-                    or any(active["id"] == review["id"] for page in pages for review in page)):
-                raise ValueError("GitHub did not confirm the workflow's commit-bound review")
-            if event == "REQUEST_CHANGES":
-                created_request = active
+    body = marker + (temp / "comment.md").read_text()
+    active = next((review for review in reversed(owned) if review["commit_id"] == head
+                   and review["state"] == event_state[event] and review["body"] == body), None)
+    if active is None:
+        require_current()
+        active = gh("api", "--method", "POST", reviews_api, "--input", "-",
+                    payload={"commit_id": head, "event": event, "body": body})
+        if (type(active["id"]) is not int or active["id"] <= 0
+                or active["commit_id"] != head or active["state"] != event_state[event]
+                or active["user"]["login"] != bot
+                or any(active["id"] == review["id"] for page in pages for review in page)):
+            raise ValueError("GitHub did not confirm the workflow's commit-bound review")
+        if event == "REQUEST_CHANGES":
+            created_request = active
 
     # Do not let a previous run's request survive a verified replacement.
     # Only touch this workflow's marked requests, never another reviewer's.
     for review in owned:
-        if review["state"] == "CHANGES_REQUESTED" and (active is None or review["id"] != active["id"]):
+        if review["state"] == "CHANGES_REQUESTED" and review["id"] != active["id"]:
             require_current()
             dismiss(reviews_api, review, "Superseded by this workflow's review of the current revision.")
     require_current()

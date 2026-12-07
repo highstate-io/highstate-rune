@@ -6,7 +6,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-from rune_freshness import FreshnessError, IMPORT_INSTRUCTION, PIN, require_import_only
+from rune_freshness import FreshnessError, PIN, read_pin, require_ancestor, require_freshness, trusted_base_pin
 
 DIFF = ("diff", "--no-ext-diff", "--no-textconv", "--no-color")
 STAGES = ("1 (merge ancestor)", "2 (Highstate)", "3 (imported Rune)")
@@ -98,13 +98,28 @@ def conflict_evidence(out, baseline, head, stages, messages, paths):
     line("=== Downstream patch relative to the provisional merge ===")
 
 
-def main(base, merge_base, head, previous, imported, upstream, output):
-    import_only = require_import_only(base, merge_base, imported, upstream)
+def main(base, merge_base, head, upstream, output):
+    previous = trusted_base_pin(base, upstream)
+    if merge_base != base and read_pin(merge_base) != previous:
+        raise FreshnessError("The Rune pin changed on main. Rebase onto current main and request a fresh review.")
+    imported = read_pin(head)
+    is_import = imported != previous
+    if is_import:
+        if merge_base != base:
+            raise FreshnessError("Base the Rune import on current main.")
+        require_ancestor(previous, imported, "A Rune import must advance the Rune pin.")
+        require_ancestor(imported, upstream, "The new Rune pin is not in canonical Rune dev.")
+        if tree_entry(imported, PIN.encode()) is not None:
+            raise FreshnessError(f"Rune now uses Highstate's reserved pin path {PIN}.")
+    require_freshness(previous, imported, upstream)
+
     baseline = merge_base
     stages, messages = {}, []
-    if imported != previous:
-        merge = subprocess.run(["git", "merge-tree", "--write-tree", "--messages", "-z", merge_base, imported],
-                               stdout=subprocess.PIPE)
+    if is_import:
+        # A squash import does not add Rune ancestors to main. Use the
+        # previous pin as the explicit ancestor of the two input trees.
+        merge = subprocess.run(["git", "merge-tree", "--write-tree", "--messages", "-z",
+                                f"--merge-base={previous}", base, imported], stdout=subprocess.PIPE)
         if merge.returncode not in (0, 1):
             merge.check_returncode()
         baseline, *fields = merge.stdout.split(b"\0")
@@ -116,8 +131,6 @@ def main(base, merge_base, head, previous, imported, upstream, output):
     conflict_paths = stages.keys() | {path for _, related, _ in messages for path in related}
     scope = (baseline, head, "--", ".", f":(exclude){PIN}")
     changed = set(git(*DIFF, "--no-renames", "--name-only", "-z", *scope).split(b"\0")) - {b""}
-    if import_only and changed - conflict_paths:
-        raise FreshnessError(f"This Rune import also changes paths outside the merge conflicts. {IMPORT_INSTRUCTION}")
     with (output / "pr.diff").open("wb") as patch:
         if stages or messages:
             conflict_evidence(patch, baseline, head, stages, messages, sorted(conflict_paths))
@@ -125,8 +138,22 @@ def main(base, merge_base, head, previous, imported, upstream, output):
             patch.flush()
         subprocess.run(["git", *DIFF, "--find-renames", *scope], stdout=patch, check=True)
     (output / "pr-paths").write_bytes(b"".join(path + b"\0" for path in sorted(changed)))
-    mode = ("conflict-import" if stages or messages else "clean-import") if import_only else "standard"
+    mode = "standard"
+    passes = ["correctness", "architecture"]
+    if is_import:
+        mode = "adapted-import" if changed else "clean-import"
+        passes = [*passes, "compatibility"] if changed else ["compatibility"]
+        (output / "previous-rune-revision").write_text(previous + "\n")
+        # A caller broken by the import may be unchanged in the PR. Supply
+        # both the canonical delta and the fork's pre-import patch, not just
+        # paths where Git reported conflicts.
+        for label, tip in (("rune", imported), ("highstate", base)):
+            with (output / f"{label}.diff").open("wb") as patch:
+                subprocess.run(["git", *DIFF, "--find-renames", previous, tip, "--"], stdout=patch, check=True)
+            (output / f"{label}-paths").write_bytes(git(*DIFF, "--no-renames", "--name-only", "-z", previous, tip, "--"))
+    (output / "review-passes").write_text("\n".join(passes) + "\n")
     (output / "freshness-mode").write_text(mode + "\n")
+    (output / "rune-revision").write_text(imported + "\n")
 
 
 if __name__ == "__main__":

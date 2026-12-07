@@ -1,8 +1,10 @@
-"""Validate both model results and fit the review into GitHub's body limit."""
+"""Validate every required review result and fit the findings into GitHub's body limit."""
 import json
 import os
 import subprocess
 from pathlib import Path
+
+from rune_freshness import PIN
 
 temp = Path(os.environ["RUNNER_TEMP"])
 context = Path("review/context")
@@ -37,7 +39,7 @@ def inline(text):
     return text.replace("`", "&#96;")
 
 
-def validate_findings(items, limits, kind):
+def validate_findings(items, limits, kind, paths):
     if not isinstance(items, list) or len(items) > 10:
         raise ValueError(f"Expected a list of at most 10 {kind} findings")
     for item in items:
@@ -47,7 +49,7 @@ def validate_findings(items, limits, kind):
         ):
             raise ValueError(f"Missing or invalid {kind} evidence")
         path = item["path"]
-        if os.fsencode(path) not in changed:
+        if os.fsencode(path) not in paths:
             raise ValueError(f"No scoped change at {path!r}")
 
 
@@ -75,18 +77,54 @@ def blocker_entry(title, blocker):
     )
 
 
-for title in ("Correctness", "Architecture"):
+def compatibility_checks(result):
+    rune_paths = set((context / "rune-paths").read_bytes().split(b"\0")) - {b""}
+    checks = result["checks"]
+    if not isinstance(checks, list) or len(checks) > 100 or (result["verdict"] == "PASS" and rune_paths and not checks):
+        raise ValueError("Expected compatibility checks grounded in the upstream delta")
+    previous = (context / "previous-rune-revision").read_text().strip()
+    lines = [f"Rune `{previous}` → `{revision}`"]
+    for check in checks:
+        if not isinstance(check, dict) or check.keys() != {"rune_path", "highstate_path", "assessment"}:
+            raise ValueError("Invalid compatibility check")
+        rune, consumer, assessment = check["rune_path"], check["highstate_path"], check["assessment"]
+        if not bounded_text(rune, 512) or not rune.isprintable() or os.fsencode(rune) not in rune_paths:
+            raise ValueError("Compatibility check does not cite a changed Rune path")
+        if not bounded_text(assessment, 1000) or not assessment.isprintable():
+            raise ValueError("Compatibility check needs a concrete assessment")
+        target = "no Highstate consumer"
+        if consumer is not None:
+            if not bounded_text(consumer, 512) or not consumer.isprintable():
+                raise ValueError("Invalid Highstate consumer path")
+            if not any(subprocess.run(["git", "-C", "base", "cat-file", "-t", f"{os.environ[ref]}:{consumer}"],
+                                      capture_output=True).stdout == b"blob\n" for ref in ("REVIEWED_HEAD", "REVIEWED_BASE")):
+                raise ValueError(f"No Highstate consumer at {consumer!r}")
+            target = f"`{inline(consumer)}`"
+        lines.append(f"- `{inline(rune)}` → {target}: {assessment}")
+    return "\n".join(lines)
+
+
+passes = (context / "review-passes").read_text().splitlines()
+if passes not in (["correctness", "architecture"], ["compatibility"], ["correctness", "architecture", "compatibility"]):
+    raise SystemExit("Unrecognized set of required review passes")
+for name in passes:
+    title = name.capitalize()
     try:
         source = temp / f"{title.lower()}.result.json"
         if source.stat().st_size > 512_000:
             raise ValueError("Oversized result")
         result = json.loads(source.read_text(), object_pairs_hook=unique_keys)
-        if not isinstance(result, dict) or result.keys() != {"verdict", "violations", "blockers", "report"}:
-            raise ValueError("Expected verdict, violations, blockers and report")
+        keys = {"verdict", "violations", "blockers", "report"}
+        blocker_paths = changed
+        if name == "compatibility":
+            keys.add("checks")
+            blocker_paths = changed | set((context / "highstate-paths").read_bytes().split(b"\0")) | {os.fsencode(PIN)}
+        if not isinstance(result, dict) or result.keys() != keys:
+            raise ValueError("Unexpected review result fields")
         violations = result["violations"]
         blockers = result["blockers"]
-        validate_findings(violations, ownership_limits, "Rune ownership")
-        validate_findings(blockers, blocker_limits, "Highstate blocker")
+        validate_findings(violations, ownership_limits, "Rune ownership", changed)
+        validate_findings(blockers, blocker_limits, "Highstate blocker", blocker_paths)
         if result["verdict"] == "INCONCLUSIVE" and not (violations or blockers):
             raise ValueError("Review was inconclusive")
         if result["verdict"] != ("REQUEST_CHANGES" if violations or blockers else "PASS"):
@@ -94,6 +132,8 @@ for title in ("Correctness", "Architecture"):
         report = result["report"]
         if not bounded_text(report, 60_000):
             raise ValueError("Missing or oversized report")
+        if name == "compatibility":
+            report += "\n\n" + compatibility_checks(result)
         entries = {
             ownership_heading: [ownership_entry(title, violation) for violation in violations],
             blocker_heading: [blocker_entry(title, blocker) for blocker in blockers],
@@ -111,7 +151,7 @@ for title in ("Correctness", "Architecture"):
 
 has_findings = any(evidence.values())
 if invalid and not has_findings:
-    raise SystemExit("Review did not produce two valid passes.")
+    raise SystemExit("Review did not produce every required verdict.")
 sections = {label: "".join(items) for label, items in evidence.items() if items}
 sections.update(advisories)
 

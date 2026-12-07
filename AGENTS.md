@@ -31,6 +31,8 @@ Build and run the affected workflow in the app. Use a story or `--fixture` for r
 
 ## Working here
 
+- Follow the [commit and PR rules](README.md#commits-and-pull-requests).
+  Every PR lands with **Squash and merge**, including Rune imports.
 - In PRs that change Highstate behaviour or compatibility, add an `Unreleased`
   entry to [`CHANGELOG.md`](CHANGELOG.md). Follow the
   [changelog rules](docs/releasing.md#changelog) for wording and Rune imports.
@@ -72,8 +74,9 @@ by Highstate.** Importing an upstream revision does not transfer ownership.
   Cite the changed path and lines, the matching implementation at the exact
   imported Rune SHA (following renames), and why the edit serves no specific
   Highstate requirement. Say exactly which edit to withdraw. Do not repair it.
-  Either CI pass finding such an edit fails the trusted review job. Unchanged,
-  verified Rune imports pass this ownership gate without model review.
+  Any reviewer finding such an edit blocks the PR. Every Rune import also
+  requires a compatibility review of Highstate consumers, even if Git reports
+  no conflicts. Include necessary Highstate adaptations in the import.
   If the only solution requires an upstream change, stop at that dependency;
   do not implement it here or open an upstream PR on our behalf.
 

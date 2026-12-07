@@ -25,6 +25,9 @@ Changes to Highstate are listed here. Rune imports have their own section.
   and how to verify it. Ordinary PR builds
   wait for the Rune freshness check and independent correctness and architecture
   reviews. An overdue Rune import is handled in its own PR.
+- Every PR lands as one squash commit. Rune imports record the upstream SHA
+  and get a compatibility review before builds, even when Git merges cleanly.
+  Required changes to Highstate callers land with the import.
 
 ### Upstream
 

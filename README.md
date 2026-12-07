@@ -22,4 +22,20 @@ Use [`/feature`](.opencode/commands/feature.md) to plan Highstate changes. The
 finished plan ends with a `/goal` command you can copy to start the work. Ordinary
 PR builds start only after the [Rune freshness check](docs/upstream-sync/README.md#pr-check-order)
 and both independent reviews (correctness and architecture) pass. If the Rune
-import is overdue, update Rune in a separate PR first.
+import is overdue, update Rune in a separate PR first. Every import gets a
+dedicated compatibility review, even if it merges cleanly. Fix affected
+Highstate consumers in that PR before landing it.
+
+### Commits and pull requests
+
+- Keep each PR to one coherent change. Include the documentation and changelog
+  for that change; split unrelated changes into separate PRs. Use any
+  intermediate commits that help reviewers follow the work.
+- Write the PR title and final commit subject in English as
+  `type(scope): describe the change`, following Rune's usual style. Use
+  `feat`, `fix`, `docs`, `perf`, `refactor`, or `chore` as appropriate.
+  Add a scope when it helps: `fix(web): isolate installed workspace profiles`.
+- Use **Squash and merge** for every PR. Use the PR title as the subject of
+  the resulting commit on `main`.
+  [Rune imports](docs/upstream-sync/README.md#rune-imports-and-pr-review)
+  also land as one commit, with the exact upstream revision recorded in `rune.rev`.

@@ -12,13 +12,26 @@ work as provided. Resolve integration differences on the Highstate side; if a
 resolution requires changing Rune-owned behaviour, surface it as a dependency.
 The diff identifies candidate changes, not ownership of a whole file or module.
 
-`rune.rev` pins the exact imported commit from `anomalyco/opencode-rune:dev`
-(initially the fork point). Merge the upstream revision preserving its ancestry,
-update the pin in the same PR, and keep downstream adaptations separate where
-possible. Do not squash/rebase an import when landing it: the shared commit is
-the provenance. A cherry-pick without upstream ancestry is reviewed as a local
-patch. CI verifies the pin against the common history; missing, ambiguous or
-inconsistent provenance fails preparation rather than silently skipping review.
+`rune.rev` pins the exact imported commit from `anomalyco/opencode-rune:dev`.
+Import the delta from that pin to a newer canonical revision in a dedicated PR
+based on current `main`. Update the pin, resolve conflicts and adapt Highstate
+consumers that would break at the new revision in the same PR. Land it with
+**Squash and merge**. Unrelated Highstate work belongs in a separate PR.
+
+To prepare the import, start with a clean branch at current `main`. Fetch
+canonical `dev` and apply its changes since the pin as one three-way patch:
+
+```sh
+git fetch --no-tags https://github.com/anomalyco/opencode-rune.git refs/heads/dev
+previous=$(cat docs/upstream-sync/rune.rev)
+imported=$(git rev-parse FETCH_HEAD)
+delta=$(git commit-tree "${imported}^{tree}" -p "$previous" -m 'Apply the Rune import')
+git cherry-pick --no-commit "$delta"
+```
+
+Resolve any conflicts and stage the results. Write the new pin with
+`printf '%s\n' "$imported" > docs/upstream-sync/rune.rev`, stage it, and commit
+with a subject such as `chore(upstream): import OpenCode Rune at <short SHA>`.
 
 After merging the import, record it using the
 [Highstate changelog rules](../releasing.md#changelog).
@@ -32,31 +45,38 @@ After merging the import, record it using the
    regardless of the age of the pin. Catch up in a dedicated Rune import PR
    based on current `main` before retrying the feature PR. That import must
    advance the pin enough to clear the threshold and contain only Rune changes
-   and necessary merge conflict resolutions.
-2. **Review in parallel.** After freshness passes, start correctness and
-   architecture review independently. A verified pure import has no downstream
-   diff and does not need model review. If a catch-up import resolves conflicts,
-   both reviewers must confirm that every downstream edit is part of resolving
-   those conflicts. CI rechecks live `main` and Rune `dev` before publishing a
-   passing verdict.
+   and necessary Highstate adaptations or conflict resolutions.
+2. **Review.** Every import goes to the dedicated
+   [compatibility reviewer](../../.github/review/compatibility.md), even with
+   no downstream diff. Imports with adaptations or conflicts also get the
+   independent correctness and architecture reviews in parallel. Ordinary PRs
+   get correctness and architecture reviews. CI rechecks live `main` and Rune
+   `dev` before publishing a passing verdict.
 3. **Build.** Schedule official builds only after the trusted review workflow
    succeeds for the current PR head and base. A failed freshness check stops
-   both reviews and builds. A blocker or inconclusive result in either review
+   reviews and builds. A blocker or inconclusive result in any required review
    stops builds.
 
 ### Review scope and verdicts
 
 Review and build path selection require exactly one best common ancestor of
-the PR head and base branch. If Git cannot find a unique merge base, for
-example after parallel Rune imports, merge the current base branch into the
-PR branch and rerun review. For ordinary PRs both reviewers inspect the
-three-dot PR diff. For an import
-CI reconstructs Git's merge of the PR merge base and pinned upstream revision;
-only the difference from that expected tree is reviewed. Conflict resolutions
-are ours. An exact import plus its verified pin needs no model calls and receives
-an explicit verified-import verdict for PR builds. Each model pass gets inert,
-read-only snapshots of the PR head and
-the exact verified imported Rune commit, never a checkout of candidate code.
+the PR head and base branch. If Git cannot find a unique merge base, rebase
+the PR onto current `main` and rerun review. For ordinary PRs both reviewers
+inspect the three-dot PR diff using the Rune pin already on `main`.
+
+For an import, CI checks that the new pin advances within canonical Rune
+history, then reconstructs a three-way merge of current `main` and the
+new Rune revision using the previous pin as the merge ancestor.
+Differences from that tree are downstream edits. Reviewers check every
+resolution and adaptation against the Rune change that made it necessary.
+The compatibility pass reads the old-to-new Rune diff and the existing Highstate
+patch and traces changed contracts to actual consumers. It can block on an
+unchanged caller, a lost upstream fix, or an adaptation outside a conflict.
+Its report identifies the revision pair, Rune paths, affected Highstate consumers
+(or why there are none), and the workflow to verify. The author fixes blockers in
+the import PR and requests review of the new head; the reviewer cannot edit code.
+Each model pass gets inert, read-only snapshots of the PR head and the pinned
+Rune commit, never a checkout of candidate code.
 The architecture criteria are maintained in
 [the project reviewer](../../.opencode/agents/architecture-reviewer.md).
 
@@ -67,20 +87,19 @@ changed path and hunk, cite its upstream provenance, explain why the edit has no
 specific Highstate necessity, and tell the author exactly what to withdraw.
 Context lines, renames and adjacent local changes do not transfer ownership.
 
-Both passes return a bounded verdict with separate evidence for Rune ownership
+Each pass returns a bounded verdict with separate evidence for Rune ownership
 violations and blocking Highstate correctness or architecture findings. A
-Highstate blocker must cite a scoped changed path and location, describe the
+Highstate blocker must cite a scoped path and location, describe the
 concrete failure scenario or violated rule and its impact, and give a specific
 fix. Only defects or rule violations that must be resolved before merge belong
 in that list. Advisory notes do not block.
 
-A valid result from either pass with an evidenced violation or blocker triggers
+A valid result from any required pass with an evidenced violation or blocker triggers
 a commit-bound GitHub **Request changes** review and fails the trusted CI job,
-even if the other pass could not complete. Missing, inconclusive or malformed
-output prevents a pass. Two valid passes with neither kind of blocker publish a
+even if another pass could not complete. Missing, inconclusive or malformed
+output prevents a pass. When all required passes succeed, CI publishes a
 commit-bound advisory review. Full findings and reports are attached as a
-workflow artifact when the GitHub review body is shortened. A verified empty
-downstream diff passes without model output. Repository merge protection is
+workflow artifact when the GitHub review body is shortened. Repository merge protection is
 configured separately.
 
 Before publishing or dismissing requests, CI checks that the PR remains eligible
@@ -88,10 +107,12 @@ and its head is unchanged. When `main` advances, CI requires a unique merge
 base with the PR head and fails the stale review if the PR diff changed or if
 the reviewed and current base tips differ in `AGENTS.md`, `ARCHITECTURE.md`, the
 architecture reviewer, the review workflow (which supplies the shared prompt
-and pins the correctness template version), or any helper in `.github/review/`.
-Unrelated base advances do not prevent posting when the PR diff is unchanged.
-A retry reuses an identical review when available. A current replacement verdict,
-including a verified empty diff, dismisses superseded requests created by this
+and pins the correctness template version), any helper in `.github/review/`,
+or the Rune pin. Unrelated base advances do not prevent posting for ordinary
+PRs when the PR diff is unchanged. Imports must be reviewed against current
+`main`.
+A retry reuses an identical review when available. A current replacement verdict
+dismisses superseded requests created by this
 workflow. It leaves human reviews and other workflows' reviews alone. If GitHub
 rejects a required publication or dismissal, the job fails.
 
@@ -99,8 +120,8 @@ rejects a required publication or dismissal, the job fails.
 
 Only the orchestration workflow on `main` schedules official PR builds. It
 starts on completion of OpenCode Review and checks that the latest review run
-and attempt succeeded for the current PR head and base, either with both
-independent passes or as a verified pure import. GitHub must link the exact
+and attempt succeeded for the current PR head and base with all required
+passes. GitHub must link the exact
 successful job check run to a deployment in `opencode-review`, whose only
 deployment branch policy must be `main`. The workflow name or a lookalike job
 alone confers no permission. No credentials or proof files are uploaded. A PR
@@ -112,8 +133,8 @@ requests a fresh review for an eligible same-repository PR. The read-only build
 plan applies the desktop and WebGPU path filters to the reviewed three-dot diff.
 Before dispatch and again before planning, CI evaluates Rune freshness against
 a fresh fetch of canonical `dev` from a trusted checkout. An older verdict
-without the freshness check cannot authorize a build. A conflict-only import
-also needs certification from that exact review attempt.
+without the freshness check cannot authorize a build. Every import also
+requires the explicit passing compatibility verdict from that exact attempt.
 Compiling guardrails and macOS, Windows, Linux and WebGPU jobs recheck the
 current PR lifecycle, review attempt and exact checkout SHA before running PR
 code. A commit-bound review can publish after a `main` advance when the PR

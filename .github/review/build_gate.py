@@ -12,9 +12,9 @@ WORKFLOW = "opencode-review.yml"
 BUILD_WORKFLOW = "highstate-rune-pr-build.yml"
 GITHUB_API_TIMEOUT = 20
 RUN_PREFIX = "Highstate review v1 |"
-PROOF_STEPS = {"Both independent review passes passed", "Verified pure Rune import"}
+IMPORT_PROOF = "Rune import compatibility review passed"
+PROOF_STEPS = {"Both independent review passes passed", IMPORT_PROOF}
 FRESHNESS_STEP = "Check Rune freshness and determine review scope"
-RESOLUTIONS_STEP = "Certify Rune merge resolutions only"
 REVIEW_START_JOB = "Begin trusted PR review"
 REFRESH_ACTIONS = {"opened", "reopened", "synchronize", "ready_for_review", "edited"}
 REVIEW_ENVIRONMENT = "opencode-review"
@@ -84,7 +84,7 @@ def unique_merge_base(base, head, *, cwd=None):
     revision = result.stdout.strip()
     if result.returncode or not SHA.fullmatch(revision):
         raise Blocked("Cannot determine a unique PR merge base. "
-                      "Update the PR branch by merging the current base branch, then rerun review.")
+                      "Rebase the PR onto current main, then rerun review.")
     return revision
 
 
@@ -280,7 +280,7 @@ class BuildGate(Gate):
         print(f"Review {self.run_id} attempt {self.attempt}, PR #{self.number}: {verdict}.")
         return live
 
-    def require_review_proof(self, *, resolutions_only=False):
+    def require_review_proof(self):
         if self.run["status"] != "completed" or self.run["conclusion"] != "success":
             raise Blocked("The review attempt did not complete successfully.")
         jobs = api(f"repos/{self.repo}/actions/runs/{self.run_id}/attempts/{self.attempt}/jobs")["jobs"]
@@ -296,8 +296,6 @@ class BuildGate(Gate):
                       if step["status"] == "completed" and step["conclusion"] == "success"}
         if FRESHNESS_STEP not in successful:
             raise Blocked("The review did not use the Rune freshness check. Request a fresh review.")
-        if resolutions_only and RESOLUTIONS_STEP not in successful:
-            raise Blocked("The review did not certify Rune merge resolutions. Request a fresh review.")
         self.require_main_deployment(job)
         return step["name"]
 
@@ -363,10 +361,10 @@ class BuildGate(Gate):
                 mode = (Path(scope) / "freshness-mode").read_text().strip()
             except (OSError, subprocess.CalledProcessError) as error:
                 raise Blocked("The reviewed commit did not pass the current Rune freshness and scope checks.") from error
-        if mode not in {"standard", "clean-import", "conflict-import"}:
+        if mode not in {"standard", "clean-import", "adapted-import"}:
             raise Blocked("The Rune freshness check did not report a recognized mode.")
-        if mode == "conflict-import":
-            self.require_review_proof(resolutions_only=True)
+        if mode != "standard" and self.require_review_proof() != IMPORT_PROOF:
+            raise Blocked("This import has no passing compatibility review for the exact review attempt.")
 
     def changed_paths(self):
         merge_base = unique_merge_base(self.base, self.head)
