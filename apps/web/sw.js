@@ -88,17 +88,17 @@ async function reclaimLegacyWasm() {
 
 async function serveShell(event, path) {
   const key = new URL(path, scope);
-  const kept = await caches.match(key, { cacheName: CACHE });
+  const kept = await caches.match(key, { cacheName: CACHE }).catch(() => undefined);
   if (kept) return kept;
   if (!self.navigator.onLine) return Response.error();
 
   // A browser can evict the cache without unregistering the worker. Only restore bytes from
   // this build; the server may already be serving a replacement.
   try {
-    const cache = await caches.open(CACHE);
     const response = await fetch(key, { cache: 'no-cache' });
     await verifyShell(response.clone(), path);
-    await cache.put(key, response.clone());
+    // A verified response can still serve the page if storage is unavailable or full.
+    await caches.open(CACHE).then(cache => cache.put(key, response.clone())).catch(() => {});
     return response;
   } catch {
     if (self.navigator.onLine) event.waitUntil(self.registration.update().catch(() => {}));
