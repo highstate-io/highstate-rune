@@ -2,8 +2,9 @@
 // here instead of the network, and an open with no network still starts the app, which then says
 // it can't reach the server. Only this build's files under the page's folder are answered; the
 // server's API (on the same origin when the page is mounted beside it) always goes to the network.
-// `scripts/web.ps1` writes the build's id and its file list in place of the two names below.
+// `scripts/web-page.mjs` inserts the Wasm build id, offline cache version and shell file list.
 const BUILD = '__BUILD__';
+const OFFLINE_VERSION = '__OFFLINE_VERSION__';
 // Fetched when the worker installs: what the first frame needs.
 const SHELL = __SHELL__;
 // Kept the first time the page asks for one: fonts, catalogs, the dictionary and sounds.
@@ -11,7 +12,7 @@ const LATER = /^(fonts|i18n|spell|sounds|icons|snippets)\//;
 const scope = new URL(self.registration.scope);
 // CacheStorage is shared by the origin. Only retire Highstate builds for this mount.
 const CACHE_PREFIX = `highstate-rune:${encodeURIComponent(scope.pathname)}:`;
-const CACHE = CACHE_PREFIX + BUILD;
+const CACHE = `${CACHE_PREFIX}${BUILD}:${OFFLINE_VERSION}`;
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
