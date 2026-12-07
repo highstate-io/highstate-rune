@@ -79,6 +79,9 @@ def publish(gate):
     temp = Path(env["RUNNER_TEMP"])
     verdict = (temp / "verdict").read_text()
     event = {"PASS": "COMMENT", "REQUEST_CHANGES": "REQUEST_CHANGES"}[verdict]
+    # GitHub disallows requesting changes on the reviewer's own PR.
+    if gate.pr["user"]["login"] == bot:
+        event = "COMMENT"
     active = None
     created_request = None
 
@@ -134,7 +137,7 @@ def publish(gate):
             require_current()
             dismiss(reviews_api, review, "Superseded by this workflow's review of the current revision.")
     require_current()
-    if event == "REQUEST_CHANGES":
+    if verdict == "REQUEST_CHANGES":
         raise SystemExit("Changes required: resolve the blocking findings in the commit-bound review.")
     with open(env["GITHUB_OUTPUT"], "a") as output:
         print(f"verdict={verdict}", file=output)

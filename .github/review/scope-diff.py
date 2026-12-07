@@ -6,7 +6,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-from rune_freshness import FreshnessError, PIN, read_pin, require_ancestor, require_freshness, trusted_base_pin
+from rune_freshness import FreshnessError, PIN, read_pin, require_ancestor, require_current_pin, trusted_base_pin
 
 DIFF = ("diff", "--no-ext-diff", "--no-textconv", "--no-color")
 STAGES = ("1 (merge ancestor)", "2 (Highstate)", "3 (imported Rune)")
@@ -111,7 +111,8 @@ def main(base, merge_base, head, upstream, output):
         require_ancestor(imported, upstream, "The new Rune pin is not in canonical Rune dev.")
         if tree_entry(imported, PIN.encode()) is not None:
             raise FreshnessError(f"Rune now uses Highstate's reserved pin path {PIN}.")
-    require_freshness(previous, imported, upstream)
+    else:
+        require_current_pin(previous, upstream)
 
     baseline = merge_base
     stages, messages = {}, []

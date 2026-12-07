@@ -44,8 +44,10 @@ After merging the import, record it using the
    14 elapsed days old. Without pending commits there is no freshness failure,
    regardless of the age of the pin. Catch up in a dedicated Rune import PR
    based on current `main` before retrying the feature PR. That import must
-   advance the pin enough to clear the threshold and contain only Rune changes
-   and necessary Highstate adaptations or conflict resolutions.
+   advance the pin and contain only Rune changes and necessary Highstate
+   adaptations or conflict resolutions. A large backlog may land in successive
+   reviewed imports. Ordinary PRs remain blocked until the remaining work is
+   below the 14-day threshold.
 2. **Review.** Every import goes to the dedicated
    [compatibility reviewer](../../.github/review/compatibility.md), even with
    no downstream diff. Imports with adaptations or conflicts also get the
@@ -95,7 +97,8 @@ fix. Only defects or rule violations that must be resolved before merge belong
 in that list. Advisory notes do not block.
 
 A valid result from any required pass with an evidenced violation or blocker triggers
-a commit-bound GitHub **Request changes** review and fails the trusted CI job,
+a commit-bound GitHub **Request changes** review (a **Comment** with the same
+blocking findings on the bot's own PR) and fails the trusted CI job,
 even if another pass could not complete. Missing, inconclusive or malformed
 output prevents a pass. When all required passes succeed, CI publishes a
 commit-bound advisory review. Full findings and reports are attached as a

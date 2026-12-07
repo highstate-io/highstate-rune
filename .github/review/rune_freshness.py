@@ -71,18 +71,11 @@ def is_overdue(oldest, now):
     return oldest is not None and now - oldest >= MAX_AGE
 
 
-def require_freshness(previous, imported, upstream):
-    now = int(time.time())
-    oldest = oldest_outstanding(previous, upstream)
-    if not is_overdue(oldest, now):
-        return
-    integrated = datetime.fromtimestamp(oldest, timezone.utc).isoformat()
-    if imported == previous:
+def require_current_pin(pin, upstream):
+    oldest = oldest_outstanding(pin, upstream)
+    if is_overdue(oldest, int(time.time())):
+        integrated = datetime.fromtimestamp(oldest, timezone.utc).isoformat()
         raise FreshnessError(f"Rune work integrated at {integrated} is overdue. {IMPORT_INSTRUCTION}")
-    remaining = oldest_outstanding(imported, upstream)
-    if is_overdue(remaining, now):
-        raise FreshnessError(f"Rune work integrated at {integrated} is overdue. {IMPORT_INSTRUCTION} "
-                             "Advance the Rune pin enough that no outstanding integration is 14 days old.")
 
 
 if __name__ == "__main__":
