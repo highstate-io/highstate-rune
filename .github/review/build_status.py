@@ -315,11 +315,11 @@ def write_status(gate, state, description, target):
        payload={"context": status_context(gate), "state": state, "description": description, "target_url": target})
 
 
-def successful_dispatch_job(dispatch, *, request=None):
+def completed_dispatch_job(dispatch, *, request=None):
     run = dispatch.run
     jobs = (request or api)(f"repos/{dispatch.gate.repo}/actions/runs/{run['id']}/attempts/{run['run_attempt']}/jobs")["jobs"]
-    return any(job["name"] == "dispatch" and job["run_id"] == run["id"] and job["run_attempt"] == run["run_attempt"]
-               and job["status"] == "completed" and job["conclusion"] == "success" for job in jobs)
+    return next((job for job in jobs if job["name"] == "dispatch" and job["run_id"] == run["id"]
+                 and job["run_attempt"] == run["run_attempt"] and job["status"] == "completed" and job["conclusion"]), None)
 
 
 def await_successful_dispatch(dispatch):
@@ -334,7 +334,7 @@ def await_successful_dispatch(dispatch):
     def remaining_budget():
         remaining = deadline - time.monotonic()
         if remaining <= 0:
-            raise Blocked("Could not verify successful dispatcher completion before timeout.")
+            raise ApiUnavailable("Dispatcher completion could not be verified before timeout. Retry the lookup.")
         return remaining
 
     def request(resource):
@@ -349,7 +349,10 @@ def await_successful_dispatch(dispatch):
                 require_canonical_runs(repository, BUILD_WORKFLOW, "refs/heads/main", run, request=request)
                 if run["conclusion"] != "success":
                     raise Blocked("The dispatcher failed or was cancelled.")
-                if successful_dispatch_job(Dispatch(dispatch.gate, run), request=request):
+                job = completed_dispatch_job(dispatch, request=request)
+                if job:
+                    if job["conclusion"] != "success":
+                        raise Blocked("The dispatch job did not succeed.")
                     remaining_budget()
                     return
         except ApiUnavailable:
@@ -373,7 +376,8 @@ def previous_green_dispatch(gate):
             or router["status"] != "completed" or router["conclusion"] != "success"):
         return None
     require_canonical_runs(gate.repo, WORKFLOW, "refs/heads/main", old.gate.run)
-    return old if successful_dispatch_job(old) else None
+    job = completed_dispatch_job(old)
+    return old if job and job["conclusion"] == "success" else None
 
 
 def require_new_review(gate):
