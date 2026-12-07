@@ -10,8 +10,8 @@ local ui = require("@opencode/ui")
 local lists = require("@self/lists")
 local mcp = require("@self/mcp")
 
--- A private host binding for paths returned by the Details server endpoints.
-type FileLinks = { OpenFile: (self: FileLinks, path: string) -> () }
+-- The private file binding is available only to bundled Details.
+type FileLinks = { OpenFile: ((self: FileLinks, path: string) -> ())? }
 
 -- Anchor shared by session header popovers, inset 12 points from the end and 10 from the top, with a height of 28 points.
 local ANCHOR = "session-header-anchor"
@@ -51,7 +51,8 @@ return plugin.defineWindow(function(ctx)
     local Dialog = ctx:GetService("Dialog")
     local System = ctx:GetService("System")
     local Toast = ctx:GetService("Toast")
-    local fileLinks = (ctx:GetService("Links") :: any) :: FileLinks
+    local Links = ctx:GetService("Links")
+    local fileLinks = (Links :: any) :: FileLinks
     lists.init(Theme)
     local changed = ctx:CreateSignal()
     local editor = ctx:CreateEditor()
@@ -84,7 +85,12 @@ return plugin.defineWindow(function(ctx)
         Popover = Popover,
         Layout = Layout,
         openFile = function(path)
-            fileLinks:OpenFile(path)
+            local openFile = fileLinks.OpenFile
+            if openFile then
+                openFile(fileLinks, path)
+            else
+                Links:Open({ href = path })
+            end
         end,
         Commands = Commands,
         System = System,
