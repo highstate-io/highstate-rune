@@ -2,19 +2,21 @@ name: Highstate PR Build Result
 
 on:
   workflow_run:
-    workflows: [Highstate PR Build]
+    workflows: [OpenCode Review, Highstate PR Build]
     types: [completed]
 
 permissions:
   actions: read
+  checks: read
   contents: read
 
 jobs:
   inspect:
-    if: &build-completion >-
+    if: >-
       github.ref == 'refs/heads/main' &&
       (github.event.workflow_run.event == 'workflow_dispatch' ||
-       (github.event.workflow_run.event == 'workflow_run' && github.event.workflow_run.conclusion != 'success'))
+       ((github.event.workflow_run.event == 'workflow_run' || github.event.workflow_run.event == 'pull_request_target') &&
+        github.event.workflow_run.conclusion != 'success'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -56,7 +58,10 @@ jobs:
 
   cleanup:
     # Separate from both the cancelled worker and the serialized status publisher.
-    if: *build-completion
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event.workflow_run.event == 'workflow_dispatch' ||
+       (github.event.workflow_run.event == 'workflow_run' && github.event.workflow_run.conclusion != 'success'))
     permissions:
       actions: read
       contents: write

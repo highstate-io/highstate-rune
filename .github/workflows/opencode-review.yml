@@ -19,18 +19,47 @@ on:
 
 permissions:
   actions: read
+  checks: read
   contents: read
   pull-requests: write
+  statuses: read
 
 jobs:
-  review:
-    if: >-
+  begin:
+    name: Begin trusted PR review
+    if: &eligible-review >-
       github.ref == 'refs/heads/main' &&
       github.workflow_ref == format('{0}/.github/workflows/opencode-review.yml@refs/heads/main', github.repository) &&
       github.sha == github.event.pull_request.base.sha && !github.event.pull_request.draft &&
       (github.event.action != 'edited' || github.event.changes.base.ref.from != null) &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.actor != 'dependabot[bot]'
+    concurrency:
+      group: highstate-pr-status-${{ github.event.pull_request.head.sha }}
+      queue: max
+    # Completion can verify that the exact job started on main even if it
+    # subsequently failed or was cancelled. No model secrets are passed here.
+    environment: opencode-review
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+      statuses: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Mark the reviewed SHA pending and cancel older PR workers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/review/build_status.py start-review
+
+  review:
+    needs: begin
+    if: *eligible-review
     concurrency:
       group: opencode-review-${{ github.event.pull_request.number }}
       queue: max
@@ -57,6 +86,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 base/.github/review/publish.py --check-latest
+
+      - name: Require the current attempt's pending PR build status
+        timeout-minutes: 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 base/.github/review/build_status.py require-review-start
 
       - name: Check Rune freshness and determine review scope
         id: scope

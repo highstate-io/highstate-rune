@@ -14,6 +14,7 @@ RUN_PREFIX = "Highstate review v1 |"
 PROOF_STEPS = {"Both independent review passes passed", "Verified pure Rune import"}
 FRESHNESS_STEP = "Check Rune freshness and determine review scope"
 RESOLUTIONS_STEP = "Certify Rune merge resolutions only"
+REVIEW_START_JOB = "Begin trusted PR review"
 REFRESH_ACTIONS = {"opened", "reopened", "synchronize", "ready_for_review", "edited"}
 REVIEW_ENVIRONMENT = "opencode-review"
 TAG_PREFIX = "highstate-pr-ci-"
@@ -182,11 +183,15 @@ class BuildGate(Gate):
             raise Blocked("The base SHA changed since this event. Request a fresh review and build.")
         return live
 
-    def require_latest_success(self):
+    def require_latest(self):
         latest = self.latest_review()
         if (latest is None or latest["id"] != self.run_id or latest["run_attempt"] != self.attempt
                 or latest["display_title"] != self.title or latest["head_sha"] != self.head):
             raise Blocked("This review run or attempt was superseded.")
+        return latest
+
+    def require_latest_success(self):
+        latest = self.require_latest()
         if latest["status"] != "completed" or latest["conclusion"] != "success":
             raise Blocked(f"Review {self.run_id} attempt {self.attempt} has not successfully completed.")
 
@@ -220,21 +225,35 @@ class BuildGate(Gate):
         self.require_main_deployment(job)
         return step["name"]
 
+    def started_in_review_environment(self):
+        # A failed or cancelled review needs no verdict. It must still be a
+        # check run that actually started in the main-only environment.
+        jobs = api(f"repos/{self.repo}/actions/runs/{self.run_id}/attempts/{self.attempt}/jobs")["jobs"]
+        for job in jobs:
+            if (job["name"] == REVIEW_START_JOB and job["run_id"] == self.run_id
+                    and job["run_attempt"] == self.attempt and job["head_sha"] == self.head
+                    and job["status"] == "completed" and job["conclusion"] in {"success", "failure", "cancelled", "timed_out"}
+                    and any(step["name"] == "Set up job" and step["status"] == "completed" and step["conclusion"] == "success"
+                            for step in (job.get("steps") or []))):
+                self.require_main_deployment(job)
+                return True
+        return False
+
     def require_main_deployment(self, job):
         # GitHub attaches a deployment to the actual job check run when it runs
         # in an environment. A PR can imitate a run name or step, but cannot
-        # attach a deployment to a check via the public Checks API or finish
+        # attach a deployment to a check via the public Checks API or run
         # a job in this environment from a ref its branch policy prohibits.
         job_id = int(job["id"])
         check = api(f"repos/{self.repo}/check-runs/{job_id}")
         deployment = check.get("deployment") or {}
         if (check["id"] != job_id or check["check_suite"]["id"] != self.check_suite_id
                 or check["app"]["slug"] != "github-actions" or check["head_sha"] != self.head
-                or check["status"] != "completed" or check["conclusion"] != "success"
+                or check["status"] != "completed" or check["conclusion"] != job["conclusion"]
                 or not isinstance(deployment.get("id"), int) or deployment["id"] <= 0
                 or deployment.get("original_environment") != REVIEW_ENVIRONMENT
                 or deployment.get("environment") != REVIEW_ENVIRONMENT):
-            raise Blocked("The successful review check has no GitHub deployment in the protected review environment.")
+            raise Blocked("The review check has no GitHub deployment in the protected review environment.")
         root = f"repos/{self.repo}/environments/{REVIEW_ENVIRONMENT}"
         environment = api(root)
         policies = api(f"{root}/deployment-branch-policies")

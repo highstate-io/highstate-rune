@@ -123,17 +123,24 @@ candidate jobs check the same workflow SHA and use the exact reviewed candidate
 SHA only as build input. Candidate jobs have read-only tokens, no environment
 or secrets, and a per-tag cache scope that cannot write `main` caches. They only
 restore caches and produce artifacts. The dispatcher cancels older workers for
-the same PR; a separate trusted workflow removes disposable tags even when
-those workers are cancelled. Reserve this tag prefix for the dispatcher.
+the same review when retrying a dispatch. A separate trusted workflow removes
+disposable tags even when workers are cancelled. Reserve this tag prefix for
+the dispatcher.
 
 The trusted workflows report `Highstate PR Build` as a commit status on the
-reviewed head. The dispatcher sets it pending. Completion reports success only
-when all selected builds pass or no build paths match. Dispatch failure,
-unexpected skips, cancellation and supersession finish it as a failure. Status
-writes are ordered on the reviewed SHA so older attempts cannot replace a newer
-result. No repository protection settings are changed by these workflows.
+reviewed head. The first job of each eligible current review sets it pending
+and cancels older workers for that PR, before Rune freshness or either review
+pass runs. A failed or cancelled review that started in the protected review
+environment reports failure, including when freshness fails before the model
+calls. The dispatcher can only take over the status of the exact review
+attempt that passed. Build completion reports success only when all selected
+builds pass or no build paths match. Dispatch failure, unexpected skips,
+cancellation and supersession finish it as a failure. Status writes are ordered
+on the reviewed SHA so older attempts cannot replace a newer result. No
+repository protection settings are changed by these workflows.
 
-A failed or cancelled review can be retried; successful completion starts
-dispatch automatically. To retry a build after tag cleanup, rerun its trusted
-dispatch job. If the review is no longer current, trigger a fresh review.
+A failed or cancelled review can be retried by rerunning all its jobs;
+successful completion starts dispatch automatically. To retry a build after
+tag cleanup, rerun its trusted dispatch job. If the review is no longer current,
+trigger a fresh review.
 Manual builds and WebGPU pushes to `main` remain independent.

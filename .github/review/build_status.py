@@ -9,7 +9,8 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from build_gate import ApiUnavailable, Blocked, BuildGate, BUILD_WORKFLOW, TAG, TAG_PREFIX, api, gh
+from build_gate import (ApiUnavailable, Blocked, BuildGate, Gate, BUILD_WORKFLOW, RUN_PREFIX, TAG, TAG_PREFIX,
+                        WORKFLOW, api, gh, identified_run)
 
 CONTEXT = "Highstate PR Build"
 DISPATCH_TITLE = re.compile(r"Dispatch reviewed PR \| ([1-9][0-9]*) \| ([1-9][0-9]*)")
@@ -24,6 +25,24 @@ class Owner:
     review_attempt: int
     dispatch: int
     dispatch_attempt: int
+
+
+def status_target(gate, run_id, attempt, owner):
+    base = f"{os.environ['GITHUB_SERVER_URL']}/{gate.repo}/actions/runs/{run_id}/attempts/{attempt}"
+    return f"{base}#review-{owner.review}-{owner.review_attempt}-build-{owner.dispatch}"
+
+
+@dataclass(frozen=True)
+class Review:
+    gate: BuildGate
+
+    @property
+    def owner(self):
+        return Owner(self.gate.run_number, self.gate.attempt, 0, self.gate.attempt)
+
+    @property
+    def target(self):
+        return status_target(self.gate, self.gate.run_id, self.gate.attempt, self.owner)
 
 
 @dataclass(frozen=True)
@@ -41,8 +60,7 @@ class Dispatch:
 
     @property
     def target(self):
-        base = f"{os.environ['GITHUB_SERVER_URL']}/{self.gate.repo}/actions/runs/{self.run['id']}"
-        return f"{base}/attempts/{self.owner.dispatch_attempt}#review-{self.owner.review}-{self.owner.review_attempt}-build-{self.owner.dispatch}"
+        return status_target(self.gate, self.run["id"], self.owner.dispatch_attempt, self.owner)
 
 
 def build_run(repository, run, event):
@@ -89,6 +107,52 @@ def event_source():
     return payload["workflow_run"]
 
 
+def current_review(repository):
+    if (os.environ["GITHUB_EVENT_NAME"] != "pull_request_target" or os.environ["GITHUB_REF"] != "refs/heads/main"
+            or os.environ["GITHUB_WORKFLOW_REF"] != f"{repository}/.github/workflows/{WORKFLOW}@refs/heads/main"):
+        raise Blocked("Only the trusted main review can claim a PR build status.")
+    event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+    expected = Gate(repository, event)
+    gate = BuildGate(repository, int(os.environ["GITHUB_RUN_ID"]), int(os.environ["GITHUB_RUN_ATTEMPT"]))
+    if gate.title != expected.title or gate.base != os.environ["GITHUB_SHA"]:
+        raise Blocked("The review does not match the authorized main event and revision.")
+    gate.require_current()
+    if gate.require_latest()["status"] != "in_progress":
+        raise Blocked("Only the current running review can begin a build status.")
+    return Review(gate)
+
+
+def start_review(review):
+    if not publish_status(review, "pending", "Waiting for Rune freshness and PR review", claim=True):
+        raise Blocked("A newer or terminal status already owns this review.")
+    cancel_superseded(review)
+
+
+def failed_review(repository, source):
+    if (source["conclusion"] in (None, "success") or not identified_run(repository, source)
+            or not source["display_title"].startswith(RUN_PREFIX + " ")):
+        return None
+    gate = BuildGate(repository, int(source["id"]), int(source["run_attempt"]), historical=True)
+    if gate.run["status"] != "completed" or gate.run["conclusion"] != source["conclusion"]:
+        raise Blocked("The review completion event does not match the GitHub attempt.")
+    if not gate.started_in_review_environment():
+        print("No protected review job started; ignoring the unverified review completion.")
+        return None
+    return Review(gate)
+
+
+def complete_review(review):
+    # A failed checkout or runner can prevent the initial claim. A proven
+    # completion may still retire an older status, but never for a stale attempt.
+    try:
+        review.gate.require_current()
+        review.gate.require_latest()
+    except Blocked as error:
+        print(f"Ignoring stale review completion: {error}")
+        return
+    publish_status(review, "failure", "Rune freshness or PR review failed, was skipped, or was cancelled", claim=True)
+
+
 def current_dispatch(repository, source):
     run_id = int(os.environ["GITHUB_RUN_ID"])
     attempt = int(os.environ["GITHUB_RUN_ATTEMPT"])
@@ -99,6 +163,8 @@ def current_dispatch(repository, source):
             or os.environ["GITHUB_SHA"] != gate.base):
         raise Blocked("The dispatcher is not running from the reviewed main revision and attempt.")
     gate.require_success()
+    if not gate.started_in_review_environment():
+        raise Blocked("This review did not start in the protected status job. Request a fresh review.")
     return dispatch
 
 
@@ -136,6 +202,41 @@ def publish_status(dispatch, state, description, *, claim=False):
     gh("--method", "POST", f"repos/{gate.repo}/statuses/{gate.head}", "--input", "-",
        payload={"context": CONTEXT, "state": state, "description": description, "target_url": dispatch.target})
     return True
+
+
+def require_review_claim(dispatch):
+    previous = previous_status(dispatch)
+    if previous and previous["creator"]["login"] == "github-actions[bot]":
+        review = Review(dispatch.gate)
+        owner = describe_owner(dispatch, previous["target_url"])
+        if (owner.review == review.owner.review and owner.review_attempt == review.owner.review_attempt
+                and (owner.dispatch > 0 or (previous["target_url"] == review.target and previous["state"] == "pending"))):
+            return
+    raise Blocked("The exact review attempt does not own the PR build status.")
+
+
+def require_pending_status(reporting):
+    for retry in range(3):
+        status = previous_status(reporting)
+        if status is not None:
+            if (status["target_url"] == reporting.target and status["state"] == "pending"
+                    and status["creator"]["login"] == "github-actions[bot]"):
+                return
+            if describe_owner(reporting, status["target_url"]) >= reporting.owner:
+                break
+        if retry < 2:
+            time.sleep(2)
+    raise Blocked("This attempt no longer owns the pending PR build status.")
+
+
+def finish_build(dispatch, state, description, *, claim=False):
+    gate = dispatch.gate
+    latest = gate.latest_review()
+    if (latest and latest["head_sha"] == gate.head
+            and (latest["id"], latest["run_attempt"]) != (gate.run_id, gate.attempt)):
+        print("A newer review of this commit owns status publication.")
+        return
+    publish_status(dispatch, state, description, claim=claim)
 
 
 def cancel_superseded(dispatch):
@@ -180,6 +281,7 @@ def remove_tag(repository, ref):
 
 def launch(dispatch):
     gate = dispatch.gate
+    require_review_claim(dispatch)
     if not publish_status(dispatch, "pending", "Waiting for the selected PR builds", claim=True):
         print("A newer or terminal status already owns this build.")
         return
@@ -198,7 +300,7 @@ def launch(dispatch):
            payload={"ref": tag, "inputs": {"pr-number": str(gate.number), "review-run": str(gate.run_id),
                                           "review-attempt": str(gate.attempt)}})
     except (ApiUnavailable, Blocked, ValueError, KeyError, subprocess.CalledProcessError):
-        publish_status(dispatch, "failure", "PR build dispatch failed or was superseded")
+        finish_build(dispatch, "failure", "PR build dispatch failed or was superseded")
         raise
     print(f"Dispatched read-only PR candidate jobs on {ref}.")
 
@@ -207,58 +309,75 @@ def completed_build(repository, run, dispatch, tag):
     if tag is None:
         # Success means the dispatcher handed off; only the worker can finish that status.
         if run["conclusion"] != "success":
-            dispatch.gate.require_review_proof()
-            publish_status(dispatch, "failure", "PR build dispatcher failed or was cancelled", claim=True)
+            gate = dispatch.gate
+            gate.require_review_proof()
+            if gate.started_in_review_environment():
+                try:
+                    require_review_claim(dispatch)
+                except Blocked as error:
+                    print(f"Ignoring dispatcher completion: {error}")
+                    return
+                finish_build(dispatch, "failure", "PR build dispatcher failed or was cancelled", claim=True)
         return
     if run["run_attempt"] != 1:
         return
     gate = dispatch.gate
     if run["conclusion"] != "success":
-        publish_status(dispatch, "failure", "Selected PR builds failed, were skipped, or were cancelled")
+        finish_build(dispatch, "failure", "Selected PR builds failed, were skipped, or were cancelled")
         return
     jobs = api(f"repos/{repository}/actions/runs/{int(run['id'])}/attempts/1/jobs")["jobs"]
     results = [job for job in jobs if job["name"] == AGGREGATE_JOB]
     if (len(results) != 1 or results[0]["run_id"] != run["id"] or results[0]["run_attempt"] != 1
             or results[0]["head_sha"] != gate.base or results[0]["status"] != "completed"
             or results[0]["conclusion"] != "success"):
-        publish_status(dispatch, "failure", "PR builds did not report all selected results")
+        finish_build(dispatch, "failure", "PR builds did not report all selected results")
         return
     try:
         gate.require_current()
         gate.require_latest_success()
     except Blocked:
-        publish_status(dispatch, "failure", "PR build was superseded")
+        finish_build(dispatch, "failure", "PR build was superseded")
         return
     steps = results[0].get("steps") or []
     no_builds = any(step["name"] == "No build paths matched" and step["conclusion"] == "success" for step in steps)
-    publish_status(dispatch, "success", "No build paths matched" if no_builds else "All selected PR builds passed")
+    finish_build(dispatch, "success", "No build paths matched" if no_builds else "All selected PR builds passed")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("prepare", "dispatch", "authorize-worker", "inspect", "complete", "cleanup"))
+    parser.add_argument("mode", choices=("start-review", "require-review-start", "prepare", "dispatch", "authorize-worker",
+                                         "inspect", "complete", "cleanup"))
     mode = parser.parse_args().mode
     repository = os.environ["GITHUB_REPOSITORY"]
+    if mode == "start-review":
+        start_review(current_review(repository))
+        return
+    if mode == "require-review-start":
+        review = current_review(repository)
+        if not review.gate.started_in_review_environment():
+            raise Blocked("The status job did not start in this review attempt. Rerun all review jobs.")
+        require_pending_status(review)
+        return
     if mode == "authorize-worker":
         run = api(f"repos/{repository}/actions/runs/{int(os.environ['GITHUB_RUN_ID'])}")
         tag = worker_tag(repository, run)
         if (tag is None or tag.string != os.environ["GITHUB_REF"] or run["run_attempt"] != 1):
             raise Blocked("This is not the first attempt at an isolated PR worker.")
         dispatch = worker_metadata(repository, run, tag)
-        for retry in range(3):
-            status = previous_status(dispatch)
-            if status is not None:
-                if (status["target_url"] == dispatch.target and status["state"] == "pending"
-                        and status["creator"]["login"] == "github-actions[bot]"):
-                    return
-                if describe_owner(dispatch, status["target_url"]) >= dispatch.owner:
-                    break
-            if retry < 2:
-                time.sleep(2)
-        raise Blocked("The dispatcher no longer owns the pending PR build status.")
+        require_pending_status(dispatch)
+        return
     source = event_source()
-    if mode in ("prepare", "dispatch"):
+    if mode in ("inspect", "complete") and source["event"] == "pull_request_target":
+        review = failed_review(repository, source)
+        if review is None:
+            return
+        if mode == "complete":
+            complete_review(review)
+            return
+        gate = review.gate
+    elif mode in ("prepare", "dispatch"):
         dispatch = current_dispatch(repository, source)
+        gate = dispatch.gate
         if mode == "dispatch":
             launch(dispatch)
             return
@@ -272,6 +391,7 @@ def main():
             if source["conclusion"] == "success" or not DISPATCH_TITLE.fullmatch(source["display_title"]):
                 return
             dispatch = dispatch_metadata(repository, source)
+        gate = dispatch.gate
         if mode == "complete":
             completed_build(repository, source, dispatch, tag)
             return
@@ -283,7 +403,7 @@ def main():
                     remove_tag(repository, row["ref"])
             return
     with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-        print(f"head-sha={dispatch.gate.head}", file=output)
+        print(f"head-sha={gate.head}", file=output)
 
 
 if __name__ == "__main__":
