@@ -163,8 +163,8 @@ def render():
 # Bound the rendered body, including Markdown escaping and both evidence lists.
 limit = 64000  # Leave room for the workflow review marker.
 if len(render().encode()) > limit:
-    run = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
-    header += f"Shortened for GitHub. Full findings and reports: [full-pr-review artifact]({run}#artifacts).\n\n"
+    # Publication prepends the actual artifact URL returned by a successful upload.
+    limit -= 1024
     remaining = limit - len(header.encode()) - sum(len(label.encode()) for label in sections) - (len(sections) - 1)
     marker = "\n…\n".encode()
     for count, label in enumerate(sorted(sections, key=lambda key: len(sections[key].encode()))):

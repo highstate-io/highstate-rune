@@ -279,6 +279,18 @@ jobs:
           python3 base/.github/review/comment.py
           echo "verdict=$(cat "$RUNNER_TEMP/verdict")" >> "$GITHUB_OUTPUT"
 
+      - name: Preserve full reports when the comment is shortened
+        id: reports
+        if: steps.format.outputs.shortened == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: full-pr-review-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/correctness.md
+            ${{ runner.temp }}/architecture.md
+            ${{ runner.temp }}/compatibility.md
+          if-no-files-found: error
+
       - name: Publish commit-bound review and enforce verdict
         id: publish
         timeout-minutes: 3
@@ -289,6 +301,8 @@ jobs:
           REVIEWED_BASE: ${{ github.event.pull_request.base.sha }}
           REVIEW_VERDICT: ${{ steps.format.outputs.verdict }}
           REVIEW_MODE: ${{ steps.scope.outputs.freshness_mode }}
+          REVIEW_SHORTENED: ${{ steps.format.outputs.shortened }}
+          REPORT_URL: ${{ steps.reports.outputs.artifact-url }}
         run: |
           if [[ "$REVIEW_VERDICT" == PASS ]]; then
             (
@@ -324,14 +338,3 @@ jobs:
       - name: Require an explicit verdict
         if: steps.publish.outputs.verdict != 'PASS'
         run: exit 1
-
-      - name: Preserve full reports when the comment is shortened
-        if: ${{ !cancelled() && steps.format.outputs.shortened == 'true' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: full-pr-review
-          path: |
-            ${{ runner.temp }}/correctness.md
-            ${{ runner.temp }}/architecture.md
-            ${{ runner.temp }}/compatibility.md
-          if-no-files-found: error

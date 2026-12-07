@@ -115,7 +115,15 @@ def publish(gate):
              if (review.get("user") or {}).get("login") == bot and (review.get("body") or "").startswith(marker)]
     event_state = {"COMMENT": "COMMENTED", "REQUEST_CHANGES": "CHANGES_REQUESTED"}
 
-    body = marker + (temp / "comment.md").read_text()
+    body = marker
+    if env.get("REVIEW_SHORTENED") == "true":
+        url = env.get("REPORT_URL")
+        if not url:
+            raise Blocked("Cannot publish a shortened review without the uploaded report URL.")
+        body += f"Shortened for GitHub. [Full findings and reports]({url}).\n\n"
+    body += (temp / "comment.md").read_text()
+    if len(body.encode()) > 65536:
+        raise Blocked("Review with artifact link exceeds the GitHub comment budget.")
     active = next((review for review in reversed(owned) if review["commit_id"] == head
                    and review["state"] == event_state[event] and review["body"] == body), None)
     if active is None:

@@ -106,8 +106,8 @@ a commit-bound GitHub **Request changes** review (a **Comment** with the same
 blocking findings on the bot's own PR) and fails the trusted CI job,
 even if another pass could not complete. Missing, inconclusive or malformed
 output prevents a pass. When all required passes succeed, CI publishes a
-commit-bound advisory review. Full findings and reports are attached as a
-workflow artifact when the GitHub review body is shortened. Repository merge protection is
+commit-bound advisory review. If the body is shortened, CI uploads the full findings and
+reports first and links that attempt's artifact directly in the review. Repository merge protection is
 configured separately.
 
 Before publishing or dismissing requests, CI checks that the PR remains eligible
