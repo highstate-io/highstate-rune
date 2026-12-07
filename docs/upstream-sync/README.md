@@ -10,8 +10,11 @@ The [upstream ownership rule](../../AGENTS.md#upstream-behaviour) applies
 inside this checkout as well as on GitHub. Sync imports the upstream team's
 work as provided. Adapt inherited code here when Highstate needs different
 behaviour. For a Rune bug, record the upstream evidence; a maintainer decides
-whether to open an upstream PR. Import the revision containing the fix once
-it lands upstream.
+whether to open an upstream PR. For a confirmed upstream bug encountered
+during review, the Highstate PR report includes an **Upstream follow-up**
+note, even on a pass: the symptom, triggering conditions, expected behaviour
+and a reference to the relevant lines at the pinned Rune SHA. Import the
+revision containing the fix once it lands upstream.
 The diff identifies candidate changes, not ownership of a whole file or module.
 
 `rune.rev` pins the exact imported commit from `anomalyco/opencode-rune:dev`.

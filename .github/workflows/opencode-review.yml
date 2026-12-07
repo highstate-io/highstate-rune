@@ -158,7 +158,13 @@ jobs:
           file. A rename, adjacent edit or context line alone is not evidence
           of ownership or a violation. If the bug also affects Rune itself,
           cite the upstream location and ask to withdraw any unrelated local fix.
-          Leave the decision to open an upstream PR to a maintainer.
+          For a confirmed upstream bug encountered during this review, leave
+          an "Upstream follow-up" note in the report, even when the verdict is
+          PASS. State what fails, under what conditions, the expected behaviour,
+          and the pinned Rune SHA, path and lines. Explain why this predates the
+          Highstate change. Distinguish source evidence from a reproduction you
+          actually ran. Do not block solely on pre-existing upstream behaviour
+          or open an upstream PR; the note is for a maintainer to act on.
           Canonical Rune changes are evidence for the compatibility assessment,
           not ownership violations. Removed conflict markers are not defects.
 
