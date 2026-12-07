@@ -88,7 +88,9 @@ class Worker:
 
     @property
     def target(self):
-        return f"{self.dispatch.target}-worker-{self.run_id}-{self.nonce}"
+        target = status_target(self.gate, self.run_id, 1, self.owner)
+        return (f"{target}-dispatcher-{self.dispatch.run['id']}-{self.owner.dispatch_attempt}"
+                f"-worker-{self.run_id}-{self.nonce}")
 
 
 def build_run(repository, run, event):
@@ -229,13 +231,15 @@ def current_dispatch(repository, source):
 def status_identity(gate, target):
     repo = re.escape(f"{os.environ['GITHUB_SERVER_URL']}/{gate.repo}/actions/runs/")
     match = re.fullmatch(repo + rf"([1-9][0-9]*)/attempts/([0-9]+)#pr-{gate.number}-review-([0-9]+)-([0-9]+)-build-([0-9]+)"
-                         r"(?:-worker-([1-9][0-9]*)-([0-9a-f]{32}))?",
+                         r"(?:-dispatcher-([1-9][0-9]*)-([1-9][0-9]*)-worker-([1-9][0-9]*)-([0-9a-f]{32}))?",
                          target or "")
-    if not match:
+    if not match or (match[6] and (match[1] != match[8] or match[2] != "1")):
         raise Blocked(f"Unexpected owner of the {status_context(gate)} status.")
-    run, attempt, review, review_attempt, router = map(int, match.groups()[:5])
-    binding = (int(match[6]), match[7]) if match[6] else None
-    return run, Owner(review, review_attempt, router, attempt), binding
+    run, attempt, review, review_attempt, dispatch_number = map(int, match.groups()[:5])
+    # Worker links carry the dispatcher's identity separately from the page they open.
+    if match[6]:
+        return int(match[6]), Owner(review, review_attempt, dispatch_number, int(match[7])), (run, match[9])
+    return run, Owner(review, review_attempt, dispatch_number, attempt), None
 
 
 def describe_owner(reporting, target):
@@ -399,11 +403,12 @@ def require_pending_status(reporting):
 
 
 def bound_worker(dispatch, status):
-    if (not status or status["creator"]["login"] != "github-actions[bot]" or status["state"] != "pending"
-            or not (status["target_url"] or "").startswith(dispatch.target + "-worker-")):
+    if not status or status["creator"]["login"] != "github-actions[bot]" or status["state"] != "pending":
         return None
-    _, _, binding = status_identity(dispatch.gate, status["target_url"])
-    return Worker(dispatch, *binding)
+    run_id, owner, binding = status_identity(dispatch.gate, status["target_url"])
+    if binding is not None and run_id == dispatch.run["id"] and owner == dispatch.owner:
+        return Worker(dispatch, *binding)
+    return None
 
 
 def cancel_superseded(dispatch):
