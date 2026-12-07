@@ -84,6 +84,7 @@ def compatibility_checks(result):
         raise ValueError("Expected compatibility checks grounded in the upstream delta")
     previous = (context / "previous-rune-revision").read_text().strip()
     lines = [f"Rune `{previous}` → `{revision}`"]
+    consumers = set()
     for check in checks:
         if not isinstance(check, dict) or check.keys() != {"rune_path", "highstate_path", "assessment"}:
             raise ValueError("Invalid compatibility check")
@@ -100,8 +101,9 @@ def compatibility_checks(result):
                                       capture_output=True).stdout == b"blob\n" for ref in ("REVIEWED_HEAD", "REVIEWED_BASE")):
                 raise ValueError(f"No Highstate consumer at {consumer!r}")
             target = f"`{inline(consumer)}`"
+            consumers.add(os.fsencode(consumer))
         lines.append(f"- `{inline(rune)}` → {target}: {assessment}")
-    return "\n".join(lines)
+    return "\n".join(lines), consumers
 
 
 passes = (context / "review-passes").read_text().splitlines()
@@ -124,7 +126,6 @@ for name in passes:
         violations = result["violations"]
         blockers = result["blockers"]
         validate_findings(violations, ownership_limits, "Rune ownership", changed)
-        validate_findings(blockers, blocker_limits, "Highstate blocker", blocker_paths)
         if result["verdict"] == "INCONCLUSIVE" and not (violations or blockers):
             raise ValueError("Review was inconclusive")
         if result["verdict"] != ("REQUEST_CHANGES" if violations or blockers else "PASS"):
@@ -133,7 +134,10 @@ for name in passes:
         if not bounded_text(report, 60_000):
             raise ValueError("Missing or oversized report")
         if name == "compatibility":
-            report += "\n\n" + compatibility_checks(result)
+            checks, consumers = compatibility_checks(result)
+            report += "\n\n" + checks
+            blocker_paths |= consumers
+        validate_findings(blockers, blocker_limits, "Highstate blocker", blocker_paths)
         entries = {
             ownership_heading: [ownership_entry(title, violation) for violation in violations],
             blocker_heading: [blocker_entry(title, blocker) for blocker in blockers],

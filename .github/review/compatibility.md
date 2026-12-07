@@ -33,4 +33,6 @@ null if there is no consumer), and `assessment` (one line, up to 1000 bytes,
 explaining the change, impact or reason it does not apply). A PASS for a
 nonempty upstream delta requires concrete checks. For blockers you may cite a
 file in the pre-existing downstream patch or the pin for an import-wide
-blocker. Ownership violations still require an actual downstream edit.
+blocker. To cite an unchanged inherited caller as a blocker, include that
+same path as `highstate_path` in a check that names its changed Rune contract.
+Ownership violations still require an actual downstream edit.
