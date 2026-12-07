@@ -55,10 +55,9 @@ function packagedModules(packaged) {
       throw new Error(`Could not read packaged module ${path}: ${error.message}`)
     }
     for (const specifier of imports) {
-      if (specifier.startsWith("/") && !specifier.startsWith("//")) {
-        throw new Error(`Packaged module ${path} imports ${specifier} from the origin root; use a relative path`)
+      if (!specifier.startsWith("./") && !specifier.startsWith("../")) {
+        throw new Error(`Packaged module ${path} imports ${specifier}; offline modules require a relative ./ or ../ path`)
       }
-      if (!specifier.startsWith("./") && !specifier.startsWith("../")) continue
       const url = new URL(specifier, file)
       const target = relative(out, fileURLToPath(url)).split(sep).join("/")
       if (!available.has(target) || target === "index.html" || target === "sw.js") {
