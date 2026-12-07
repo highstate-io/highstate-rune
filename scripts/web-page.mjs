@@ -100,6 +100,7 @@ const packaged = files(out).map((file) => relative(out, file).split(sep).join("/
 // A bridge replaces the manifest and rewrites the page and worker. A static
 // host must not negotiate an older compressed copy of any of those files.
 const staleSidecars = new Set(packaged.filter(path => /^(index\.html|sw\.js|manifest\.webmanifest)\.(br|gz)$/.test(path)))
+const compressedSuffix = /\.(br|gz)$/
 // Keep the required package layout even when a directory has no matching shell files.
 for (const dir of ["icons", "fonts"]) readdirSync(join(out, dir))
 const modules = packagedModules(packaged)
@@ -109,13 +110,13 @@ const shell = [...new Set([
   "app_bg.wasm",
   "manifest.webmanifest",
   ...manifest.locales.filter(({ id }) => id !== "en").map(({ id }) => `i18n/${id}.json`),
-  ...packaged.filter((f) => /^(fonts|i18n|spell|sounds|icons|snippets)\//.test(f) && !f.endsWith(".br")),
+  ...packaged.filter((f) => /^(fonts|i18n|spell|sounds|icons|snippets)\//.test(f) && !compressedSuffix.test(f)),
 ])]
-// Brotli sidecars affect the build version, but fetch the ordinary URLs:
+// Compressed sidecars affect the build version, but fetch the ordinary URLs:
 // the server negotiates the encoding and the browser verifies decoded bytes.
 const cacheFiles = new Set(shell.slice(1))
 for (const path of packaged) {
-  if (!staleSidecars.has(path) && path.endsWith(".br") && shell.includes(path.slice(0, -3))) {
+  if (!staleSidecars.has(path) && compressedSuffix.test(path) && shell.includes(path.replace(compressedSuffix, ""))) {
     cacheFiles.add(path)
   }
 }
