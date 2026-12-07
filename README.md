@@ -3,6 +3,7 @@
 Highstate Designer is being brought to a native client built on [Rune](https://github.com/anomalyco/rune). The goal is to open a Highstate project, edit its Pulumi architecture on a canvas, and inspect component state and operation history. This checkout still includes the inherited desktop shell and agent-session UI.
 
 - [Highstate documentation](https://highstate.io)
+- [Highstate changelog](CHANGELOG.md)
 - [Upstream desktop client](https://github.com/anomalyco/opencode-rune)
 - [Contribution boundary](AGENTS.md#upstream-behaviour): we maintain only Highstate's changes. OpenCode Rune is a trusted dependency maintained by its own team; its code stays read-only even in this fork.
 - [License](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md)

@@ -20,6 +20,9 @@ the provenance. A cherry-pick without upstream ancestry is reviewed as a local
 patch. CI verifies the pin against the common history; missing, ambiguous or
 inconsistent provenance fails preparation rather than silently skipping review.
 
+After merging the import, record it using the
+[Highstate changelog rules](../releasing.md#changelog).
+
 ### PR check order
 
 1. **Check Rune freshness.** Compare the Rune commit imported into Highstate

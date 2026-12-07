@@ -15,3 +15,19 @@ The [PR workflow](../.github/workflows/highstate-rune-pr-build.yml) runs guardra
 Keep release credentials out of build jobs. A signing job must verify the artifact against the digest from the build job before signing it.
 
 Desktop updates have no Highstate release feed.
+
+## Changelog
+
+[`CHANGELOG.md`](../CHANGELOG.md) is the Highstate changelog. Keep current
+changes under `Unreleased`. When a Highstate release is published, move those
+entries under its version and date.
+
+- Under `Highstate`, add a short entry in the PR that changes behaviour or
+  compatibility. Describe the effect on users, plugin authors, or contributors.
+  Call out breaking changes and link to migration steps when applicable. Omit
+  internal refactors and routine maintenance that change none of these things.
+- Under `Upstream`, record each merged Rune import in a changelog-only
+  follow-up PR. Use one line, `Updated OpenCode Rune to <short SHA>.`, with the
+  short SHA linked to the full commit from
+  [`rune.rev`](upstream-sync/rune.rev) as landed by that import. Leave upstream
+  release notes and individual changes in Rune’s history.

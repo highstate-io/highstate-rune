@@ -1,0 +1,30 @@
+# Highstate Changelog
+
+Changes to Highstate are listed here. Rune imports have their own section.
+
+## Unreleased
+
+### Highstate
+
+- The desktop and web clients use Highstate branding. On Windows, Highstate
+  registers its own project-link scheme and leaves `opencode://` to OpenCode.
+- Removed the embedded Chromium browser. External links and OAuth still open in
+  the system browser. When restoring a workspace, Highstate drops retired
+  browser tabs and keeps the remaining panels.
+- The plugin host requires contract 2.x. Plugins using 1.x must follow the
+  [migration guidance](crates/highstate-plugin-spec/docs/api.md#versioning).
+- Highstate no longer treats internal server artifact URLs as file paths or
+  offers to open them in the browser. The reply menu can still copy them.
+- Saved tool previews restore results and errors written under either the old
+  OpenCode metadata keys or the renamed Highstate keys.
+- Highstate’s web preferences and sign-in records are separate from Rune’s.
+  Each deployment path has its own installed PWA identity. Offline updates
+  verify the new bundle before switching versions. See the
+  [web upgrade instructions](docs/trying-highstate-rune.md#browser-and-installed-web-app).
+- Contributors can use `/feature` to plan Highstate changes. Ordinary PR builds
+  wait for the Rune freshness check and independent correctness and architecture
+  reviews. An overdue Rune import is handled in its own PR.
+
+### Upstream
+
+- OpenCode Rune fork point: [`f9f9b93ac`](https://github.com/anomalyco/opencode-rune/commit/f9f9b93ac9d2f3d7fb8ff90cbac1558bb08c64c7).
