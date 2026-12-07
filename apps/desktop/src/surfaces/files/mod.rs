@@ -488,7 +488,6 @@ impl App {
     }
 
     pub fn open_link(&mut self, sid: &str, from: Option<&str>, href: &str, tx: &mut Tx) {
-        // Direct file opens (e.g. terminal links) need not pass through the plugin hook.
         if !self.is_root_relative_artifact_link(Some(sid), href) {
             open_link(self, sid, from, href, tx);
         }

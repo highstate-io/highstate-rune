@@ -174,7 +174,9 @@ impl TerminalSurfaceHost for App {
     }
 
     fn open_link(&mut self, sid: &str, href: &str, tx: &mut Tx) {
-        App::open_link(self, sid, None, href, tx);
+        // The terminal sends files here and URLs to open_web_link. A shell
+        // directory can have the same path as the server's artifact endpoint.
+        crate::files::open_link(self, sid, None, href, tx);
     }
 
     fn open_web_link(&mut self, sid: &str, href: &str, _shift: bool, tx: &mut Tx) {
