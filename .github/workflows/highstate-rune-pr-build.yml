@@ -2,7 +2,7 @@ name: Highstate PR Build
 run-name: >-
   ${{ github.event_name == 'workflow_run' &&
       format('Dispatch reviewed PR | {0} | {1}', github.event.workflow_run.id, github.event.workflow_run.run_attempt) ||
-      format('Reviewed PR build | {0}', github.ref_name) }}
+      format('Reviewed PR build | {0} | {1}', github.ref_name, inputs.review-record) }}
 
 # Builds matching same-repository PRs targeting main as a side-by-side
 # macOS app ("Highstate · <branch>.app", io.highstate.rune.pr.<N>, badged icon)
@@ -27,6 +27,10 @@ on:
         type: string
       review-attempt:
         description: Trusted review attempt
+        required: true
+        type: string
+      review-record:
+        description: Reviewed head, review run number and event timestamp for terminal status recovery
         required: true
         type: string
 

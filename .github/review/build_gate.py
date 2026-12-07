@@ -65,12 +65,24 @@ class ApiUnavailable(Exception):
     """Retry a limited number of GitHub API errors, never treating one as success."""
 
 
+class ApiNotFound(ApiUnavailable):
+    """GitHub reported HTTP 404 for this specific resource."""
+
+
 def gh(*args, payload=None, timeout=GITHUB_API_TIMEOUT):
     try:
         return subprocess.check_output(
             ["gh", "api", *args], input=None if payload is None else json.dumps(payload).encode(), timeout=timeout,
         )
-    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+    except subprocess.CalledProcessError as error:
+        try:
+            response = json.loads(error.output or b"null")
+        except ValueError:
+            response = None
+        if isinstance(response, dict) and response.get("status") == "404":
+            raise ApiNotFound(str(error)) from error
+        raise ApiUnavailable(str(error)) from error
+    except subprocess.TimeoutExpired as error:
         raise ApiUnavailable(str(error)) from error
 
 

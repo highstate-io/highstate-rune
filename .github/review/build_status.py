@@ -9,12 +9,13 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from build_gate import (ApiUnavailable, Blocked, BuildGate, Gate, BUILD_WORKFLOW, GITHUB_API_TIMEOUT, RUN_PREFIX, TAG, TAG_PREFIX,
+from build_gate import (ApiNotFound, ApiUnavailable, Blocked, BuildGate, Gate, BUILD_WORKFLOW, GITHUB_API_TIMEOUT, RUN_PREFIX, SHA, TAG, TAG_PREFIX,
                         TIMESTAMP, WORKFLOW, api, gh, identified_run)
 
 LIFECYCLE_WORKFLOW = "highstate-rune-pr-lifecycle.yml"
 DISPATCH_TITLE = re.compile(r"Dispatch reviewed PR \| ([1-9][0-9]*) \| ([1-9][0-9]*)")
 WORKER_TITLE = "Reviewed PR build | "
+REVIEW_RECORD = re.compile(rf"({SHA.pattern}) ([1-9][0-9]*) ({TIMESTAMP.pattern})")
 ACTIVE = ("queued", "in_progress", "waiting", "requested", "pending")
 AGGREGATE_JOB = "Aggregate selected builds"
 JOB_CONCLUSIONS = ("success", "failure", "cancelled", "timed_out", "skipped", "neutral", "action_required", "stale", "startup_failure")
@@ -56,8 +57,21 @@ class Review:
 
 
 @dataclass(frozen=True)
+class MissingReview:
+    # Enough to compare the exact worker binding; never authorizes a build or success.
+    repo: str
+    number: int
+    head: str
+    base: str
+    epoch: str
+    run_number: int
+    run_id: int
+    attempt: int
+
+
+@dataclass(frozen=True)
 class Dispatch:
-    gate: BuildGate
+    gate: BuildGate | MissingReview
     run: dict
 
     @property
@@ -129,7 +143,9 @@ def worker_tag(repository, run):
     title = run["display_title"]
     if not title.startswith(WORKER_TITLE):
         return None
-    tag = title.removeprefix(WORKER_TITLE)
+    tag, separator, record = title.removeprefix(WORKER_TITLE).partition(" | ")
+    if separator and not REVIEW_RECORD.fullmatch(record):
+        return None
     if run.get("head_branch") not in (None, tag, f"refs/tags/{tag}"):
         return None
     return TAG.fullmatch(f"refs/tags/{tag}")
@@ -145,9 +161,24 @@ def dispatch_metadata(repository, run):
     return Dispatch(gate, run)
 
 
-def worker_metadata(repository, run, tag):
+def worker_metadata(repository, run, tag, *, completion=False):
     router = api(f"repos/{repository}/actions/runs/{int(tag['dispatch'])}/attempts/{int(tag['dispatch_attempt'])}")
-    dispatch = dispatch_metadata(repository, router)
+    record = REVIEW_RECORD.fullmatch(run["display_title"].rsplit(" | ", 1)[-1])
+    try:
+        dispatch = dispatch_metadata(repository, router)
+    except ApiNotFound:
+        # dispatch_metadata's only lookup is the historical review attempt.
+        if not completion or not record:
+            raise
+        require_canonical_runs(repository, BUILD_WORKFLOW, "refs/heads/main", router)
+        if (router["display_title"] != f"Dispatch reviewed PR | {tag['review']} | {tag['review_attempt']}"
+                or router["id"] != int(tag["dispatch"]) or router["run_attempt"] != int(tag["dispatch_attempt"])):
+            raise Blocked("The worker does not match the recorded dispatcher attempt.")
+        head, review_number, epoch = record.groups()
+        dispatch = Dispatch(MissingReview(repository, int(tag["pr"]), head, router["head_sha"], epoch,
+                                          int(review_number), int(tag["review"]), int(tag["review_attempt"])), router)
+    if record and record.groups() != (dispatch.gate.head, str(dispatch.gate.run_number), dispatch.gate.epoch):
+        raise Blocked("The worker does not match the reviewed head and event.")
     prefix = f"refs/tags/{dispatch.tag_prefix}"
     if not tag.string.startswith(prefix) or run["head_sha"] != dispatch.gate.base:
         raise Blocked("Worker tag does not match the dispatcher and reviewed main revision.")
@@ -484,7 +515,13 @@ def cancel_superseded(dispatch):
                 if tag is None or int(tag["pr"]) != gate.number or run["id"] in visited:
                     continue
                 visited.add(run["id"])
-                if not outranks(dispatch, worker_metadata(gate.repo, run, tag).owner):
+                try:
+                    owner = worker_metadata(gate.repo, run, tag).owner
+                except ApiNotFound:
+                    # Completion will settle a bound worker with a deleted review.
+                    # Don't cancel an unverifiable run or strand the next review.
+                    continue
+                if not outranks(dispatch, owner):
                     continue
                 resource = f"repos/{gate.repo}/actions/runs/{int(run['id'])}"
                 try:
@@ -533,7 +570,8 @@ def launch(dispatch):
                                  "-H", "X-GitHub-Api-Version: 2026-03-10", "--input", "-",
                                  payload={"ref": tag,
                                           "inputs": {"pr-number": str(gate.number), "review-run": str(gate.run_id),
-                                                     "review-attempt": str(gate.attempt)}}))
+                                                     "review-attempt": str(gate.attempt),
+                                                     "review-record": f"{gate.head} {gate.run_number} {gate.epoch}"}}))
         run_id = response.get("workflow_run_id") if isinstance(response, dict) else None
         if type(run_id) is not int or run_id <= 0:
             raise Blocked("GitHub did not return a valid dispatched worker run ID.")
@@ -609,6 +647,9 @@ def completed_build(repository, run, reporting):
                 publish_status(Review(gate), "failure", "Review passed, but the build dispatcher failed or did not start")
         return
     if run["run_attempt"] != 1:
+        return
+    if isinstance(gate, MissingReview):
+        publish_status(reporting, "failure", "The review for this completed worker is no longer available")
         return
     try:
         require_pending_status(reporting)
@@ -727,7 +768,7 @@ def main():
         if tag is None and not build_run(repository, source, "workflow_run"):
             return
         if tag is not None:
-            reporting = worker_metadata(repository, source, tag)
+            reporting = worker_metadata(repository, source, tag, completion=True)
         else:
             if source["conclusion"] == "success" or not DISPATCH_TITLE.fullmatch(source["display_title"]):
                 return
