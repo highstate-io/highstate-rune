@@ -281,7 +281,7 @@ pub fn rendered<H: FilesHost + 'static>(
                 .on_link_tx(move |s: &mut H, url: &str, tx: &mut Tx| {
                     use crate::links::MarkdownTarget;
                     let target = match url.strip_prefix(highstate_ui::style::CODE_LINK) {
-                        Some(path) if verified.contains(path) => MarkdownTarget::VerifiedFile(path),
+                        Some(path) if verified.contains(path) => MarkdownTarget::File(path),
                         Some(_) => return,
                         None => MarkdownTarget::Url(url),
                     };

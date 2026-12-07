@@ -197,6 +197,13 @@ fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request, tx: &mut Tx
                 app.open_restricted_plugin_link(target_sid.as_deref(), &href, in_tool, tx);
             }
         }
+        Request::OpenDetailsFile(path) => {
+            if plugin.as_ref() == "details" && app.plugins.is_builtin_plugin(plugin)
+                && let Some(sid) = app.active_session_id().map(str::to_owned)
+            {
+                crate::files::links::open_file_reference(app, &sid, &path, tx);
+            }
+        }
         Request::OpenExternal(url) => {
             if app.live() {
                 let trimmed = url.trim();

@@ -50,7 +50,7 @@ export type Env = {
     I18n: I18nService,
     Popover: PopoverService,
     Layout: LayoutService,
-    Links: LinksService,
+    openFile: (path: string) -> (),
     Commands: CommandsService,
     System: SystemService,
     Toast: ToastService,
@@ -470,7 +470,7 @@ local function configAction(env: Env, service: Service, directory: string, setup
             end
             -- A file on this machine opens in a side tab beside the session; a remote one's path is copied.
             if env.Server:IsLocal() then
-                env.Links:Open({ href = path })
+                env.openFile(path)
                 return stepAction(env, key, { type = "opened", attempt = attempt, close = true })
             end
             env.System:CopyText(path)
@@ -598,7 +598,7 @@ local function itemRow(
         -- A skill opens its SKILL.md in a side tab; the popover closes as it does.
         onPress = view:Handler(function()
             if item.path then
-                env.Links:Open({ href = item.path })
+                env.openFile(item.path)
             end
             if placement.kind == "flyout" then
                 env.Popover:Close()

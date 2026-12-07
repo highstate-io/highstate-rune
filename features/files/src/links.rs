@@ -379,7 +379,7 @@ fn open_web(host: &mut dyn FilesHost, sid: Option<&str>, url: &str, from_file: b
 
 pub(crate) enum MarkdownTarget<'a> {
     Url(&'a str),
-    VerifiedFile(&'a str),
+    File(&'a str),
 }
 
 /// Follows `href` clicked in session `sid`'s timeline, or in its file `from` (`Some`) rendered
@@ -388,19 +388,29 @@ pub fn open_link(host: &mut dyn FilesHost, sid: &str, from: Option<&str>, href: 
     follow_link(host, sid, from, MarkdownTarget::Url(href), tx);
 }
 
+/// Opens a caller-classified file or skill reference, with the usual file-link checks.
+pub fn open_file_reference(host: &mut dyn FilesHost, sid: &str, path: &str, tx: &mut Tx) {
+    if !path.trim().is_empty() {
+        follow_link(host, sid, None, MarkdownTarget::File(path), tx);
+    }
+}
+
 pub(crate) fn follow_link(host: &mut dyn FilesHost, sid: &str, from: Option<&str>, target: MarkdownTarget<'_>, tx: &mut Tx) {
-    let href = match target { MarkdownTarget::Url(url) | MarkdownTarget::VerifiedFile(url) => url };
+    let href = match target { MarkdownTarget::Url(href) | MarkdownTarget::File(href) => href };
     // Refuse raw UNC/SMB/device paths BEFORE anything touches the filesystem or invokes plugins.
     if browser_policy::is_raw_unc_href(href) {
         host.toast_say(highstate_i18n::t!("rune.files.link.outside").to_owned(), href.trim().to_owned());
         return;
     }
     if tx.button() == rune::PointerButton::Middle {
-        return open_middle_link(host, href, tx);
+        if matches!(target, MarkdownTarget::Url(_)) {
+            open_middle_link(host, href, tx);
+        }
+        return;
     }
     if from.is_some() {
         let handled = match target {
-            MarkdownTarget::VerifiedFile(path) => host.plugin_open_link(path, tx),
+            MarkdownTarget::File(path) => host.plugin_open_link(path, tx),
             MarkdownTarget::Url(url) => host.handle_markdown_url(Some(sid), url, tx),
         };
         if handled { return; }
@@ -419,7 +429,11 @@ pub(crate) fn follow_link(host: &mut dyn FilesHost, sid: &str, from: Option<&str
         }
     }
     match classified {
-        Link::Web(_) => open_web(host, Some(sid), href, from.is_some(), tx),
+        Link::Web(_) => {
+            if matches!(target, MarkdownTarget::Url(_)) {
+                open_web(host, Some(sid), href, from.is_some(), tx);
+            }
+        }
         Link::Heading(h) => {
             if let Some(f) = from {
                 markdown::scroll_to_heading(host, sid, f, &h, tx);

@@ -15,7 +15,8 @@ Changes to Highstate are listed here. Rune imports have their own section.
   [migration guidance](crates/highstate-plugin-spec/docs/writing-a-plugin.md#1-lay-out-the-folder).
 - Highstate no longer treats internal server artifact URLs as file paths or
   offers to open them in the browser. The reply menu can still copy them.
-  Verified file links still open as files even when their paths match an artifact URL.
+  Verified file links and the Details panel's configuration and skill actions
+  still open files whose paths match an artifact URL.
 - Saved tool previews restore results and errors written with either spelling
   of the metadata keys and remain readable after rolling back Highstate.
 - Highstate’s web preferences and sign-in records are separate from Rune’s.

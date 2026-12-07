@@ -73,6 +73,20 @@ pub fn build(lua: &Lua, vmx: &Rc<Vmx>, name: &str, t: &Table) -> mlua::Result<()
         "Menu" => async_method(lua, vmx, t, "OpenAsync", "Menu.OpenAsync"),
         "Layout" => layout(lua, &p, t),
         "Links" => {
+            if vmx.half.is_builtin("details") {
+                let q = p.clone();
+                method(lua, t, "OpenFile", move |_lua, path: String| {
+                    #[cfg(not(target_arch = "wasm32"))]
+                    {
+                        let (tool_sid, in_flight) = super::super::commands::current_tool_scope(_lua);
+                        if tool_sid.is_some() || !in_flight.is_empty() {
+                            return Ok(());
+                        }
+                    }
+                    cx::ask(&q, Request::OpenDetailsFile(path));
+                    Ok(())
+                })?;
+            }
             let q = p.clone();
             method(lua, t, "Open", move |lua, link: Value| {
                 let link: spec::Link = decode(lua, link, "Link")?;
