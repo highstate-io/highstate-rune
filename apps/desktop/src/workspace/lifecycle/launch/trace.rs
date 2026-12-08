@@ -316,6 +316,15 @@ fn settle(tx: &mut Tx) {
 
 /// `poll`: a traced quit, once, when it's due.
 pub fn poll(tx: &mut Tx) {
+    poll_with_ready_mark(tx, "content.live");
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn poll_standalone(tx: &mut Tx) {
+    poll_with_ready_mark(tx, "frame.first.presented");
+}
+
+fn poll_with_ready_mark(tx: &mut Tx, ready: &str) {
     if on() {
         settle(tx);
     }
@@ -330,7 +339,7 @@ pub fn poll(tx: &mut Tx) {
         arm(&QUIT_WAKE, Instant::now() + Duration::from_millis(50), tx);
         return;
     };
-    let live = at("content.live");
+    let live = at(ready);
     let due = live.unwrap_or(first + CONTENT_WAIT) + after;
     let now = Instant::now();
     if now < due {

@@ -80,6 +80,7 @@ fn view(s: &App, cx: &mut Cx<App>) -> El {
 fn poll_window(s: &mut App, now: f64, tx: &mut rune::Tx) -> bool {
     *s.clock = now;
     s.poll_window_frame();
+    super::trace::poll_standalone(tx);
     let noticed_storage = s.tell_storage_notice();
     crate::status_toast::poll(s, now, tx) || noticed_storage
 }

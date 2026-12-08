@@ -10,7 +10,8 @@ Changes to Highstate are listed here. Rune imports have their own section.
   preferences separately from session tools, so their saved sessions, drafts, and pending profile
   imports stay intact. The web app still works offline after its first installation.
 - The desktop and web clients use Highstate branding. On Windows, Highstate
-  registers its own project-link scheme and leaves `opencode://` to OpenCode.
+  registers its own URL scheme, leaves `opencode://` to OpenCode, and offers
+  **New Window** in its taskbar menu.
 - Removed the embedded Chromium browser. External links and OAuth still open in
   the system browser. When restoring a workspace, Highstate drops retired
   browser tabs and keeps the remaining panels.

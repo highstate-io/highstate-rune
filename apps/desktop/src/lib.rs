@@ -387,6 +387,8 @@ pub fn run_native() {
     telemetry::startup("launch.icon", launch::apply_app_icon);
     let diagnostics = diagnostics::Diagnostics::default();
     if !headless() {
+        #[cfg(windows)]
+        jump_list::publish_windows();
         rune::marks::mark("windows.launch");
         // Exit after quit_last without waiting for window and GPU teardown.
         QUIT_DIAGNOSTICS.with(|d| *d.borrow_mut() = Some(diagnostics.clone()));

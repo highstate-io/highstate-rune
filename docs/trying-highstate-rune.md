@@ -11,9 +11,9 @@ Highstate opens to a static placeholder. Use **File → New Window** (⇧⌘N) o
 
 If the older profile is temporarily unreadable, Highstate uses separate provisional window settings and retries the placement copy on the next launch.
 
-The registered Highstate URL scheme can open a new window. Project and session links display a notice in the standalone app.
+The registered Highstate URL scheme can open a new window. On Windows, the taskbar menu offers **New Window**. Project and session links display a notice in the standalone app.
 
-For desktop development on the inherited session tools, use `--live` for the local OpenCode service or `--server <url>` to attach to an existing server. `--fixture <path>` and `--scene <name>` are available for development and captures. Quit the running app before switching modes; both use the same profile and instance lock.
+For desktop development on the inherited session tools, use `--live` for the local OpenCode service or `--server <url>` to attach to an existing server. `--fixture <path>` and `--scene <name>` are available for development and captures. Quit the running app before switching modes: they share an instance lock but use separate databases (`standalone/window.sqlite` and `opencode.sqlite`).
 
 ## Browser and installed web app
 

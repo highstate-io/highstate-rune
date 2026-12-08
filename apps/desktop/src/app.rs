@@ -283,10 +283,10 @@ impl App {
         let mut app = Self::empty();
         *app.window = window;
         let fixture_path = arg("--fixture");
+        let server = launch::initial_server();
         let deferred = fixture_path.is_none() && launch::deferred();
-        let want_live = fixture_path.is_none() && !demo::requested()
-            && (deferred || flag("--live") || (!headless() && arg("--server").is_some()));
-        if want_live && app.load_live(launch::initial_server(), false) { return app; }
+        let want_live = fixture_path.is_none() && !demo::requested() && (deferred || flag("--live") || (!headless()));
+        if want_live && app.load_live(server, false) { return app; }
         let src = match &fixture_path {
             Some(p) => std::fs::read_to_string(p).unwrap_or_else(|e| panic!("{p}: {e}")),
             None => FIXTURE.to_owned(),

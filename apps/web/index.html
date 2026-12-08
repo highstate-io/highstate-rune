@@ -236,7 +236,7 @@
         await registerOfflineWorker();
         await showOfflineStatus();
       }, { once: true });
-      await app.start();
+      app.start();
     } catch (error) {
       status.textContent = error instanceof Error ? error.message : String(error);
       unstarted('start-error', status.textContent);

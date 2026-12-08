@@ -139,11 +139,7 @@ fn orphaned() -> Vec<(String, usize)> {
     windows
 }
 
-/// Recognizes the format of IDs from [`new_id`]: 12 hexadecimal timestamp digits followed by
-/// 14 characters. Imported Desktop windows use UUIDs.
-pub(super) fn ours(id: &str) -> bool {
-    id.len() == 26 && id.as_bytes()[..12].iter().all(u8::is_ascii_hexdigit)
-}
+pub(super) use highstate_storage::is_generated_window_id as ours;
 
 /// Whether window `id` was made before the id `mark` was: ours sort newest first, and an
 /// imported one is older than any of ours.

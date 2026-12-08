@@ -260,13 +260,14 @@ fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics:
             crate::files::trace::frame(f);
         })
         .on_frame_drawn(move |rt| {
-            drawn.drawn(rt);
             if standalone {
+                drawn.drawn(rt);
                 return;
             }
             if let Some(hz) = display_hz.get() {
                 rt.state.set_display_hz(hz);
             }
+            drawn.drawn(rt);
             if let Some((sid, msgs)) = rt.state.painted_session()
                 && msgs > 0
                 && !crate::launch::waiting(&rt.state)

@@ -1,8 +1,8 @@
 # Highstate (`apps/desktop`)
 
-- `cargo run -p highstate-desktop -- --live` starts the desktop app in live mode. For the agent integration, it can discover or start the local OpenCode service. Use `--server URL` to connect to an existing server.
+- `cargo run -p highstate-desktop` opens the standalone Highstate screen. To develop the session tools, use `cargo run -p highstate-desktop -- --live` for the local OpenCode service or `--server URL` for an existing server.
 - For fast local iteration (`scripts/dev-fast.sh` / `pwsh scripts/dev-fast.ps1` with Luau `--plugin-hot`), see [`docs/fast-builds.md`](../../docs/fast-builds.md).
-- `apps/desktop/scripts/dev.sh` builds (dev profile with optimized dependencies; `--release` for release), installs `~/Applications/Highstate.app`, and relaunches it with `--live` when the binary changes.
+- `apps/desktop/scripts/dev.sh` builds (dev profile with optimized dependencies; `--release` for release), installs `~/Applications/Highstate.app`, and relaunches it in standalone mode when the binary changes.
 - `cargo run -p highstate-desktop -- --fixture apps/desktop/assets/fixture.json --scene session` runs offline against the bundled fixture.
 
 ## Shared parts

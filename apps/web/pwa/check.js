@@ -178,19 +178,19 @@ export function start({ say, ready }) {
   const last = () => reached.length ? `last stage reached: ${reached.at(-1)}` : 'no stage reached';
   const pageWords = () => document.querySelector('#status')?.textContent?.trim() ?? '';
   stageSet('loaded', 'ok', `at ${secs(performance.now())} · ${controlledAtLoad ? 'served by the worker' : 'from the network'}`);
-  let startup = 'compiling';
+  let startup = { kind: 'unreported', stage: 'compiled' };
   const deadline = setTimeout(() => advance({ name: 'deadline' }), Math.max(0, 45000 - performance.now()));
   function step(state, event) {
-    if (state === 'presented') return [state, null];
-    // Report an eventual first frame even if startup previously missed its deadline.
-    if (event === 'presented') return ['presented', 'presented'];
-    if (state === 'failed') return [state, null];
     switch (event) {
       case 'compiled':
-        return state === 'compiling' ? ['firstframe', 'compiled'] : [state, null];
-      case 'error':
+        return [{ ...state, stage: state.stage === 'presented' ? 'presented' : 'firstframe' }, 'compiled'];
+      case 'presented':
+        return [{ ...state, stage: 'presented' }, 'presented'];
       case 'deadline':
-        return ['failed', event];
+        if (state.stage === 'presented') return [state, null];
+        return [{ ...state, kind: 'reported' }, 'deadline'];
+      case 'error':
+        return [{ ...state, kind: 'reported' }, 'error'];
       default:
         return [state, null];
     }
@@ -204,20 +204,22 @@ export function start({ say, ready }) {
       return;
     }
     if (effect === null) return;
-    clearTimeout(deadline);
     if (effect === 'presented') {
+      clearTimeout(deadline);
       stageSet('firstframe', 'ok', `at ${secs(mark('web.first.presented') ?? performance.now())}`);
       setTimeout(afterFirstFrame, 2500);
       return;
     }
     if (effect === 'error') {
-      stageSet(previous === 'compiling' ? 'compiled' : 'firstframe', 'fail', `error at ${secs(at)}: ${value} · ${last()}`);
+      stageSet(previous.stage === 'compiled' ? 'compiled' : 'firstframe', 'fail', `error at ${secs(at)}: ${value} · ${last()}`);
     } else {
       stageSet('firstframe', 'fail', `no first frame after 45 s · ${last()}${pageWords() ? ` · page says: ${pageWords()}` : ''} · ${marks() || 'no marks'}`);
     }
-    worker();
-    memory();
-    send();
+    if (previous.kind === 'unreported') {
+      worker();
+      memory();
+      send();
+    }
   }
   for (const entry of window.runeStages ?? []) advance(entry);
   document.addEventListener('runestage', e => advance(e.detail));
