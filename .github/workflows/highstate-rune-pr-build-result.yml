@@ -4,6 +4,12 @@ on:
   workflow_run:
     workflows: [OpenCode Review, Highstate PR Build]
     types: [completed]
+  workflow_dispatch:
+    inputs:
+      worker-run:
+        description: Exact isolated PR worker run to wait for
+        required: true
+        type: string
 
 permissions:
   actions: read
@@ -13,24 +19,44 @@ jobs:
   inspect:
     if: >-
       github.ref == 'refs/heads/main' &&
-      (github.event.workflow_run.event == 'workflow_dispatch' ||
+      ((github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]') ||
+       github.event.workflow_run.event == 'workflow_dispatch' ||
        ((github.event.workflow_run.event == 'workflow_run' || github.event.workflow_run.event == 'pull_request_target') &&
         github.event.workflow_run.conclusion != 'success'))
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 240
     outputs:
       pr-number: ${{ steps.result.outputs.pr-number }}
       head-sha: ${{ steps.result.outputs.head-sha }}
+      worker-result: ${{ steps.result.outputs.worker-result }}
+      waiting-worker-run: ${{ steps.result.outputs.waiting-worker-run }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Identify the reviewed commit from the completed run
+      - name: Wait for the bound worker and identify the reviewed commit
         id: result
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/review/build_status.py inspect
+
+  continue-inspection:
+    needs: inspect
+    if: github.ref == 'refs/heads/main' && needs.inspect.outputs.waiting-worker-run != ''
+    permissions:
+      actions: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Resume the same worker inspection
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORKER_RUN: ${{ needs.inspect.outputs.waiting-worker-run }}
+        run: |
+          [[ "$WORKER_RUN" =~ ^[1-9][0-9]*$ ]]
+          gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/highstate-rune-pr-build-result.yml/dispatches" \
+            -f ref=main -f "inputs[worker-run]=$WORKER_RUN"
 
   publish:
     needs: inspect
@@ -54,6 +80,7 @@ jobs:
       - name: Publish the result on the reviewed PR commit
         env:
           GH_TOKEN: ${{ github.token }}
+          WORKER_RESULT: ${{ needs.inspect.outputs.worker-result }}
         run: python3 .github/review/build_status.py complete
 
   cleanup:
@@ -61,7 +88,7 @@ jobs:
     needs: inspect
     if: >-
       needs.inspect.outputs.head-sha != '' && github.ref == 'refs/heads/main' &&
-      (github.event.workflow_run.event == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'workflow_dispatch' ||
        (github.event.workflow_run.event == 'workflow_run' && github.event.workflow_run.conclusion != 'success'))
     concurrency:
       group: highstate-pr-status-${{ needs.inspect.outputs.pr-number }}-${{ needs.inspect.outputs.head-sha }}
@@ -80,4 +107,5 @@ jobs:
       - name: Remove disposable CI tags
         env:
           GH_TOKEN: ${{ github.token }}
+          WORKER_RESULT: ${{ needs.inspect.outputs.worker-result }}
         run: python3 .github/review/build_status.py cleanup
