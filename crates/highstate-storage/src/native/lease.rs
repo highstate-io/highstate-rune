@@ -34,7 +34,7 @@ const UNDECIDED: u8 = 0;
 const HOLDS_IT: u8 = 1;
 const NOT_HELD: u8 = 2;
 
-pub(super) fn path(db: &Path) -> PathBuf {
+pub fn path(db: &Path) -> PathBuf {
     let mut p = db.as_os_str().to_owned();
     p.push("-boot");
     PathBuf::from(p)

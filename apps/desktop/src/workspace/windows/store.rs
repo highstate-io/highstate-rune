@@ -13,26 +13,55 @@ pub use highstate_storage::WindowFrame as Frame;
 // A standalone window has a different identity from a session window, even when it opens
 // at the same frame. That way closing it cannot retire old tabs or their drafts.
 const STANDALONE_IDS: &str = "highstate.windowIds";
+#[cfg(not(target_arch = "wasm32"))]
+const DEFERRED_IDS: &str = "highstate.deferredWindowIds";
+
+#[cfg(not(target_arch = "wasm32"))]
+enum PlacementProfile {
+    Standalone,
+    AwaitingLegacy,
+}
+
+// Selected once at launch. A provisional window list must not settle the import.
+#[cfg(not(target_arch = "wasm32"))]
+static PLACEMENT_PROFILE: std::sync::OnceLock<PlacementProfile> = std::sync::OnceLock::new();
+
+fn standalone_key() -> &'static str {
+    #[cfg(not(target_arch = "wasm32"))]
+    if matches!(PLACEMENT_PROFILE.get(), Some(PlacementProfile::AwaitingLegacy)) {
+        return DEFERRED_IDS;
+    }
+    STANDALONE_IDS
+}
 
 pub(super) fn save_ids(mode: Mode, ids: &[String]) {
     match mode {
-        Mode::Standalone => crate::storage::set_json("opencode.settings", STANDALONE_IDS, &serde_json::json!(ids)),
+        Mode::Standalone => crate::storage::set_json("opencode.settings", standalone_key(), &serde_json::json!(ids)),
         Mode::SessionTools => crate::storage::save_window_ids(ids),
     }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn standalone_ids() -> Vec<String> {
-    if let Some(ids) = crate::storage::text("opencode.settings", STANDALONE_IDS)
-        .and_then(|value| serde_json::from_str::<Vec<String>>(&value).ok())
-        && !ids.is_empty()
-    {
+    let read = |key| crate::storage::json("opencode.settings", key)
+        .and_then(|value| serde_json::from_value::<Vec<String>>(value).ok())
+        .unwrap_or_default();
+    let ids = read(STANDALONE_IDS);
+    if !ids.is_empty() {
         return ids;
     }
+    let deferred = read(DEFERRED_IDS);
+    let Some(previous) = crate::storage::previous_windows() else {
+        PLACEMENT_PROFILE.get_or_init(|| PlacementProfile::AwaitingLegacy);
+        let ids = if deferred.is_empty() { vec![new_id()] } else { deferred };
+        save_ids(Mode::Standalone, &ids);
+        return ids;
+    };
+    PLACEMENT_PROFILE.get_or_init(|| PlacementProfile::Standalone);
     // First standalone launch: copy only the frames of the previously open windows. Leave
     // their IDs and all associated session data to the tools that originally saved them.
     let mut ids = Vec::new();
-    for frame in crate::storage::previous_windows() {
+    for frame in previous {
         let id = new_id();
         if let Some(frame) = frame {
             save_frame(&id, frame);
@@ -40,9 +69,14 @@ pub(super) fn standalone_ids() -> Vec<String> {
         ids.push(id);
     }
     if ids.is_empty() {
-        ids.push(new_id());
+        ids = if deferred.is_empty() { vec![new_id()] } else { deferred };
+    } else {
+        for id in deferred {
+            forget(&id);
+        }
     }
     save_ids(Mode::Standalone, &ids);
+    crate::storage::delete("opencode.settings", DEFERRED_IDS);
     ids
 }
 

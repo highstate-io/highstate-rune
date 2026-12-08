@@ -238,8 +238,6 @@
       }, { once: true });
       await app.start();
     } catch (error) {
-      stopWatchdog();
-      document.removeEventListener('runepresent', stopWatchdog);
       status.textContent = error instanceof Error ? error.message : String(error);
       unstarted('start-error', status.textContent);
       stage('error', status.textContent);

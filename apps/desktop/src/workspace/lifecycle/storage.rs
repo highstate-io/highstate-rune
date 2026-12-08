@@ -22,8 +22,11 @@ use crate::launch::Mode;
 
 mod profile;
 
+#[cfg(windows)]
+pub(crate) use profile::in_use as profile_in_use;
+
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn previous_windows() -> Vec<Option<WindowFrame>> {
+pub(crate) fn previous_windows() -> Option<Vec<Option<WindowFrame>>> {
     profile::previous_windows()
 }
 

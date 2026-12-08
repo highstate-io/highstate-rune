@@ -292,9 +292,8 @@ fn inside(path: &Path, base: &Path) -> Option<PathBuf> {
 
 /// Keep the entire profile when another copy holds its storage lease.
 fn data_free() -> Result<(), String> {
-    let held = |file: PathBuf| std::fs::File::open(&file).is_ok_and(|f| f.try_lock().is_err());
     let name = crate::launch::product().name().to_owned();
-    if crate::dirs::data().is_some_and(|d| held(d.join("opencode.sqlite-boot"))) {
+    if crate::dirs::data().is_some_and(|d| crate::storage::profile_in_use(&d)) {
         return Err(format!("a running copy of {name} uses its settings"));
     }
     Ok(())

@@ -39,6 +39,8 @@ pub(crate) fn app() -> rune::App<App> {
         fonts: crate::fonts(),
         families: appearance::launch_families(),
         #[cfg(not(target_arch = "wasm32"))]
+        setup: Some(|_, waker| crate::storage::on_ready(waker)),
+        #[cfg(not(target_arch = "wasm32"))]
         poll: Some(poll_window),
         #[cfg(not(target_arch = "wasm32"))]
         on_key: Some(window_keys),
@@ -78,7 +80,8 @@ fn view(s: &App, cx: &mut Cx<App>) -> El {
 fn poll_window(s: &mut App, now: f64, tx: &mut rune::Tx) -> bool {
     *s.clock = now;
     s.poll_window_frame();
-    crate::status_toast::poll(s, now, tx)
+    let noticed_storage = s.tell_storage_notice();
+    crate::status_toast::poll(s, now, tx) || noticed_storage
 }
 
 #[cfg(not(target_arch = "wasm32"))]

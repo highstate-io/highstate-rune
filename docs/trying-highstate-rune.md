@@ -9,6 +9,8 @@ cargo run --locked --profile dev-fast -p highstate-desktop
 On macOS, `apps/desktop/scripts/dev.sh` builds and installs `~/Applications/Highstate.app`.
 Highstate opens to a static placeholder. Use **File → New Window** (⇧⌘N) on macOS or Ctrl+Shift+N on Windows and Linux to open another one. Windows reopen where you left them. On the first standalone launch, Highstate can copy positions and sizes from its older SQLite profile. It saves standalone window preferences in a separate database. Session data and any pending profile import stay with the developer session tools.
 
+If the older profile is temporarily unreadable, Highstate uses separate provisional window settings and retries the placement copy on the next launch.
+
 The registered Highstate URL scheme can open a new window. Project and session links display a notice in the standalone app.
 
 For desktop development on the inherited session tools, use `--live` for the local OpenCode service or `--server <url>` to attach to an existing server. `--fixture <path>` and `--scene <name>` are available for development and captures. Quit the running app before switching modes; both use the same profile and instance lock.

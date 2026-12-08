@@ -13,9 +13,10 @@ mod schema;
 pub mod search;
 pub mod seed;
 pub(crate) mod sql;
+mod window_placement;
 mod writer;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -23,7 +24,10 @@ use std::time::{Duration, Instant};
 
 pub use boot::{BootReport, Opening};
 pub use import::{ImportConfig, ImportGroup};
+#[cfg(windows)]
+pub use lease::path as profile_lease_path;
 pub use schema::SCHEMA_VERSION;
+pub use window_placement::saved_window_placement;
 
 use crate::{BootPacket, Cmd, FlushReason, FlushReport, Loaded, Storage};
 
@@ -97,7 +101,11 @@ impl StorageConfig {
         if let Some(updates) = app.updates {
             import = import.updates_dir(updates);
         }
-        Some(StorageConfig::native(data.join("opencode.sqlite"), app.clock).import(import).official(app.official))
+        Some(StorageConfig::native(Self::app_path(&data), app.clock).import(import).official(app.official))
+    }
+
+    pub fn app_path(data: &Path) -> PathBuf {
+        data.join("opencode.sqlite")
     }
 
     /// Sets the Desktop `userData` directories (`ai.opencode.desktop`, `.beta`, `.dev`) used

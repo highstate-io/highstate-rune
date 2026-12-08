@@ -6,6 +6,19 @@ use highstate_storage::{AppStorage, StorageConfig};
 
 use crate::launch::Mode;
 
+#[cfg(not(target_arch = "wasm32"))]
+fn standalone_path(data: &std::path::Path) -> std::path::PathBuf {
+    data.join("standalone").join("window.sqlite")
+}
+
+#[cfg(windows)]
+pub(crate) fn in_use(data: &std::path::Path) -> bool {
+    [StorageConfig::app_path(data), standalone_path(data)].iter().any(|db| {
+        let lease = highstate_storage::native::profile_lease_path(db);
+        std::fs::File::open(lease).is_ok_and(|f| f.try_lock().is_err())
+    })
+}
+
 /// The database for a run with a person at it (or the harness standing in for one, under a
 /// scratch root); none keeps the run in memory.
 #[cfg(not(target_arch = "wasm32"))]
@@ -14,7 +27,7 @@ pub(super) fn config(mode: Mode) -> Option<StorageConfig> {
         return None;
     }
     let config = match mode {
-        Mode::Standalone => StorageConfig::native(crate::dirs::data()?.join("standalone/window.sqlite"), crate::wall_ms),
+        Mode::Standalone => StorageConfig::native(standalone_path(&crate::dirs::data()?), crate::wall_ms),
         Mode::SessionTools => {
             let mut sidecar = vec![highstate_kit::client::DEFAULT_SERVER.to_owned()];
             sidecar.extend(crate::arg("--server"));
@@ -29,12 +42,12 @@ pub(super) fn config(mode: Mode) -> Option<StorageConfig> {
 
 /// One-time placement copy from the old SQLite profile. Never open it for writing or import it.
 #[cfg(not(target_arch = "wasm32"))]
-pub(super) fn previous_windows() -> Vec<Option<highstate_storage::WindowFrame>> {
+pub(super) fn previous_windows() -> Option<Vec<Option<highstate_storage::WindowFrame>>> {
     if !crate::attended() || crate::arg("--fixture").is_some() || crate::demo::requested() {
-        return Vec::new();
+        return Some(Vec::new());
     }
-    let Some(data) = crate::dirs::data() else { return Vec::new() };
-    highstate_storage::native::boot_record::saved_window_placement(&data.join("opencode.sqlite"))
+    let Some(data) = crate::dirs::data() else { return Some(Vec::new()) };
+    highstate_storage::native::saved_window_placement(&StorageConfig::app_path(&data))
 }
 
 #[cfg(target_arch = "wasm32")]

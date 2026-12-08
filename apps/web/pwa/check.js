@@ -181,12 +181,13 @@ export function start({ say, ready }) {
   let startup = 'compiling';
   const deadline = setTimeout(() => advance({ name: 'deadline' }), Math.max(0, 45000 - performance.now()));
   function step(state, event) {
-    if (state === 'presented' || state === 'failed') return [state, null];
+    if (state === 'presented') return [state, null];
+    // Report an eventual first frame even if startup previously missed its deadline.
+    if (event === 'presented') return ['presented', 'presented'];
+    if (state === 'failed') return [state, null];
     switch (event) {
       case 'compiled':
         return state === 'compiling' ? ['firstframe', 'compiled'] : [state, null];
-      case 'presented':
-        return ['presented', 'presented'];
       case 'error':
       case 'deadline':
         return ['failed', event];
