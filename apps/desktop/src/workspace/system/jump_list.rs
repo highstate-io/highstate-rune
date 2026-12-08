@@ -6,12 +6,12 @@
 //! two seconds, on polls the app runs anyway (no timer of its own). Rune commits it on a thread
 //! of its own; an unchanged list does nothing there either.
 
-#[cfg(any(target_os = "macos", windows))]
+#[cfg(not(target_arch = "wasm32"))]
 use rune::{JumpItem, JumpList};
 
 use crate::App;
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(any(windows, target_arch = "wasm32"))]
 pub fn poll(_: &mut App) {}
 
 #[cfg(windows)]
@@ -27,7 +27,7 @@ pub fn publish_windows() {
 
 /// What brings a scratch run's picks back to it, when they can come back: it has an identity of
 /// its own and is a debug build.
-#[cfg(any(target_os = "macos", windows))]
+#[cfg(not(target_arch = "wasm32"))]
 fn scratch_lead() -> Option<String> {
     let own_identity = rune::extra_args().iter().any(|a| a.starts_with("--app-id="));
     // Debug-only harness jump-list helper reads RUNE_DIRS_ROOT (set at startup via --dirs-root) to forward it to jump-list tasks.
@@ -36,7 +36,7 @@ fn scratch_lead() -> Option<String> {
     (own_identity && cfg!(debug_assertions)).then(|| format!("--dirs-root={root}"))
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(not(any(windows, target_arch = "wasm32")))]
 mod native {
     use super::*;
 
@@ -98,7 +98,7 @@ mod native {
 }
 
 /// `poll`, in a live window: sends the list when it changed.
-#[cfg(target_os = "macos")]
+#[cfg(not(any(windows, target_arch = "wasm32")))]
 pub fn poll(s: &mut App) {
     native::poll(s);
 }

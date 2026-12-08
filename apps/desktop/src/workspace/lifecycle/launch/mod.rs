@@ -60,7 +60,7 @@ impl Mode {
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn native() -> Self {
         #[cfg(windows)]
-        if rune::extra_args().iter().any(|arg| arg == "--toast-activated" || arg.eq_ignore_ascii_case("-Embedding")) {
+        if crate::notifications::is_session_activation(rune::extra_args()) {
             return Self::SessionTools;
         }
         let tooling = rune::tooling::Args::parse();

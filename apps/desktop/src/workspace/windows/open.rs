@@ -249,7 +249,9 @@ fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics:
                 #[cfg(windows)]
                 crate::notifications::repair_window_scheme();
                 ready.update_if(|s, tx| {
-                    s.save_opening_frame();
+                    // This is the first presented frame, before the next placement poll.
+                    // Use it as the baseline even if the next save is an immediate quit.
+                    s.save_current_frame();
                     tx.wake_after(std::time::Duration::from_millis(500));
                     crate::updater::start_if_packaged(s);
                     false

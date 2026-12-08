@@ -380,7 +380,7 @@ pub fn run_native() {
             .as_deref(),
     );
     telemetry::startup("launch.platform", rune_mac::launch);
-    telemetry::startup("launch.notifications", notifications::identify);
+    telemetry::startup("launch.notifications", || notifications::identify(mode));
     telemetry::startup("launch.gpu", rune::prewarm_gpu);
     // On Windows the CPU draws the first frame; GPU initialization follows off the UI thread.
     telemetry::startup("launch.icon", launch::apply_app_icon);

@@ -22,6 +22,9 @@ use rune_luau::{Completer, Data};
 
 use crate::App;
 
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod standalone;
+
 #[cfg(target_arch = "wasm32")]
 const NO_UPDATER: &str = "No updater runs in this build";
 
@@ -215,11 +218,11 @@ fn sync_install_on_quit_pref(s: &App) {
     highstate_feature_updater::set_install_on_quit(enabled);
 }
 
-/// Starts the updater after the first frame. On Windows only standalone owns
-/// updates, since the session tools can run concurrently from the same install.
+/// Starts the updater after the first frame. On Windows and macOS, where the
+/// shells can run concurrently from one installation, only standalone owns it.
 pub fn start_if_packaged(s: &mut App) {
     #[cfg(not(target_arch = "wasm32"))]
-    if !cfg!(windows) || s.window.mode == crate::launch::Mode::Standalone {
+    if !cfg!(any(windows, target_os = "macos")) || s.window.mode == crate::launch::Mode::Standalone {
         highstate_feature_updater::start_if_packaged(s);
     }
     #[cfg(target_arch = "wasm32")]
@@ -327,7 +330,7 @@ pub fn init() {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-static UPDATER: highstate_kernel::Slot<Updater> = highstate_kernel::Slot::new();
+pub(crate) static UPDATER: highstate_kernel::Slot<Updater> = highstate_kernel::Slot::new();
 
 #[cfg(not(target_arch = "wasm32"))]
 impl UpdaterHost for App {
@@ -338,29 +341,6 @@ impl UpdaterHost for App {
     fn updater_mut(&mut self) -> &mut Updater {
         self.kernel.slots.get_mut(&UPDATER)
     }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn poll_with_menu(s: &mut App, tx: &mut rune::Tx) -> bool {
-    if PENDING_DIALOG_INSTALL.swap(false, std::sync::atomic::Ordering::AcqRel) && !highstate_feature_updater::is_suppressed() {
-        let lang = highstate_i18n::locale().id();
-        let err_title = crate::plugin_host::sources::builtin_message("updater", lang, "dialog.checkFailed.title")
-            .unwrap_or("Update Error")
-            .to_owned();
-        highstate_feature_updater::install_with(s, move |err| {
-            if let Some(err) = err {
-                eprintln!("updater: menu dialog install failed: {err}");
-                if CHECK_DIALOG_ACTIVE.compare_exchange(false, true, std::sync::atomic::Ordering::AcqRel, std::sync::atomic::Ordering::Acquire).is_ok() {
-                    let guard = DialogGuard;
-                    std::thread::Builder::new().name("opencode-update-dialog".into()).spawn(move || {
-                        let _guard = guard;
-                        highstate_feature_updater::dialog::alert(highstate_feature_updater::dialog::Kind::Error, &err_title, &err);
-                    }).ok();
-                }
-            }
-        });
-    }
-    poll(s, tx)
 }
 
 /// Kernel feature registration for the self-updater.
@@ -377,7 +357,25 @@ impl Feature<App> for UpdaterFeature {
         builder.register_slot(&UPDATER);
         builder.schedule(crate::tick::stage::INGEST_LOCAL, "updater.poll", |s, _, tx| {
             sync_install_on_quit_pref(s);
-            poll_with_menu(s, tx)
+            if PENDING_DIALOG_INSTALL.swap(false, std::sync::atomic::Ordering::AcqRel) && !highstate_feature_updater::is_suppressed() {
+                let lang = highstate_i18n::locale().id();
+                let err_title = crate::plugin_host::sources::builtin_message("updater", lang, "dialog.checkFailed.title")
+                    .unwrap_or("Update Error")
+                    .to_owned();
+                highstate_feature_updater::install_with(s, move |err| {
+                    if let Some(err) = err {
+                        eprintln!("updater: menu dialog install failed: {err}");
+                        if CHECK_DIALOG_ACTIVE.compare_exchange(false, true, std::sync::atomic::Ordering::AcqRel, std::sync::atomic::Ordering::Acquire).is_ok() {
+                            let guard = DialogGuard;
+                            std::thread::Builder::new().name("opencode-update-dialog".into()).spawn(move || {
+                                let _guard = guard;
+                                highstate_feature_updater::dialog::alert(highstate_feature_updater::dialog::Kind::Error, &err_title, &err);
+                            }).ok();
+                        }
+                    }
+                });
+            }
+            poll(s, tx)
         });
         builder.schedule(crate::tick::stage::PERSIST_FLUSH, "updater.poll_owed", |s, _, _| {
             poll_owed(s);

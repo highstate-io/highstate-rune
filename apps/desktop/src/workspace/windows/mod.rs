@@ -391,14 +391,6 @@ impl App {
         self.save_current_frame();
     }
 
-    /// Keep a usable frame during storage startup. The first regular poll provides the
-    /// baseline for later placement edits, after the compositor has placed the window.
-    fn save_opening_frame(&mut self) {
-        if let Some(frame) = self.window_frame() {
-            store::save_frame(self.window.mode, &self.window.id, frame, None);
-        }
-    }
-
     fn save_current_frame(&mut self) {
         let Some(frame) = self.window_frame() else { return };
         if self.window.saved != Some(frame) {

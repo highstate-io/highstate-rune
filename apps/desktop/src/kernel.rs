@@ -87,7 +87,7 @@ impl AppOverlays for App {
     }
 }
 
-/// Registers only the native packaged updater in the standalone window.
+/// Registers the packaged updater and its standalone dialog.
 pub(crate) fn build_standalone() -> Kernel<App> {
     let b = KernelBuilder::new();
     #[cfg(not(target_arch = "wasm32"))]
@@ -95,6 +95,7 @@ pub(crate) fn build_standalone() -> Kernel<App> {
         let mut b = b;
         b.add_stages(crate::tick::stage::ALL);
         b.with_feature(&crate::surfaces::updater::UpdaterFeature);
+        b.with_feature(&crate::updater::standalone::UpdateDialog);
         b
     };
     b.build()

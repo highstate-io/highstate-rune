@@ -80,7 +80,7 @@ const TABLE: &[Entry] = &[
         if s.window.mode != crate::launch::Mode::Standalone || !crate::updater::manual_check_available() {
             return false;
         }
-        crate::updater::check_with_dialog(s);
+        crate::updater::standalone::check(s);
         true
     }),
     // ── BeforePlugins (dispatched inside `App::shortcut` before plugin shortcuts) ────────────────

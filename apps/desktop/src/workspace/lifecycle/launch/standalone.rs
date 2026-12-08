@@ -135,7 +135,7 @@ fn native_chrome(app: rune::App<App>) -> rune::App<App> {
                 windows::new_window(s);
             }
         }).id("File/NewWindow").menu("File").key_equivalent("mod+shift+n".parse().unwrap()))
-        .menu_item(MenuItem::new(t!("rune.updater.check"), |s: &mut App, _| crate::updater::check_with_dialog(s))
+        .menu_item(MenuItem::new(t!("rune.updater.check"), |s: &mut App, _| crate::updater::standalone::check(s))
             .id("App/CheckForUpdates").enabled(crate::updater::manual_check_available()))
         .menu_item(MenuItem::new(t!("desktop.menu.restart"), |_, tx| tx.relaunch()).id("App/Restart"))
 }
