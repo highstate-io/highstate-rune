@@ -152,6 +152,7 @@ jobs:
     steps:
       - &recheck-review
         name: Recheck the live PR and worker ownership before running PR code
+        shell: bash
         working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
@@ -273,6 +274,7 @@ jobs:
     timeout-minutes: 120
     defaults:
       run:
+        shell: bash
         working-directory: candidate
     env:
       OPENCODE_RUNE_VERSION: ${{ needs.plan.outputs.version }}

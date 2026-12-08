@@ -160,7 +160,21 @@ or secrets, and a per-tag cache scope that cannot write `main` caches. They only
 restore caches and produce artifacts. The dispatcher cancels older workers for
 the same review when retrying a dispatch. It records GitHub's returned worker
 run ID and tag in the pending status. Its Details link opens that worker
-attempt. The trusted plan verifies the completed review's protected deployment
+attempt. The dispatcher also starts a read-only result watcher on `main`
+for that exact worker attempt, because GitHub may omit the completion trigger
+for a token-dispatched worker. Waiting never holds the PR status lock. If the
+worker is still active when a watcher reaches its time budget, a separate job
+resumes inspection of the same attempt. The watcher passes the observed
+terminal record to the existing publication and cleanup checks, so those
+checks can still settle a bound worker if its run was deleted after
+inspection. Either path can run without overwriting a newer status or
+deleting another worker's tag.
+Keep worker run records until the result and tag cleanup finish. If the run
+is deleted before inspection records completion and GitHub emits no
+completion event, request a fresh reviewed build. The old binding and tag
+must be checked by a maintainer; CI has no terminal record to recover them.
+
+The trusted plan verifies the completed review's protected deployment
 and the dispatcher and passes the exact status URL to its candidate jobs.
 Before checking out candidate code, each job rechecks the live PR revision,
 latest review attempt and pending worker binding. Publication still verifies

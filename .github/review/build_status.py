@@ -15,6 +15,7 @@ from build_gate import (ApiNotFound, ApiUnavailable, Blocked, BuildGate, Gate, B
                         TIMESTAMP, WORKFLOW, api, gh, identified_run, read_worker_event)
 
 LIFECYCLE_WORKFLOW = "highstate-rune-pr-lifecycle.yml"
+RESULT_WORKFLOW = "highstate-rune-pr-build-result.yml"
 DISPATCH_TITLE = re.compile(r"Dispatch reviewed PR \| (?P<review>[1-9][0-9]*) \| (?P<attempt>[1-9][0-9]*)(?: \| (?P<number>[1-9][0-9]*) \| (?P<title>.+))?")
 WORKER_TITLE = "Reviewed PR build | "
 REVIEW_RECORD = re.compile(rf"({SHA.pattern}) ([1-9][0-9]*) ({TIMESTAMP.pattern})")
@@ -28,6 +29,7 @@ JOB_CONCLUSIONS = ("success", "failure", "cancelled", "timed_out", "skipped", "n
 DISPATCH_COMPLETION_TIMEOUT = 90
 AGGREGATE_LOOKUP_TIMEOUT = 30
 REVIEW_START_TIMEOUT = 25
+WORKER_COMPLETION_TIMEOUT = 230 * 60
 LIFECYCLE_MARKER = rf"-lifecycle-(?P<event_time>{TIMESTAMP.pattern})-(?P<event_key>[0-9a-f]{{64}})"
 
 
@@ -49,6 +51,41 @@ class LifecycleMarker:
 class CompletionEvidence(Enum):
     STORED_RUN = auto()
     DELETED_WORKER = auto()
+
+
+@dataclass(frozen=True)
+class AwaitingWorker:
+    deadline: float
+
+
+@dataclass(frozen=True)
+class ObservingActiveWorker:
+    deadline: float
+
+
+@dataclass(frozen=True)
+class FinishedWorker:
+    run: dict
+
+
+@dataclass(frozen=True)
+class WorkerPollTimer:
+    now: float
+
+
+class WorkerObservation(Enum):
+    ACTIVE = auto()
+    UNAVAILABLE = auto()
+
+
+class WorkerInspectionEnd(Enum):
+    RESUME = auto()
+    UNVERIFIED = auto()
+
+
+class WorkerPollEffect(Enum):
+    FETCH = auto()
+    WAIT = auto()
 
 
 def status_context(gate):
@@ -253,6 +290,70 @@ def event_source():
             or payload["action"] != "completed"):
         raise Blocked("Only trusted workflow completions on main can manage PR builds.")
     return payload["workflow_run"]
+
+
+def result_worker_id(repository):
+    if (os.environ["GITHUB_REF"] != "refs/heads/main"
+            or os.environ["GITHUB_WORKFLOW_REF"] != f"{repository}/.github/workflows/{RESULT_WORKFLOW}@refs/heads/main"
+            or os.environ["GITHUB_ACTOR"] != "github-actions[bot]"):
+        raise Blocked("Only the trusted dispatcher can request worker result inspection.")
+    payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+    worker_id = (payload.get("inputs") or {}).get("worker-run", "")
+    if not isinstance(worker_id, str) or not re.fullmatch(r"[1-9][0-9]*", worker_id):
+        raise Blocked("The result workflow needs the exact worker run ID.")
+    return int(worker_id)
+
+
+def worker_observation(repository, worker_id, run):
+    if worker_tag(repository, run) is None or run["id"] != worker_id or run["run_attempt"] != 1:
+        raise Blocked("The requested run is not an isolated PR build worker.")
+    if run["status"] == "completed" and run["conclusion"] in JOB_CONCLUSIONS:
+        return FinishedWorker(run)
+    if run["status"] in ACTIVE or (run["status"] == "completed" and run["conclusion"] is None):
+        return WorkerObservation.ACTIVE
+    raise Blocked("The requested worker has no verifiable terminal result.")
+
+
+def step_worker_inspection(state, event):
+    if isinstance(event, FinishedWorker):
+        return event, None
+    if event is WorkerObservation.ACTIVE:
+        return ObservingActiveWorker(state.deadline), WorkerPollEffect.WAIT
+    if event is WorkerObservation.UNAVAILABLE:
+        return state, WorkerPollEffect.WAIT
+    if event.now < state.deadline:
+        return state, WorkerPollEffect.FETCH
+    end = WorkerInspectionEnd.RESUME if isinstance(state, ObservingActiveWorker) else WorkerInspectionEnd.UNVERIFIED
+    return end, None
+
+
+def inspect_worker(repository, worker_id):
+    resource = f"repos/{repository}/actions/runs/{worker_id}/attempts/1"
+    state = AwaitingWorker(time.monotonic() + WORKER_COMPLETION_TIMEOUT)
+    effect = WorkerPollEffect.FETCH
+    print(f"Inspecting isolated worker {worker_id}, attempt 1.", flush=True)
+    while effect is not None:
+        remaining = state.deadline - time.monotonic()
+        if effect is WorkerPollEffect.FETCH and remaining > 0:
+            try:
+                run = api(resource, timeout=min(GITHUB_API_TIMEOUT, remaining))
+            except ApiUnavailable:
+                event = WorkerObservation.UNAVAILABLE
+            else:
+                event = worker_observation(repository, worker_id, run)
+        else:
+            time.sleep(max(0, min(45, remaining)))
+            event = WorkerPollTimer(time.monotonic())
+        state, effect = step_worker_inspection(state, event)
+    return state
+
+
+def worker_result_record(run):
+    keys = ("id", "run_attempt", "workflow_id", "event", "path", "head_sha", "head_branch",
+            "display_title", "status", "conclusion")
+    return {**{key: run.get(key) for key in keys},
+            "repository": {"full_name": run["repository"]["full_name"]},
+            "actor": {"login": run["actor"]["login"]}}
 
 
 def trusted_pr_event(repository, workflow):
@@ -672,6 +773,58 @@ def remove_tag(repository, ref, *, commit):
         raise ApiUnavailable("Could not delete the tag with its expected commit. Retry cleanup.") from error
 
 
+class WorkerHandoffPhase(Enum):
+    DISPATCHING = auto()
+    FAILED = auto()
+
+
+@dataclass(frozen=True)
+class RequestingWatcher:
+    worker: Worker
+
+
+@dataclass(frozen=True)
+class BindingWorker:
+    worker: Worker
+
+
+@dataclass(frozen=True)
+class WorkerBound:
+    worker: Worker
+
+
+class WorkerHandoffEvent(Enum):
+    WATCHER_ACCEPTED = auto()
+    BINDING_WRITTEN = auto()
+    FAILED = auto()
+
+
+class WorkerHandoffEffect(Enum):
+    REQUEST_WATCHER = auto()
+    BIND = auto()
+    FAIL_DISPATCH = auto()
+
+
+@dataclass(frozen=True)
+class ReconcileWorkerBinding:
+    worker: Worker
+
+
+def step_worker_handoff(state, event):
+    match state, event:
+        case WorkerHandoffPhase.DISPATCHING, Worker() as worker:
+            return RequestingWatcher(worker), WorkerHandoffEffect.REQUEST_WATCHER
+        case RequestingWatcher(worker), WorkerHandoffEvent.WATCHER_ACCEPTED:
+            return BindingWorker(worker), WorkerHandoffEffect.BIND
+        case BindingWorker(worker), WorkerHandoffEvent.BINDING_WRITTEN:
+            return WorkerBound(worker), None
+        case BindingWorker(worker), WorkerHandoffEvent.FAILED:
+            return WorkerHandoffPhase.FAILED, ReconcileWorkerBinding(worker)
+        case (WorkerHandoffPhase.DISPATCHING | RequestingWatcher()), WorkerHandoffEvent.FAILED:
+            return WorkerHandoffPhase.FAILED, WorkerHandoffEffect.FAIL_DISPATCH
+    raise AssertionError("Invalid worker handoff transition.")
+
+
 def launch(dispatch):
     gate = dispatch.gate
     require_review_claim(dispatch)
@@ -681,7 +834,7 @@ def launch(dispatch):
     nonce = secrets.token_hex(16)
     tag = f"{dispatch.tag_prefix}{nonce}"
     ref = f"refs/tags/{tag}"
-    worker = None
+    state = WorkerHandoffPhase.DISPATCHING
     try:
         cancel_superseded(dispatch)
         gate.require_fresh_checkout()
@@ -700,15 +853,33 @@ def launch(dispatch):
         run_id = response.get("workflow_run_id") if isinstance(response, dict) else None
         if type(run_id) is not int or run_id <= 0:
             raise Blocked("GitHub did not return a valid dispatched worker run ID.")
-        worker = Worker(dispatch, run_id, nonce)
-        require_pending_status(dispatch)
-        write_status(gate, "pending", "Waiting for the selected PR builds", worker.target)
+        state, effect = step_worker_handoff(state, Worker(dispatch, run_id, nonce))
+        while effect is not None:
+            if effect is WorkerHandoffEffect.REQUEST_WATCHER:
+                require_pending_status(dispatch)
+                # Token-dispatched workers can finish without a workflow_run trigger.
+                gh("--method", "POST", f"repos/{gate.repo}/actions/workflows/{RESULT_WORKFLOW}/dispatches",
+                   "--input", "-", payload={"ref": "main", "inputs": {"worker-run": str(state.worker.run_id)}})
+                event = WorkerHandoffEvent.WATCHER_ACCEPTED
+            else:
+                write_status(gate, "pending", "Waiting for the selected PR builds", state.worker.target)
+                event = WorkerHandoffEvent.BINDING_WRITTEN
+            state, effect = step_worker_handoff(state, event)
     except (ApiUnavailable, Blocked, ValueError, KeyError, subprocess.CalledProcessError):
         reason = "PR build dispatch or worker binding failed or was superseded"
-        if worker is None or not publish_status(worker, "failure", reason):
+        _, recovery = step_worker_handoff(state, WorkerHandoffEvent.FAILED)
+        if isinstance(recovery, ReconcileWorkerBinding):
+            # GitHub may have accepted the binding before the request failed.
+            # Compare both exact targets against one read under the status lock.
+            previous = previous_status(gate)
+            for target in (recovery.worker.target, dispatch.target):
+                if owns_pending_status(previous, target):
+                    write_status(gate, "failure", reason, target)
+                    break
+        else:
             publish_status(dispatch, "failure", reason)
         raise
-    print(f"Dispatched read-only PR candidate jobs on {ref} in run {worker.run_id}.")
+    print(f"Dispatched read-only PR candidate jobs on {ref} in run {state.worker.run_id}.")
 
 
 def verify_build_completion(repository, run, reporting):
@@ -935,7 +1106,26 @@ def main():
                     raise
                 time.sleep(3)
         return
-    source = event_source()
+    explicit_result = (mode in ("inspect", "complete", "cleanup")
+                       and os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch")
+    if explicit_result:
+        worker_id = result_worker_id(repository)
+        if mode == "inspect":
+            inspected = inspect_worker(repository, worker_id)
+            if inspected is WorkerInspectionEnd.RESUME:
+                with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+                    print(f"waiting-worker-run={worker_id}", file=output)
+                return
+            if inspected is WorkerInspectionEnd.UNVERIFIED:
+                raise ApiUnavailable("Cannot verify the requested worker. Retry result inspection.")
+        else:
+            source = json.loads(os.environ["WORKER_RESULT"])
+            inspected = worker_observation(repository, worker_id, source)
+        if not isinstance(inspected, FinishedWorker):
+            raise Blocked("The inspected record is not a terminal result for this worker.")
+        source = inspected.run
+    else:
+        source = event_source()
     if mode in ("inspect", "complete") and source["event"] == "pull_request_target":
         review = failed_review(repository, source)
         if review is None:
@@ -969,9 +1159,13 @@ def main():
             return
         if isinstance(reporting, WorkerWithoutDispatcher):
             verify_build_completion(repository, source, reporting)
+        elif explicit_result:
+            require_canonical_runs(repository, BUILD_WORKFLOW, reporting.ref, source)
     with open(os.environ["GITHUB_OUTPUT"], "a") as output:
         print(f"pr-number={gate.number}", file=output)
         print(f"head-sha={gate.head}", file=output)
+        if explicit_result:
+            print(f"worker-result={json.dumps(worker_result_record(source), separators=(',', ':'))}", file=output)
 
 
 if __name__ == "__main__":
