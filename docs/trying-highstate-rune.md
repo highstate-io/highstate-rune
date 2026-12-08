@@ -17,6 +17,8 @@ Highstate does not publish a desktop update feed. A supported desktop package bu
 
 For desktop development on the inherited session tools, use `--live` for the local OpenCode service or `--server <url>` to attach to an existing server. `--fixture <path>` and `--scene <name>` are available for development and captures. The modes use separate databases (`standalone/window.sqlite` and `opencode.sqlite`). On Windows, the session tools can run alongside standalone to receive session notifications. On macOS and Linux, quit the running app before switching modes.
 
+To open a specific local session in the developer tools, use `--live --session <id>`.
+
 ## Browser and installed web app
 
 Build and serve the web app with `pwsh scripts/web.ps1`. The packaged files can also be hosted under a path on an existing origin. The web app opens directly to Highstate; old OpenCode server and session links are ignored.
