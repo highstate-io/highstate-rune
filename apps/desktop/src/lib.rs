@@ -338,9 +338,7 @@ pub fn run_native() {
     storage::start(mode);
     // Only an argument on the app's own scheme is a link (`deep_links`): the value of
     // `--server http://…` isn't one, and a second launch with it still brings the window forward.
-    if mode == launch::Mode::SessionTools {
-        rune::url_schemes([launch::product().scheme()]);
-    }
+    rune::url_schemes([launch::product().scheme()]);
     if !headless() && !rune::single_instance(&launch::instance_id()) {
         return launch::trace::finish(0);
     }
@@ -352,8 +350,8 @@ pub fn run_native() {
         launch::head_start();
         launch::defer();
     }
-    launch::last_exit::init_hooks();
     if mode == launch::Mode::SessionTools {
+        launch::last_exit::init_hooks();
         notifications::take_activation(rune::extra_args());
     }
     glyph_masks::start();

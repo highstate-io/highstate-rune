@@ -14,7 +14,7 @@ pub(super) fn config(mode: Mode) -> Option<StorageConfig> {
         return None;
     }
     let config = match mode {
-        Mode::Standalone => StorageConfig::native(crate::dirs::data()?.join("opencode.sqlite"), crate::wall_ms),
+        Mode::Standalone => StorageConfig::native(crate::dirs::data()?.join("standalone/window.sqlite"), crate::wall_ms),
         Mode::SessionTools => {
             let mut sidecar = vec![highstate_kit::client::DEFAULT_SERVER.to_owned()];
             sidecar.extend(crate::arg("--server"));
@@ -25,6 +25,16 @@ pub(super) fn config(mode: Mode) -> Option<StorageConfig> {
     };
     // SQLite's open waits for the instance claim (`claimed`); the record's raw read doesn't.
     Some(crate::glyph_masks::early(config.after_claim().on_packet(|| rune::marks::mark("storage.packet"))))
+}
+
+/// One-time placement copy from the old SQLite profile. Never open it for writing or import it.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn previous_windows() -> Vec<Option<highstate_storage::WindowFrame>> {
+    if !crate::attended() || crate::arg("--fixture").is_some() || crate::demo::requested() {
+        return Vec::new();
+    }
+    let Some(data) = crate::dirs::data() else { return Vec::new() };
+    highstate_storage::native::boot_record::saved_window_placement(&data.join("opencode.sqlite"))
 }
 
 #[cfg(target_arch = "wasm32")]

@@ -50,19 +50,19 @@ fn view(s: &App, cx: &mut Cx<App>) -> El {
         (hex("#fafafa").unwrap(), hex("#222222").unwrap())
     };
     let [top, right, bottom, left] = cx.safe_area().map(|inset| inset / *s.zoom);
-    el().w_full().h_full().center().fill(background)
+    let content = el().w_full().h_full().center().fill(background)
         .pt(top).pr(right).pb(bottom).pl(left)
-        .child(text("Highstate").font(TextStyle::new(24.0, 600.0).lh(32.0)).color(foreground))
+        .child(text("Highstate").font(TextStyle::new(24.0, 600.0).lh(32.0)).color(foreground));
+    #[cfg(not(target_arch = "wasm32"))]
+    let content = content.children(crate::status_toast::view(s, crate::palette::pal(s.dark(cx))));
+    content
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 fn poll_window(s: &mut App, now: f64, tx: &mut rune::Tx) -> bool {
     *s.clock = now;
     s.poll_window_frame();
-    if let Some(after) = windows::open_rest(s) {
-        tx.wake_after(after);
-    }
-    false
+    crate::status_toast::poll(s, now, tx)
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -84,6 +84,7 @@ fn native_chrome(app: rune::App<App>) -> rune::App<App> {
     use rune::MenuItem;
 
     app.gpu_backend(rune::GpuBackend::Metal)
+        .on_open_url(crate::deep_links::open_standalone)
         .resize_sync(rune::ResizeSync::On)
         .chrome(rune::Chrome { full_size_content: false, ..Default::default() })
         .menu_item(MenuItem::new(t!("desktop.menu.newWindow"), |s: &mut App, _| {

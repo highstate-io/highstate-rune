@@ -1,4 +1,5 @@
-//! Desktop stores app state in `opencode.sqlite`. At startup, `highstate_storage` opens storage on a
+//! Desktop stores window preferences in `standalone/window.sqlite` and session tools' state in
+//! `opencode.sqlite`. At startup, `highstate_storage` opens storage on a
 //! dedicated thread and supplies the first frame with a single read (the boot packet). Reads then use
 //! memory. State, document, and window writes request `Storage::commit_soon`, sharing a commit on the
 //! next storage-thread turn so a process exit can lose at most the pending change. The web build uses
@@ -20,6 +21,11 @@ use serde_json::Value;
 use crate::launch::Mode;
 
 mod profile;
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn previous_windows() -> Vec<Option<WindowFrame>> {
+    profile::previous_windows()
+}
 
 /// Where the open is.
 enum Phase {

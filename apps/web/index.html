@@ -213,7 +213,13 @@
     dismiss.onclick = () => notice.remove();
     notice.hidden = false;
   }
+  // Report startup failures to this page's host, including on an ordinary visit.
+  const unstarted = (stage, words) => fetch('diag', { method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true,
+    body: JSON.stringify({ stage, source: String(words ?? '').slice(0, 300), ua: navigator.userAgent, standalone: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true }) }).catch(() => {});
   async function boot() {
+    const watchdog = setTimeout(() => unstarted('no-frame-45s', status.textContent), 45000);
+    const stopWatchdog = () => clearTimeout(watchdog);
+    document.addEventListener('runepresent', stopWatchdog, { once: true });
     try {
       // The app's background work uses JS Promise Integration.
       if (!('Suspending' in WebAssembly)) {
@@ -232,7 +238,10 @@
       }, { once: true });
       await app.start();
     } catch (error) {
+      stopWatchdog();
+      document.removeEventListener('runepresent', stopWatchdog);
       status.textContent = error instanceof Error ? error.message : String(error);
+      unstarted('start-error', status.textContent);
       stage('error', status.textContent);
       console.error(error);
     }

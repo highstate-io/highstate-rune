@@ -168,6 +168,12 @@ pub(crate) fn launch(mode: LaunchMode, diagnostics: crate::diagnostics::Diagnost
         OPENED.store(ids.len(), std::sync::atomic::Ordering::Relaxed);
         // Fit each saved frame to the available displays. If no usable frame exists, use the default first-window placement.
         let frame = |id: &str| store::load_frame(id).and_then(|f| super::placement::fit(f, displays)).or_else(|| super::placement::first(displays));
+        if mode == LaunchMode::Standalone {
+            return ids.iter().map(|id| {
+                let w = Window { mode, ..Window::new(id.clone(), false) };
+                window(w, frame(id), &diagnostics).boxed()
+            }).collect();
+        }
         *REST.lock().unwrap_or_else(|e| e.into_inner()) = ids.iter().skip(1).map(|id| (id.clone(), frame(id))).collect();
         let w = Window { mode, ..Window::new(ids[0].clone(), fresh) };
         vec![window(w, frame(&ids[0]), &diagnostics).boxed()]
@@ -239,13 +245,7 @@ fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics:
             // The first frame is up: the storage's second stage is taken off the UI thread.
             crate::storage::presented();
             // Stream batches wake the window for a quiet poll, which draws only what they change.
-            if standalone {
-                crate::launch::last_exit::presented();
-                ready.update_if(|_, tx| {
-                    tx.wake_after(std::time::Duration::ZERO);
-                    false
-                })
-            } else {
+            if !standalone {
                 let wake = crate::launch::inbox_waker(ready.clone());
                 ready.update_if(move |s, tx| {
                     s.launch.inbox_wake = Some(wake);

@@ -178,39 +178,49 @@ export function start({ say, ready }) {
   const last = () => reached.length ? `last stage reached: ${reached.at(-1)}` : 'no stage reached';
   const pageWords = () => document.querySelector('#status')?.textContent?.trim() ?? '';
   stageSet('loaded', 'ok', `at ${secs(performance.now())} · ${controlledAtLoad ? 'served by the worker' : 'from the network'}`);
-  let presented = mark('web.first.presented') !== undefined;
-  let failed = false;
-  const onStage = ({ name, value, at }) => {
-    if (name === 'compiled') {
-      stageSet('compiled', 'ok', `module compiled at ${secs(at)}`);
-    } else if (name === 'error') {
-      const next = ['compiled', 'firstframe'].find(id => !reached.includes(id)) ?? 'firstframe';
-      stageSet(next, 'fail', `error at ${secs(at)}: ${value} · ${last()}`);
-      finish();
+  let startup = 'compiling';
+  const deadline = setTimeout(() => advance({ name: 'deadline' }), Math.max(0, 45000 - performance.now()));
+  function step(state, event) {
+    if (state === 'presented' || state === 'failed') return [state, null];
+    switch (event) {
+      case 'compiled':
+        return state === 'compiling' ? ['firstframe', 'compiled'] : [state, null];
+      case 'presented':
+        return ['presented', 'presented'];
+      case 'error':
+      case 'deadline':
+        return ['failed', event];
+      default:
+        return [state, null];
     }
-  };
-  for (const entry of window.runeStages ?? []) onStage(entry);
-  document.addEventListener('runestage', e => onStage(e.detail));
-  setTimeout(() => {
-    if (presented || failed) return;
-    stageSet('firstframe', 'fail', `no first frame after 45 s · ${last()}${pageWords() ? ` · page says: ${pageWords()}` : ''} · ${marks() || 'no marks'}`);
-    finish();
-  }, Math.max(0, 45000 - performance.now()));
-  // A stop: what was measured goes now, and the code shows with it.
-  function finish() {
-    if (failed) return;
-    failed = true;
+  }
+  function advance({ name, value, at }) {
+    const previous = startup;
+    const [next, effect] = step(previous, name);
+    startup = next;
+    if (effect === 'compiled') {
+      stageSet('compiled', 'ok', `module compiled at ${secs(at)}`);
+      return;
+    }
+    if (effect === null) return;
+    clearTimeout(deadline);
+    if (effect === 'presented') {
+      stageSet('firstframe', 'ok', `at ${secs(mark('web.first.presented') ?? performance.now())}`);
+      setTimeout(afterFirstFrame, 2500);
+      return;
+    }
+    if (effect === 'error') {
+      stageSet(previous === 'compiling' ? 'compiled' : 'firstframe', 'fail', `error at ${secs(at)}: ${value} · ${last()}`);
+    } else {
+      stageSet('firstframe', 'fail', `no first frame after 45 s · ${last()}${pageWords() ? ` · page says: ${pageWords()}` : ''} · ${marks() || 'no marks'}`);
+    }
     worker();
     memory();
     send();
   }
-  function firstFrame() {
-    presented = true;
-    stageSet('firstframe', 'ok', `at ${secs(mark('web.first.presented') ?? performance.now())}`);
-    setTimeout(afterFirstFrame, 2500);
-  }
-  if (presented) firstFrame();
-  else document.addEventListener('runepresent', firstFrame, { once: true });
+  for (const entry of window.runeStages ?? []) advance(entry);
+  document.addEventListener('runestage', e => advance(e.detail));
+  document.addEventListener('runepresent', () => advance({ name: 'presented' }), { once: true });
   // The hand-over, or its failure, the moment the app marks it.
   let handed = false;
   const handover = () => {

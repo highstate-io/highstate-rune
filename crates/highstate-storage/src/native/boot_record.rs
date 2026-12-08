@@ -157,6 +157,27 @@ pub fn from_sqlite(conn: &Connection) -> rusqlite::Result<Option<Vec<u8>>> {
     conn.prepare_cached("SELECT data FROM boot WHERE id = 1")?.query_row([], |r| r.get(0)).optional()
 }
 
+/// Copies only the placement of the saved windows for a caller with a separate profile.
+/// A busy profile can supply its last checkpoint; this never opens it for writing.
+pub fn saved_window_placement(db: &Path) -> Vec<Option<WindowFrame>> {
+    let bytes = match read_raw(db) {
+        FastBoot::Record(bytes) | FastBoot::Checkpointed(bytes) => Some(bytes),
+        FastBoot::UseSqlite("no database file") | FastBoot::Denied => None,
+        FastBoot::UseSqlite(_) => Connection::open_with_flags(db, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .and_then(|conn| {
+                conn.busy_timeout(std::time::Duration::ZERO)?;
+                from_sqlite(&conn)
+            })
+            .ok()
+            .flatten(),
+    };
+    let Some(packet) = bytes.and_then(BootPacket::parse) else { return Vec::new() };
+    let ids = packet.state("opencode.settings", "windowIds")
+        .and_then(|value| serde_json::from_str::<Vec<String>>(value).ok())
+        .unwrap_or_default();
+    ids.iter().filter(|id| !id.is_empty()).map(|id| packet.frame(id)).collect()
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum FastBoot {
     Record(Vec<u8>),
