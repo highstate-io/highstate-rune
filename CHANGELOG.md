@@ -43,3 +43,4 @@ Changes to Highstate are listed here. Rune imports have their own section.
 ### Upstream
 
 - OpenCode Rune fork point: [`f9f9b93ac`](https://github.com/anomalyco/opencode-rune/commit/f9f9b93ac9d2f3d7fb8ff90cbac1558bb08c64c7).
+- Updated OpenCode Rune to [`30a750688`](https://github.com/anomalyco/opencode-rune/commit/30a7506883f13e16b414cb65f26569a0911a8fad).
