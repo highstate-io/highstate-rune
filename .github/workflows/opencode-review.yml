@@ -67,7 +67,7 @@ jobs:
     # that link and verifies that the environment allows only the main branch.
     environment: opencode-review
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       OPENCODE_VERSION: 2.4.3
 
@@ -207,7 +207,7 @@ jobs:
 
       - name: Run the required independent reviews
         # Each pass runs under its own deadline, leaving time for publication.
-        timeout-minutes: 8
+        timeout-minutes: 17
         working-directory: review
         env:
           EXETROUTER_BASE_URL: ${{ vars.EXETROUTER_BASE_URL }}
@@ -238,7 +238,7 @@ jobs:
             cat "$RUNNER_TEMP/$pass.txt" "$RUNNER_TEMP/scope.txt" > "$RUNNER_TEMP/$pass.prompt"
             export XDG_DATA_HOME="$state/data" XDG_CACHE_HOME="$state/cache"
             export XDG_CONFIG_HOME="$state/config" XDG_STATE_HOME="$state/state"
-            if timeout --kill-after=10s 6m opencode run --standalone --agent reviewer \
+            if timeout --kill-after=10s 15m opencode run --standalone --agent reviewer \
               --model "exetrouter/$EXETROUTER_MODEL" --format json \
               < "$RUNNER_TEMP/$pass.prompt" > "$RUNNER_TEMP/$pass.jsonl"; then
               :
