@@ -141,6 +141,8 @@ if (-not $NoBuild) {
   Copy-Item -Recurse (Join-Path $root 'apps/desktop/assets/sounds') (Join-Path $next 'sounds')
   # What a phone's Home Screen reads: the web app manifest and the app's icons (`apps/web/pwa`).
   Copy-Item -Recurse (Join-Path $root 'apps/web/pwa/*') $next
+  # The HTML launch screen uses the same artwork as the app's embedded placeholder.
+  Copy-Item -Recurse (Join-Path $root 'apps/desktop/assets/branding') $next
   # The page (with the module's size, the build's id and its English messages) and its service worker.
   & $js (Join-Path $PSScriptRoot 'web-page.mjs') $next
   if ($LASTEXITCODE) { throw "web-page failed ($LASTEXITCODE)" }

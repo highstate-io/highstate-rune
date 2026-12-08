@@ -156,7 +156,7 @@ const shell = [...new Set([
   "manifest.webmanifest",
   ...packagedIcons(),
   ...page.locales.map(([id]) => id).filter(id => id !== "en").map(id => `i18n/${id}.json`),
-  ...packaged.filter((f) => /^(fonts|i18n|spell|sounds|icons|snippets)\//.test(f) && !compressedSuffix.test(f)),
+  ...packaged.filter((f) => /^(branding|fonts|i18n|spell|sounds|icons|snippets)\//.test(f) && !compressedSuffix.test(f)),
 ])]
 // Compressed sidecars affect the build version, but fetch the ordinary URLs:
 // the server negotiates the encoding and the browser verifies decoded bytes.

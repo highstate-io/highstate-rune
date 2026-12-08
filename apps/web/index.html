@@ -42,8 +42,8 @@
   body { font: 13px/18px system-ui, sans-serif; color: CanvasText; }
   .box { box-sizing: border-box; border: 1px solid color-mix(in srgb, CanvasText 15%, transparent); background: Canvas; }
   button { height: 28px; padding: 0 12px; font: inherit; border: 1px solid #009fff; border-radius: 0; background: #009fff; color: #fff; cursor: pointer; }
-  #status { position: fixed; inset: 0; box-sizing: border-box; display: grid; place-items: center; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); text-align: center; pointer-events: none; }
-  #status h1 { margin: 0; font: 600 24px/32px system-ui, sans-serif; }
+  #status { position: fixed; inset: 0; box-sizing: border-box; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: calc(env(safe-area-inset-top) + 24px) calc(env(safe-area-inset-right) + 24px) calc(env(safe-area-inset-bottom) + 24px) calc(env(safe-area-inset-left) + 24px); text-align: center; pointer-events: none; }
+  #status img { width: min(100%, 720px); max-height: 100%; object-fit: contain; }
   #offline-ready { position: fixed; top: max(52px, calc(env(safe-area-inset-top) + 52px)); left: max(12px, env(safe-area-inset-left)); right: 12px; z-index: 10; max-width: 360px; padding: 8px 12px; }
   #offline-ready p { margin: 0 0 8px; }
   #offline-ready .actions { display: flex; gap: 8px; }
@@ -60,7 +60,7 @@
     <button type="button" id="offline-later" class="quiet" data-say="rune.web.stay.no"></button>
   </div>
 </div>
-<div id="status"><h1>Highstate</h1></div>
+<div id="status"><img src="branding/highstate-splash.png" alt="Highstate"></div>
 <script id="page" type="application/json">{}</script>
 <script type="module">
   // The page's messages: English is in the page (`scripts/web-page.mjs` writes it from the

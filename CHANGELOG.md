@@ -6,7 +6,7 @@ Changes to Highstate are listed here. Rune imports have their own section.
 
 ### Highstate
 
-- Desktop and web now open directly to a Highstate placeholder. Desktop saves its window
+- Desktop and web now open directly to a static Highstate splash image. Desktop saves its window
   preferences separately from session tools, so their saved sessions, drafts, and pending profile
   imports stay intact. The web app still works offline after its first installation.
 - The desktop and web clients use Highstate branding. On Windows, Highstate

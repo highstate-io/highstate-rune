@@ -1,8 +1,20 @@
 //! The Highstate shell. It owns the startup view and installs only window-local behavior.
 
-use rune::{AppSpec, Cx, El, TextStyle, color::hex, el, text};
+use std::sync::LazyLock;
+
+use rune::{AppSpec, Cx, El, Pixels, color::hex, el};
 
 use crate::{App, appearance, shortcuts, tabs, windows};
+
+static SPLASH: LazyLock<Pixels> = LazyLock::new(|| {
+    let bytes = include_bytes!("../../../../assets/branding/highstate-splash.png");
+    let image = image::load_from_memory_with_format(bytes, image::ImageFormat::Png)
+        .expect("bundled Highstate splash must be a readable PNG")
+        .into_rgba8();
+    let pixels = Pixels::new();
+    pixels.set(image.width(), image.height(), image.into_raw());
+    pixels
+});
 
 pub(crate) fn init(window: windows::Window) -> App {
     let zoom = crate::arg("--zoom")
@@ -42,17 +54,21 @@ pub(crate) fn app() -> rune::App<App> {
 
 fn view(s: &App, cx: &mut Cx<App>) -> El {
     cx.zoom(*s.zoom);
-    let (background, foreground) = if let Some(contrast) = cx.system_contrast() {
-        (contrast.window, contrast.text)
+    let background = if let Some(contrast) = cx.system_contrast() {
+        contrast.window
     } else if s.dark(cx) {
-        (hex("#080808").unwrap(), hex("#ececec").unwrap())
+        hex("#080808").unwrap()
     } else {
-        (hex("#fafafa").unwrap(), hex("#222222").unwrap())
+        hex("#fafafa").unwrap()
     };
     let [top, right, bottom, left] = cx.safe_area().map(|inset| inset / *s.zoom);
+    let (width, height) = SPLASH.size();
+    let splash = el().role("img").label_static("Highstate")
+        .max_w(720.0).aspect_fit(width as f32 / height as f32)
+        .pixels_fit(&SPLASH, rune::SurfaceFit::Fit);
     let content = el().w_full().h_full().center().fill(background)
-        .pt(top).pr(right).pb(bottom).pl(left)
-        .child(text("Highstate").font(TextStyle::new(24.0, 600.0).lh(32.0)).color(foreground));
+        .pt(top + 24.0).pr(right + 24.0).pb(bottom + 24.0).pl(left + 24.0)
+        .child(splash);
     #[cfg(not(target_arch = "wasm32"))]
     let content = content.children(crate::status_toast::view(s, crate::palette::pal(s.dark(cx))));
     content
