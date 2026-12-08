@@ -57,7 +57,8 @@ After merging the import, record it using the
    [compatibility reviewer](../../.github/review/compatibility.md), even with
    no downstream diff. Imports with adaptations or conflicts also get the
    independent correctness and architecture reviews in parallel. Ordinary PRs
-   get correctness and architecture reviews. CI rechecks live `main` and Rune
+   get correctness and architecture reviews. Each pass has a 15-minute
+   deadline. CI rechecks live `main` and Rune
    `dev` before publishing a passing verdict.
 3. **Build.** Schedule official builds only after the trusted review workflow
    succeeds for the current PR head and base. A failed freshness check stops
