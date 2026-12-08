@@ -62,7 +62,7 @@ impl Mode {
         let tooling = rune::tooling::Args::parse();
         if tooling.headless()
             || tooling.scene.is_some()
-            || tooling.playground.is_some()
+            || std::env::args_os().skip(1).any(|arg| arg == "--playground")
             || crate::flag("--live")
             || crate::arg("--server").is_some()
             || crate::arg("--fixture").is_some()
