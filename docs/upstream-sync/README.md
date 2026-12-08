@@ -169,6 +169,10 @@ terminal record to the existing publication and cleanup checks, so those
 checks can still settle a bound worker if its run was deleted after
 inspection. Either path can run without overwriting a newer status or
 deleting another worker's tag.
+Keep worker run records until the result and tag cleanup finish. If the run
+is deleted before inspection records completion and GitHub emits no
+completion event, request a fresh reviewed build. The old binding and tag
+must be checked by a maintainer; CI has no terminal record to recover them.
 
 The trusted plan verifies the completed review's protected deployment
 and the dispatcher and passes the exact status URL to its candidate jobs.

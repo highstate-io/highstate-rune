@@ -773,6 +773,58 @@ def remove_tag(repository, ref, *, commit):
         raise ApiUnavailable("Could not delete the tag with its expected commit. Retry cleanup.") from error
 
 
+class WorkerHandoffPhase(Enum):
+    DISPATCHING = auto()
+    FAILED = auto()
+
+
+@dataclass(frozen=True)
+class RequestingWatcher:
+    worker: Worker
+
+
+@dataclass(frozen=True)
+class BindingWorker:
+    worker: Worker
+
+
+@dataclass(frozen=True)
+class WorkerBound:
+    worker: Worker
+
+
+class WorkerHandoffEvent(Enum):
+    WATCHER_ACCEPTED = auto()
+    BINDING_WRITTEN = auto()
+    FAILED = auto()
+
+
+class WorkerHandoffEffect(Enum):
+    REQUEST_WATCHER = auto()
+    BIND = auto()
+    FAIL_DISPATCH = auto()
+
+
+@dataclass(frozen=True)
+class ReconcileWorkerBinding:
+    worker: Worker
+
+
+def step_worker_handoff(state, event):
+    match state, event:
+        case WorkerHandoffPhase.DISPATCHING, Worker() as worker:
+            return RequestingWatcher(worker), WorkerHandoffEffect.REQUEST_WATCHER
+        case RequestingWatcher(worker), WorkerHandoffEvent.WATCHER_ACCEPTED:
+            return BindingWorker(worker), WorkerHandoffEffect.BIND
+        case BindingWorker(worker), WorkerHandoffEvent.BINDING_WRITTEN:
+            return WorkerBound(worker), None
+        case BindingWorker(worker), WorkerHandoffEvent.FAILED:
+            return WorkerHandoffPhase.FAILED, ReconcileWorkerBinding(worker)
+        case (WorkerHandoffPhase.DISPATCHING | RequestingWatcher()), WorkerHandoffEvent.FAILED:
+            return WorkerHandoffPhase.FAILED, WorkerHandoffEffect.FAIL_DISPATCH
+    raise AssertionError("Invalid worker handoff transition.")
+
+
 def launch(dispatch):
     gate = dispatch.gate
     require_review_claim(dispatch)
@@ -782,7 +834,7 @@ def launch(dispatch):
     nonce = secrets.token_hex(16)
     tag = f"{dispatch.tag_prefix}{nonce}"
     ref = f"refs/tags/{tag}"
-    worker = None
+    state = WorkerHandoffPhase.DISPATCHING
     try:
         cancel_superseded(dispatch)
         gate.require_fresh_checkout()
@@ -801,19 +853,33 @@ def launch(dispatch):
         run_id = response.get("workflow_run_id") if isinstance(response, dict) else None
         if type(run_id) is not int or run_id <= 0:
             raise Blocked("GitHub did not return a valid dispatched worker run ID.")
-        worker = Worker(dispatch, run_id, nonce)
-        require_pending_status(dispatch)
-        # A worker started with GITHUB_TOKEN can finish without a workflow_run
-        # trigger. Start its read-only result watcher before binding the worker.
-        gh("--method", "POST", f"repos/{gate.repo}/actions/workflows/{RESULT_WORKFLOW}/dispatches",
-           "--input", "-", payload={"ref": "main", "inputs": {"worker-run": str(run_id)}})
-        write_status(gate, "pending", "Waiting for the selected PR builds", worker.target)
+        state, effect = step_worker_handoff(state, Worker(dispatch, run_id, nonce))
+        while effect is not None:
+            if effect is WorkerHandoffEffect.REQUEST_WATCHER:
+                require_pending_status(dispatch)
+                # Token-dispatched workers can finish without a workflow_run trigger.
+                gh("--method", "POST", f"repos/{gate.repo}/actions/workflows/{RESULT_WORKFLOW}/dispatches",
+                   "--input", "-", payload={"ref": "main", "inputs": {"worker-run": str(state.worker.run_id)}})
+                event = WorkerHandoffEvent.WATCHER_ACCEPTED
+            else:
+                write_status(gate, "pending", "Waiting for the selected PR builds", state.worker.target)
+                event = WorkerHandoffEvent.BINDING_WRITTEN
+            state, effect = step_worker_handoff(state, event)
     except (ApiUnavailable, Blocked, ValueError, KeyError, subprocess.CalledProcessError):
         reason = "PR build dispatch or worker binding failed or was superseded"
-        if worker is None or not publish_status(worker, "failure", reason):
+        _, recovery = step_worker_handoff(state, WorkerHandoffEvent.FAILED)
+        if isinstance(recovery, ReconcileWorkerBinding):
+            # GitHub may have accepted the binding before the request failed.
+            # Compare both exact targets against one read under the status lock.
+            previous = previous_status(gate)
+            for target in (recovery.worker.target, dispatch.target):
+                if owns_pending_status(previous, target):
+                    write_status(gate, "failure", reason, target)
+                    break
+        else:
             publish_status(dispatch, "failure", reason)
         raise
-    print(f"Dispatched read-only PR candidate jobs on {ref} in run {worker.run_id}.")
+    print(f"Dispatched read-only PR candidate jobs on {ref} in run {state.worker.run_id}.")
 
 
 def verify_build_completion(repository, run, reporting):
