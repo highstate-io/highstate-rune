@@ -90,7 +90,7 @@ Host shells, installer, and sidecar binary.
 | Path | Crate | Scope |
 | --- | --- | --- |
 | `apps/desktop` | `highstate-desktop` | Shared desktop library (`highstate_desktop`) plus thin native binary (`src/main.rs`) |
-| `apps/web` | `highstate-web` | Thin `wasm32`/WebGPU browser entrypoint depending directly on `highstate-desktop` (`src/lib.rs`, `src/web.rs`, `src/browser_history.rs`) with zero duplicated `features/*` dependencies |
+| `apps/web` | `highstate-web` | Thin `wasm32`/WebGPU browser entrypoint depending directly on `highstate-desktop` with zero duplicated `features/*` dependencies |
 | `apps/installer` | `highstate-rune-setup` | Windows per-user setup bootstrapper |
 | `apps/desktop-thin` | `highstate-desktop-thin` | The exe of a packaged Windows build (`highstate-desktop.exe` in an install): loads the app from the library beside it |
 | `apps/desktop-library` | `highstate-desktop-library` | `highstate-desktop` as a library (`highstate-desktop.dll` in an install): `apps/desktop/src/main.rs` with an export in place of `main`. Empty off Windows |
@@ -116,6 +116,13 @@ apps/desktop/src/
 
 - `apps/desktop/src/shell/app_state.rs` groups shell-owned and per-server swapped `App` clusters into plain structs whose individual fields keep their own `rune::Tracked` cells (`FixtureRun`, `DiagState`, `WorkspacePanes`, `ShellGestures`, `TimelineFx`, `AppearanceState`, `ComposerExt`, `QueueState`, `PlatformServices`). Feature-owned state lives in tracked `highstate_kernel::StateSlots` registered in each feature's `Feature::register`.
 - `apps/desktop/src/plugin_host/` is split into `runtime/` (VM boot, app halves, lifecycle, dormancy, hot reload, trust, memory, sources, CLI types), `ui/` (surfaces, host nodes, editors, panels, widgets, settings views), `bridge/` (commands, requests, contributions, context/deps, server sources, servers, stores, console), `services/` (`ctx:GetService` host bindings), and `native/` (host-rendered native UI nodes such as `diffView`, `codeView`, `fileTree` and `terminalSurface`).
+
+Desktop and web share the standalone app spec in `workspace/lifecycle/launch/standalone.rs`.
+It runs without the session scheduler, plugin host, or OpenCode bootstrap. Native windows
+store IDs and frames independently of session restoration; the first standalone launch
+copies frames from the previous window list without adopting its tabs, routes, or drafts.
+Explicit native development launches use the inherited session tools. The web host
+loads the standalone spec directly, and registers the offline worker after its first frame.
 
 ## 2. The Three-Lane Feature Rule
 

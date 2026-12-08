@@ -3,24 +3,25 @@
 Build Highstate from this checkout:
 
 ```sh
-cargo run --locked --profile dev-fast -p highstate-desktop -- --live
+cargo run --locked --profile dev-fast -p highstate-desktop
 ```
 
-To use an existing OpenCode server without managing its process, append `--server <url>`. On macOS, `apps/desktop/scripts/dev.sh` builds and installs `~/Applications/Highstate.app`. The app uses its own profile.
+On macOS, `apps/desktop/scripts/dev.sh` builds and installs `~/Applications/Highstate.app`.
+Highstate opens to a static placeholder. Use **File → New Window** (⇧⌘N) on macOS or Ctrl+Shift+N on Windows and Linux to open another one. Windows reopen where you left them. On the first standalone launch, Highstate can copy window positions and sizes from its older profile. Saved sessions and drafts remain in that profile.
+
+For desktop development on the inherited session tools, use `--live` for the local OpenCode service or `--server <url>` to attach to an existing server. `--fixture <path>` and `--scene <name>` are available for development and captures. Quit the running app before switching modes; both use the same profile and instance lock.
 
 ## Browser and installed web app
 
-Build and serve the browser client with `pwsh scripts/web.ps1`. The packaged files can also be hosted under a path on an existing origin.
+Build and serve the web app with `pwsh scripts/web.ps1`. The packaged files can also be hosted under a path on an existing origin. The web app opens directly to Highstate; old OpenCode server and session links are ignored.
 
 The installed app's identity is its launch URL: for example, `/team-a/?pwa=highstate` and `/team-b/?pwa=highstate` are separate installations on the same origin. The manifest omits `id` so the browser uses the mount-relative `start_url`; a relative `id` would resolve from the origin root. The `pwa=highstate` marker distinguishes Highstate from Rune, and the app opens normally at the mount. Install from the desired mount to get the new identity; an existing shortcut with the former identity may remain alongside it.
 
-Earlier Highstate web builds used the same preference keys as Rune. Highstate starts fresh for those shared settings, including window layouts and plugin trust. The address and sign-ins saved by Highstate's web sign-in page, and its IndexedDB data, keep their storage names. Credentials stored through the browser's shared credential API are no longer used.
-
-**Before upgrading:** Open **Settings → Servers** in the old web build and note the addresses and display names of any servers you added there. Make sure you have their passwords or fresh pairing links. Those entries and their credentials were stored in the shared settings and aren't imported. After upgrading, open the same Settings page (labeled **Server** if only one server is listed), choose **Add server**, and add the entries you want to keep.
+Highstate keeps its own browser preferences and IndexedDB, separate from Rune. Existing browser sign-in data stays in storage and is unused.
 
 Each mount manages its own Highstate service-worker cache; browser preferences are still shared across Highstate mounts on the same origin. Use separate origins for separate browser profiles.
 
-Highstate installs the replacement service worker only after it verifies and caches the shell and its packaged assets, including every language catalog, font, dictionary and sound. A tab using the verified bundle can switch languages after a deployment without fetching a catalog from the new build. If files are missing or belong to a different build, the existing worker keeps serving its cached version and the browser can retry online. A verified update waits for the previous worker’s tabs and app windows to close. Close them all and reopen Highstate to use the update. The first visit loads directly from the server. Once the worker for that mount activates and any sign-in choice is resolved, Highstate offers to reload into the offline shell, even if a parent mount still controls the current tab. If you did not save your password, reloading will ask you to sign in again. You can dismiss that prompt and keep working; the next normal navigation picks up the verified shell. After activation, Highstate reclaims an old WebAssembly file only when the cached page and build hash identify it as Highstate at that exact mount. Other legacy cache entries are left for the browser to evict.
+Highstate installs the replacement service worker only after it verifies and caches the shell and its packaged assets, including every language catalog, font, dictionary and sound. A tab using the verified bundle can switch languages after a deployment without fetching a catalog from the new build. If files are missing or belong to a different build, the existing worker keeps serving its cached version and the browser can retry online. A verified update waits for the previous worker’s tabs and app windows to close. Close them all and reopen Highstate to use the update. The first visit loads directly from the server. Once the worker for that mount activates, Highstate offers to reload into the offline shell, even if a parent mount still controls the current tab. You can dismiss that prompt and keep working; the next normal navigation picks up the verified shell. After activation, Highstate reclaims an old WebAssembly file only when the cached page and build hash identify it as Highstate at that exact mount. Other legacy cache entries are left for the browser to evict.
 
 If the page starts online but its offline files could not be installed, Highstate shows **Offline copy unavailable**. Reopen Highstate while online to try again. A failed update leaves the previous verified copy available.
 

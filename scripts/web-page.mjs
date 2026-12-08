@@ -26,7 +26,7 @@ if (!process.versions.bun && !vm.SourceTextModule && !process.execArgv.includes(
 
 const root = fileURLToPath(new URL("..", import.meta.url))
 const locales = join(root, "crates", "opencode-i18n", "locales")
-const SHARED = ["common.connect", "common.ok"]
+const SHARED = ["common.ok"]
 
 function moduleScanner() {
   if (process.versions.bun) {
@@ -112,7 +112,6 @@ function packagePage() {
   // `</` can't end the script element early: JSON never needs it raw.
   const json = JSON.stringify(page).replaceAll("</", "<\\/")
   const html = readFileSync(join(root, "apps", "web", "index.html"), "utf8")
-    .replace('/* bounded-response-reader */', () => readFileSync(join(root, 'crates', 'ureq-web', 'src', 'body.js'), 'utf8'))
     .replace(`${pageTag}{}</script>`, () => `${pageTag}${json}</script>`)
   return { html, page }
 }

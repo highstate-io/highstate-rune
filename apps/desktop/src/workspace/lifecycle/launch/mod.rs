@@ -1,4 +1,4 @@
-//! Launch order. A window's first frame draws while the window is created, so a windowed live
+//! Launch selection and the opt-in session tools. A window's first frame draws while the window is created, so a windowed live
 //! run reads only local files before it (saved tabs, zoom, route and drafts). `on_ready` then
 //! starts the first server reads; when they land, the event stream, the open session's page and
 //! the prefetch start (`boot::connect`). Headless runs have no `on_ready`: they read the server
@@ -19,10 +19,9 @@ mod network;
 mod onboarding;
 pub mod saved;
 mod shifts;
+pub(crate) mod standalone;
 pub mod trace;
 
-#[cfg(target_arch = "wasm32")]
-pub use boot::start_first_reads;
 pub use saved::{catalog as saved_catalog, gutters as saved_gutters, list as saved_list};
 #[cfg(windows)]
 #[cfg(windows)]
@@ -30,11 +29,11 @@ pub use boot::leave_install_folder;
 #[cfg(windows)]
 pub use boot::warm_gpu_if_asked;
 pub use boot::{
-    Accepted, FIRST_PATIENCE, First, GRACE, Ready, defer, deferred, initial_server, window_title,
+    Accepted, FIRST_PATIENCE, First, GRACE, Ready, deferred, initial_server, window_title,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use boot::{
-    apply_app_icon, attach_console, head_start, instance_id, print_version_if_asked, product, unwind_check_if_asked, write_profile,
+    apply_app_icon, attach_console, defer, head_start, instance_id, print_version_if_asked, product, unwind_check_if_asked, write_profile,
 };
 
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -47,6 +46,39 @@ use rune::time::Instant;
 
 use crate::reconnect::ServerId;
 use crate::{App, Route, Source};
+
+/// Which application shell this window runs. A profile, URL or environment cannot opt in to
+/// the session tools; only an explicit native developer launch can.
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum Mode {
+    Standalone,
+    #[default]
+    SessionTools,
+}
+
+impl Mode {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn native() -> Self {
+        let tooling = rune::tooling::Args::parse();
+        if tooling.headless()
+            || tooling.scene.is_some()
+            || tooling.playground.is_some()
+            || crate::flag("--live")
+            || crate::arg("--server").is_some()
+            || crate::arg("--fixture").is_some()
+        {
+            Self::SessionTools
+        } else {
+            Self::Standalone
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn opens_live_window(self) -> bool {
+        self == Self::SessionTools && !crate::headless() && (crate::flag("--live") || crate::arg("--server").is_some())
+            && crate::arg("--fixture").is_none() && !crate::demo::requested()
+    }
+}
 
 /// A server that didn't answer, trying it again.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

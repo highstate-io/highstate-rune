@@ -13,7 +13,7 @@ use std::sync::mpsc::{Receiver, Sender};
 use highstate_kit::client::{Incoming, Request, Write};
 use rune::{AppHandle, WindowHandle};
 
-use crate::App;
+use crate::{App, launch::Mode};
 
 pub mod close;
 mod life;
@@ -28,12 +28,13 @@ pub(crate) mod tear_stories;
 
 pub use open::new_window;
 #[cfg(not(target_arch = "wasm32"))]
-pub use open::{launch, open_rest, opened};
+pub(crate) use open::{launch, open_rest, opened};
 pub use reopen::reopen;
 
 /// One window's identity and what it tracks of itself.
 #[derive(Default)]
 pub struct Window {
+    pub(crate) mode: Mode,
     /// Its persistent id (`opencode.window.<id>.dat`); empty for headless runs and tests, which
     /// keep nothing.
     pub id: String,
@@ -74,6 +75,10 @@ impl Window {
     pub fn unsaved() -> Window {
         Window::default()
     }
+
+    pub(crate) fn for_standalone() -> Window {
+        Window { mode: Mode::Standalone, ..Window::default() }
+    }
 }
 
 /// The profile's first saved window (a new one when none was saved), so a headless harness run
@@ -87,6 +92,7 @@ pub fn first_saved() -> Window {
 /// An open window: its handles, where its strip is, and its life.
 struct Open {
     id: String,
+    mode: Mode,
     handle: WindowHandle,
     app: AppHandle<App>,
     strip: Option<[f32; 4]>,
@@ -171,11 +177,11 @@ pub fn quit_saved(id: &str) {
 }
 
 /// Window `id` is on screen: other windows can reach it from now on.
-pub fn register(id: &str, handle: WindowHandle, app: AppHandle<App>, life: life::Life) {
+fn register(id: &str, handle: WindowHandle, app: AppHandle<App>, life: life::Life, mode: Mode) {
     OPEN.with(|o| {
         let mut o = o.borrow_mut();
         o.retain(|w| w.id != id);
-        o.push(Open { id: id.to_owned(), handle, app, strip: None, life, focused: 0, has_focus: false, reported: false, shown_stamp: 0, shown: Vec::new(), pages: Vec::new() });
+        o.push(Open { id: id.to_owned(), mode, handle, app, strip: None, life, focused: 0, has_focus: false, reported: false, shown_stamp: 0, shown: Vec::new(), pages: Vec::new() });
     });
     focused(id);
 }
@@ -296,14 +302,16 @@ pub fn life(id: &str, event: life::LifeEvent) -> life::LifeEffect {
         let mut o = o.borrow_mut();
         let w = o.iter_mut().find(|w| w.id == id)?;
         let (next, effect) = w.life.step(event);
+        let mode = w.mode;
         w.life = next;
         o.retain(|w| w.life != life::Life::Closed);
-        Some(effect)
-    }).unwrap_or(life::LifeEffect::None);
+        Some((effect, mode))
+    });
+    let Some((effect, mode)) = effect else { return life::LifeEffect::None };
     match effect {
-        life::LifeEffect::SaveIds => store::save_ids(&saved_ids()),
+        life::LifeEffect::SaveIds => store::save_ids(mode, &saved_ids()),
         life::LifeEffect::Forget => {
-            store::save_ids(&saved_ids());
+            store::save_ids(mode, &saved_ids());
             store::forget(id);
         }
         life::LifeEffect::None | life::LifeEffect::Keep => {}
@@ -366,7 +374,15 @@ impl App {
             let id = self.window.id.clone();
             OPEN.with(|o| o.borrow_mut().iter_mut().filter(|w| w.id == id).for_each(|w| w.strip = None));
         }
-        if self.window.id.is_empty() || !self.persists() || (*self.clock - self.window.read_at.get()).abs() < 0.5 {
+        self.poll_window_frame();
+    }
+
+    fn keeps_window(&self) -> bool {
+        !self.window.id.is_empty() && (self.window.mode == Mode::Standalone || self.persists())
+    }
+
+    pub(crate) fn poll_window_frame(&mut self) {
+        if !self.keeps_window() || (*self.clock - self.window.read_at.get()).abs() < 0.5 {
             return;
         }
         self.window.read_at.set(*self.clock);
@@ -397,13 +413,13 @@ impl App {
         self.window.focused = false;
         set_focused(&id, false);
         let frame = self.window_frame();
-        if !self.persists() {
+        if !self.keeps_window() {
             OPEN.with(|o| o.borrow_mut().retain(|w| w.id != id));
             return;
         }
         let last = OPEN.with(|o| !o.borrow().iter().any(|w| w.id != id && w.life.saved()));
         // A window closed while others stay is kept, to open again (`reopen`).
-        if !last && !rune::quitting() {
+        if self.window.mode == Mode::SessionTools && !last && !rune::quitting() {
             // Where it was: as it closed, or (closed minimized) as it last settled.
             self.keep_closed_window(frame.or(self.window.saved));
         }
@@ -421,10 +437,10 @@ impl App {
     /// this window's frame and everything it keeps go out now, so a quit, an update's restart or
     /// a Windows logoff opens every window again where it was.
     pub(crate) fn window_quitting(&mut self) {
-        if self.window.id.is_empty() || !self.persists() {
+        if !self.keeps_window() {
             return;
         }
-        store::save_ids(&saved_ids());
+        store::save_ids(self.window.mode, &saved_ids());
         if let Some(frame) = self.window_frame() {
             self.window.saved = Some(frame);
             store::save_frame(&self.window.id, frame);

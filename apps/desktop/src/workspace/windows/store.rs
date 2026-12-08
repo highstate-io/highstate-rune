@@ -6,17 +6,44 @@
 use serde_json::Value;
 
 use super::Window;
+use crate::launch::Mode;
 
 pub use highstate_storage::WindowFrame as Frame;
 
-/// The window ids saved at the last quit, in the order they opened; none when no list was
-/// ever saved (a fresh profile).
-pub fn saved_ids() -> Option<Vec<String>> {
-    crate::storage::window_ids()
+// A standalone window has a different identity from a session window, even when it opens
+// at the same frame. That way closing it cannot retire old tabs or their drafts.
+const STANDALONE_IDS: &str = "highstate.windowIds";
+
+pub(super) fn save_ids(mode: Mode, ids: &[String]) {
+    match mode {
+        Mode::Standalone => crate::storage::set_json("opencode.settings", STANDALONE_IDS, &serde_json::json!(ids)),
+        Mode::SessionTools => crate::storage::save_window_ids(ids),
+    }
 }
 
-pub fn save_ids(ids: &[String]) {
-    crate::storage::save_window_ids(ids);
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn standalone_ids() -> Vec<String> {
+    if let Some(ids) = crate::storage::text("opencode.settings", STANDALONE_IDS)
+        .and_then(|value| serde_json::from_str::<Vec<String>>(&value).ok())
+        && !ids.is_empty()
+    {
+        return ids;
+    }
+    // First standalone launch: copy only the frames of the previously open windows. Leave
+    // their IDs and all associated session data to the tools that originally saved them.
+    let mut ids = Vec::new();
+    for old in crate::storage::window_ids().unwrap_or_default() {
+        let id = new_id();
+        if let Some(frame) = load_frame(&old) {
+            save_frame(&id, frame);
+        }
+        ids.push(id);
+    }
+    if ids.is_empty() {
+        ids.push(new_id());
+    }
+    save_ids(Mode::Standalone, &ids);
+    ids
 }
 
 /// A new window's id.
@@ -36,8 +63,8 @@ pub fn new_id() -> String {
 /// (`reopen::keep_orphans`), so none stays in the boot record. A profile whose list is not empty
 /// may hold lost windows too (its last quit kept the list): `reopen::sweep_lost` takes those
 /// once the first frame is up.
-pub fn launch_ids() -> (Vec<String>, bool) {
-    let saved = saved_ids();
+pub(super) fn launch_ids() -> (Vec<String>, bool) {
+    let saved = crate::storage::window_ids();
     let mut ids = saved.clone().unwrap_or_default();
     if saved.is_some() && ids.is_empty() {
         let mut left = orphaned();
@@ -53,7 +80,7 @@ pub fn launch_ids() -> (Vec<String>, bool) {
         ids.push(new_id());
     }
     if saved.as_ref() != Some(&ids) {
-        save_ids(&ids);
+        save_ids(Mode::SessionTools, &ids);
     }
     (ids, saved.is_none())
 }

@@ -2724,11 +2724,6 @@ name = "highstate-web"
 version = "0.0.1"
 dependencies = [
  "highstate-desktop",
- "highstate-i18n",
- "highstate-kit",
- "highstate-storage",
- "highstate-ui",
- "js-sys",
  "rune",
  "wasm-bindgen",
  "web-sys",

@@ -5,7 +5,7 @@
 // where the build left a copy (a release).
 // With a log file, each request is a JSON line (time, method, path, status, user agent, and the
 // names of the query's keys: never a value, since the address can carry a password), and the
-// page's `POST diag` (what a refused sign-in looked like, no password) is logged beside them.
+// optional browser diagnostics are logged beside them.
 // Usage: bun scripts/web-serve.ts <folder> <port> [<log file>]
 import { appendFileSync } from "node:fs"
 import { resolve, sep } from "node:path"

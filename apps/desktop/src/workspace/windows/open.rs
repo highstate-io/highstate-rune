@@ -9,6 +9,7 @@ use rune::{AppSpec, Display, WindowHandle, WindowSpec};
 use super::peer;
 use super::store::{self, Frame};
 use super::{Window, register};
+use crate::launch::{Mode as LaunchMode, standalone};
 use crate::tabs::Tab;
 use crate::{App, Route};
 
@@ -146,7 +147,8 @@ pub fn open_rest(s: &App) -> Option<std::time::Duration> {
         rest.remove(0)
     };
     rune::marks::mark("window.rest.open");
-    let _ = rune::open_window(window(Window::new(next.0, false), next.1, &s.diag.diagnostics));
+    let w = Window { mode: s.window.mode, ..Window::new(next.0, false) };
+    let _ = rune::open_window(window(w, next.1, &s.diag.diagnostics));
     (!REST.lock().unwrap_or_else(|e| e.into_inner()).is_empty()).then_some(std::time::Duration::ZERO)
 }
 
@@ -156,34 +158,39 @@ pub fn open_rest(s: &App) -> Option<std::time::Duration> {
 /// didn't change isn't written again (`store::launch_ids`). Returns when the app quits, unless
 /// it ends at once (`rune::fast_exit`).
 #[cfg(not(target_arch = "wasm32"))]
-pub fn launch(diagnostics: crate::diagnostics::Diagnostics) {
+pub(crate) fn launch(mode: LaunchMode, diagnostics: crate::diagnostics::Diagnostics) {
     rune::run_windows(move |displays: &[Display]| {
         *DISPLAYS.lock().unwrap_or_else(|e| e.into_inner()) = displays.to_vec();
-        let (ids, fresh) = store::launch_ids();
+        let (ids, fresh) = match mode {
+            LaunchMode::Standalone => (store::standalone_ids(), false),
+            LaunchMode::SessionTools => store::launch_ids(),
+        };
         OPENED.store(ids.len(), std::sync::atomic::Ordering::Relaxed);
         // Fit each saved frame to the available displays. If no usable frame exists, use the default first-window placement.
         let frame = |id: &str| store::load_frame(id).and_then(|f| super::placement::fit(f, displays)).or_else(|| super::placement::first(displays));
         *REST.lock().unwrap_or_else(|e| e.into_inner()) = ids.iter().skip(1).map(|id| (id.clone(), frame(id))).collect();
-        vec![window(Window::new(ids[0].clone(), fresh), frame(&ids[0]), &diagnostics).boxed()]
+        let w = Window { mode, ..Window::new(ids[0].clone(), fresh) };
+        vec![window(w, frame(&ids[0]), &diagnostics).boxed()]
     });
 }
 
-/// Opens Home in a new window on the current server. A fresh window ID starts it without saved state.
+/// Opens the same shell in a new window with a fresh ID.
 pub fn new_window(s: &App) -> Option<WindowHandle> {
     open(s, Window::new(store::new_id(), false), None, false)
 }
 
 /// Opens `w` beside the open ones: at `frame` (else where the system puts a new window), and
 /// `inactive`, without taking focus from the window the user works in.
-pub(super) fn open(s: &App, w: Window, frame: Option<Frame>, inactive: bool) -> Option<WindowHandle> {
-    if !s.persists() || s.window.id.is_empty() {
+pub(super) fn open(s: &App, mut w: Window, frame: Option<Frame>, inactive: bool) -> Option<WindowHandle> {
+    if !s.keeps_window() {
         return None;
     }
+    w.mode = s.window.mode;
     // A torn-out tab's window joins the saved list only if it stays (`life`).
     if w.life.saved() {
         let mut ids = super::saved_ids();
         ids.push(w.id.clone());
-        store::save_ids(&ids);
+        store::save_ids(w.mode, &ids);
     }
     let spec = window(w, frame, &s.diag.diagnostics);
     Some(rune::open_window(if inactive { spec.inactive() } else { spec }))
@@ -194,19 +201,26 @@ fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics:
     w.placement = super::placement::Placement::opening(frame.as_ref());
     w.scale = display_scale(frame.as_ref()).unwrap_or(0.0);
     let (id, life) = (w.id.clone(), w.life);
+    let mode = w.mode;
+    let standalone = mode == LaunchMode::Standalone;
     // What this window's view read from layout when it last rested or closed: its first view
     // is given the same rects, and runs once when the layout agrees with them.
-    let layout = life.saved().then(|| (store::load_layout(&id), id.clone()));
+    let layout = (!standalone && life.saved()).then(|| (store::load_layout(&id), id.clone()));
     let diagnostics = diagnostics.clone();
     let app_diagnostics = diagnostics.clone();
-    let app = crate::rune_app(AppSpec { families: crate::appearance::launch_families(), ..crate::spec(App::new) }).init(move || {
-        let mut app = App::new_in(w);
+    let app = if standalone {
+        standalone::app()
+    } else {
+        crate::rune_app(AppSpec { families: crate::appearance::launch_families(), ..crate::spec(App::new) })
+    };
+    let app = app.init(move || {
+        let mut app = if standalone { standalone::init(w) } else { App::new_in(w) };
         *app.diag.diagnostics = app_diagnostics;
         app
     });
     // The saved layout's titlebar before the window exists: the first frame is drawn once.
     #[cfg(target_os = "macos")]
-    let app = app.titlebar(crate::view::saved_mac_titlebar());
+    let app = if standalone { app } else { app.titlebar(crate::view::saved_mac_titlebar()) };
     let handle = app.handle();
     let ready = handle.clone();
     let mut motion_log = crate::motion_log::Log::default();
@@ -225,11 +239,19 @@ fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics:
             // The first frame is up: the storage's second stage is taken off the UI thread.
             crate::storage::presented();
             // Stream batches wake the window for a quiet poll, which draws only what they change.
-            let wake = crate::launch::inbox_waker(ready.clone());
-            ready.update_if(move |s, tx| {
-                s.launch.inbox_wake = Some(wake);
-                crate::launch::ready(s, tx)
-            })
+            if standalone {
+                crate::launch::last_exit::presented();
+                ready.update_if(|_, tx| {
+                    tx.wake_after(std::time::Duration::ZERO);
+                    false
+                })
+            } else {
+                let wake = crate::launch::inbox_waker(ready.clone());
+                ready.update_if(move |s, tx| {
+                    s.launch.inbox_wake = Some(wake);
+                    crate::launch::ready(s, tx)
+                })
+            }
         })
         .on_frame_encoded(move |f| {
             if let Some(hz) = f.refresh_hz() { display_hz_enc.set(Some(hz)); }
@@ -238,10 +260,13 @@ fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics:
             crate::files::trace::frame(f);
         })
         .on_frame_drawn(move |rt| {
+            drawn.drawn(rt);
+            if standalone {
+                return;
+            }
             if let Some(hz) = display_hz.get() {
                 rt.state.set_display_hz(hz);
             }
-            drawn.drawn(rt);
             if let Some((sid, msgs)) = rt.state.painted_session()
                 && msgs > 0
                 && !crate::launch::waiting(&rt.state)
@@ -262,7 +287,7 @@ fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics:
             s.window.hidden &= !focused;
             s.window.focused = focused;
             super::set_focused(&s.window.id, focused);
-            if focused {
+            if focused && s.window.mode == LaunchMode::SessionTools {
                 s.taskbar_focused();
             }
         })
@@ -270,7 +295,9 @@ fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics:
         // the user that the background service keeps running.
         .on_close_request(|s, tx| {
             #[cfg(not(target_arch = "wasm32"))]
-            if !cfg!(target_os = "macos") && !s.other_windows() && crate::background_notice::holds_quit(s, tx) {
+            if s.window.mode == LaunchMode::SessionTools && !cfg!(target_os = "macos") && !s.other_windows()
+                && crate::background_notice::holds_quit(s, tx)
+            {
                 return rune::CloseResponse::Defer;
             }
             rune::CloseResponse::Close
@@ -278,6 +305,11 @@ fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics:
         // Quitting (File > Quit, the Quit command) installs a ready update on the way out too, as
         // closing the last window does; the second call of the two does nothing.
         .on_quit(|s, _| {
+            if s.window.mode == LaunchMode::Standalone {
+                s.window_quitting();
+                super::quit_saved(&s.window.id);
+                return;
+            }
             crate::background_notice::on_quit(s);
             s.plugins.restarts.cancel_all();
             let scheduler = s.kernel.scheduler.clone();
@@ -285,12 +317,17 @@ fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics:
             s.save_on_quit();
         })
         .on_close(|s, _| {
+            if s.window.mode == LaunchMode::Standalone {
+                s.window_closed();
+                crate::storage::flush(highstate_storage::FlushReason::Close, false);
+                return;
+            }
             s.plugins.restarts.cancel_all();
             let scheduler = s.kernel.scheduler.clone();
             scheduler.run_close(s);
             s.save_on_close();
-        })
-        .on_rest(crate::App::rest);
+        });
+    let app = if standalone { app } else { app.on_rest(crate::App::rest) };
     let mut spec = WindowSpec::from_app(format!("window-{id}"), app);
     // A harness's launch on the visible desktop: a process the user didn't start can't come to
     // the front, so its window would open behind theirs, covered, and stop drawing. Above every
@@ -301,5 +338,5 @@ fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics:
         spec.options.physical_size = Some((f.width, f.height));
         spec = spec.maximized(f.maximized).full_screen(f.full_screen);
     }
-    spec.on_created(move |native| register(&id, native, handle, life))
+    spec.on_created(move |native| register(&id, native, handle, life, mode))
 }

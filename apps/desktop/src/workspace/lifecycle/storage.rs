@@ -13,9 +13,13 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::Duration;
 
-use highstate_storage::{AppStorage, BootPacket, FlushReason, ImportGroup, Lookup, Opening, PluginRecord, Storage, StorageConfig, WindowFrame};
+use highstate_storage::{BootPacket, FlushReason, Lookup, Opening, PluginRecord, Storage, WindowFrame};
 use rune::Waker;
 use serde_json::Value;
+
+use crate::launch::Mode;
+
+mod profile;
 
 /// Where the open is.
 enum Phase {
@@ -395,29 +399,14 @@ pub(crate) fn wake_all() {
 /// `main`, first thing: opens the database on its own thread, or keeps this run in memory. The
 /// boot record's raw read starts now, beside the instance claim that follows; SQLite's open, which
 /// locks the file, waits for the claim ([`claimed`]), so a launch that hands off never takes it.
-pub fn start() {
-    let phase = match config() {
+pub fn start(mode: Mode) {
+    let phase = match profile::config(mode) {
         Some(config) => Phase::Opening { opening: Storage::open_async(config) },
         None => Phase::Memory(Storage::memory()),
     };
     *lock() = Some(phase);
     rune::marks::mark("storage.started");
     rune::marks::mark("instance.claim");
-}
-
-/// The database for a run with a person at it (or the harness standing in for one, under a
-/// scratch root); none keeps the run in memory.
-fn config() -> Option<StorageConfig> {
-    if !crate::attended() || crate::arg("--fixture").is_some() || crate::demo::requested() {
-        return None;
-    }
-    let mut sidecar = vec![highstate_kit::client::DEFAULT_SERVER.to_owned()];
-    sidecar.extend(crate::arg("--server"));
-    // Every group of legacy files is cut over: the app reads and writes none of them.
-    let groups = ImportGroup::ALL.to_vec();
-    let config = StorageConfig::app(AppStorage { data: crate::dirs::data(), updates: crate::dirs::updates(), official: crate::dirs::official(), sidecar, groups, clock: crate::wall_ms })?;
-    // SQLite's open waits for the instance claim (`claimed`); the record's raw read doesn't.
-    Some(crate::glyph_masks::early(config.after_claim().on_packet(|| rune::marks::mark("storage.packet"))))
 }
 
 /// The first window presented its first frame: stage B is joined off the UI thread.

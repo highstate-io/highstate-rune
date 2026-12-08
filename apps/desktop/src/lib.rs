@@ -174,24 +174,12 @@ fn fonts() -> &'static [&'static [u8]] {
 fn fonts() -> &'static [&'static [u8]] {
     FONTS
 }
-/// In a browser, only the fonts the default appearance draws in: the page fetches OpenMono's italic
-/// and Commit Mono once its first frame is up (`LATE_FONTS`), and OpenMono's Nerd Fonts icons
-/// (`OpenMono-Icons.ttf`) when a terminal first attaches (`TERMINAL_FONTS`).
+/// The browser bundles the fonts it needs on its first frame.
 #[cfg(target_arch = "wasm32")]
 const FONTS: &[&[u8]] = &[
     include_bytes!("../assets/fonts/InterVariable.ttf"),
     include_bytes!("../assets/fonts/OpenMono-Regular.ttf"),
     include_bytes!("../assets/fonts/OpenMono-Bold.ttf"),
-];
-/// The fonts a browser fetches after its first frame, which the web build serves from `fonts/`
-/// beside the page (`scripts/web.ps1`).
-#[cfg(target_arch = "wasm32")]
-pub(crate) const LATE_FONTS: &[&str] = &[
-    "fonts/OpenMono-Italic.ttf",
-    "fonts/CommitMono-400-Regular.otf",
-    "fonts/CommitMono-700-Regular.otf",
-    "fonts/CommitMono-400-Italic.otf",
-    "fonts/CommitMono-700-Italic.otf",
 ];
 /// The terminal's Nerd Fonts icon face, which a page fetches when its first terminal attaches
 /// (`terminal::fetch_terminal_font`).
@@ -267,7 +255,9 @@ thread_local! {
 fn quit_last() {
     // Release waiters on local server startup and stop the local daemon when the user turned
     // off "Keep running in the background".
-    servers::sidecar::shutdown_on_quit(background_notice::should_stop_service_on_quit());
+    if launch::Mode::native().opens_live_window() {
+        servers::sidecar::shutdown_on_quit(background_notice::should_stop_service_on_quit());
+    }
     // Landed and closed: the file's lock goes before the update helper takes over.
     storage::close();
     rune::marks::mark("storage.flushed");
@@ -344,34 +334,42 @@ pub fn run_native() {
     launch::image_pages::ask();
     // The app's state, read on its own thread beside the instance claim (`storage::start`). A
     // launch while the app runs hands its links (`deep_links`) to it and ends here.
-    storage::start();
+    let mode = launch::Mode::native();
+    storage::start(mode);
     // Only an argument on the app's own scheme is a link (`deep_links`): the value of
     // `--server http://…` isn't one, and a second launch with it still brings the window forward.
-    rune::url_schemes([launch::product().scheme()]);
+    if mode == launch::Mode::SessionTools {
+        rune::url_schemes([launch::product().scheme()]);
+    }
     if !headless() && !rune::single_instance(&launch::instance_id()) {
         return launch::trace::finish(0);
     }
     storage::claimed();
     // Start/discover the local OpenCode background service (`servers::sidecar`, official
     // `BackgroundService`) and ask for the first reads now (`launch::head_start`).
-    if !headless() {
+    if mode.opens_live_window() {
         servers::sidecar::start();
         launch::head_start();
+        launch::defer();
     }
     launch::last_exit::init_hooks();
-    notifications::take_activation(rune::extra_args());
+    if mode == launch::Mode::SessionTools {
+        notifications::take_activation(rune::extra_args());
+    }
     glyph_masks::start();
     // The first view's theme tokens (OpenCode's kit and the default theme's palette, both
     // appearances from one parse), built while the window is made rather than in its first frame.
-    std::thread::Builder::new()
-        .name("theme-warm".into())
-        .spawn(|| {
-            for dark in [true, false] {
-                session_view::palette::kit(session_view::palette::pal(dark));
-            }
-        })
-        .ok();
-    highstate_kit::client::set_download_dir(dirs::downloads());
+    if mode == launch::Mode::SessionTools {
+        std::thread::Builder::new()
+            .name("theme-warm".into())
+            .spawn(|| {
+                for dark in [true, false] {
+                    session_view::palette::kit(session_view::palette::pal(dark));
+                }
+            })
+            .ok();
+        highstate_kit::client::set_download_dir(dirs::downloads());
+    }
     // With `HARNESS_OPEN_EXTERNAL_LOG` set, a debug build or a headless run records every external
     // open instead of making it; a window does so only in a harness run rooted in its own folders,
     // to a log inside that root.
@@ -391,13 +389,12 @@ pub fn run_native() {
     telemetry::startup("launch.icon", launch::apply_app_icon);
     let diagnostics = diagnostics::Diagnostics::default();
     if !headless() {
-        launch::defer();
         rune::marks::mark("windows.launch");
         // Exit after quit_last without waiting for window and GPU teardown.
         QUIT_DIAGNOSTICS.with(|d| *d.borrow_mut() = Some(diagnostics.clone()));
         rune::fast_exit(quit_last);
-        // Every window saved at the last quit, each with its own tabs (`windows`).
-        windows::launch(diagnostics);
+        // Every window saved at the last quit, in the chosen shell (`windows`).
+        windows::launch(mode, diagnostics);
         quit_last();
         return;
     }
@@ -448,111 +445,18 @@ pub fn run_native() {
     launch::trace::finish(1);
 }
 
-/// Narrow host boundary for `apps/web` (`wasm32`): exposes only the bootstrap, poll, lifecycle,
-/// storage, and browser-history hooks the browser entrypoint needs without leaking desktop internals.
+/// Browser host boundary for the standalone shell and profile storage.
 #[cfg(target_arch = "wasm32")]
 pub mod web_api {
-    use rune::{AppHandle, AppSpec, Tx, Waker};
+    use crate::{App, launch::{Mode, standalone}, storage};
 
-    use crate::{App, Route};
-
-    pub const LATE_FONTS: &[&str] = crate::LATE_FONTS;
-
-    pub fn arg(name: &str) -> Option<String> {
-        crate::arg(name)
-    }
-
-    pub fn init_features() {
+    pub fn app() -> rune::App<App> {
         crate::init_features();
+        storage::start(Mode::Standalone);
+        standalone::app()
     }
 
-    pub fn new_app() -> App {
-        App::new()
-    }
-
-    pub fn launch_families() -> (&'static str, &'static str) {
-        crate::appearance::launch_families()
-    }
-
-    pub fn spec(init: fn() -> App) -> AppSpec<App> {
-        crate::spec(init)
-    }
-
-    pub fn rune_app(spec: AppSpec<App>) -> rune::App<App> {
-        crate::rune_app(spec)
-    }
-
-    pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
-        crate::poll(s, now, tx)
-    }
-
-    pub fn storage_start() {
-        crate::storage::start();
-    }
-
-    pub fn storage_presented() {
-        crate::storage::presented();
-    }
-
-    pub fn storage_flush(reason: highstate_storage::FlushReason, wait: bool) {
-        crate::storage::flush(reason, wait);
-    }
-
-    pub fn launch_defer() {
-        crate::launch::defer();
-    }
-
-    pub fn launch_start_first_reads() {
-        crate::launch::start_first_reads();
-    }
-
-    pub fn launch_inbox_waker(handle: AppHandle<App>) -> Waker {
-        crate::launch::inbox_waker(handle)
-    }
-
-    pub fn launch_ready(s: &mut App, tx: &mut Tx) -> bool {
-        crate::launch::ready(s, tx)
-    }
-
-    pub fn view_scale(s: &App) -> f32 {
-        crate::windows::view_scale(s)
-    }
-
-    pub fn set_window_scale(s: &mut App, scale: f32) {
-        s.window.scale = scale;
-    }
-
-    pub fn set_inbox_wake(s: &mut App, wake: Waker) {
-        s.launch.inbox_wake = Some(wake);
-    }
-
-    pub fn dismiss_touch_keyboard(s: &mut App) -> bool {
-        let changed = s.composer.focused || s.kernel.slots.get(&crate::suggestions::SUGGEST).search.focused;
-        s.composer.focused = false;
-        s.kernel.slots.get_mut(&crate::suggestions::SUGGEST).search.focused = false;
-        changed
-    }
-
-    pub fn terminal_flush() {
-        crate::terminal::persist::flush();
-    }
-
-    pub fn nav_index(s: &App) -> usize {
-        s.nav.index()
-    }
-
-    pub fn navigate(s: &mut App, forward: bool, tx: &mut Tx) -> bool {
-        s.navigate(forward, tx)
-    }
-
-    pub fn active_session_id(s: &App) -> Option<&str> {
-        match &*s.route {
-            Route::Session { id, .. } => Some(id.as_str()),
-            _ => None,
-        }
-    }
-
-    pub fn settings_open(s: &App) -> bool {
-        s.settings_open()
+    pub fn page_hidden() {
+        storage::flush(highstate_storage::FlushReason::Close, false);
     }
 }

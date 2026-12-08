@@ -1,7 +1,5 @@
 //! Browser entry for Highstate: compiles `highstate-desktop` as a library for `wasm32`.
 
-#[cfg(target_arch = "wasm32")]
-mod browser_history;
 // `#[wasm_bindgen(jspi)]` expands a sibling helper module that calls `jspi_is_experimental`.
 #[cfg(target_arch = "wasm32")]
 #[allow(deprecated)]

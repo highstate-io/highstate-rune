@@ -236,6 +236,7 @@ pub fn initial_server() -> Server {
 }
 
 /// `main`, for runs that call `on_ready`: the server reads wait for it.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn defer() {
     DEFERRED.store(true, Ordering::Relaxed);
 }
@@ -248,13 +249,6 @@ pub fn deferred() -> bool {
 /// What [`First::fetch`] reads; the projects' answer says whether the server is OpenCode's.
 const FIRST_READS: [&str; 7] =
     ["/api/project", "/api/session?limit=120", "/api/model", "/api/agent", "/api/provider", "/api/session/active", "/api/config"];
-
-/// The page, as it starts: the browser asks for the first reads while the module starts and
-/// draws its first frame, and `on_ready`'s reads take up the answers.
-#[cfg(target_arch = "wasm32")]
-pub fn start_first_reads() {
-    initial_server().start_gets(&FIRST_READS);
-}
 
 /// The first reads: projects, sessions, models and agents, providers, and what's running.
 pub struct First {
@@ -276,7 +270,7 @@ impl First {
             crate::telemetry::launch_read(path, start);
             r
         };
-        // A page started them with itself (`start_first_reads`); a retry starts them here.
+        // A browser can ask for the reads concurrently while it is waiting on the first answer.
         #[cfg(target_arch = "wasm32")]
         server.start_gets(&FIRST_READS);
         let [projects, paths @ ..] = FIRST_READS;
@@ -317,7 +311,7 @@ fn newest_page(id: &str) -> String {
 }
 
 /// Asks `server` for the restored session's newest page (`page`, its path) without waiting for
-/// it. A page's reader asks for its own (`start_first_reads` asked for the rest as it started).
+/// it. A page's reader asks for its own.
 fn ask_page(server: &Server, page: Option<String>) -> Option<session_pages::Early> {
     #[cfg(target_arch = "wasm32")]
     {

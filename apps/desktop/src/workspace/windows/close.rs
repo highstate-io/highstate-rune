@@ -66,7 +66,9 @@ impl App {
         match close_window(others, cfg!(target_os = "macos")) {
             CloseWindow::Close => {
                 #[cfg(not(target_arch = "wasm32"))]
-                if !cfg!(target_os = "macos") && !others && crate::background_notice::holds_quit(self, tx) {
+                if self.window.mode == crate::launch::Mode::SessionTools && !cfg!(target_os = "macos") && !others
+                    && crate::background_notice::holds_quit(self, tx)
+                {
                     return;
                 }
                 tx.close_window();

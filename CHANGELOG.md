@@ -6,6 +6,9 @@ Changes to Highstate are listed here. Rune imports have their own section.
 
 ### Highstate
 
+- Desktop and web now open directly to a Highstate placeholder. Desktop remembers its
+  windows without an OpenCode connection, and both apps leave previously saved sessions and
+  drafts in their profiles. The web app still works offline after its first installation.
 - The desktop and web clients use Highstate branding. On Windows, Highstate
   registers its own project-link scheme and leaves `opencode://` to OpenCode.
 - Removed the embedded Chromium browser. External links and OAuth still open in
