@@ -15,6 +15,7 @@ from build_gate import (ApiNotFound, ApiUnavailable, Blocked, BuildGate, Gate, B
                         TIMESTAMP, WORKFLOW, api, gh, identified_run, read_worker_event)
 
 LIFECYCLE_WORKFLOW = "highstate-rune-pr-lifecycle.yml"
+RESULT_WORKFLOW = "highstate-rune-pr-build-result.yml"
 DISPATCH_TITLE = re.compile(r"Dispatch reviewed PR \| (?P<review>[1-9][0-9]*) \| (?P<attempt>[1-9][0-9]*)(?: \| (?P<number>[1-9][0-9]*) \| (?P<title>.+))?")
 WORKER_TITLE = "Reviewed PR build | "
 REVIEW_RECORD = re.compile(rf"({SHA.pattern}) ([1-9][0-9]*) ({TIMESTAMP.pattern})")
@@ -28,6 +29,7 @@ JOB_CONCLUSIONS = ("success", "failure", "cancelled", "timed_out", "skipped", "n
 DISPATCH_COMPLETION_TIMEOUT = 90
 AGGREGATE_LOOKUP_TIMEOUT = 30
 REVIEW_START_TIMEOUT = 25
+WORKER_COMPLETION_TIMEOUT = 230 * 60
 LIFECYCLE_MARKER = rf"-lifecycle-(?P<event_time>{TIMESTAMP.pattern})-(?P<event_key>[0-9a-f]{{64}})"
 
 
@@ -253,6 +255,36 @@ def event_source():
             or payload["action"] != "completed"):
         raise Blocked("Only trusted workflow completions on main can manage PR builds.")
     return payload["workflow_run"]
+
+
+def worker_result_source(repository, *, wait=False):
+    if (os.environ["GITHUB_REF"] != "refs/heads/main"
+            or os.environ["GITHUB_WORKFLOW_REF"] != f"{repository}/.github/workflows/{RESULT_WORKFLOW}@refs/heads/main"
+            or os.environ["GITHUB_ACTOR"] != "github-actions[bot]"):
+        raise Blocked("Only the trusted dispatcher can request worker result inspection.")
+    payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+    worker_id = (payload.get("inputs") or {}).get("worker-run", "")
+    if not isinstance(worker_id, str) or not re.fullmatch(r"[1-9][0-9]*", worker_id):
+        raise Blocked("The result workflow needs the exact worker run ID.")
+    resource = f"repos/{repository}/actions/runs/{worker_id}/attempts/1"
+    deadline = time.monotonic() + (WORKER_COMPLETION_TIMEOUT if wait else GITHUB_API_TIMEOUT)
+    print(f"Inspecting isolated worker {worker_id}, attempt 1.", flush=True)
+    while (remaining := deadline - time.monotonic()) > 0:
+        try:
+            run = api(resource, timeout=min(GITHUB_API_TIMEOUT, remaining))
+        except ApiUnavailable:
+            if not wait:
+                raise
+        else:
+            tag = worker_tag(repository, run)
+            if tag is None or run["id"] != int(worker_id) or run["run_attempt"] != 1:
+                raise Blocked("The requested run is not an isolated PR build worker.")
+            if run["status"] == "completed" and run["conclusion"] in JOB_CONCLUSIONS:
+                return run
+            if not wait or run["status"] not in ACTIVE:
+                raise Blocked("The requested worker has no verifiable terminal result.")
+        time.sleep(max(0, min(45, deadline - time.monotonic())))
+    raise ApiUnavailable("The worker did not reach a verifiable completion. Retry the result workflow.")
 
 
 def trusted_pr_event(repository, workflow):
@@ -702,6 +734,10 @@ def launch(dispatch):
             raise Blocked("GitHub did not return a valid dispatched worker run ID.")
         worker = Worker(dispatch, run_id, nonce)
         require_pending_status(dispatch)
+        # A worker started with GITHUB_TOKEN can finish without a workflow_run
+        # trigger. Start its read-only result watcher before binding the worker.
+        gh("--method", "POST", f"repos/{gate.repo}/actions/workflows/{RESULT_WORKFLOW}/dispatches",
+           "--input", "-", payload={"ref": "main", "inputs": {"worker-run": str(run_id)}})
         write_status(gate, "pending", "Waiting for the selected PR builds", worker.target)
     except (ApiUnavailable, Blocked, ValueError, KeyError, subprocess.CalledProcessError):
         reason = "PR build dispatch or worker binding failed or was superseded"
@@ -935,7 +971,10 @@ def main():
                     raise
                 time.sleep(3)
         return
-    source = event_source()
+    if mode in ("inspect", "complete", "cleanup") and os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch":
+        source = worker_result_source(repository, wait=mode == "inspect")
+    else:
+        source = event_source()
     if mode in ("inspect", "complete") and source["event"] == "pull_request_target":
         review = failed_review(repository, source)
         if review is None:

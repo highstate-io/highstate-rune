@@ -4,6 +4,12 @@ on:
   workflow_run:
     workflows: [OpenCode Review, Highstate PR Build]
     types: [completed]
+  workflow_dispatch:
+    inputs:
+      worker-run:
+        description: Exact isolated PR worker run to wait for
+        required: true
+        type: string
 
 permissions:
   actions: read
@@ -13,11 +19,12 @@ jobs:
   inspect:
     if: >-
       github.ref == 'refs/heads/main' &&
-      (github.event.workflow_run.event == 'workflow_dispatch' ||
+      ((github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]') ||
+       github.event.workflow_run.event == 'workflow_dispatch' ||
        ((github.event.workflow_run.event == 'workflow_run' || github.event.workflow_run.event == 'pull_request_target') &&
         github.event.workflow_run.conclusion != 'success'))
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 240
     outputs:
       pr-number: ${{ steps.result.outputs.pr-number }}
       head-sha: ${{ steps.result.outputs.head-sha }}
@@ -26,7 +33,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Identify the reviewed commit from the completed run
+      - name: Wait for the bound worker and identify the reviewed commit
         id: result
         env:
           GH_TOKEN: ${{ github.token }}
@@ -61,7 +68,7 @@ jobs:
     needs: inspect
     if: >-
       needs.inspect.outputs.head-sha != '' && github.ref == 'refs/heads/main' &&
-      (github.event.workflow_run.event == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'workflow_dispatch' ||
        (github.event.workflow_run.event == 'workflow_run' && github.event.workflow_run.conclusion != 'success'))
     concurrency:
       group: highstate-pr-status-${{ needs.inspect.outputs.pr-number }}-${{ needs.inspect.outputs.head-sha }}
