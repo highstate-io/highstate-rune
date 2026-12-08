@@ -57,7 +57,7 @@ After merging the import, record it using the
    [compatibility reviewer](../../.github/review/compatibility.md), even with
    no downstream diff. Imports with adaptations or conflicts also get the
    independent correctness and architecture reviews in parallel. Ordinary PRs
-   get correctness and architecture reviews. Each pass has a 15-minute
+   get correctness and architecture reviews. Each pass has a 25-minute
    deadline. If GitHub reports the matching status job as complete before its
    setup step appears, CI waits up to three minutes for that evidence before
    proceeding. CI rechecks live `main` and Rune
