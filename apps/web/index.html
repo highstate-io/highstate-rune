@@ -6,6 +6,11 @@
 <script>
   // Old links may carry OpenCode credentials. Remove retired parameters without using them.
   const address = new URL(location.href);
+  // Retire the password cookie at the path the old sign-in page wrote. Do this before
+  // exposing asset URLs to the browser's preloader, including on a static host.
+  const folder = address.pathname.replace(/[^/]*$/, '');
+  const secure = address.protocol === 'https:' ? '; Secure' : '';
+  document.cookie = `highstate-rune-signin=; Path=${folder}; Max-Age=0; SameSite=Strict${secure}`;
   for (const key of ['server', 'session', 'directory', 'settings', 'password', 'auth_token']) {
     address.searchParams.delete(key);
   }
@@ -22,18 +27,21 @@
 <!-- On a phone's Home Screen: the app's icon and name, opened without the browser's bars, its
      colour under the status bar (the app keeps its content inside the safe area), and no launch
      image: iOS shows the window's colour until the first frame. -->
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
-<link rel="icon" type="image/png" sizes="96x96" href="icons/favicon-96.png">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#080808">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Highstate">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="modulepreload" href="app.js">
 <title>Highstate</title>
+<template id="startup-assets">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="96x96" href="icons/favicon-96.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+  <link rel="modulepreload" href="app.js">
+</template>
+<script>document.head.append(document.querySelector('#startup-assets').content);</script>
 <style>
   html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: none; }
   /* The app's window colour (bg-deep), so nothing flashes between the launch screen and the first frame. */
@@ -60,7 +68,11 @@
     <button type="button" id="offline-later" class="quiet" data-say="rune.web.stay.no"></button>
   </div>
 </div>
-<div id="status"><img src="branding/highstate-splash.png" alt="Highstate"></div>
+<div id="status"><template><img src="branding/highstate-splash.png" alt="Highstate"></template></div>
+<script>
+  const splash = document.querySelector('#status template');
+  splash.replaceWith(splash.content);
+</script>
 <script id="page" type="application/json">{}</script>
 <script type="module">
   // The page's messages: English is in the page (`scripts/web-page.mjs` writes it from the
@@ -261,7 +273,6 @@
         case 'present':
           clearTimeout(checkTimer);
           clearTimeout(pageTimer);
-          stage('presented');
           status.remove();
           registerOfflineWorker().then(showOfflineStatus);
           break;

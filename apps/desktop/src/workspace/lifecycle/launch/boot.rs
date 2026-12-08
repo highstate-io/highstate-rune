@@ -183,16 +183,16 @@ pub fn product() -> win_install::Product {
     }
 }
 
-/// Builds that share a product family and data directory share a single-instance lock. A second
-/// launch forwards its links to the process holding the database lock. Debug builds and runs
-/// with a separate `RUNE_DIRS_ROOT` use their own data directories.
+/// Builds of the same family and profile share an instance lock. Windows session tools have
+/// their own lock so COM can cold-start them while the standalone window is open.
 #[cfg(not(target_arch = "wasm32"))]
-pub fn instance_id() -> String {
+pub fn instance_id(mode: super::Mode) -> String {
     use sha2::{Digest, Sha256};
     let data = crate::dirs::data().unwrap_or_default();
     let digest = Sha256::digest(data.display().to_string().to_lowercase().as_bytes());
     let tag: String = digest[..8].iter().map(|b| format!("{b:02x}")).collect();
-    format!("{}-{tag}", product().family())
+    let tools = if cfg!(windows) && mode == super::Mode::SessionTools { "-session-tools" } else { "" };
+    format!("{}-{tag}{tools}", product().family())
 }
 
 /// Windows: the windows' title bar, taskbar and Alt+Tab icon, from icon resource 1 of the module

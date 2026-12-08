@@ -118,11 +118,13 @@ apps/desktop/src/
 - `apps/desktop/src/plugin_host/` is split into `runtime/` (VM boot, app halves, lifecycle, dormancy, hot reload, trust, memory, sources, CLI types), `ui/` (surfaces, host nodes, editors, panels, widgets, settings views), `bridge/` (commands, requests, contributions, context/deps, server sources, servers, stores, console), `services/` (`ctx:GetService` host bindings), and `native/` (host-rendered native UI nodes such as `diffView`, `codeView`, `fileTree` and `terminalSurface`).
 
 Desktop and web share the standalone app spec in `workspace/lifecycle/launch/standalone.rs`.
-It runs without the session scheduler, plugin host, or OpenCode bootstrap. Native windows
-store IDs and frames independently of session restoration; the first standalone launch
-copies frames from the previous window list without adopting its tabs, routes, or drafts.
-Explicit native development launches use the inherited session tools. The web host
-loads the standalone spec directly, and registers the offline worker after its first frame.
+It runs without the session scheduler, plugin host, or OpenCode bootstrap. The native window
+thread owns one standalone placement snapshot; storage saves it before exposing the database
+after a boot handoff. The first launch can copy legacy frames within a short startup budget
+without adopting any tabs, routes, or drafts. Explicit native development launches use the
+inherited session tools. On Windows they use a separate instance claim so COM notification
+activation can start them alongside standalone. The web host loads the standalone spec
+directly and registers the offline worker after its first frame.
 
 ## 2. The Three-Lane Feature Rule
 

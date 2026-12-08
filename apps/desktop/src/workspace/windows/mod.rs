@@ -388,6 +388,10 @@ impl App {
             return;
         }
         self.window.read_at.set(*self.clock);
+        self.save_current_frame();
+    }
+
+    fn save_current_frame(&mut self) {
         let Some(frame) = self.window_frame() else { return };
         if self.window.saved != Some(frame) {
             self.window.saved = Some(frame);

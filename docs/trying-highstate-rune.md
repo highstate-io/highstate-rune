@@ -9,17 +9,19 @@ cargo run --locked --profile dev-fast -p highstate-desktop
 On macOS, `apps/desktop/scripts/dev.sh` builds and installs `~/Applications/Highstate.app`.
 Highstate opens to a static placeholder. Use **File → New Window** (⇧⌘N) on macOS or Ctrl+Shift+N on Windows and Linux to open another one. Windows reopen where you left them. On the first standalone launch, Highstate can copy positions and sizes from its older SQLite profile. It saves standalone window preferences in a separate database. Session data and any pending profile import stay with the developer session tools.
 
-If the older profile is temporarily unreadable, Highstate uses separate provisional window settings and retries the placement copy on the next launch.
+If the older profile cannot be read within the startup budget, Highstate uses provisional window settings and retries the placement copy on the next launch.
 
 The registered Highstate URL scheme can open a new window. On Windows, the taskbar menu offers **New Window**. Project and session links display a notice in the standalone app.
 
 Highstate does not publish a desktop update feed. A supported desktop package built in debug mode with an explicit test feed checks after the first frame. To check manually in that configuration, use **Check for Updates…** from the macOS app menu or Ctrl+Shift+U on Windows and Linux.
 
-For desktop development on the inherited session tools, use `--live` for the local OpenCode service or `--server <url>` to attach to an existing server. `--fixture <path>` and `--scene <name>` are available for development and captures. Quit the running app before switching modes: they share an instance lock but use separate databases (`standalone/window.sqlite` and `opencode.sqlite`).
+For desktop development on the inherited session tools, use `--live` for the local OpenCode service or `--server <url>` to attach to an existing server. `--fixture <path>` and `--scene <name>` are available for development and captures. The modes use separate databases (`standalone/window.sqlite` and `opencode.sqlite`). On Windows, the session tools can run alongside standalone to receive session notifications. On macOS and Linux, quit the running app before switching modes.
 
 ## Browser and installed web app
 
 Build and serve the web app with `pwsh scripts/web.ps1`. The packaged files can also be hosted under a path on an existing origin. The web app opens directly to Highstate; old OpenCode server and session links are ignored.
+
+An upgraded page expires the old `highstate-rune-signin` cookie at its own mount before loading its assets. The development server also expires it in the navigation response. Static hosts can do the same with `Set-Cookie: highstate-rune-signin=; Path=/your-mount/; Max-Age=0; SameSite=Strict` on the index response (add `Secure` on HTTPS). A browser can still send the cookie on its first navigation to get that response.
 
 The installed app's identity is its launch URL: for example, `/team-a/?pwa=highstate` and `/team-b/?pwa=highstate` are separate installations on the same origin. The manifest omits `id` so the browser uses the mount-relative `start_url`; a relative `id` would resolve from the origin root. The `pwa=highstate` marker distinguishes Highstate from Rune, and the app opens normally at the mount. Install from the desired mount to get the new identity; an existing shortcut with the former identity may remain alongside it.
 

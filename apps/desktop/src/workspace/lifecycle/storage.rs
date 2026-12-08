@@ -26,9 +26,11 @@ mod profile;
 pub(crate) use profile::in_use as profile_in_use;
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn previous_windows() -> Option<Vec<Option<WindowFrame>>> {
-    profile::previous_windows()
-}
+pub(crate) use profile::previous_windows;
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use profile::STANDALONE_PLACEMENT;
+pub(crate) use profile::set_standalone_placement;
 
 /// Where the open is.
 enum Phase {
@@ -279,6 +281,7 @@ type StorageTask = Box<dyn FnOnce(&Storage) + Send>;
 #[derive(Default)]
 struct Queued {
     state: Vec<(String, String, Option<Arc<str>>)>,
+    standalone_placement: Option<Arc<str>>,
     docs: Vec<(String, Option<String>, u64)>,
     frames: Vec<(String, WindowFrame)>,
     forgotten: Vec<String>,
@@ -332,7 +335,11 @@ fn send(event: Event) {
         let Some(phase) = guard.take() else { return };
         let (next, mut effect) = step(phase, event);
         // Before the lock goes: a window that sees the storage ready sees why it's in memory too.
-        if let Some(Effect::Adopt(_, _, opened, _)) = &mut effect {
+        if let Some(Effect::Adopt(storage, queued, opened, _)) = &mut effect {
+            // Publish the last standalone placement before allowing subsequent window writes.
+            if let Some(placement) = queued.standalone_placement.take() {
+                profile::write_standalone_placement(storage, placement);
+            }
             let was_opened = std::mem::replace(opened, Opened::Saving { drafts_replayed: false, dropped_drafts: None });
             let held_by_another_copy = matches!(was_opened, Opened::Memory(_)) && highstate_storage::held_by_another_copy();
             told().boot.step(BootNoticeEvent::Adopted { opened: was_opened, held_by_another_copy });

@@ -76,6 +76,7 @@ enum Trust {
 }
 
 pub struct Windows {
+    _update_lease: std::fs::File,
     engine: Engine,
     version: String,
     root: PathBuf,
@@ -105,13 +106,19 @@ pub fn platform(exe: &Path, version: &str, build_channel: &str, updates: PathBuf
         log(&format!(r"updater: off (DisableUpdates is set under {POLICY_KEY})"));
         return None;
     }
+    // The standalone and session-tools processes have different profile leases, but stage
+    // updates under the same directory. Only one of them may stage or sweep that directory.
+    std::fs::create_dir_all(&updates).ok()?;
+    let update_lease = std::fs::OpenOptions::new().create(true).truncate(false).read(true).write(true)
+        .open(updates.join("updater.lock")).ok()?;
+    update_lease.try_lock().ok()?;
     let root = exe.parent()?.to_path_buf();
     let owned = owned(&root, &trust);
     sweep(&root, &updates);
     let _ = receipt::at(&root);
     let facts = Facts { version: version.to_owned(), channel: feed::feed_channel(), service, updates };
     let args = rune::tooling::without_relaunch_drops(std::env::args_os().skip(1).collect());
-    Some(Windows { engine: Engine::new(facts), version: version.to_owned(), root, trust, owned, staged: Mutex::new(None), args })
+    Some(Windows { _update_lease: update_lease, engine: Engine::new(facts), version: version.to_owned(), root, trust, owned, staged: Mutex::new(None), args })
 }
 
 /// `HKEY_LOCAL_MACHINE` (or `HKEY_CURRENT_USER`) `\SOFTWARE\Policies\Highstate\Rune`, value

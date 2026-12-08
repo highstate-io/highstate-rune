@@ -1,14 +1,31 @@
 //! Profile selection. The standalone shell opens only Highstate's own database.
 
+use std::sync::Arc;
+
 #[cfg(not(target_arch = "wasm32"))]
 use highstate_storage::ImportGroup;
-use highstate_storage::{AppStorage, StorageConfig};
+use highstate_storage::{AppStorage, Storage, StorageConfig};
 
 use crate::launch::Mode;
 
 #[cfg(not(target_arch = "wasm32"))]
 fn standalone_path(data: &std::path::Path) -> std::path::PathBuf {
     data.join("standalone").join("window.sqlite")
+}
+
+pub(crate) const STANDALONE_PLACEMENT: &str = "highstate.windowPlacement";
+
+pub(crate) fn set_standalone_placement(value: String) {
+    let value = Arc::<str>::from(value);
+    super::with(
+        |storage| write_standalone_placement(storage, value.clone()),
+        |_, queued| queued.standalone_placement = Some(value.clone()),
+    );
+}
+
+pub(super) fn write_standalone_placement(storage: &Storage, value: Arc<str>) {
+    storage.state().set("opencode.settings", STANDALONE_PLACEMENT, value);
+    storage.commit_soon();
 }
 
 #[cfg(windows)]
@@ -42,12 +59,19 @@ pub(super) fn config(mode: Mode) -> Option<StorageConfig> {
 
 /// One-time placement copy from the old SQLite profile. Never open it for writing or import it.
 #[cfg(not(target_arch = "wasm32"))]
-pub(super) fn previous_windows() -> Option<Vec<Option<highstate_storage::WindowFrame>>> {
+pub(crate) fn previous_windows() -> Option<Vec<Option<highstate_storage::WindowFrame>>> {
     if !crate::attended() || crate::arg("--fixture").is_some() || crate::demo::requested() {
         return Some(Vec::new());
     }
     let Some(data) = crate::dirs::data() else { return Some(Vec::new()) };
-    highstate_storage::native::saved_window_placement(&StorageConfig::app_path(&data))
+    let path = StorageConfig::app_path(&data);
+    let (send, receive) = std::sync::mpsc::sync_channel(1);
+    std::thread::Builder::new().name("highstate-previous-placement".into()).spawn(move || {
+        let _ = send.send(highstate_storage::native::saved_window_placement(&path));
+    }).ok()?;
+    // A cold disk or a large profile must not hold the first frame. The provisional
+    // profile stays eligible for an import on the next launch.
+    receive.recv_timeout(std::time::Duration::from_millis(40)).ok().flatten()
 }
 
 #[cfg(target_arch = "wasm32")]

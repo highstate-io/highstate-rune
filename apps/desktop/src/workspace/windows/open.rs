@@ -249,6 +249,7 @@ fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics:
                 #[cfg(windows)]
                 crate::notifications::repair_window_scheme();
                 ready.update_if(|s, _| {
+                    s.save_current_frame();
                     crate::updater::start_if_packaged(s);
                     false
                 })

@@ -202,6 +202,7 @@ export function start({ say, ready }) {
   }
   for (const entry of window.runeStages ?? []) reportStage(entry);
   document.addEventListener('runestage', e => reportStage(e.detail));
+  document.addEventListener('runepresent', () => reportStage({ name: 'presented', at: performance.now() }), { once: true });
   // The hand-over, or its failure, the moment the app marks it.
   let handed = false;
   const handover = () => {
