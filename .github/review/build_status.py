@@ -53,6 +53,41 @@ class CompletionEvidence(Enum):
     DELETED_WORKER = auto()
 
 
+@dataclass(frozen=True)
+class AwaitingWorker:
+    deadline: float
+
+
+@dataclass(frozen=True)
+class ObservingActiveWorker:
+    deadline: float
+
+
+@dataclass(frozen=True)
+class FinishedWorker:
+    run: dict
+
+
+@dataclass(frozen=True)
+class WorkerPollTimer:
+    now: float
+
+
+class WorkerObservation(Enum):
+    ACTIVE = auto()
+    UNAVAILABLE = auto()
+
+
+class WorkerInspectionEnd(Enum):
+    RESUME = auto()
+    UNVERIFIED = auto()
+
+
+class WorkerPollEffect(Enum):
+    FETCH = auto()
+    WAIT = auto()
+
+
 def status_context(gate):
     return f"Highstate PR Build / PR #{gate.number}"
 
@@ -257,7 +292,7 @@ def event_source():
     return payload["workflow_run"]
 
 
-def worker_result_source(repository, *, wait=False):
+def result_worker_id(repository):
     if (os.environ["GITHUB_REF"] != "refs/heads/main"
             or os.environ["GITHUB_WORKFLOW_REF"] != f"{repository}/.github/workflows/{RESULT_WORKFLOW}@refs/heads/main"
             or os.environ["GITHUB_ACTOR"] != "github-actions[bot]"):
@@ -266,25 +301,59 @@ def worker_result_source(repository, *, wait=False):
     worker_id = (payload.get("inputs") or {}).get("worker-run", "")
     if not isinstance(worker_id, str) or not re.fullmatch(r"[1-9][0-9]*", worker_id):
         raise Blocked("The result workflow needs the exact worker run ID.")
+    return int(worker_id)
+
+
+def worker_observation(repository, worker_id, run):
+    if worker_tag(repository, run) is None or run["id"] != worker_id or run["run_attempt"] != 1:
+        raise Blocked("The requested run is not an isolated PR build worker.")
+    if run["status"] == "completed" and run["conclusion"] in JOB_CONCLUSIONS:
+        return FinishedWorker(run)
+    if run["status"] in ACTIVE or (run["status"] == "completed" and run["conclusion"] is None):
+        return WorkerObservation.ACTIVE
+    raise Blocked("The requested worker has no verifiable terminal result.")
+
+
+def step_worker_inspection(state, event):
+    if isinstance(event, FinishedWorker):
+        return event, None
+    if event is WorkerObservation.ACTIVE:
+        return ObservingActiveWorker(state.deadline), WorkerPollEffect.WAIT
+    if event is WorkerObservation.UNAVAILABLE:
+        return state, WorkerPollEffect.WAIT
+    if event.now < state.deadline:
+        return state, WorkerPollEffect.FETCH
+    end = WorkerInspectionEnd.RESUME if isinstance(state, ObservingActiveWorker) else WorkerInspectionEnd.UNVERIFIED
+    return end, None
+
+
+def inspect_worker(repository, worker_id):
     resource = f"repos/{repository}/actions/runs/{worker_id}/attempts/1"
-    deadline = time.monotonic() + (WORKER_COMPLETION_TIMEOUT if wait else GITHUB_API_TIMEOUT)
+    state = AwaitingWorker(time.monotonic() + WORKER_COMPLETION_TIMEOUT)
+    effect = WorkerPollEffect.FETCH
     print(f"Inspecting isolated worker {worker_id}, attempt 1.", flush=True)
-    while (remaining := deadline - time.monotonic()) > 0:
-        try:
-            run = api(resource, timeout=min(GITHUB_API_TIMEOUT, remaining))
-        except ApiUnavailable:
-            if not wait:
-                raise
+    while effect is not None:
+        remaining = state.deadline - time.monotonic()
+        if effect is WorkerPollEffect.FETCH and remaining > 0:
+            try:
+                run = api(resource, timeout=min(GITHUB_API_TIMEOUT, remaining))
+            except ApiUnavailable:
+                event = WorkerObservation.UNAVAILABLE
+            else:
+                event = worker_observation(repository, worker_id, run)
         else:
-            tag = worker_tag(repository, run)
-            if tag is None or run["id"] != int(worker_id) or run["run_attempt"] != 1:
-                raise Blocked("The requested run is not an isolated PR build worker.")
-            if run["status"] == "completed" and run["conclusion"] in JOB_CONCLUSIONS:
-                return run
-            if not wait or run["status"] not in ACTIVE:
-                raise Blocked("The requested worker has no verifiable terminal result.")
-        time.sleep(max(0, min(45, deadline - time.monotonic())))
-    raise ApiUnavailable("The worker did not reach a verifiable completion. Retry the result workflow.")
+            time.sleep(max(0, min(45, remaining)))
+            event = WorkerPollTimer(time.monotonic())
+        state, effect = step_worker_inspection(state, event)
+    return state
+
+
+def worker_result_record(run):
+    keys = ("id", "run_attempt", "workflow_id", "event", "path", "head_sha", "head_branch",
+            "display_title", "status", "conclusion")
+    return {**{key: run.get(key) for key in keys},
+            "repository": {"full_name": run["repository"]["full_name"]},
+            "actor": {"login": run["actor"]["login"]}}
 
 
 def trusted_pr_event(repository, workflow):
@@ -971,8 +1040,24 @@ def main():
                     raise
                 time.sleep(3)
         return
-    if mode in ("inspect", "complete", "cleanup") and os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch":
-        source = worker_result_source(repository, wait=mode == "inspect")
+    explicit_result = (mode in ("inspect", "complete", "cleanup")
+                       and os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch")
+    if explicit_result:
+        worker_id = result_worker_id(repository)
+        if mode == "inspect":
+            inspected = inspect_worker(repository, worker_id)
+            if inspected is WorkerInspectionEnd.RESUME:
+                with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+                    print(f"waiting-worker-run={worker_id}", file=output)
+                return
+            if inspected is WorkerInspectionEnd.UNVERIFIED:
+                raise ApiUnavailable("Cannot verify the requested worker. Retry result inspection.")
+        else:
+            source = json.loads(os.environ["WORKER_RESULT"])
+            inspected = worker_observation(repository, worker_id, source)
+        if not isinstance(inspected, FinishedWorker):
+            raise Blocked("The inspected record is not a terminal result for this worker.")
+        source = inspected.run
     else:
         source = event_source()
     if mode in ("inspect", "complete") and source["event"] == "pull_request_target":
@@ -1008,9 +1093,13 @@ def main():
             return
         if isinstance(reporting, WorkerWithoutDispatcher):
             verify_build_completion(repository, source, reporting)
+        elif explicit_result:
+            require_canonical_runs(repository, BUILD_WORKFLOW, reporting.ref, source)
     with open(os.environ["GITHUB_OUTPUT"], "a") as output:
         print(f"pr-number={gate.number}", file=output)
         print(f"head-sha={gate.head}", file=output)
+        if explicit_result:
+            print(f"worker-result={json.dumps(worker_result_record(source), separators=(',', ':'))}", file=output)
 
 
 if __name__ == "__main__":

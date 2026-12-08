@@ -274,6 +274,7 @@ jobs:
     timeout-minutes: 120
     defaults:
       run:
+        shell: bash
         working-directory: candidate
     env:
       OPENCODE_RUNE_VERSION: ${{ needs.plan.outputs.version }}

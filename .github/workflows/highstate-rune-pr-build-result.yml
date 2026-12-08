@@ -28,6 +28,8 @@ jobs:
     outputs:
       pr-number: ${{ steps.result.outputs.pr-number }}
       head-sha: ${{ steps.result.outputs.head-sha }}
+      worker-result: ${{ steps.result.outputs.worker-result }}
+      waiting-worker-run: ${{ steps.result.outputs.waiting-worker-run }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,6 +40,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/review/build_status.py inspect
+
+  continue-inspection:
+    needs: inspect
+    if: github.ref == 'refs/heads/main' && needs.inspect.outputs.waiting-worker-run != ''
+    permissions:
+      actions: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Resume the same worker inspection
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORKER_RUN: ${{ needs.inspect.outputs.waiting-worker-run }}
+        run: |
+          [[ "$WORKER_RUN" =~ ^[1-9][0-9]*$ ]]
+          gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/highstate-rune-pr-build-result.yml/dispatches" \
+            -f ref=main -f "inputs[worker-run]=$WORKER_RUN"
 
   publish:
     needs: inspect
@@ -61,6 +80,7 @@ jobs:
       - name: Publish the result on the reviewed PR commit
         env:
           GH_TOKEN: ${{ github.token }}
+          WORKER_RESULT: ${{ needs.inspect.outputs.worker-result }}
         run: python3 .github/review/build_status.py complete
 
   cleanup:
@@ -87,4 +107,5 @@ jobs:
       - name: Remove disposable CI tags
         env:
           GH_TOKEN: ${{ github.token }}
+          WORKER_RESULT: ${{ needs.inspect.outputs.worker-result }}
         run: python3 .github/review/build_status.py cleanup

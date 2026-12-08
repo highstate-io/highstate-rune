@@ -162,10 +162,13 @@ the same review when retrying a dispatch. It records GitHub's returned worker
 run ID and tag in the pending status. Its Details link opens that worker
 attempt. The dispatcher also starts a read-only result watcher on `main`
 for that exact worker attempt, because GitHub may omit the completion trigger
-for a token-dispatched worker. Waiting never holds the PR status lock. Once
-the worker completes, the watcher uses the same status and tag checks as the
-completion-event handler. Either path can run without overwriting a newer
-status or deleting another worker's tag.
+for a token-dispatched worker. Waiting never holds the PR status lock. If the
+worker is still active when a watcher reaches its time budget, a separate job
+resumes inspection of the same attempt. The watcher passes the observed
+terminal record to the existing publication and cleanup checks, so those
+checks can still settle a bound worker if its run was deleted after
+inspection. Either path can run without overwriting a newer status or
+deleting another worker's tag.
 
 The trusted plan verifies the completed review's protected deployment
 and the dispatcher and passes the exact status URL to its candidate jobs.
