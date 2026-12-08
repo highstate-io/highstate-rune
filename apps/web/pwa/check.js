@@ -178,52 +178,30 @@ export function start({ say, ready }) {
   const last = () => reached.length ? `last stage reached: ${reached.at(-1)}` : 'no stage reached';
   const pageWords = () => document.querySelector('#status')?.textContent?.trim() ?? '';
   stageSet('loaded', 'ok', `at ${secs(performance.now())} · ${controlledAtLoad ? 'served by the worker' : 'from the network'}`);
-  let startup = { kind: 'unreported', stage: 'compiled' };
-  const deadline = setTimeout(() => advance({ name: 'deadline' }), Math.max(0, 45000 - performance.now()));
-  function step(state, event) {
-    switch (event) {
+  function reportStage({ name, value, at, item, summary }) {
+    switch (name) {
       case 'compiled':
-        return [{ ...state, stage: state.stage === 'presented' ? 'presented' : 'firstframe' }, 'compiled'];
+        stageSet('compiled', 'ok', `module compiled at ${secs(at)}`);
+        break;
       case 'presented':
-        return [{ ...state, stage: 'presented' }, 'presented'];
-      case 'deadline':
-        if (state.stage === 'presented') return [state, null];
-        return [{ ...state, kind: 'reported' }, 'deadline'];
+        stageSet('firstframe', 'ok', `at ${secs(mark('web.first.presented') ?? at)}`);
+        setTimeout(afterFirstFrame, 2500);
+        break;
       case 'error':
-        return [{ ...state, kind: 'reported' }, 'error'];
-      default:
-        return [state, null];
+        stageSet(item, 'fail', `error at ${secs(at)}: ${value} · ${last()}`);
+        break;
+      case 'deadline':
+        stageSet('firstframe', 'fail', `no first frame 30 s after boot · ${last()}${pageWords() ? ` · page says: ${pageWords()}` : ''} · ${marks() || 'no marks'}`);
+        break;
     }
-  }
-  function advance({ name, value, at }) {
-    const previous = startup;
-    const [next, effect] = step(previous, name);
-    startup = next;
-    if (effect === 'compiled') {
-      stageSet('compiled', 'ok', `module compiled at ${secs(at)}`);
-      return;
-    }
-    if (effect === null) return;
-    if (effect === 'presented') {
-      clearTimeout(deadline);
-      stageSet('firstframe', 'ok', `at ${secs(mark('web.first.presented') ?? performance.now())}`);
-      setTimeout(afterFirstFrame, 2500);
-      return;
-    }
-    if (effect === 'error') {
-      stageSet(previous.stage === 'compiled' ? 'compiled' : 'firstframe', 'fail', `error at ${secs(at)}: ${value} · ${last()}`);
-    } else {
-      stageSet('firstframe', 'fail', `no first frame after 45 s · ${last()}${pageWords() ? ` · page says: ${pageWords()}` : ''} · ${marks() || 'no marks'}`);
-    }
-    if (previous.kind === 'unreported') {
+    if (summary) {
       worker();
       memory();
       send();
     }
   }
-  for (const entry of window.runeStages ?? []) advance(entry);
-  document.addEventListener('runestage', e => advance(e.detail));
-  document.addEventListener('runepresent', () => advance({ name: 'presented' }), { once: true });
+  for (const entry of window.runeStages ?? []) reportStage(entry);
+  document.addEventListener('runestage', e => reportStage(e.detail));
   // The hand-over, or its failure, the moment the app marks it.
   let handed = false;
   const handover = () => {

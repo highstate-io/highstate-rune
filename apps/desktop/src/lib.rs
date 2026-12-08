@@ -255,7 +255,7 @@ thread_local! {
 fn quit_last() {
     // Release waiters on local server startup and stop the local daemon when the user turned
     // off "Keep running in the background".
-    if launch::Mode::native().opens_live_window() {
+    if launch::Mode::native() == launch::Mode::SessionTools {
         servers::sidecar::shutdown_on_quit(background_notice::should_stop_service_on_quit());
     }
     // Landed and closed: the file's lock goes before the update helper takes over.
@@ -345,10 +345,9 @@ pub fn run_native() {
     storage::claimed();
     // Start/discover the local OpenCode background service (`servers::sidecar`, official
     // `BackgroundService`) and ask for the first reads now (`launch::head_start`).
-    if mode.opens_live_window() {
+    if mode == launch::Mode::SessionTools && !headless() {
         servers::sidecar::start();
         launch::head_start();
-        launch::defer();
     }
     if mode == launch::Mode::SessionTools {
         launch::last_exit::init_hooks();
@@ -387,6 +386,9 @@ pub fn run_native() {
     telemetry::startup("launch.icon", launch::apply_app_icon);
     let diagnostics = diagnostics::Diagnostics::default();
     if !headless() {
+        if mode == launch::Mode::SessionTools {
+            launch::defer();
+        }
         #[cfg(windows)]
         jump_list::publish_windows();
         rune::marks::mark("windows.launch");

@@ -96,13 +96,17 @@ impl ToastHost for App {
     }
 
     fn announce(&mut self, words: String, region: LiveRegion) {
-        if self.window.mode != crate::launch::Mode::Standalone {
+        if self.window.mode == crate::launch::Mode::Standalone {
+            crate::launch::standalone::announce(self, words, region);
+        } else {
             self.kernel.slots.get_mut(&crate::speech::SPEECH).say(words, region);
         }
     }
 
     fn announce_urgent(&mut self) {
-        if self.window.mode != crate::launch::Mode::Standalone {
+        if self.window.mode == crate::launch::Mode::Standalone {
+            crate::launch::standalone::announce_urgent(self);
+        } else {
             self.kernel.slots.get_mut(&crate::speech::SPEECH).urgent();
         }
     }

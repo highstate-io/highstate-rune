@@ -61,7 +61,8 @@ pub(super) fn standalone_ids() -> Vec<String> {
     // First standalone launch: copy only the frames of the previously open windows. Leave
     // their IDs and all associated session data to the tools that originally saved them.
     let mut ids = Vec::new();
-    for frame in previous {
+    let copy_placement = deferred.is_empty() || previous.iter().any(Option::is_some);
+    for frame in previous.into_iter().filter(|_| copy_placement) {
         let id = new_id();
         if let Some(frame) = frame {
             save_frame(&id, frame);

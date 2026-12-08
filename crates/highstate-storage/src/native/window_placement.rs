@@ -57,5 +57,13 @@ fn saved_orphan(tx: &Transaction<'_>) -> rusqlite::Result<Option<String>> {
             windows.push(id.to_owned());
         }
     }
-    Ok(windows.into_iter().min_by_key(|id| !crate::is_generated_window_id(id)))
+    let mut existing = tx.prepare_cached("SELECT 1 FROM window_state WHERE id = ?1")?;
+    windows.sort_by_key(|id| !crate::is_generated_window_id(id));
+    for id in windows {
+        if existing.exists([&id])? {
+            return Ok(Some(id));
+        }
+    }
+    // A Home-only window can have saved placement but no tab rows.
+    tx.query_row("SELECT id FROM window_state ORDER BY updated_at DESC, id LIMIT 1", [], |r| r.get(0)).optional()
 }

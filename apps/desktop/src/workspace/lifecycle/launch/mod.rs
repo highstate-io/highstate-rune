@@ -47,8 +47,8 @@ use rune::time::Instant;
 use crate::reconnect::ServerId;
 use crate::{App, Route, Source};
 
-/// Which application shell this window runs. A profile, URL or environment cannot opt in to
-/// the session tools; only an explicit native developer launch can.
+/// Which application shell this window runs. Only native tool invocations and the
+/// Windows session notification activator select session tools.
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum Mode {
     Standalone,
@@ -59,6 +59,10 @@ pub(crate) enum Mode {
 impl Mode {
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn native() -> Self {
+        #[cfg(windows)]
+        if rune::extra_args().iter().any(|arg| arg == "--toast-activated" || arg.eq_ignore_ascii_case("-Embedding")) {
+            return Self::SessionTools;
+        }
         let tooling = rune::tooling::Args::parse();
         if tooling.headless()
             || tooling.scene.is_some()
@@ -71,12 +75,6 @@ impl Mode {
         } else {
             Self::Standalone
         }
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) fn opens_live_window(self) -> bool {
-        self == Self::SessionTools && !crate::headless() && (crate::flag("--live") || crate::arg("--server").is_some())
-            && crate::arg("--fixture").is_none() && !crate::demo::requested()
     }
 }
 

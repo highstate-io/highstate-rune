@@ -2,7 +2,7 @@
 
 use std::sync::LazyLock;
 
-use rune::{AppSpec, Cx, El, Pixels, color::hex, el};
+use rune::{AppSpec, Cx, El, LiveRegion, Pixels, color::hex, el};
 
 use crate::{App, appearance, shortcuts, tabs, windows};
 
@@ -15,6 +15,18 @@ static SPLASH: LazyLock<Pixels> = LazyLock::new(|| {
     pixels.set(image.width(), image.height(), image.into_raw());
     pixels
 });
+
+static ANNOUNCEMENTS: highstate_kernel::Slot<Vec<crate::speech::Say>> = highstate_kernel::Slot::new();
+
+pub(crate) fn announce(s: &mut App, words: String, how: LiveRegion) {
+    s.kernel.slots.get_or_default(&ANNOUNCEMENTS).push(crate::speech::Say { words, how });
+}
+
+pub(crate) fn announce_urgent(s: &mut App) {
+    if let Some(say) = s.kernel.slots.try_get_mut(&ANNOUNCEMENTS).and_then(|queue| queue.last_mut()) {
+        say.how = LiveRegion::Assertive;
+    }
+}
 
 pub(crate) fn init(window: windows::Window) -> App {
     let zoom = crate::arg("--zoom")
@@ -82,6 +94,11 @@ fn poll_window(s: &mut App, now: f64, tx: &mut rune::Tx) -> bool {
     s.poll_window_frame();
     super::trace::poll_standalone(tx);
     let noticed_storage = s.tell_storage_notice();
+    if let Some(queue) = s.kernel.slots.try_get_mut(&ANNOUNCEMENTS) {
+        for say in queue.drain(..) {
+            tx.announce(say.words, say.how);
+        }
+    }
     crate::status_toast::poll(s, now, tx) || noticed_storage
 }
 

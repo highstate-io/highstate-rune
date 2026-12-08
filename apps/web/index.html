@@ -113,14 +113,16 @@
   })();
   // Startup stages used by the optional phone check (`check.js`).
   const stages = window.runeStages = [];
-  const stage = (name, value = '') => {
-    const entry = { name, value: String(value).slice(0, 200), at: Math.round(performance.now()) };
-    stages.push(entry);
+  const stage = (name, details = {}) => {
+    const entry = { name, ...details, at: Math.round(performance.now()) };
+    // As in Rune, first-frame measurements depend on a checker listening at presentation.
+    if (name !== 'presented') stages.push(entry);
     document.dispatchEvent(new CustomEvent('runestage', { detail: entry }));
   };
   // `?check=1`: the phone check over the app (`check.js`), started before the app so it reports
   // one that never draws too.
-  if (params.has('check')) import('./check.js').then(check => check.start({ say, ready: messagesReady })).catch(error => console.error(error));
+  const phoneCheck = params.has('check');
+  if (phoneCheck) import('./check.js').then(check => check.start({ say, ready: messagesReady })).catch(error => console.error(error));
   // Keep the original fetch response for streaming WebAssembly compilation without buffering a copy.
   const download = url => fetch(url);
   const fetched = download(new URL('app_bg.wasm', import.meta.url));
@@ -216,31 +218,72 @@
   // Report startup failures to this page's host, including on an ordinary visit.
   const unstarted = (stage, words) => fetch('diag', { method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true,
     body: JSON.stringify({ stage, source: String(words ?? '').slice(0, 300), ua: navigator.userAgent, standalone: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true }) }).catch(() => {});
+  const reported = { compiling: 'reported-compiling', waiting: 'reported-waiting', presented: 'reported-presented' };
+  let startup = 'idle';
+  let checkTimer, pageTimer;
+  function startupStep(state, event) {
+    const afterReport = reported[state] ?? state;
+    switch (event) {
+      case 'boot':
+        return ['compiling', [{ type: 'arm' }]];
+      case 'compiled':
+        return [state === 'reported-compiling' ? 'reported-waiting' : 'waiting', [{ type: 'check', name: 'compiled' }]];
+      case 'presented':
+        return [state === afterReport ? 'reported-presented' : 'presented', [{ type: 'present' }]];
+      case 'error':
+        return [afterReport, [
+          { type: 'page', name: 'start-error' },
+          { type: 'check', name: 'error', item: afterReport === 'reported-compiling' ? 'compiled' : 'firstframe', summary: state !== afterReport },
+        ]];
+      case 'check-deadline':
+      case 'page-deadline':
+        if (afterReport === 'reported-presented') return [state, []];
+        if (event === 'page-deadline') return [state, [{ type: 'page', name: 'no-frame-45s' }]];
+        return [afterReport, [{ type: 'check', name: 'deadline', summary: state !== afterReport }]];
+      default:
+        return [state, []];
+    }
+  }
+  function advance(event) {
+    const [next, effects] = startupStep(startup, event);
+    startup = next;
+    for (const effect of effects) {
+      switch (effect.type) {
+        case 'arm':
+          if (phoneCheck) checkTimer = setTimeout(() => advance('check-deadline'), 30000);
+          pageTimer = setTimeout(() => advance('page-deadline'), 45000);
+          break;
+        case 'check':
+          stage(effect.name, { item: effect.item, summary: effect.summary, value: status.textContent.slice(0, 200) });
+          break;
+        case 'page':
+          unstarted(effect.name, status.textContent);
+          break;
+        case 'present':
+          clearTimeout(checkTimer);
+          clearTimeout(pageTimer);
+          stage('presented');
+          status.remove();
+          registerOfflineWorker().then(showOfflineStatus);
+          break;
+      }
+    }
+  }
   async function boot() {
-    const watchdog = setTimeout(() => unstarted('no-frame-45s', status.textContent), 45000);
-    const stopWatchdog = () => clearTimeout(watchdog);
-    document.addEventListener('runepresent', stopWatchdog, { once: true });
+    document.addEventListener('runepresent', () => advance('presented'), { once: true });
+    advance('boot');
+    await messagesReady;
     try {
       // The app's background work uses JS Promise Integration.
-      if (!('Suspending' in WebAssembly)) {
-        await messagesReady;
-        throw new Error(say('rune.web.needsJspi'));
-      }
+      if (!('Suspending' in WebAssembly)) throw new Error(say('rune.web.needsJspi'));
       const app = await import('./app.js');
       // Keep the module's exports for the measuring harness.
       globalThis.__runeWasm = await app.default({ module_or_path: module });
-      stage('compiled');
-      await messagesReady;
-      document.addEventListener('runepresent', async () => {
-        status.remove();
-        await registerOfflineWorker();
-        await showOfflineStatus();
-      }, { once: true });
+      advance('compiled');
       app.start();
     } catch (error) {
       status.textContent = error instanceof Error ? error.message : String(error);
-      unstarted('start-error', status.textContent);
-      stage('error', status.textContent);
+      advance('error');
       console.error(error);
     }
   }
