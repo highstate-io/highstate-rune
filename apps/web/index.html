@@ -6,7 +6,7 @@
 <script>
   // Old links may carry OpenCode credentials. Remove retired parameters without using them.
   const address = new URL(location.href);
-  const atMount = address.pathname.endsWith('/') || address.pathname.endsWith('/index.html');
+  const atMount = /\/$|\.html$/.test(address.pathname);
   for (const key of ['server', 'session', 'directory', 'settings', 'password', 'auth_token']) {
     address.searchParams.delete(key);
   }

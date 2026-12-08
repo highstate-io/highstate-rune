@@ -240,6 +240,20 @@ fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics:
         Some((seed, id)) => app.layout_seed(seed, move |seed| store::save_layout(&id, &seed)),
         None => app,
     };
+    #[cfg(not(target_arch = "wasm32"))]
+    let app = if standalone {
+        app.on_window_geometry(|s, geometry, _| {
+            s.geometry_changed(geometry);
+            false
+        }).on_placement(|s, placement, _| {
+            if let Some(frame) = s.sample_frame(placement) {
+                s.record_frame(frame);
+            }
+            false
+        })
+    } else {
+        app
+    };
     let app = app
         .on_ready(move |_| {
             // The first frame is up: the storage's second stage is taken off the UI thread.
@@ -248,11 +262,9 @@ fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics:
             if standalone {
                 #[cfg(windows)]
                 crate::notifications::repair_window_scheme();
-                ready.update_if(|s, tx| {
-                    // This is the first presented frame, before the next placement poll.
-                    // Use it as the baseline even if the next save is an immediate quit.
-                    s.save_current_frame();
-                    tx.wake_after(std::time::Duration::from_millis(500));
+                ready.update_if(|s, _| {
+                    #[cfg(not(target_arch = "wasm32"))]
+                    s.placement_presented();
                     crate::updater::start_if_packaged(s);
                     false
                 })

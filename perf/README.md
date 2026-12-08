@@ -53,7 +53,7 @@ The primary is `launch.first_frame` (the app's `frame.first.presented`). The oth
 
 ## content.bench.ts: from the window to content
 
-A later launch that restores the session the window had open, against **OpenCode's own server** holding a real-size history (not the fixture): the app is given no `--server` and finds the server from `<state>/opencode/service.json`, as an installed copy does.
+A later launch that restores the session the window had open, against **OpenCode's own server** holding a real-size history (not the fixture). The benchmark passes `--live` to select SessionTools without `--server`, so the app finds the server from `<state>/opencode/service.json`.
 
 ```sh
 OPENCODE_BENCH_SERVER=http://127.0.0.1:<port> OPENCODE_BENCH_PASSWORD=<password> OPENCODE_BENCH_SESSION=<session id> \

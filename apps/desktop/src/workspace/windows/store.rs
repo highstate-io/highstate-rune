@@ -117,6 +117,8 @@ pub fn load_frame(mode: Mode, id: &str) -> Option<Frame> {
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) use standalone::launch_ids as standalone_ids;
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) use standalone::presented as standalone_presented;
 /// The key of a window's layout reads in its namespace.
 const LAYOUT: &str = "rune.layout";
 

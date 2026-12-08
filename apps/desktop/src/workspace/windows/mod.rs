@@ -393,6 +393,10 @@ impl App {
 
     fn save_current_frame(&mut self) {
         let Some(frame) = self.window_frame() else { return };
+        self.record_frame(frame);
+    }
+
+    fn record_frame(&mut self, frame: store::Frame) {
         if self.window.saved != Some(frame) {
             self.window.saved = Some(frame);
             store::save_frame(self.window.mode, &self.window.id, frame);
@@ -402,11 +406,44 @@ impl App {
     /// Reads where the window is (`placement`); the frame to save, unless it's minimized.
     fn window_frame(&mut self) -> Option<store::Frame> {
         let p = handle(&self.window.id)?.placement()?;
+        self.sample_frame(p)
+    }
+
+    fn sample_frame(&mut self, p: rune::WindowPlacement) -> Option<store::Frame> {
         let (next, frame) = self.window.placement.step(p);
         if self.window.placement != next {
             self.window.placement = next;
         }
         frame
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn placement_presented(&mut self) {
+        let frame = self.window_frame();
+        store::standalone_presented(&self.window.id, frame);
+        if let Some(frame) = frame {
+            self.window.saved = Some(frame);
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn geometry_changed(&mut self, geometry: rune::WindowGeometry) {
+        let (width, height) = geometry.physical_size;
+        if width == 0 || height == 0 {
+            return;
+        }
+        let frame = self.window_frame().unwrap_or_else(|| {
+            // Some window systems report usable dimensions without desktop coordinates.
+            let mut frame = self.window.saved.unwrap_or_default();
+            if !geometry.maximized && !geometry.full_screen || frame.width == 0 || frame.height == 0 {
+                frame.width = width;
+                frame.height = height;
+            }
+            frame.maximized = geometry.maximized;
+            frame.full_screen = geometry.full_screen;
+            frame
+        });
+        self.record_frame(frame);
     }
 
     /// Forgets the closed window and removes its saved files, unless it is the last window or

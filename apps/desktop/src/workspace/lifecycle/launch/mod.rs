@@ -69,6 +69,7 @@ impl Mode {
             || std::env::args_os().skip(1).any(|arg| arg == "--playground")
             || crate::flag("--live")
             || crate::arg("--server").is_some()
+            || crate::arg("--session").is_some()
             || crate::arg("--fixture").is_some()
             || crate::arg("--plugin-dir").is_some()
             || crate::flag("--plugin-index")

@@ -17,7 +17,7 @@ Highstate does not publish a desktop update feed. A supported desktop package bu
 
 For desktop development on the inherited session tools, use `--live` for the local OpenCode service or `--server <url>` to attach to an existing server. `--fixture <path>` and `--scene <name>` are available for development and captures. The modes use separate databases (`standalone/window.sqlite` and `opencode.sqlite`). On Windows, the session tools can run alongside standalone to receive session notifications. On macOS and Linux, quit the running app before switching modes.
 
-To open a specific local session in the developer tools, use `--live --session <id>`.
+Use `--session <id>` to open a specific session in the developer tools. Add `--server <url>` to select an existing server explicitly.
 
 ## Browser and installed web app
 
@@ -27,7 +27,7 @@ An upgraded standalone page expires the old `highstate-rune-signin` cookie at it
 
 The installed app's identity is its launch URL: for example, `/team-a/?pwa=highstate` and `/team-b/?pwa=highstate` are separate installations on the same origin. The manifest omits `id` so the browser uses the mount-relative `start_url`; a relative `id` would resolve from the origin root. The `pwa=highstate` marker distinguishes Highstate from Rune, and the app opens normally at the mount. Install from the desired mount to get the new identity; an existing shortcut with the former identity may remain alongside it.
 
-Highstate keeps its own browser preferences and IndexedDB, separate from Rune. Existing browser sign-in data stays in storage and is unused.
+Highstate keeps its own browser preferences and IndexedDB, separate from Rune. Standalone leaves legacy local-storage sign-in records unused and expires the mount's password cookie as described above.
 
 Each mount manages its own Highstate service-worker cache; browser preferences are still shared across Highstate mounts on the same origin. Use separate origins for separate browser profiles.
 

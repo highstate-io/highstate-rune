@@ -17,8 +17,8 @@ thread_local! {
 #[derive(Clone, Copy, Default)]
 enum Observation {
     #[default]
-    Initial,
-    Observed,
+    Opening,
+    Interactive,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -31,12 +31,12 @@ struct WindowPlacement {
 
 impl WindowPlacement {
     fn new(id: String, frame: Option<Frame>) -> Self {
-        Self { id, frame, observation: Observation::Initial }
+        Self { id, frame, observation: Observation::Opening }
     }
 }
 
-/// The list, frames, and outcome of the legacy copy are one row. The first
-/// observation of each window is a baseline; only later edits settle a fallback.
+/// The list, frames, and outcome of the legacy copy are one row. Native geometry
+/// observed before first presentation establishes the baseline for later edits.
 #[derive(Deserialize, Serialize)]
 enum Placement {
     #[serde(skip)]
@@ -57,6 +57,8 @@ enum Event<'a> {
         first: WindowPlacement,
     },
     WindowList(&'a [String]),
+    #[cfg(not(target_arch = "wasm32"))]
+    Presented { id: &'a str, frame: Option<Frame> },
     Frame { id: &'a str, frame: Frame },
 }
 
@@ -116,14 +118,21 @@ impl Placement {
                 }).collect();
                 self.keep_edits();
             }
-            Event::Frame { id, frame } => {
+            #[cfg(not(target_arch = "wasm32"))]
+            Event::Presented { id, frame } => {
                 let window = self.windows_mut()?.iter_mut().find(|window| window.id == id)?;
-                let was_observed = matches!(window.observation, Observation::Observed);
-                window.observation = Observation::Observed;
+                window.observation = Observation::Interactive;
+                let frame = frame?;
                 if window.frame.replace(frame) == Some(frame) {
                     return None;
                 }
-                if was_observed {
+            }
+            Event::Frame { id, frame } => {
+                let window = self.windows_mut()?.iter_mut().find(|window| window.id == id)?;
+                if window.frame.replace(frame) == Some(frame) {
+                    return None;
+                }
+                if matches!(window.observation, Observation::Interactive) {
                     self.keep_edits();
                 }
             }
@@ -196,4 +205,9 @@ pub(super) fn save_ids(ids: &[String]) {
 
 pub(super) fn save_frame(id: &str, frame: Frame) {
     dispatch(Event::Frame { id, frame });
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(in crate::workspace::windows) fn presented(id: &str, frame: Option<Frame>) {
+    dispatch(Event::Presented { id, frame });
 }
