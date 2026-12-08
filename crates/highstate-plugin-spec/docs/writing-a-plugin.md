@@ -320,16 +320,18 @@ Key patterns from this port:
 
 A plugin is its folder and nothing else: `plugin.toml`, `*.luau`, `.luaurc`, `locales/*.json` and `icons/*.svg`. The app reads no other file in it, and never loads native code from it.
 
+Plugin development and installation run in the native SessionTools shell. The explicit plugin flags below select it automatically; to use installed plugins and overrides in a normal development session, start with `--live` or `--server <url>`.
+
 | Where | How it runs |
 |---|---|
 | `highstate-desktop --plugin-dir <folder>` | A plugin folder, or a folder of them, for this launch. It runs without asking. |
-| `<data>/plugins/<id>/` | Installed for every launch. The first run asks. It can't take a built-in's id. |
+| `<data>/plugins/<id>/` | Installed for SessionTools launches. The first run asks. It can't take a built-in's id. |
 | `<config>/plugins-override/<id>/` | Replaces the built-in with the same id. The first run asks. |
 
 `<data>` and `<config>` are `%APPDATA%\highstate-rune` on Windows and `~/Library/Application Support/highstate-rune` on macOS; Linux follows XDG.
 
 - **Trust.** A plugin can read and change files, run programs and reach the network through its services. Before an installed or overriding plugin first runs, the app asks *Enable plugin "<name>"?*. The answer holds for the plugin's files as they are: the app remembers their SHA-256, and a changed file asks again, also when you reload the plugin after editing it. The plugin runs once the answer is saved, so a crash can't run it under an OK the app then forgets. *Not now* asks again on the next launch. Turning the plugin off in Settings forgets the OK: turning it on asks again.
-- **Reload.** Saving a file reloads the plugin in place in a development build, or in any build started with `--plugin-hot`. Settings › Extensions › Plugins also has Reload, and a switch that turns the plugin off.
+- **Reload.** In SessionTools, saving a file reloads the plugin in place in a development build or when started with `--plugin-hot`. Settings › Extensions › Plugins also has Reload, and a switch that turns the plugin off.
 - **Inspect.** `highstate-desktop --plugin-index` prints every plugin, where it runs from, its state and what it contributed.
 
 ## Change the contract

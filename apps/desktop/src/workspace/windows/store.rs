@@ -156,9 +156,9 @@ pub fn save_layout(id: &str, seed: &rune::LayoutSeed) {
 }
 
 /// Written behind, as the window settles after a move and as it closes.
-pub fn save_frame(mode: Mode, id: &str, frame: Frame, previous: Option<Frame>) {
+pub fn save_frame(mode: Mode, id: &str, frame: Frame) {
     match mode {
-        Mode::Standalone => standalone::save_frame(id, frame, previous),
+        Mode::Standalone => standalone::save_frame(id, frame),
         Mode::SessionTools => crate::storage::set_frame(id, frame),
     }
 }

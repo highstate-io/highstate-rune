@@ -23,7 +23,7 @@ To open a specific local session in the developer tools, use `--live --session <
 
 Build and serve the web app with `pwsh scripts/web.ps1`. The packaged files can also be hosted under a path on an existing origin. The web app opens directly to Highstate; old OpenCode server and session links are ignored.
 
-An upgraded page expires the old `highstate-rune-signin` cookie at its own mount before loading its assets. The development server also expires it in the navigation response. Static hosts can do the same with `Set-Cookie: highstate-rune-signin=; Path=/your-mount/; Max-Age=0; SameSite=Strict` on the index response (add `Secure` on HTTPS). A browser can still send the cookie on its first navigation to get that response.
+An upgraded standalone page expires the old `highstate-rune-signin` cookie at its browser-visible mount before loading its assets. Standalone hosts can also send `Set-Cookie: highstate-rune-signin=; Path=/your-mount/; Max-Age=0; SameSite=Strict` on the index response (add `Secure` on HTTPS). Use the public mount path even if a proxy strips it, and omit this header for legacy bridge deployments. A browser can still send the cookie on its first navigation.
 
 The installed app's identity is its launch URL: for example, `/team-a/?pwa=highstate` and `/team-b/?pwa=highstate` are separate installations on the same origin. The manifest omits `id` so the browser uses the mount-relative `start_url`; a relative `id` would resolve from the origin root. The `pwa=highstate` marker distinguishes Highstate from Rune, and the app opens normally at the mount. Install from the desired mount to get the new identity; an existing shortcut with the former identity may remain alongside it.
 

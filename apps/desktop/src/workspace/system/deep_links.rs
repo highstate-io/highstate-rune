@@ -304,6 +304,10 @@ pub fn open_standalone(s: &mut App, url: &str, tx: &mut Tx) {
 /// `App::on_open_url` for the opt-in session tools.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn open(s: &mut App, url: &str, tx: &mut Tx) {
+    #[cfg(windows)]
+    if crate::notifications::open_notification_url(url) {
+        return;
+    }
     if let Some(click) = rune_notify::click_from_url(url) {
         crate::notifications::clicked(s, &click);
         return;

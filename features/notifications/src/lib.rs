@@ -447,20 +447,21 @@ pub fn identify(product: &win_install::Product, headless: bool) {
 /// build folder, a harness run) reads only, and its clicks reach it while it runs. Only the
 /// registered install writes, and only its own scheme when it went missing (`repair_scheme`). Then the toast activator is served (`rune_notify::serve_activations`).
 #[cfg(target_os = "windows")]
-pub fn settle_identity(product: &win_install::Product, headless: bool) {
+pub fn settle_identity(product: &win_install::Product, headless: bool, protocol_ready: fn(bool)) {
     static SETTLED: std::sync::Once = std::sync::Once::new();
     if headless {
         return;
     }
     let product = product.clone();
-    SETTLED.call_once(move || settle_once(product));
+    SETTLED.call_once(move || settle_once(product, protocol_ready));
 }
 
 #[cfg(target_os = "windows")]
-fn settle_once(product: win_install::Product) {
+fn settle_once(product: win_install::Product, protocol_ready: fn(bool)) {
     let spawned = std::thread::Builder::new().name("opencode-identity".into()).spawn(move || {
         let started = rune::time::Instant::now();
         let Some(root) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(std::path::Path::to_path_buf)) else {
+            protocol_ready(false);
             return;
         };
         let found = win_install::settle_identity(&product, &root);
@@ -469,11 +470,10 @@ fn settle_once(product: win_install::Product) {
         if let Some(done) = win_install::repair_scheme(&product, &root) {
             eprintln!("notifications: {done}");
         }
-        if found == win_install::Identity::Installed
-            && let Err(e) = rune_notify::adopt(&rune_notify::Identity::new(product.id(), product.name()).activation(product.scheme()))
-        {
-            eprintln!("notifications: {e}");
-        }
+        let protocol_available = found == win_install::Identity::Installed
+            && rune_notify::adopt(&rune_notify::Identity::new(product.id(), product.name()).activation(product.scheme()))
+                .inspect_err(|e| eprintln!("notifications: {e}")).is_ok();
+        protocol_ready(protocol_available);
         // A toast's button reaches this process straight away where the install registered the
         // activator; elsewhere the registration is inert and buttons act through the toast's event.
         if let Err(e) = rune_notify::serve_activations(&product.toast_activator()) {
@@ -483,6 +483,7 @@ fn settle_once(product: win_install::Product) {
     });
     if let Err(e) = spawned {
         eprintln!("notifications: {e}");
+        protocol_ready(false);
     }
 }
 

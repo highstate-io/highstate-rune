@@ -2,6 +2,7 @@
 
 use std::sync::LazyLock;
 
+use highstate_kernel::{Feature, KernelBuilder, Slot};
 use rune::{AppSpec, Cx, El, LiveRegion, Pixels, color::hex, el};
 
 use crate::{App, appearance, shortcuts, tabs, windows};
@@ -16,14 +17,65 @@ static SPLASH: LazyLock<Pixels> = LazyLock::new(|| {
     pixels
 });
 
-static ANNOUNCEMENTS: highstate_kernel::Slot<Vec<crate::speech::Say>> = highstate_kernel::Slot::new();
+static ANNOUNCEMENTS: Slot<Vec<crate::speech::Say>> = Slot::new();
+
+#[cfg(target_os = "macos")]
+static UPDATE_ITEM_ENABLED: Slot<bool> = Slot::new();
+
+pub(crate) struct WindowServices;
+
+impl Feature<App> for WindowServices {
+    fn id(&self) -> &'static str { "standalone.window-services" }
+
+    fn register(&self, builder: &mut KernelBuilder<App>) {
+        builder.register_slot(&ANNOUNCEMENTS);
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            use crate::tick::stage;
+
+            builder.schedule(stage::INGEST_LOCAL, "standalone.window-frame", |s, _, _| {
+                s.poll_window_frame();
+                false
+            });
+            builder.schedule(stage::INGEST_LOCAL, "standalone.launch-trace", |_, _, tx| {
+                super::trace::poll_standalone(tx);
+                false
+            });
+            builder.schedule(stage::REACT_STATUS, "standalone.storage-notice", |s, _, _| s.tell_storage_notice());
+            builder.schedule(stage::REACT_STATUS, "standalone.announce", |s, _, tx| {
+                if !s.kernel.slots.get(&ANNOUNCEMENTS).is_empty() {
+                    for say in s.kernel.slots.get_mut(&ANNOUNCEMENTS).drain(..) {
+                        tx.announce(say.words, say.how);
+                    }
+                }
+                false
+            }).after("standalone.storage-notice");
+            builder.schedule(stage::REACT_STATUS, "standalone.toast", crate::status_toast::poll)
+                .after("standalone.announce");
+            #[cfg(target_os = "macos")]
+            {
+                builder.register_slot(&UPDATE_ITEM_ENABLED);
+                builder.schedule(stage::PERSIST_FLUSH, "standalone.update-menu", |s, _, _| {
+                    let enabled = crate::updater::manual_check_available(s);
+                    if *s.kernel.slots.get(&UPDATE_ITEM_ENABLED) != enabled
+                        && let Some(app) = s.app_handle()
+                        && app.set_menu(menu_items(enabled)).is_ok()
+                    {
+                        *s.kernel.slots.get_mut(&UPDATE_ITEM_ENABLED) = enabled;
+                    }
+                    false
+                }).after("updater.poll_owed");
+            }
+        }
+    }
+}
 
 pub(crate) fn announce(s: &mut App, words: String, how: LiveRegion) {
-    s.kernel.slots.get_or_default(&ANNOUNCEMENTS).push(crate::speech::Say { words, how });
+    s.kernel.slots.get_mut(&ANNOUNCEMENTS).push(crate::speech::Say { words, how });
 }
 
 pub(crate) fn announce_urgent(s: &mut App) {
-    if let Some(say) = s.kernel.slots.try_get_mut(&ANNOUNCEMENTS).and_then(|queue| queue.last_mut()) {
+    if let Some(say) = s.kernel.slots.get_mut(&ANNOUNCEMENTS).last_mut() {
         say.how = LiveRegion::Assertive;
     }
 }
@@ -95,17 +147,7 @@ fn view(s: &App, cx: &mut Cx<App>) -> El {
 #[cfg(not(target_arch = "wasm32"))]
 fn poll_window(s: &mut App, now: f64, tx: &mut rune::Tx) -> bool {
     *s.clock = now;
-    s.poll_window_frame();
-    super::trace::poll_standalone(tx);
-    let scheduler = s.kernel.scheduler.clone();
-    let changed = scheduler.run_all(s, now, tx);
-    let noticed_storage = s.tell_storage_notice();
-    if let Some(queue) = s.kernel.slots.try_get_mut(&ANNOUNCEMENTS) {
-        for say in queue.drain(..) {
-            tx.announce(say.words, say.how);
-        }
-    }
-    crate::status_toast::poll(s, now, tx) || noticed_storage || changed
+    s.kernel.scheduler.clone().run_all(s, now, tx)
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -123,19 +165,26 @@ fn window_keys(s: &mut App, event: &rune::KeyEvent, tx: &mut rune::Tx) -> bool {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn native_chrome(app: rune::App<App>) -> rune::App<App> {
+    let app = app.gpu_backend(rune::GpuBackend::Metal)
+        .on_open_url(crate::deep_links::open_standalone)
+        .resize_sync(rune::ResizeSync::On)
+        .chrome(rune::Chrome { full_size_content: false, ..Default::default() });
+    menu_items(false).into_iter().fold(app, |app, item| app.menu_item(item))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn menu_items(update_enabled: bool) -> [rune::MenuItem<App>; 3] {
     use highstate_i18n::t;
     use rune::MenuItem;
 
-    app.gpu_backend(rune::GpuBackend::Metal)
-        .on_open_url(crate::deep_links::open_standalone)
-        .resize_sync(rune::ResizeSync::On)
-        .chrome(rune::Chrome { full_size_content: false, ..Default::default() })
-        .menu_item(MenuItem::new(t!("desktop.menu.newWindow"), |s: &mut App, _| {
+    [
+        MenuItem::new(t!("desktop.menu.newWindow"), |s: &mut App, _| {
             if !s.reveal() {
                 windows::new_window(s);
             }
-        }).id("File/NewWindow").menu("File").key_equivalent("mod+shift+n".parse().unwrap()))
-        .menu_item(MenuItem::new(t!("rune.updater.check"), |s: &mut App, _| crate::updater::standalone::check(s))
-            .id("App/CheckForUpdates").enabled(crate::updater::manual_check_available()))
-        .menu_item(MenuItem::new(t!("desktop.menu.restart"), |_, tx| tx.relaunch()).id("App/Restart"))
+        }).id("File/NewWindow").menu("File").key_equivalent("mod+shift+n".parse().unwrap()),
+        MenuItem::new(t!("rune.updater.check"), |s: &mut App, _| crate::updater::standalone::check(s))
+            .id("App/CheckForUpdates").enabled(update_enabled),
+        MenuItem::new(t!("desktop.menu.restart"), |_, tx| tx.relaunch()).id("App/Restart"),
+    ]
 }

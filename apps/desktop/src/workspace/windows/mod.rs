@@ -394,8 +394,8 @@ impl App {
     fn save_current_frame(&mut self) {
         let Some(frame) = self.window_frame() else { return };
         if self.window.saved != Some(frame) {
-            let previous = self.window.saved.replace(frame);
-            store::save_frame(self.window.mode, &self.window.id, frame, previous);
+            self.window.saved = Some(frame);
+            store::save_frame(self.window.mode, &self.window.id, frame);
         }
     }
 
@@ -435,7 +435,7 @@ impl App {
             return;
         }
         if let Some(frame) = frame {
-            store::save_frame(self.window.mode, &id, frame, self.window.saved);
+            store::save_frame(self.window.mode, &id, frame);
         }
     }
 
@@ -448,8 +448,8 @@ impl App {
         }
         store::save_ids(self.window.mode, &saved_ids());
         if let Some(frame) = self.window_frame() {
-            let previous = self.window.saved.replace(frame);
-            store::save_frame(self.window.mode, &self.window.id, frame, previous);
+            self.window.saved = Some(frame);
+            store::save_frame(self.window.mode, &self.window.id, frame);
         }
     }
 }

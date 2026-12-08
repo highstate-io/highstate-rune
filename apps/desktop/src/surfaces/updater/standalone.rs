@@ -19,7 +19,7 @@ thread_local! {
 }
 
 pub(crate) fn check(s: &mut App) {
-    if super::manual_check_available() {
+    if super::manual_check_available(s) {
         s.kernel.slots.get(&DIALOG).clone().check(s);
     }
 }

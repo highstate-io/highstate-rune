@@ -70,6 +70,9 @@ impl Mode {
             || crate::flag("--live")
             || crate::arg("--server").is_some()
             || crate::arg("--fixture").is_some()
+            || crate::arg("--plugin-dir").is_some()
+            || crate::flag("--plugin-index")
+            || crate::flag("--plugin-hot")
         {
             Self::SessionTools
         } else {

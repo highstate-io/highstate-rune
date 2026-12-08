@@ -57,10 +57,6 @@ async function answer(request: Request, path: string) {
   const brotli = /\bbr\b/.test(request.headers.get("accept-encoding") ?? "") && (await br.exists())
   const tag = `\"${body.size.toString(36)}-${body.lastModified.toString(36)}${brotli ? "-br" : ""}\"`
   const headers: Record<string, string> = { "content-type": types[ext] ?? "application/octet-stream", "cache-control": "no-cache", etag: tag, vary: "accept-encoding" }
-  if ((path.endsWith("/") || path.endsWith("/index.html")) && request.headers.get("sec-fetch-mode") === "navigate") {
-    const folder = path.replace(/[^/]*$/, "")
-    headers["set-cookie"] = `highstate-rune-signin=; Path=${folder}; Max-Age=0; SameSite=Strict`
-  }
   if (request.headers.get("if-none-match") === tag) return new Response(null, { status: 304, headers })
   // A release's module and fonts have a Brotli copy beside them: sent to a browser that takes br, as a host would.
   if (brotli) return new Response(br, { headers: { ...headers, "content-encoding": "br" } })

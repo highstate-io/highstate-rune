@@ -191,41 +191,91 @@ pub(crate) fn is_session_activation(args: &[String]) -> bool {
     let product = crate::launch::product();
     args.iter().any(|arg| {
         arg == "--toast-activated" || arg.eq_ignore_ascii_case("-Embedding")
-            || arg.trim().split_once("://").is_some_and(|(scheme, path)| {
-                scheme.eq_ignore_ascii_case(product.scheme())
-                    && path.strip_prefix("notification/").is_some_and(|tail| {
-                        !tail.split('?').next().unwrap_or_default().trim_end_matches('/').is_empty()
-                    })
-            })
+            || is_notification_url(arg, product.scheme())
+    })
+}
+
+#[cfg(windows)]
+fn is_notification_url(url: &str, scheme: &str) -> bool {
+    let Some((head, path)) = url.trim().split_once("://") else { return false };
+    head.eq_ignore_ascii_case(scheme) && path.strip_prefix("notification/").is_some_and(|tail| {
+        !tail.split('?').next().unwrap_or_default().trim_end_matches('/').is_empty()
     })
 }
 
 /// Gives a windowed run the app's identity before its window opens.
 #[cfg(not(target_arch = "wasm32"))]
-pub fn identify(mode: crate::launch::Mode) {
-    let product = crate::launch::product();
-    #[cfg(not(windows))]
-    let _ = mode;
-    // The SessionTools URL listener can receive the launch argument with its first
-    // window, before the later registry repair and COM activation server.
-    #[cfg(windows)]
-    if mode == crate::launch::Mode::SessionTools
-        && !crate::headless()
-        && let Ok(exe) = std::env::current_exe()
-        && let Some(root) = exe.parent()
-        && win_install::settle_identity(&product, root) == win_install::Identity::Installed
-    {
-        if let Err(e) = rune_notify::adopt(&rune_notify::Identity::new(product.id(), product.name()).activation(product.scheme())) {
-            eprintln!("notifications: {e}");
-        }
-        return;
-    }
-    highstate_feature_notifications::identify(&product, crate::headless());
+pub fn identify() {
+    highstate_feature_notifications::identify(&crate::launch::product(), crate::headless());
 }
+
+#[cfg(windows)]
+mod protocol {
+    use std::sync::Mutex;
+
+    enum State {
+        Settling(Vec<String>),
+        Ready,
+        Unavailable,
+    }
+
+    enum Event {
+        Open(String),
+        Settled(bool),
+    }
+
+    static LINKS: Mutex<State> = Mutex::new(State::Settling(Vec::new()));
+
+    fn step(state: &mut State, event: Event) -> Vec<String> {
+        match event {
+            Event::Open(url) => match state {
+                State::Settling(queued) => {
+                    queued.push(url);
+                    Vec::new()
+                }
+                State::Ready => vec![url],
+                State::Unavailable => Vec::new(),
+            },
+            Event::Settled(available) => {
+                let next = if available { State::Ready } else { State::Unavailable };
+                match std::mem::replace(state, next) {
+                    State::Settling(queued) if available => queued,
+                    _ => Vec::new(),
+                }
+            }
+        }
+    }
+
+    fn dispatch(event: Event) {
+        let links = step(&mut LINKS.lock().unwrap_or_else(std::sync::PoisonError::into_inner), event);
+        for url in links {
+            if let Some(click) = rune_notify::click_from_url(&url) {
+                highstate_feature_notifications::clicked(&click);
+            }
+        }
+    }
+
+    pub(super) fn ready(available: bool) {
+        dispatch(Event::Settled(available));
+    }
+
+    pub(crate) fn open(url: &str) -> bool {
+        if !super::is_notification_url(url, crate::launch::product().scheme()) {
+            return false;
+        }
+        dispatch(Event::Open(url.to_owned()));
+        true
+    }
+}
+
+#[cfg(windows)]
+pub(crate) use protocol::open as open_notification_url;
 
 /// Settles Windows toast registration and starts serving toast activations off the UI thread.
 pub fn settle_identity() {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(windows)]
+    highstate_feature_notifications::settle_identity(&crate::launch::product(), crate::headless(), protocol::ready);
+    #[cfg(not(any(windows, target_arch = "wasm32")))]
     highstate_feature_notifications::settle_identity(&crate::launch::product(), crate::headless());
 }
 

@@ -77,7 +77,7 @@ const TABLE: &[Entry] = &[
     }),
     #[cfg(not(any(target_arch = "wasm32", target_os = "macos")))]
     direct(Bind::WindowCheckUpdates, Phase::WindowAccelerator, |s, _| {
-        if s.window.mode != crate::launch::Mode::Standalone || !crate::updater::manual_check_available() {
+        if s.window.mode != crate::launch::Mode::Standalone || !crate::updater::manual_check_available(s) {
             return false;
         }
         crate::updater::standalone::check(s);
