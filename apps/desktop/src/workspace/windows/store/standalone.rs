@@ -42,6 +42,12 @@ impl Placement {
             Self::Provisional(windows) | Self::Saved(windows) => windows,
         }
     }
+
+    fn keep_edits(&mut self) {
+        if let Self::Provisional(windows) = self {
+            *self = Self::Saved(std::mem::take(windows));
+        }
+    }
 }
 
 fn save(placement: &Placement) {
@@ -77,6 +83,10 @@ pub(in crate::workspace::windows) fn launch_ids() -> Vec<String> {
             earlier_windows("highstate.deferredWindowIds")
         }
     };
+    // Older standalone builds could store additions in the provisional row.
+    if provisional.len() > 1 {
+        return adopt(Placement::Saved(provisional), true);
+    }
     let mut placement = match crate::storage::previous_windows() {
         None => Placement::Provisional(provisional),
         Some(frames) if !provisional.is_empty() && frames.iter().all(Option::is_none) => Placement::Saved(provisional),
@@ -112,21 +122,29 @@ pub(super) fn save_ids(ids: &[String]) {
     PLACEMENT.with_borrow_mut(|placement| {
         let Some(placement) = placement else { return };
         let windows = placement.windows();
+        if windows.iter().map(|window| &window.id).eq(ids.iter()) {
+            return;
+        }
         *windows = ids.iter().map(|id| {
             let frame = windows.iter().find(|window| &window.id == id).and_then(|window| window.frame);
             WindowPlacement { id: id.clone(), frame }
         }).collect();
+        placement.keep_edits();
         save(placement);
     });
 }
 
-pub(super) fn save_frame(id: &str, frame: Frame) {
+pub(super) fn save_frame(id: &str, frame: Frame, previous: Option<Frame>) {
     PLACEMENT.with_borrow_mut(|placement| {
         let Some(placement) = placement else { return };
         if let Some(window) = placement.windows().iter_mut().find(|window| window.id == id)
             && window.frame != Some(frame)
         {
             window.frame = Some(frame);
+            // Recording the initial automatic frame does not settle a pending legacy import.
+            if previous.is_some_and(|previous| previous != frame) {
+                placement.keep_edits();
+            }
             save(placement);
         }
     });

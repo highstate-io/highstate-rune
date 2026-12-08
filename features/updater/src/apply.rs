@@ -112,6 +112,14 @@ fn run(product: &win_install::Product) -> i32 {
         }
     };
     log("the staged build is identified");
+    // The session tools can start while this helper is waiting on the standalone process.
+    if !win_install::running_under(&a.root).is_empty() {
+        let why = super::windows::INSTALL_IN_USE;
+        log(why);
+        super::windows::receipt::record_apply_failure(&a.updates, &a.version, why);
+        start(&a, &log);
+        return 1;
+    }
     let mode = match publish(&a.root, &a.staged, &old, &log) {
         Ok(mode) => mode,
         Err(e) => {

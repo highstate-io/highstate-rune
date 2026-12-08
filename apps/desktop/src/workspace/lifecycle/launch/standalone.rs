@@ -37,14 +37,13 @@ pub(crate) fn init(window: windows::Window) -> App {
         .clamp(shortcuts::ZOOM_MIN, shortcuts::ZOOM_MAX);
     let mut app = App {
         window: window.into(),
+        kernel: crate::kernel::build_standalone(),
         settings: crate::settings::load().into(),
         zoom: zoom.into(),
         ..App::default()
     };
     appearance::apply_args(&mut app);
     appearance::language::apply(&mut app);
-    #[cfg(not(target_arch = "wasm32"))]
-    app.kernel.slots.get_or_default(&crate::updater::UPDATER);
     app
 }
 
@@ -98,29 +97,20 @@ fn poll_window(s: &mut App, now: f64, tx: &mut rune::Tx) -> bool {
     *s.clock = now;
     s.poll_window_frame();
     super::trace::poll_standalone(tx);
-    crate::updater::poll_owed(s);
-    let update_changed = crate::updater::poll_with_menu(s, tx);
+    let scheduler = s.kernel.scheduler.clone();
+    let changed = scheduler.run_all(s, now, tx);
     let noticed_storage = s.tell_storage_notice();
     if let Some(queue) = s.kernel.slots.try_get_mut(&ANNOUNCEMENTS) {
         for say in queue.drain(..) {
             tx.announce(say.words, say.how);
         }
     }
-    crate::status_toast::poll(s, now, tx) || noticed_storage || update_changed
+    crate::status_toast::poll(s, now, tx) || noticed_storage || changed
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 fn window_keys(s: &mut App, event: &rune::KeyEvent, tx: &mut rune::Tx) -> bool {
     use crate::keymap::Bind;
-
-    #[cfg(not(target_os = "macos"))]
-    if highstate_feature_updater::platform::has_feed()
-        && !highstate_feature_updater::is_suppressed()
-        && "mod+shift+u".parse::<rune::Chord>().is_ok_and(|key| key.matches_tx(event, tx))
-    {
-        crate::updater::check_with_dialog(s);
-        return true;
-    }
 
     for (bind, zoom) in [(Bind::ZoomIn, 1), (Bind::ZoomOut, -1), (Bind::ZoomReset, 0)] {
         if bind.matches_tx(event, tx) {
@@ -136,8 +126,6 @@ fn native_chrome(app: rune::App<App>) -> rune::App<App> {
     use highstate_i18n::t;
     use rune::MenuItem;
 
-    let update_label = crate::plugin_host::sources::builtin_message("updater", highstate_i18n::locale().id(), "menu.check")
-        .unwrap_or("Check for Updates…");
     app.gpu_backend(rune::GpuBackend::Metal)
         .on_open_url(crate::deep_links::open_standalone)
         .resize_sync(rune::ResizeSync::On)
@@ -147,7 +135,7 @@ fn native_chrome(app: rune::App<App>) -> rune::App<App> {
                 windows::new_window(s);
             }
         }).id("File/NewWindow").menu("File").key_equivalent("mod+shift+n".parse().unwrap()))
-        .menu_item(MenuItem::new(update_label, |s: &mut App, _| crate::updater::check_with_dialog(s))
-            .id("App/CheckForUpdates").enabled(highstate_feature_updater::platform::has_feed() && !highstate_feature_updater::is_suppressed()))
+        .menu_item(MenuItem::new(t!("rune.updater.check"), |s: &mut App, _| crate::updater::check_with_dialog(s))
+            .id("App/CheckForUpdates").enabled(crate::updater::manual_check_available()))
         .menu_item(MenuItem::new(t!("desktop.menu.restart"), |_, tx| tx.relaunch()).id("App/Restart"))
 }

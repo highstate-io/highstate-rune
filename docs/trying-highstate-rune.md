@@ -9,11 +9,11 @@ cargo run --locked --profile dev-fast -p highstate-desktop
 On macOS, `apps/desktop/scripts/dev.sh` builds and installs `~/Applications/Highstate.app`.
 Highstate opens to a static placeholder. Use **File → New Window** (⇧⌘N) on macOS or Ctrl+Shift+N on Windows and Linux to open another one. Windows reopen where you left them. On the first standalone launch, Highstate can copy positions and sizes from its older SQLite profile. It saves standalone window preferences in a separate database. Session data and any pending profile import stay with the developer session tools.
 
-If the older profile cannot be read within the startup budget, Highstate uses provisional window settings and retries the placement copy on the next launch.
+If the older profile cannot be read within the startup budget, Highstate uses provisional placement. It retries the copy on the next launch only if the fallback window list and placement have not been edited.
 
 The registered Highstate URL scheme can open a new window. On Windows, the taskbar menu offers **New Window**. Project and session links display a notice in the standalone app.
 
-Highstate does not publish a desktop update feed. A supported desktop package built in debug mode with an explicit test feed checks after the first frame. To check manually in that configuration, use **Check for Updates…** from the macOS app menu or Ctrl+Shift+U on Windows and Linux.
+Highstate does not publish a desktop update feed. A supported desktop package built in debug mode with an explicit test feed checks after the first frame. To check manually in that configuration, use **Check for Updates…** from the macOS app menu or Ctrl+Shift+U on Windows and Linux. On Windows, the standalone shell owns updates; close the session tools before installing an update.
 
 For desktop development on the inherited session tools, use `--live` for the local OpenCode service or `--server <url>` to attach to an existing server. `--fixture <path>` and `--scene <name>` are available for development and captures. The modes use separate databases (`standalone/window.sqlite` and `opencode.sqlite`). On Windows, the session tools can run alongside standalone to receive session notifications. On macOS and Linux, quit the running app before switching modes.
 

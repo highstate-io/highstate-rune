@@ -115,6 +115,7 @@ pub enum Bind {
     WindowNew,
     WindowClose,
     WindowFullScreen,
+    WindowCheckUpdates,
     McpToggle,
     BranchChoose,
     LocationSelect,
@@ -278,6 +279,7 @@ fn table() -> Vec<Binding> {
         hidden(WindowClose, "window.close", key!("desktop.menu.closeWindow"), General, on("ctrl+shift+w").on(Mac, "none")),
         // On macOS, the View menu handles Ctrl+Cmd+F. Elsewhere, F11 toggles full screen.
         hidden(WindowFullScreen, "window.toggleFullScreen", key!("desktop.menu.toggleFullScreen"), General, on("f11").on(Mac, "none")),
+        hidden(WindowCheckUpdates, "window.checkUpdates", key!("rune.updater.check"), General, on("ctrl+shift+u").on(Mac, "none")),
         row(McpToggle, "mcp.toggle", key!("command.mcp.toggle"), Models, on("mod+semicolon")),
         // These shortcuts select a branch or location on the new-session page. Off macOS,
         // Ctrl+Alt+B also opens the Browser, which is available only in a session.

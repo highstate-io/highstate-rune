@@ -6,19 +6,19 @@
 <script>
   // Old links may carry OpenCode credentials. Remove retired parameters without using them.
   const address = new URL(location.href);
-  // Retire the password cookie at the path the old sign-in page wrote. Do this before
-  // exposing asset URLs to the browser's preloader, including on a static host.
-  const folder = address.pathname.replace(/[^/]*$/, '');
-  const secure = address.protocol === 'https:' ? '; Secure' : '';
-  document.cookie = `highstate-rune-signin=; Path=${folder}; Max-Age=0; SameSite=Strict${secure}`;
+  const atMount = address.pathname.endsWith('/') || address.pathname.endsWith('/index.html');
   for (const key of ['server', 'session', 'directory', 'settings', 'password', 'auth_token']) {
     address.searchParams.delete(key);
   }
-  if (!/\/$|\.html$/.test(address.pathname)) {
+  if (!atMount) {
     address.pathname += '/';
     location.replace(address);
-  } else if (address.href !== location.href) {
-    history.replaceState(null, '', address);
+  } else {
+    // Retire the old cookie only from the canonical page, before activating any assets.
+    const folder = address.pathname.replace(/[^/]*$/, '');
+    const secure = address.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `highstate-rune-signin=; Path=${folder}; Max-Age=0; SameSite=Strict${secure}`;
+    if (address.href !== location.href) history.replaceState(null, '', address);
   }
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -41,7 +41,9 @@
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
   <link rel="modulepreload" href="app.js">
 </template>
-<script>document.head.append(document.querySelector('#startup-assets').content);</script>
+<script>
+  if (atMount) document.head.append(document.querySelector('#startup-assets').content);
+</script>
 <style>
   html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: none; }
   /* The app's window colour (bg-deep), so nothing flashes between the launch screen and the first frame. */
@@ -70,11 +72,15 @@
 </div>
 <div id="status"><template><img src="branding/highstate-splash.png" alt="Highstate"></template></div>
 <script>
-  const splash = document.querySelector('#status template');
-  splash.replaceWith(splash.content);
+  if (atMount) {
+    const splash = document.querySelector('#status template');
+    splash.replaceWith(splash.content);
+  }
 </script>
 <script id="page" type="application/json">{}</script>
 <script type="module">
+if (atMount) startPage();
+function startPage() {
   // The page's messages: English is in the page (`scripts/web-page.mjs` writes it from the
   // catalog), the user's language comes from its catalog beside the page, which the module reads
   // for the offline notice and boot errors.
@@ -123,17 +129,17 @@
     }
     for (const el of document.querySelectorAll('[data-say]')) el.textContent = say(el.dataset.say);
   })();
-  // Startup stages used by the optional phone check (`check.js`).
-  const stages = window.runeStages = [];
+  // Startup stages used by the standalone phone check.
+  const stages = window.highstateStartupStages = [];
   const stage = (name, details = {}) => {
     const entry = { name, ...details, at: Math.round(performance.now()) };
     stages.push(entry);
-    document.dispatchEvent(new CustomEvent('runestage', { detail: entry }));
+    document.dispatchEvent(new CustomEvent('highstatestartupstage', { detail: entry }));
   };
-  // `?check=1`: the phone check over the app (`check.js`), started before the app so it reports
+  // `?check=1`: the phone check over the app, started before the app so it reports
   // one that never draws too.
   const phoneCheck = params.has('check');
-  if (phoneCheck) import('./check.js').then(check => check.start({ say, ready: messagesReady })).catch(error => console.error(error));
+  if (phoneCheck) import('./standalone-check-v1.js').then(check => check.start({ say, ready: messagesReady })).catch(error => console.error(error));
   // Keep the original fetch response for streaming WebAssembly compilation without buffering a copy.
   const download = url => fetch(url);
   const fetched = download(new URL('app_bg.wasm', import.meta.url));
@@ -273,6 +279,7 @@
         case 'present':
           clearTimeout(checkTimer);
           clearTimeout(pageTimer);
+          if (phoneCheck) stage('presented');
           status.remove();
           registerOfflineWorker().then(showOfflineStatus);
           break;
@@ -298,5 +305,6 @@
     }
   }
   boot();
+}
 </script>
 </html>

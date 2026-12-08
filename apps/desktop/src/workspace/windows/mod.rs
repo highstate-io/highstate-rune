@@ -391,11 +391,19 @@ impl App {
         self.save_current_frame();
     }
 
+    /// Keep a usable frame during storage startup. The first regular poll provides the
+    /// baseline for later placement edits, after the compositor has placed the window.
+    fn save_opening_frame(&mut self) {
+        if let Some(frame) = self.window_frame() {
+            store::save_frame(self.window.mode, &self.window.id, frame, None);
+        }
+    }
+
     fn save_current_frame(&mut self) {
         let Some(frame) = self.window_frame() else { return };
         if self.window.saved != Some(frame) {
-            self.window.saved = Some(frame);
-            store::save_frame(self.window.mode, &self.window.id, frame);
+            let previous = self.window.saved.replace(frame);
+            store::save_frame(self.window.mode, &self.window.id, frame, previous);
         }
     }
 
@@ -435,7 +443,7 @@ impl App {
             return;
         }
         if let Some(frame) = frame {
-            store::save_frame(self.window.mode, &id, frame);
+            store::save_frame(self.window.mode, &id, frame, self.window.saved);
         }
     }
 
@@ -448,8 +456,8 @@ impl App {
         }
         store::save_ids(self.window.mode, &saved_ids());
         if let Some(frame) = self.window_frame() {
-            self.window.saved = Some(frame);
-            store::save_frame(self.window.mode, &self.window.id, frame);
+            let previous = self.window.saved.replace(frame);
+            store::save_frame(self.window.mode, &self.window.id, frame, previous);
         }
     }
 }

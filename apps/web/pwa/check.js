@@ -3,11 +3,12 @@
 // never the server's address, a password or a picture. The page (index.html) imports this before
 // the app starts, so it reports a page that never draws too. The page's stages come first, each
 // posted the moment it's reached, so a page that stops names where.
-const STEPS = ['loaded', 'compiled', 'firstframe', 'handover', 'browser', 'jspi', 'webgpu', 'memory', 'frames', 'worker', 'standalone', 'textsize', 'safearea', 'keyboard', 'landscape'];
+const STEPS = ['loaded', 'signin', 'compiled', 'firstframe', 'handover', 'browser', 'jspi', 'webgpu', 'memory', 'frames', 'worker', 'standalone', 'textsize', 'safearea', 'keyboard', 'landscape'];
 
-export function start({ say, ready }) {
+export function start({ say, ready, watchStartup = watchSignIn }) {
   const controlledAtLoad = !!navigator.serviceWorker?.controller;
-  const results = new Map(STEPS.map(id => [id, { state: 'none', value: '' }]));
+  const steps = watchStartup === watchSignIn ? STEPS : STEPS.filter(id => id !== 'signin');
+  const results = new Map(steps.map(id => [id, { state: 'none', value: '' }]));
   const code = Array.from(crypto.getRandomValues(new Uint8Array(4)), b => 'ACDEFHJKMNPRTVWXY347'[b % 20]).join('');
   let sent = false;
   const set = (id, state, value) => { results.set(id, { state, value: String(value).slice(0, 240) }); render(); };
@@ -33,6 +34,10 @@ export function start({ say, ready }) {
     #check .code { margin: 16px 0; font: 600 22px/30px system-ui, sans-serif; text-align: center; }
     #check .code:empty, #check .error:empty { display: none; }
     #check .mine { margin: 0 0 8px; font-weight: 600; color: CanvasText; }
+    /* While the sign-in form shows, the check is a bar at the foot and the form stays usable. */
+    #check[data-aside] { inset: auto 0 0 0; height: auto; overflow: hidden; border-top: 1px solid color-mix(in srgb, CanvasText 15%, transparent); }
+    #check[data-aside] > :not(h1, .mine, .aside) { display: none; }
+    #check:not([data-aside]) .aside { display: none; }
     #check ul { margin-top: 16px; }`;
   document.head.append(style);
   const panel = document.createElement('section');
@@ -47,6 +52,7 @@ export function start({ say, ready }) {
     <div class="measuring" hidden></div>
     <h1 id="check-title"></h1>
     <p class="mine"></p>
+    <p class="aside"></p>
     <p class="intro"></p>
     <div class="step"><p class="keyboard"></p><input id="check-field" type="text" enterkeyhint="done" autocomplete="off"></div>
     <div class="step"><p class="rotate"></p></div>
@@ -67,6 +73,7 @@ export function start({ say, ready }) {
     $('.measuring').hidden = !panel.hasAttribute('data-hidden');
     $('#check-title').textContent = say('rune.web.check.title');
     $('.mine').textContent = say('rune.web.check.code', { code });
+    $('.aside').textContent = say('rune.web.check.signIn');
     $('.intro').textContent = say('rune.web.check.intro');
     $('.keyboard').textContent = say('rune.web.check.keyboard');
     field.placeholder = say('rune.web.check.field');
@@ -166,7 +173,9 @@ export function start({ say, ready }) {
   const marks = () => ['web.gpu.asked', 'web.gpu.ready', 'web.gpu.failed', 'web.gpu.lost', 'web.handover.drawn', 'web.handover.done', 'web.handover.failed', 'web.first.presented']
     .filter(n => mark(n) !== undefined).map(n => `${n.slice(4)} ${Math.round(mark(n))}ms`).join(' · ');
 
-  // Report the module, first frame and GPU handover as they happen.
+  // The page's stages, each posted as it's reached: loaded, signed in (or the form shown, and
+  // why), the module compiled, the first frame, the hand-over to the GPU. A stage that doesn't
+  // come names the last one that did.
   const secs = ms => `${(ms / 1000).toFixed(1)} s`;
   const reached = [];
   const post = (items, partial = true) => fetch('diag', { method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true, body: JSON.stringify({ check: code, partial, items }) }).catch(() => {});
@@ -178,31 +187,16 @@ export function start({ say, ready }) {
   const last = () => reached.length ? `last stage reached: ${reached.at(-1)}` : 'no stage reached';
   const pageWords = () => document.querySelector('#status')?.textContent?.trim() ?? '';
   stageSet('loaded', 'ok', `at ${secs(performance.now())} · ${controlledAtLoad ? 'served by the worker' : 'from the network'}`);
-  function reportStage({ name, value, at, item, summary }) {
-    switch (name) {
-      case 'compiled':
-        stageSet('compiled', 'ok', `module compiled at ${secs(at)}`);
-        break;
-      case 'presented':
-        stageSet('firstframe', 'ok', `at ${secs(mark('web.first.presented') ?? at)}`);
-        setTimeout(afterFirstFrame, 2500);
-        break;
-      case 'error':
-        stageSet(item, 'fail', `error at ${secs(at)}: ${value} · ${last()}`);
-        break;
-      case 'deadline':
-        stageSet('firstframe', 'fail', `no first frame 30 s after boot · ${last()}${pageWords() ? ` · page says: ${pageWords()}` : ''} · ${marks() || 'no marks'}`);
-        break;
-    }
-    if (summary) {
-      worker();
-      memory();
-      send();
-    }
-  }
-  for (const entry of window.runeStages ?? []) reportStage(entry);
-  document.addEventListener('runestage', e => reportStage(e.detail));
-  document.addEventListener('runepresent', () => reportStage({ name: 'presented', at: performance.now() }), { once: true });
+  const firstFrame = at => {
+    stageSet('firstframe', 'ok', `at ${secs(mark('web.first.presented') ?? at)}`);
+    setTimeout(afterFirstFrame, 2500);
+  };
+  const summarize = () => {
+    worker();
+    memory();
+    send();
+  };
+  watchStartup({ stageSet, secs, reached, last, pageWords, marks, panel, render, firstFrame, summarize });
   // The hand-over, or its failure, the moment the app marks it.
   let handed = false;
   const handover = () => {
@@ -267,6 +261,53 @@ export function start({ say, ready }) {
 
   ready.then(render);
   render();
+}
+
+// Keep the unversioned module's startup protocol for installed sign-in pages.
+function watchSignIn({ stageSet, secs, reached, last, pageWords, marks, panel, render, firstFrame, summarize }) {
+  let signedIn = false, presented = false, failed = false;
+  const onStage = ({ name, value, at }) => {
+    if (name === 'form') {
+      panel.setAttribute('data-aside', '');
+      stageSet('signin', 'none', `sign-in form shown at ${secs(at)}: ${value}`);
+    } else if (name === 'signedin') {
+      signedIn = true;
+      panel.removeAttribute('data-aside');
+      stageSet('signin', 'ok', `at ${secs(at)} · ${{ offer: 'password given', kept: 'password kept on the device', none: 'no password needed' }[value] ?? value}`);
+      // The first frame is due within 30 s of signing in.
+      setTimeout(() => { if (!presented) firstFrameMissing(); }, 30000);
+    } else if (name === 'compiled') {
+      stageSet('compiled', 'ok', `module compiled and started at ${secs(at)}`);
+    } else if (name === 'error') {
+      const next = STEPS.slice(0, 4).find(id => !reached.includes(id)) ?? 'firstframe';
+      stageSet(next, 'fail', `error at ${secs(at)}: ${value} · ${last()}`);
+      finish();
+    }
+    render();
+  };
+  for (const entry of window.runeStages ?? []) onStage(entry);
+  document.addEventListener('runestage', e => onStage(e.detail));
+  // Not signed in after two minutes: the form is still up (or the page stopped before it).
+  setTimeout(() => {
+    if (signedIn || failed) return;
+    const form = document.querySelector('#connect');
+    stageSet('signin', 'fail', `not signed in after 120 s · ${form?.style.display === 'block' ? 'the sign-in form is showing' : 'no sign-in form either'} · ${last()}`);
+    finish();
+  }, 120000);
+  function firstFrameMissing() {
+    stageSet('firstframe', 'fail', `no first frame 30 s after signing in · ${last()}${pageWords() ? ` · page says: ${pageWords()}` : ''} · ${marks() || 'no marks'}`);
+    finish();
+  }
+  // A stop: what was measured goes now, and the code shows with it.
+  function finish() {
+    if (failed) return;
+    failed = true;
+    summarize();
+  }
+  document.addEventListener('runepresent', () => {
+    presented = true;
+    firstFrame(performance.now());
+  }, { once: true });
 }
 
 function escape(s) {

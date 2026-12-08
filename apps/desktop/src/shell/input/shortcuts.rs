@@ -75,6 +75,14 @@ const TABLE: &[Entry] = &[
         tx.toggle_full_screen();
         true
     }),
+    #[cfg(not(any(target_arch = "wasm32", target_os = "macos")))]
+    direct(Bind::WindowCheckUpdates, Phase::WindowAccelerator, |s, _| {
+        if s.window.mode != crate::launch::Mode::Standalone || !crate::updater::manual_check_available() {
+            return false;
+        }
+        crate::updater::check_with_dialog(s);
+        true
+    }),
     // ── BeforePlugins (dispatched inside `App::shortcut` before plugin shortcuts) ────────────────
     cmd(Bind::FocusInput, Phase::BeforePlugins),
     cmd(Bind::AddSelection, Phase::BeforePlugins),

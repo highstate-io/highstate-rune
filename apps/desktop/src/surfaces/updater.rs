@@ -192,7 +192,10 @@ thread_local! {
 /// Syncs `plugin.updater` / `installOnQuit` (`{"enabled": bool}`, default `false`) into
 /// `highstate_feature_updater::set_install_on_quit` whenever the store version changes.
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn sync_install_on_quit_pref() {
+fn sync_install_on_quit_pref(s: &App) {
+    if s.window.mode == crate::launch::Mode::Standalone {
+        return;
+    }
     let ver = crate::plugin_host::services::store::store_version("updater", "installOnQuit");
     let changed = INSTALL_ON_QUIT_STORE_VER.with(|v| {
         if v.get() == ver {
@@ -212,12 +215,20 @@ pub(crate) fn sync_install_on_quit_pref() {
     highstate_feature_updater::set_install_on_quit(enabled);
 }
 
-/// Starts the update service after the first frame when this build updates itself.
+/// Starts the updater after the first frame. On Windows only standalone owns
+/// updates, since the session tools can run concurrently from the same install.
 pub fn start_if_packaged(s: &mut App) {
     #[cfg(not(target_arch = "wasm32"))]
-    highstate_feature_updater::start_if_packaged(s);
+    if !cfg!(windows) || s.window.mode == crate::launch::Mode::Standalone {
+        highstate_feature_updater::start_if_packaged(s);
+    }
     #[cfg(target_arch = "wasm32")]
     let _ = s;
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn manual_check_available() -> bool {
+    highstate_feature_updater::platform::has_feed() && !highstate_feature_updater::is_suppressed()
 }
 
 /// Reactive revision of the updater service (`0` on `wasm32`, where no updater runs).
@@ -316,7 +327,7 @@ pub fn init() {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) static UPDATER: highstate_kernel::Slot<Updater> = highstate_kernel::Slot::new();
+static UPDATER: highstate_kernel::Slot<Updater> = highstate_kernel::Slot::new();
 
 #[cfg(not(target_arch = "wasm32"))]
 impl UpdaterHost for App {
@@ -330,7 +341,7 @@ impl UpdaterHost for App {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn poll_with_menu(s: &mut App, tx: &mut rune::Tx) -> bool {
+fn poll_with_menu(s: &mut App, tx: &mut rune::Tx) -> bool {
     if PENDING_DIALOG_INSTALL.swap(false, std::sync::atomic::Ordering::AcqRel) && !highstate_feature_updater::is_suppressed() {
         let lang = highstate_i18n::locale().id();
         let err_title = crate::plugin_host::sources::builtin_message("updater", lang, "dialog.checkFailed.title")
@@ -365,7 +376,7 @@ impl Feature<App> for UpdaterFeature {
     fn register(&self, builder: &mut KernelBuilder<App>) {
         builder.register_slot(&UPDATER);
         builder.schedule(crate::tick::stage::INGEST_LOCAL, "updater.poll", |s, _, tx| {
-            sync_install_on_quit_pref();
+            sync_install_on_quit_pref(s);
             poll_with_menu(s, tx)
         });
         builder.schedule(crate::tick::stage::PERSIST_FLUSH, "updater.poll_owed", |s, _, _| {
@@ -373,7 +384,7 @@ impl Feature<App> for UpdaterFeature {
             false
         });
         builder.add_close("updater.closing", |s| {
-            sync_install_on_quit_pref();
+            sync_install_on_quit_pref(s);
             s.kernel.slots.get_mut(&UPDATER).closing();
         });
     }

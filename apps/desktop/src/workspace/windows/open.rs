@@ -248,8 +248,9 @@ fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics:
             if standalone {
                 #[cfg(windows)]
                 crate::notifications::repair_window_scheme();
-                ready.update_if(|s, _| {
-                    s.save_current_frame();
+                ready.update_if(|s, tx| {
+                    s.save_opening_frame();
+                    tx.wake_after(std::time::Duration::from_millis(500));
                     crate::updater::start_if_packaged(s);
                     false
                 })
@@ -314,31 +315,29 @@ fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics:
         // Quitting (File > Quit, the Quit command) installs a ready update on the way out too, as
         // closing the last window does; the second call of the two does nothing.
         .on_quit(|s, _| {
+            if s.window.mode == LaunchMode::SessionTools {
+                crate::background_notice::on_quit(s);
+                s.plugins.restarts.cancel_all();
+            }
+            s.kernel.scheduler.clone().run_close(s);
             if s.window.mode == LaunchMode::Standalone {
-                #[cfg(not(target_arch = "wasm32"))]
-                s.kernel.slots.get_mut(&crate::updater::UPDATER).closing();
                 s.window_quitting();
                 super::quit_saved(&s.window.id);
-                return;
+            } else {
+                s.save_on_quit();
             }
-            crate::background_notice::on_quit(s);
-            s.plugins.restarts.cancel_all();
-            let scheduler = s.kernel.scheduler.clone();
-            scheduler.run_close(s);
-            s.save_on_quit();
         })
         .on_close(|s, _| {
+            if s.window.mode == LaunchMode::SessionTools {
+                s.plugins.restarts.cancel_all();
+            }
+            s.kernel.scheduler.clone().run_close(s);
             if s.window.mode == LaunchMode::Standalone {
-                #[cfg(not(target_arch = "wasm32"))]
-                s.kernel.slots.get_mut(&crate::updater::UPDATER).closing();
                 s.window_closed();
                 crate::storage::flush(highstate_storage::FlushReason::Close, false);
-                return;
+            } else {
+                s.save_on_close();
             }
-            s.plugins.restarts.cancel_all();
-            let scheduler = s.kernel.scheduler.clone();
-            scheduler.run_close(s);
-            s.save_on_close();
         });
     let app = if standalone { app } else { app.on_rest(crate::App::rest) };
     let mut spec = WindowSpec::from_app(format!("window-{id}"), app);

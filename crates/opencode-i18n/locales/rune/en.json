@@ -309,6 +309,7 @@
   "rune.undo.sessionsDeleted": "{{count}} sessions deleted",
   "rune.undo.windowClosed": "Window closed",
   "rune.updater.applyFailed": "Couldn't install update {{version}} ({{why}}).",
+  "rune.updater.check": "Check for Updates…",
   "rune.updater.checkFailed": "Couldn't check for updates. Try again later.",
   "rune.video.back15": "Back 15 seconds",
   "rune.video.forward15": "Forward 15 seconds",

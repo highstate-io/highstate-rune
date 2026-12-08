@@ -87,6 +87,19 @@ impl AppOverlays for App {
     }
 }
 
+/// Registers only the native packaged updater in the standalone window.
+pub(crate) fn build_standalone() -> Kernel<App> {
+    let b = KernelBuilder::new();
+    #[cfg(not(target_arch = "wasm32"))]
+    let b = {
+        let mut b = b;
+        b.add_stages(crate::tick::stage::ALL);
+        b.with_feature(&crate::surfaces::updater::UpdaterFeature);
+        b
+    };
+    b.build()
+}
+
 /// Builds a window's kernel with all decoupled features and core surfaces registered.
 pub fn build() -> Kernel<App> {
     let mut b = KernelBuilder::new();
