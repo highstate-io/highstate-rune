@@ -67,7 +67,7 @@ jobs:
     # that link and verifies that the environment allows only the main branch.
     environment: opencode-review
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     env:
       OPENCODE_VERSION: 2.4.3
 
@@ -88,7 +88,7 @@ jobs:
         run: python3 base/.github/review/publish.py --check-latest
 
       - name: Require the current attempt's pending PR build status
-        timeout-minutes: 1
+        timeout-minutes: 5
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 base/.github/review/build_status.py require-review-start

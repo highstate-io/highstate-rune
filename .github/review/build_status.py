@@ -1080,7 +1080,8 @@ def main():
     if mode == "require-review-start":
         review = current_review(repository)
         if not review.gate.started_in_review_environment():
-            raise Blocked("The status job did not start in this review attempt. Rerun all review jobs.")
+            raise Blocked("Could not verify the status job's setup in this review attempt. Rerun all review jobs.")
+        review.gate.require_latest(live=review.gate.require_current_pr())
         require_pending_status(review)
         return
     if mode == "authorize-worker":

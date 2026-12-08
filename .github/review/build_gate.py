@@ -11,6 +11,7 @@ from pathlib import Path
 WORKFLOW = "opencode-review.yml"
 BUILD_WORKFLOW = "highstate-rune-pr-build.yml"
 GITHUB_API_TIMEOUT = 20
+REVIEW_SETUP_TIMEOUT = 180
 RUN_PREFIX = "Highstate review v1 |"
 IMPORT_PROOF = "Rune import compatibility review passed"
 PROOF_STEPS = {"Both independent review passes passed", IMPORT_PROOF}
@@ -314,15 +315,26 @@ class BuildGate(Gate):
     def started_in_review_environment(self):
         # A failed or cancelled review needs no verdict. It must still be a
         # check run that actually started in the main-only environment.
-        jobs = api(f"repos/{self.repo}/actions/runs/{self.run_id}/attempts/{self.attempt}/jobs")["jobs"]
-        for job in jobs:
-            if (job["name"] == REVIEW_START_JOB and job["run_id"] == self.run_id
-                    and job["run_attempt"] == self.attempt and job["head_sha"] == self.head
-                    and job["status"] == "completed" and job["conclusion"] in {"success", "failure", "cancelled", "timed_out"}
-                    and any(step["name"] == "Set up job" and step["status"] == "completed" and step["conclusion"] == "success"
-                            for step in (job.get("steps") or []))):
-                self.require_main_deployment(job)
-                return True
+        resource = f"repos/{self.repo}/actions/runs/{self.run_id}/attempts/{self.attempt}/jobs"
+        deadline = time.monotonic() + REVIEW_SETUP_TIMEOUT
+        while (remaining := deadline - time.monotonic()) > 0:
+            jobs = api(resource, timeout=min(GITHUB_API_TIMEOUT, remaining))["jobs"]
+            waiting_for_setup = False
+            for job in jobs:
+                if (job["name"] != REVIEW_START_JOB or job["run_id"] != self.run_id
+                        or job["run_attempt"] != self.attempt or job["head_sha"] != self.head
+                        or job["status"] != "completed" or job["conclusion"] not in {"success", "failure", "cancelled", "timed_out"}):
+                    continue
+                setup = next((step for step in job.get("steps") or [] if step["name"] == "Set up job"), None)
+                if setup is None or setup["status"] != "completed":
+                    waiting_for_setup = True
+                elif setup["conclusion"] == "success":
+                    self.require_main_deployment(job)
+                    return True
+            if not waiting_for_setup:
+                return False
+            # GitHub can report the job complete before publishing its steps.
+            time.sleep(max(0, min(5, deadline - time.monotonic())))
         return False
 
     def require_main_deployment(self, job):

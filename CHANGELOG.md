@@ -38,6 +38,8 @@ Changes to Highstate are listed here. Rune imports have their own section.
   reviews. An overdue Rune import is handled in its own PR.
 - Each required PR review pass has 15 minutes to finish, giving slower reviews
   time to return a verdict before the build gate times out.
+- PR reviews wait briefly for GitHub to publish the completed status job's
+  setup steps, reducing retries when GitHub reports job completion first.
 - Reviewed PR builds can run on Windows and report the worker's result even
   when GitHub omits its completion event.
 - Every PR lands as one squash commit. Rune imports record the upstream SHA
