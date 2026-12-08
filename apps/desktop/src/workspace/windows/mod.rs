@@ -3,9 +3,9 @@
 //! page, and layout.
 //!
 //! New Window (Ctrl+Shift+N or the ≡ menu) opens a Rune window; Close Window (Ctrl+Shift+W) closes the
-//! front window. Dragging a tab off the strip opens a window under the pointer (`tear`). Window state,
-//! including closed tabs, panes, and drafts, is stored by window ID. Windows still open at quit are
-//! restored on launch.
+//! front window. Windows still open at quit are restored on launch. The standalone shell saves
+//! window IDs and frames separately from the session tools, which also keep tabs, panes and drafts.
+//! In the session tools, dragging a tab off the strip opens a window under the pointer (`tear`).
 
 use std::cell::RefCell;
 use std::sync::mpsc::{Receiver, Sender};
