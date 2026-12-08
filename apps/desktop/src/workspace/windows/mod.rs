@@ -312,7 +312,9 @@ pub fn life(id: &str, event: life::LifeEvent) -> life::LifeEffect {
         life::LifeEffect::SaveIds => store::save_ids(mode, &saved_ids()),
         life::LifeEffect::Forget => {
             store::save_ids(mode, &saved_ids());
-            store::forget(id);
+            if mode == Mode::SessionTools {
+                store::forget(id);
+            }
         }
         life::LifeEffect::None | life::LifeEffect::Keep => {}
     }
@@ -389,7 +391,7 @@ impl App {
         let Some(frame) = self.window_frame() else { return };
         if self.window.saved != Some(frame) {
             self.window.saved = Some(frame);
-            store::save_frame(&self.window.id, frame);
+            store::save_frame(self.window.mode, &self.window.id, frame);
         }
     }
 
@@ -429,7 +431,7 @@ impl App {
             return;
         }
         if let Some(frame) = frame {
-            store::save_frame(&id, frame);
+            store::save_frame(self.window.mode, &id, frame);
         }
     }
 
@@ -443,7 +445,7 @@ impl App {
         store::save_ids(self.window.mode, &saved_ids());
         if let Some(frame) = self.window_frame() {
             self.window.saved = Some(frame);
-            store::save_frame(&self.window.id, frame);
+            store::save_frame(self.window.mode, &self.window.id, frame);
         }
     }
 }

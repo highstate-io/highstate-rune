@@ -61,11 +61,15 @@ pub trait Platform: Send + Sync + 'static {
     }
 }
 
+/// Highstate has no release feed yet; only explicitly configured debug feeds are eligible.
+pub fn has_feed() -> bool {
+    super::feed::debug_release_url().is_some()
+}
+
 /// Create the platform backend only for a debug build with an explicit feed override.
 /// Platform-specific eligibility and policy checks still apply.
 pub fn make(exe: &Path, version: &str, build_channel: &str, updates: PathBuf) -> Option<Arc<dyn Platform>> {
-    // Highstate has no release feed yet. Never install an upstream desktop build over it.
-    if super::feed::debug_release_url().is_none() {
+    if !has_feed() {
         return None;
     }
     #[cfg(target_os = "macos")]

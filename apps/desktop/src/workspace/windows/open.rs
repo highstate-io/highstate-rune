@@ -167,7 +167,7 @@ pub(crate) fn launch(mode: LaunchMode, diagnostics: crate::diagnostics::Diagnost
         };
         OPENED.store(ids.len(), std::sync::atomic::Ordering::Relaxed);
         // Fit each saved frame to the available displays. If no usable frame exists, use the default first-window placement.
-        let frame = |id: &str| store::load_frame(id).and_then(|f| super::placement::fit(f, displays)).or_else(|| super::placement::first(displays));
+        let frame = |id: &str| store::load_frame(mode, id).and_then(|f| super::placement::fit(f, displays)).or_else(|| super::placement::first(displays));
         if mode == LaunchMode::Standalone {
             return ids.iter().map(|id| {
                 let w = Window { mode, ..Window::new(id.clone(), false) };
@@ -245,7 +245,14 @@ fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics:
             // The first frame is up: the storage's second stage is taken off the UI thread.
             crate::storage::presented();
             // Stream batches wake the window for a quiet poll, which draws only what they change.
-            if !standalone {
+            if standalone {
+                #[cfg(windows)]
+                crate::notifications::repair_window_scheme();
+                ready.update_if(|s, _| {
+                    crate::updater::start_if_packaged(s);
+                    false
+                })
+            } else {
                 let wake = crate::launch::inbox_waker(ready.clone());
                 ready.update_if(move |s, tx| {
                     s.launch.inbox_wake = Some(wake);
@@ -307,6 +314,8 @@ fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics:
         // closing the last window does; the second call of the two does nothing.
         .on_quit(|s, _| {
             if s.window.mode == LaunchMode::Standalone {
+                #[cfg(not(target_arch = "wasm32"))]
+                s.kernel.slots.get_mut(&crate::updater::UPDATER).closing();
                 s.window_quitting();
                 super::quit_saved(&s.window.id);
                 return;
@@ -319,6 +328,8 @@ fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics:
         })
         .on_close(|s, _| {
             if s.window.mode == LaunchMode::Standalone {
+                #[cfg(not(target_arch = "wasm32"))]
+                s.kernel.slots.get_mut(&crate::updater::UPDATER).closing();
                 s.window_closed();
                 crate::storage::flush(highstate_storage::FlushReason::Close, false);
                 return;

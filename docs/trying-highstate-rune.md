@@ -13,6 +13,8 @@ If the older profile is temporarily unreadable, Highstate uses separate provisio
 
 The registered Highstate URL scheme can open a new window. On Windows, the taskbar menu offers **New Window**. Project and session links display a notice in the standalone app.
 
+Highstate does not publish a desktop update feed. A supported desktop package built in debug mode with an explicit test feed checks after the first frame. To check manually in that configuration, use **Check for Updates…** from the macOS app menu or Ctrl+Shift+U on Windows and Linux.
+
 For desktop development on the inherited session tools, use `--live` for the local OpenCode service or `--server <url>` to attach to an existing server. `--fixture <path>` and `--scene <name>` are available for development and captures. Quit the running app before switching modes: they share an instance lock but use separate databases (`standalone/window.sqlite` and `opencode.sqlite`).
 
 ## Browser and installed web app

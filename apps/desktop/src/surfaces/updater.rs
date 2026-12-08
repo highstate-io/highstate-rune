@@ -329,6 +329,29 @@ impl UpdaterHost for App {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn poll_with_menu(s: &mut App, tx: &mut rune::Tx) -> bool {
+    if PENDING_DIALOG_INSTALL.swap(false, std::sync::atomic::Ordering::AcqRel) && !highstate_feature_updater::is_suppressed() {
+        let lang = highstate_i18n::locale().id();
+        let err_title = crate::plugin_host::sources::builtin_message("updater", lang, "dialog.checkFailed.title")
+            .unwrap_or("Update Error")
+            .to_owned();
+        highstate_feature_updater::install_with(s, move |err| {
+            if let Some(err) = err {
+                eprintln!("updater: menu dialog install failed: {err}");
+                if CHECK_DIALOG_ACTIVE.compare_exchange(false, true, std::sync::atomic::Ordering::AcqRel, std::sync::atomic::Ordering::Acquire).is_ok() {
+                    let guard = DialogGuard;
+                    std::thread::Builder::new().name("opencode-update-dialog".into()).spawn(move || {
+                        let _guard = guard;
+                        highstate_feature_updater::dialog::alert(highstate_feature_updater::dialog::Kind::Error, &err_title, &err);
+                    }).ok();
+                }
+            }
+        });
+    }
+    poll(s, tx)
+}
+
 /// Kernel feature registration for the self-updater.
 #[cfg(not(target_arch = "wasm32"))]
 pub struct UpdaterFeature;
@@ -343,25 +366,7 @@ impl Feature<App> for UpdaterFeature {
         builder.register_slot(&UPDATER);
         builder.schedule(crate::tick::stage::INGEST_LOCAL, "updater.poll", |s, _, tx| {
             sync_install_on_quit_pref();
-            if PENDING_DIALOG_INSTALL.swap(false, std::sync::atomic::Ordering::AcqRel) && !highstate_feature_updater::is_suppressed() {
-                let lang = highstate_i18n::locale().id();
-                let err_title = crate::plugin_host::sources::builtin_message("updater", lang, "dialog.checkFailed.title")
-                    .unwrap_or("Update Error")
-                    .to_owned();
-                highstate_feature_updater::install_with(s, move |err| {
-                    if let Some(err) = err {
-                        eprintln!("updater: menu dialog install failed: {err}");
-                        if CHECK_DIALOG_ACTIVE.compare_exchange(false, true, std::sync::atomic::Ordering::AcqRel, std::sync::atomic::Ordering::Acquire).is_ok() {
-                            let guard = DialogGuard;
-                            std::thread::Builder::new().name("opencode-update-dialog".into()).spawn(move || {
-                                let _guard = guard;
-                                highstate_feature_updater::dialog::alert(highstate_feature_updater::dialog::Kind::Error, &err_title, &err);
-                            }).ok();
-                        }
-                    }
-                });
-            }
-            poll(s, tx)
+            poll_with_menu(s, tx)
         });
         builder.schedule(crate::tick::stage::PERSIST_FLUSH, "updater.poll_owed", |s, _, _| {
             poll_owed(s);

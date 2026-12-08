@@ -115,8 +115,7 @@
   const stages = window.runeStages = [];
   const stage = (name, details = {}) => {
     const entry = { name, ...details, at: Math.round(performance.now()) };
-    // As in Rune, first-frame measurements depend on a checker listening at presentation.
-    if (name !== 'presented') stages.push(entry);
+    stages.push(entry);
     document.dispatchEvent(new CustomEvent('runestage', { detail: entry }));
   };
   // `?check=1`: the phone check over the app (`check.js`), started before the app so it reports

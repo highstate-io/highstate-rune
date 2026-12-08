@@ -197,6 +197,23 @@ pub fn settle_identity() {
     highstate_feature_notifications::settle_identity(&crate::launch::product(), crate::headless());
 }
 
+/// Repair an installed standalone copy's window links without starting the
+/// session tools' toast activation server.
+#[cfg(windows)]
+pub fn repair_window_scheme() {
+    static REPAIRED: std::sync::Once = std::sync::Once::new();
+    REPAIRED.call_once(|| {
+        std::thread::Builder::new().name("highstate-url-scheme".into()).spawn(|| {
+            if let Ok(exe) = std::env::current_exe()
+                && let Some(root) = exe.parent()
+                && let Some(done) = win_install::repair_scheme(&crate::launch::product(), root)
+            {
+                eprintln!("Highstate URL scheme: {done}");
+            }
+        }).ok();
+    });
+}
+
 /// Captures a COM toast-button activation when launched after quit.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn take_activation(args: &[String]) {
