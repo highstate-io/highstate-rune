@@ -36,8 +36,8 @@ use std::sync::OnceLock;
 
 use rune::Tx;
 
-use self::machine::View;
-use self::service::{Answer, Completion, Snapshot, Ticket, UpdaterService};
+use self::machine::{CheckResult, View};
+use self::service::{Completion, Snapshot, Ticket, UpdateMode, UpdaterService};
 
 /// Build identity supplied by the host binary so binary provenance stays in the executable crate.
 #[derive(Clone, Copy, Debug)]
@@ -65,6 +65,7 @@ pub struct UpdaterConfig {
 pub trait UpdaterHost: highstate_kernel::AppEnv + highstate_kernel::AppFeedback {
     fn updater(&self) -> &Updater;
     fn updater_mut(&mut self) -> &mut Updater;
+    fn standalone_updates(&self) -> bool { false }
 }
 
 static CONFIG: OnceLock<UpdaterConfig> = OnceLock::new();
@@ -205,7 +206,7 @@ pub struct Updater {
 /// A check or install a caller waits on, answered by the service's ticket.
 enum Waiting {
     Check(Ticket, Box<dyn FnOnce(Option<StateView>)>),
-    NativeCheck(Ticket, Box<dyn FnOnce(Option<View>)>),
+    NativeCheck(Ticket, Box<dyn FnOnce(CheckResult)>),
     Install(Ticket, Box<dyn FnOnce(InstallReply)>),
 }
 
@@ -417,7 +418,8 @@ fn attach_service(s: &mut dyn UpdaterHost) {
             service
         }
         None => {
-            let service = Rc::new(RefCell::new(UpdaterService::start(Box::new(make_platform), build_version(), feed::feed_channel(), waker)));
+            let mode = if s.standalone_updates() { UpdateMode::Standalone } else { UpdateMode::Legacy };
+            let service = Rc::new(RefCell::new(UpdaterService::start_mode(Box::new(make_platform), build_version(), feed::feed_channel(), waker, mode)));
             SHARED.with(|shared| *shared.borrow_mut() = Some(service.clone()));
             service
         }
@@ -492,12 +494,12 @@ fn answer_waiting(service: &Rc<RefCell<UpdaterService>>) {
                 continue;
             };
             match (waiting.remove(i), answer) {
-                (Waiting::Check(_, done), Completion::Answer(Answer::Checked(view))) => done(Some(view_state(&view, service.snapshot()))),
-                (Waiting::NativeCheck(_, done), Completion::Answer(Answer::Checked(view))) => done(Some(view)),
-                (Waiting::Install(_, done), Completion::Answer(Answer::Installed(result))) => done(InstallReply::Finished(result.err())),
+                (Waiting::Check(_, done), Completion::Checked { view, .. }) => done(Some(view_state(&view, service.snapshot()))),
+                (Waiting::NativeCheck(_, done), Completion::Checked { result, .. }) => done(result),
+                (Waiting::Install(_, done), Completion::Installed(result)) => done(InstallReply::Finished(result.err())),
                 (Waiting::Install(_, done), Completion::HandoffBlocked(why)) => done(InstallReply::Blocked(why)),
                 (Waiting::Check(_, done), _) => done(None),
-                (Waiting::NativeCheck(_, done), _) => done(None),
+                (Waiting::NativeCheck(_, done), _) => done(CheckResult::Status(View::Idle)),
                 (Waiting::Install(_, done), _) => done(InstallReply::Finished(None)),
             }
         }
@@ -512,16 +514,16 @@ pub fn manual_check_available(s: &dyn UpdaterHost) -> bool {
     })
 }
 
-fn check_native(s: &dyn UpdaterHost, done: impl FnOnce(Option<View>) + 'static) {
+fn check_native(s: &dyn UpdaterHost, done: impl FnOnce(CheckResult) + 'static) {
     let Some(service) = s.updater().service_ref() else {
-        done(Some(View::Error(NO_UPDATER.into())));
+        done(CheckResult::Status(View::Error(NO_UPDATER.into())));
         return;
     };
     let ticket = service.borrow_mut().check();
     wait_native_check(service, ticket, done);
 }
 
-fn wait_native_check(service: &Rc<RefCell<UpdaterService>>, ticket: Ticket, done: impl FnOnce(Option<View>) + 'static) {
+fn wait_native_check(service: &Rc<RefCell<UpdaterService>>, ticket: Ticket, done: impl FnOnce(CheckResult) + 'static) {
     WAITING.with_borrow_mut(|w| w.push(Waiting::NativeCheck(ticket, Box::new(done))));
     answer_waiting(service);
 }
@@ -600,15 +602,15 @@ pub fn install_with(s: &dyn UpdaterHost, done: impl FnOnce(Option<String>) + 'st
 
 /// Start or join the final check. An already superseded settled offer can be
 /// displayed immediately, without starting another check or an install.
-fn recheck_native(s: &dyn UpdaterHost, offer: &machine::Offer, done: impl FnOnce(Option<View>) + 'static) {
+fn recheck_native(s: &dyn UpdaterHost, offer: &machine::Offer, done: impl FnOnce(CheckResult) + 'static) {
     let Some(service) = s.updater().service_ref() else {
-        done(Some(View::Error(NO_UPDATER.into())));
+        done(CheckResult::Status(View::Error(NO_UPDATER.into())));
         return;
     };
     let check = service.borrow_mut().recheck_offer(offer);
     match check {
         Ok(ticket) => wait_native_check(service, ticket, done),
-        Err(view) => done(Some(view)),
+        Err(result) => done(result),
     }
 }
 

@@ -138,6 +138,26 @@ impl Engine {
 
     /// [`Engine::check`] for release target `target_name`.
     pub fn check_target(&self, target_name: &str) -> Result<Option<Found>, String> {
+        self.check_targets(target_name, None).map(|(found, _)| found)
+    }
+
+    /// Standalone binds the prompt to artifacts from the same manifest snapshot.
+    /// A separate manual installer, when advertised, has its own digest and URL.
+    pub(crate) fn check_offer(&self, target_name: &str, download_target: Option<&str>) -> Result<Option<super::machine::Target>, String> {
+        use super::machine::{Artifact, Offer, Target};
+
+        let (found, download) = self.check_targets(target_name, download_target)?;
+        Ok(found.map(|found| {
+            let target = download.unwrap_or(found.target);
+            let artifact = Artifact { version: found.version, sha256: target.sha256 };
+            Target::Artifact(match download_target {
+                Some(_) => Offer::Download { artifact, url: target.url },
+                None => Offer::Restart(artifact),
+            })
+        }))
+    }
+
+    fn check_targets(&self, target_name: &str, download_target: Option<&str>) -> Result<(Option<Found>, Option<Target>), String> {
         let url = protocol::manifest_url(&self.facts.service, &self.facts.channel);
         let fail = |why: &str| -> String {
             eprintln!("updater: check failed ({url}): {why}");
@@ -158,7 +178,17 @@ impl Engine {
         if let Ok(mut slot) = self.found.lock() {
             slot.clone_from(&found);
         }
-        Ok(found)
+        // Decide rollout and compare the installed digest using the normal
+        // update target, not a different container from the same release.
+        let download = match (found.as_ref(), download_target) {
+            (Some(_), Some(target)) if target != target_name => {
+                let installer = protocol::parse_manifest(&text, &url, target).map_err(|e| fail(&e))?.release.target
+                    .ok_or_else(|| fail(&format!("manifest does not advertise an installer for {target}")))?;
+                Some(installer)
+            }
+            _ => None,
+        };
+        Ok((found, download))
     }
 
     pub fn found(&self) -> Option<Found> {

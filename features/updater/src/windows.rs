@@ -172,10 +172,8 @@ impl Platform for Windows {
     fn check(&self) -> Result<Option<super::machine::Target>, String> {
         // A racing launch can own the workspace on the old image. That process must never
         // replace the newer tree it is no longer running from, even on an offline check.
-        if let Some(installed) = receipt::at(&self.root)
-            && installed.version != self.version
-        {
-            return Ok(Some(super::machine::Target::Installed(installed.version)));
+        if let Some(installed) = self.installed_target() {
+            return Ok(Some(installed));
         }
         let Some(version) = self.engine.check()? else { return Ok(None) };
         // Never overwrite an install that isn't the setup's, or one this user can't replace.
@@ -183,6 +181,15 @@ impl Platform for Windows {
             return Ok(Some(super::machine::Target::External { version, url: self.download_url() }));
         }
         Ok(Some(super::machine::Target::Restart(version)))
+    }
+
+    fn check_standalone(&self) -> Result<Option<super::machine::Target>, String> {
+        if let Some(installed) = self.installed_target() {
+            return Ok(Some(installed));
+        }
+        let target = feed::target_name();
+        let download = (!self.owned || check_replaceable(&self.root).is_err()).then(|| format!("{target}-setup"));
+        self.engine.check_offer(target, download.as_deref())
     }
 
     fn stage(&self, progress: &dyn Fn(u64, u64)) -> Result<(), String> {
@@ -280,6 +287,11 @@ impl Platform for Windows {
 }
 
 impl Windows {
+    fn installed_target(&self) -> Option<super::machine::Target> {
+        let installed = receipt::at(&self.root)?;
+        (installed.version != self.version).then(|| super::machine::Target::Installed(installed.version))
+    }
+
     /// The channel's setup for this PC (`…/opencode/desktop-rune/dev/windows-x64-setup`).
     fn download_url(&self) -> String {
         let facts = &self.engine.facts;

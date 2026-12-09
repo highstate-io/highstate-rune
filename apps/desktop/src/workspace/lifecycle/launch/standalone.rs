@@ -81,7 +81,7 @@ impl Feature<App> for WindowServices {
                         *s.kernel.slots.get_mut(&MENU) = menu;
                     }
                     false
-                }).after("updater.poll_owed");
+                }).after("updater.standalone-dialog");
             }
         }
     }
@@ -107,7 +107,7 @@ pub(crate) fn init(window: windows::Window) -> App {
     let mut app = App {
         window: window.into(),
         kernel: crate::kernel::build_standalone(),
-        settings: crate::settings::load().into(),
+        settings: crate::settings::load_read_only().into(),
         zoom: zoom.into(),
         ..App::default()
     };
@@ -119,7 +119,7 @@ pub(crate) fn init(window: windows::Window) -> App {
 pub(crate) fn app() -> rune::App<App> {
     let spec: AppSpec<App> = AppSpec {
         fonts: crate::fonts(),
-        families: appearance::launch_families(),
+        families: appearance::standalone_families(),
         #[cfg(not(target_arch = "wasm32"))]
         setup: Some(|s, waker| {
             *s.waker = Some(waker.clone());

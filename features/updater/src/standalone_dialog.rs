@@ -12,7 +12,7 @@ use rune::{El, Tx, col, row, spacer, text};
 use rune_kit::ButtonVariant;
 
 use super::{InstallReply, UpdaterHost, check_native, install_confirmed_native, recheck_native};
-use super::machine::{HandoffBlocked, Offer, View};
+use super::machine::{CheckResult, HandoffBlocked, Offer, View};
 
 pub const OVERLAY_ID: &str = "dialog.standalone_update";
 const DISMISS_KEY: &str = "update-dismiss";
@@ -59,9 +59,9 @@ impl State {
 
 enum Event {
     Check(Operation),
-    Checked(View),
+    Checked(CheckResult),
     Confirm,
-    Rechecked(View),
+    Rechecked(CheckResult),
     Dismiss,
     WindowClosed,
     HandoffBlocked(HandoffBlocked),
@@ -94,18 +94,18 @@ fn step(state: &mut State, event: Event) -> Option<Effect> {
             let effect = Effect::Check(Rc::clone(&op.token));
             (State::Checking(op), Some(effect))
         }
-        (State::Checking(_), Event::Checked(View::Installing(_))) => (State::Idle, None),
-        (State::Checking(op), Event::Checked(view))
-        | (State::Installing(op), Event::HandoffBlocked(HandoffBlocked::OfferChanged(view))) => show(op, view),
+        (State::Checking(_), Event::Checked(CheckResult::Status(View::Installing(_)))) => (State::Idle, None),
+        (State::Checking(op), Event::Checked(result))
+        | (State::Installing(op), Event::HandoffBlocked(HandoffBlocked::OfferChanged(result))) => show(op, result),
         (State::Confirming(op, offer), Event::Confirm) => {
             let effect = Effect::Recheck { token: Rc::clone(&op.token), offer: offer.clone() };
             (State::Rechecking(op, offer), Some(effect))
         }
-        (State::Rechecking(op, offer), Event::Rechecked(view)) if offer.matches(&view) => {
+        (State::Rechecking(op, offer), Event::Rechecked(CheckResult::Offer(actual))) if offer == actual => {
             let effect = Effect::Install { token: Rc::clone(&op.token), offer };
             (State::Installing(op), Some(effect))
         }
-        (State::Rechecking(op, _), Event::Rechecked(view)) => show(op, view),
+        (State::Rechecking(op, _), Event::Rechecked(result)) => show(op, result),
         (State::Installing(op), Event::HandoffBlocked(HandoffBlocked::Refreshing)) => {
             let effect = Effect::Check(Rc::clone(&op.token));
             (State::Checking(op), Some(effect))
@@ -132,14 +132,13 @@ fn confirmation(op: Operation, offer: Offer) -> (State, Prompt) {
     (State::Confirming(op, offer.clone()), Prompt::Confirm(offer))
 }
 
-fn show(op: Operation, view: View) -> (State, Option<Effect>) {
+fn show(op: Operation, result: CheckResult) -> (State, Option<Effect>) {
     let focus = op.return_focus.clone();
-    let (state, prompt) = match view {
-        View::Ready(version) => confirmation(op, Offer::Restart(version)),
-        View::DownloadRequired(version) => confirmation(op, Offer::Download(version)),
-        View::Installed(version) => (State::ShowingResult(op), Prompt::Installed(version)),
-        View::UpToDate => (State::ShowingResult(op), Prompt::UpToDate),
-        View::Error(error) => (State::ShowingResult(op), Prompt::Error(Some(error))),
+    let (state, prompt) = match result {
+        CheckResult::Offer(offer) => confirmation(op, offer),
+        CheckResult::Status(View::Installed(version)) => (State::ShowingResult(op), Prompt::Installed(version)),
+        CheckResult::Status(View::UpToDate) => (State::ShowingResult(op), Prompt::UpToDate),
+        CheckResult::Status(View::Error(error)) => (State::ShowingResult(op), Prompt::Error(Some(error))),
         _ => (State::ShowingResult(op), Prompt::Error(None)),
     };
     (state, Some(Effect::Open { focus, prompt }))
@@ -213,13 +212,13 @@ impl StandaloneDialog {
         match effect {
             Effect::Check(token) => {
                 let (send, wake) = (self.send.clone(), self.wake);
-                check_native(host, move |view| reply(&send, wake, token, Event::Checked(view.unwrap_or(View::Idle))));
+                check_native(host, move |result| reply(&send, wake, token, Event::Checked(result)));
                 false
             }
             Effect::Recheck { token, offer } => {
                 close_prompt(host, tx);
                 let (send, wake) = (self.send.clone(), self.wake);
-                recheck_native(host, &offer, move |view| reply(&send, wake, token, Event::Rechecked(view.unwrap_or(View::Idle))));
+                recheck_native(host, &offer, move |result| reply(&send, wake, token, Event::Rechecked(result)));
                 true
             }
             Effect::Install { token, offer } => {
@@ -275,14 +274,14 @@ impl StandaloneDialog {
                 t!("rune.updater.dialog.installed.message", version = sanitize_version(version)),
                 None,
             ),
-            Prompt::Confirm(Offer::Restart(version)) => (
+            Prompt::Confirm(Offer::Restart(artifact)) => (
                 t!("rune.updater.dialog.ready.title"),
-                t!("rune.updater.dialog.ready.message", version = sanitize_version(version)),
+                t!("rune.updater.dialog.ready.message", version = sanitize_version(&artifact.version)),
                 Some(t!("rune.updater.dialog.restart")),
             ),
-            Prompt::Confirm(Offer::Download(version)) => (
+            Prompt::Confirm(Offer::Download { artifact, .. }) => (
                 t!("rune.updater.dialog.available.title"),
-                t!("rune.updater.dialog.available.message", version = sanitize_version(version)),
+                t!("rune.updater.dialog.available.message", version = sanitize_version(&artifact.version)),
                 Some(t!("rune.updater.dialog.download")),
             ),
         };

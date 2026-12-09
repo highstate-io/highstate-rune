@@ -352,7 +352,8 @@ pub fn run_native() {
             Ok(lock) => Some(lock),
             Err(std::fs::TryLockError::WouldBlock) => {
                 eprintln!("Highstate is installing an update. Reopen SessionTools when it finishes.");
-                return launch::trace::finish(1);
+                launch::trace::finish(0);
+                std::process::exit(1);
             }
             Err(std::fs::TryLockError::Error(e)) => {
                 eprintln!("Could not open the Highstate update lock: {e}");

@@ -49,6 +49,18 @@ const SHARED: [(&str, &str, &str); 28] = [
 /// The preferences, from memory (the boot packet before the first frame). A profile from before
 /// the split keeps everything under `rune.settings`: it's split on this read, once.
 pub fn load() -> Settings {
+    let (settings, before_split) = decode();
+    if before_split {
+        save(&settings);
+    }
+    settings
+}
+
+pub fn load_read_only() -> Settings {
+    decode().0
+}
+
+fn decode() -> (Settings, bool) {
     let rune = storage::read_json(GLOBAL, RUNE).filter(Value::is_object);
     let v3 = storage::read_json(GLOBAL, V3).filter(Value::is_object);
     let language = storage::read_json(GLOBAL, LANGUAGE);
@@ -57,11 +69,7 @@ pub fn load() -> Settings {
         (true, Some(rune), _) => rune,
         (_, rune, v3) => flat(rune.unwrap_or_else(|| json!({})), v3.as_ref(), language.as_ref()),
     };
-    let settings = Settings::from_json(&flat);
-    if before_split {
-        save(&settings);
-    }
-    settings
+    (Settings::from_json(&flat), before_split)
 }
 
 /// Written behind; an unchanged set writes nothing.

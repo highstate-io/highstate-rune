@@ -12,6 +12,12 @@ pub trait Platform: Send + Sync + 'static {
     /// The release to install, `None` when the running build is current.
     fn check(&self) -> Result<Option<Target>, String>;
 
+    /// Checks for a standalone offer bound to a manifest artifact. Platforms
+    /// without an artifact-aware feed may report status, but cannot offer a handoff.
+    fn check_standalone(&self) -> Result<Option<Target>, String> {
+        self.check()
+    }
+
     /// Downloads, verifies and stages the release the last check found; `progress` hears the
     /// download's bytes so far and its total.
     fn stage(&self, progress: &dyn Fn(u64, u64)) -> Result<(), String>;

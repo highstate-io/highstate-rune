@@ -218,16 +218,11 @@ fn sync_install_on_quit_pref(s: &App) {
     highstate_feature_updater::set_install_on_quit(enabled);
 }
 
-/// Starts the updater after the first frame. On Windows and macOS, where the
-/// shells can run concurrently from one installation, only standalone owns it.
+/// Only standalone owns the installation's updater, including its rollout preference.
 pub fn start_if_packaged(s: &mut App) {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        let allowed = match s.window.mode {
-            crate::launch::Mode::Standalone => highstate_feature_updater::debug_feed_configured(),
-            crate::launch::Mode::SessionTools => !cfg!(any(windows, target_os = "macos")),
-        };
-        if allowed {
+        if s.window.mode == crate::launch::Mode::Standalone && highstate_feature_updater::debug_feed_configured() {
             highstate_feature_updater::start_if_packaged(s);
         }
     }
@@ -346,6 +341,10 @@ impl UpdaterHost for App {
 
     fn updater_mut(&mut self) -> &mut Updater {
         self.kernel.slots.get_mut(&UPDATER)
+    }
+
+    fn standalone_updates(&self) -> bool {
+        self.window.mode == crate::launch::Mode::Standalone
     }
 }
 
