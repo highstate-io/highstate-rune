@@ -40,6 +40,9 @@ Changes to Highstate are listed here. Rune imports have their own section.
 - Each required PR review pass has 25 minutes to finish. When the CLI times out
   or exits with an error, the job log reports the pass's progress without
   printing review contents.
+- PR reviews use ExetRouter's Responses WebSocket transport and keep their
+  evidence in context, avoiding the separate summarization request that
+  interrupted long review passes.
 - PR reviews wait briefly for GitHub to publish the completed status job's
   setup steps, reducing retries when GitHub reports job completion first.
 - Reviewed PR builds can run on Windows and report the worker's result even
