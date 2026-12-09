@@ -78,8 +78,8 @@ impl Feature<App> for UpdateDialog {
                 })
                 .with_dismiss(dismiss),
         );
-        builder.schedule(crate::tick::stage::PERSIST_FLUSH, "updater.standalone-dialog", |s, _, _| {
-            SHARED.with(|dialog| dialog.poll(s))
+        builder.schedule(crate::tick::stage::PERSIST_FLUSH, "updater.standalone-dialog", |s, _, tx| {
+            SHARED.with(|dialog| dialog.poll(s, tx))
         }).after("updater.poll_owed");
         builder.add_close("updater.standalone-dialog", window_closed);
     }

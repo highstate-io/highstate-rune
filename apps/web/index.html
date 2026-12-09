@@ -16,8 +16,11 @@
   } else {
     // Retire the old cookie only from the canonical page, before activating any assets.
     const folder = address.pathname.replace(/[^/]*$/, '');
-    const secure = address.protocol === 'https:' ? '; Secure' : '';
-    document.cookie = `highstate-rune-signin=; Path=${folder}; Max-Age=0; SameSite=Strict${secure}`;
+    // A semicolon would end the Path attribute and could expire another mount's cookie.
+    if (/^[\x21-\x3a\x3c-\x7e]+$/.test(folder)) {
+      const secure = address.protocol === 'https:' ? '; Secure' : '';
+      document.cookie = `highstate-rune-signin=; Path=${folder}; Max-Age=0; SameSite=Strict${secure}`;
+    }
     if (address.href !== location.href) history.replaceState(null, '', address);
   }
 </script>

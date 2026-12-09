@@ -579,15 +579,33 @@ pub fn check_with(s: &dyn UpdaterHost, done: impl FnOnce(Option<StateView>) + 's
 /// Restarts into the ready version, or opens a required download; passes `None` on hand-off or an
 /// error message on failure to `done`.
 pub fn install_with(s: &dyn UpdaterHost, done: impl FnOnce(Option<String>) + 'static) {
-    install_native(s, move |result| done(result.err()));
+    install_native(s, None, move |result| done(result.err()));
 }
 
-fn install_native(s: &dyn UpdaterHost, done: impl FnOnce(Result<InstallOutcome, String>) + 'static) {
+fn install_native(
+    s: &dyn UpdaterHost, confirmed: Option<&standalone_dialog::Offer>,
+    done: impl FnOnce(Result<InstallOutcome, String>) + 'static,
+) {
     let Some(service) = s.updater().service_ref().filter(|s| s.borrow().snapshot().state != View::Disabled) else {
         done(Err(NO_UPDATER.into()));
         return;
     };
-    let ticket = service.borrow_mut().install();
+    let request = {
+        let mut service = service.borrow_mut();
+        let view = &service.snapshot().state;
+        if confirmed.is_some_and(|offer| !offer.matches(view)) {
+            Err(view.clone())
+        } else {
+            Ok(service.install())
+        }
+    };
+    let ticket = match request {
+        Ok(ticket) => ticket,
+        Err(view) => {
+            done(Ok(InstallOutcome::OfferChanged(view)));
+            return;
+        }
+    };
     WAITING.with_borrow_mut(|w| w.push(Waiting::Install(ticket, Box::new(done))));
     answer_waiting(service);
 }

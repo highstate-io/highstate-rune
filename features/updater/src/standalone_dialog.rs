@@ -13,6 +13,7 @@ use rune_kit::ButtonVariant;
 use super::{InstallOutcome, UpdaterHost, check_native, install_native, machine::View};
 
 pub const OVERLAY_ID: &str = "dialog.standalone_update";
+const DISMISS_KEY: &str = "update-dismiss";
 
 pub trait StandaloneHost: UpdaterHost + AppOverlays {
     fn update_dialog_window(&self) -> &str;
@@ -31,7 +32,7 @@ enum State {
     #[default]
     Idle,
     Checking(Operation),
-    Confirming(Operation),
+    Confirming(Operation, Offer),
     Installing(Operation),
     InstallingDetached(Rc<()>),
     ShowingResult(Operation),
@@ -41,7 +42,7 @@ impl State {
     fn operation(&self) -> Option<&Operation> {
         match self {
             Self::Idle | Self::InstallingDetached(_) => None,
-            Self::Checking(op) | Self::Confirming(op) | Self::Installing(op) | Self::ShowingResult(op) => Some(op),
+            Self::Checking(op) | Self::Confirming(op, _) | Self::Installing(op) | Self::ShowingResult(op) => Some(op),
         }
     }
 
@@ -66,8 +67,23 @@ enum Prompt {
     Error(Option<String>),
     UpToDate,
     Installed(String),
-    Ready(String),
+    Confirm(Offer),
+}
+
+#[derive(Clone)]
+pub(super) enum Offer {
+    Restart(String),
     Download(String),
+}
+
+impl Offer {
+    pub(super) fn matches(&self, view: &View) -> bool {
+        match (self, view) {
+            (Self::Restart(shown), View::Ready(current))
+            | (Self::Download(shown), View::DownloadRequired(current)) => shown == current,
+            _ => false,
+        }
+    }
 }
 
 /// Presentation owned and tracked by the host window.
@@ -78,7 +94,7 @@ enum Effect {
     Check(Rc<()>),
     Open { focus: Option<String>, prompt: Prompt },
     Close,
-    Install(Rc<()>),
+    Install { token: Rc<()>, offer: Offer },
     NotifyFailure(String),
 }
 
@@ -93,9 +109,9 @@ fn step(state: &mut State, event: Event) -> Option<Effect> {
         | (State::Installing(op), Event::Installed(Ok(InstallOutcome::OfferChanged(view)))) => {
             let focus = op.return_focus.clone();
             let (next, prompt) = match view {
-                View::Ready(version) => (State::Confirming(op), Prompt::Ready(version)),
+                View::Ready(version) => confirmation(op, Offer::Restart(version)),
                 View::Installed(version) => (State::ShowingResult(op), Prompt::Installed(version)),
-                View::DownloadRequired(version) => (State::Confirming(op), Prompt::Download(version)),
+                View::DownloadRequired(version) => confirmation(op, Offer::Download(version)),
                 View::UpToDate => (State::ShowingResult(op), Prompt::UpToDate),
                 View::Error(error) => (State::ShowingResult(op), Prompt::Error(Some(error))),
                 View::Starting => (State::ShowingResult(op), Prompt::Error(Some(super::NO_UPDATER.into()))),
@@ -104,8 +120,8 @@ fn step(state: &mut State, event: Event) -> Option<Effect> {
             };
             (next, Some(Effect::Open { focus, prompt }))
         }
-        (State::Confirming(op), Event::Confirm) => {
-            let effect = Effect::Install(Rc::clone(&op.token));
+        (State::Confirming(op, offer), Event::Confirm) => {
+            let effect = Effect::Install { token: Rc::clone(&op.token), offer };
             (State::Installing(op), Some(effect))
         }
         (State::Installing(op), Event::Installed(Err(error))) => {
@@ -124,6 +140,10 @@ fn step(state: &mut State, event: Event) -> Option<Effect> {
     };
     *state = next;
     effect
+}
+
+fn confirmation(op: Operation, offer: Offer) -> (State, Prompt) {
+    (State::Confirming(op, offer.clone()), Prompt::Confirm(offer))
 }
 
 type Localize = fn(language: &str, key: &str, fallback: &str) -> String;
@@ -156,14 +176,14 @@ impl StandaloneDialog {
         self.state.borrow().operation().is_some_and(|op| op.window == host.update_dialog_window())
     }
 
-    pub fn poll(&self, host: &mut dyn StandaloneHost) -> bool {
+    pub fn poll(&self, host: &mut dyn StandaloneHost, tx: &mut Tx) -> bool {
         if self.state.borrow().operation().is_some() && !self.is_owner(host) {
             return false;
         }
         let mut changed = false;
         while let Ok((token, event)) = self.receive.try_recv() {
             if self.state.borrow().token().is_some_and(|current| Rc::ptr_eq(current, &token)) {
-                changed |= self.advance(host, event, None);
+                changed |= self.advance(host, event, Some(tx));
             }
         }
         changed
@@ -200,16 +220,21 @@ impl StandaloneDialog {
                 check_native(host, move |view| reply(&send, wake, token, Event::Checked(view.unwrap_or(View::Idle))));
                 false
             }
-            Effect::Install(token) => {
+            Effect::Install { token, offer } => {
                 host.set_update_prompt(Presentation::default());
                 host.close_update_overlay(tx);
                 let (send, wake) = (self.send.clone(), self.wake);
-                install_native(host, move |result| reply(&send, wake, token, Event::Installed(result)));
+                install_native(host, Some(&offer), move |result| reply(&send, wake, token, Event::Installed(result)));
                 true
             }
             Effect::Open { focus, prompt } => {
                 host.set_update_prompt(Presentation(Some(prompt)));
                 host.on_overlay_opened(OVERLAY_ID, focus);
+                // A stale confirmation may be replaced before the old buttons
+                // leave the view. Move focus off the action that just changed.
+                if let Some(tx) = tx {
+                    tx.focus(DISMISS_KEY, tx.focus_visible());
+                }
                 true
             }
             Effect::Close => {
@@ -249,13 +274,13 @@ impl StandaloneDialog {
                     .replace("{{version}}", &sanitize_version(version)),
                 None,
             ),
-            Prompt::Ready(version) => (
+            Prompt::Confirm(Offer::Restart(version)) => (
                 msg("dialog.ready.title", "Update Ready"),
                 msg("dialog.ready.message", "Update {{version}} downloaded. Restart now?")
                     .replace("{{version}}", &sanitize_version(version)),
                 Some(msg("dialog.restart", "Restart")),
             ),
-            Prompt::Download(version) => (
+            Prompt::Confirm(Offer::Download(version)) => (
                 msg("dialog.available.title", "Update Available"),
                 msg("dialog.available.message", "Highstate {{version}} is available to download.")
                     .replace("{{version}}", &sanitize_version(version)),
@@ -269,7 +294,7 @@ impl StandaloneDialog {
         };
         let footer = row().gap(8.0).child(spacer()).child(
             button(cancel, if primary.is_some() { ButtonVariant::Ghost } else { ButtonVariant::Contrast })
-                .on_press_tx(dismiss).build(kit(p)).key("update-dismiss").autofocus(),
+                .on_press_tx(dismiss).build(kit(p)).key(DISMISS_KEY),
         ).children(primary.map(|label| button(label, ButtonVariant::Contrast)
             .on_press_tx(confirm).build(kit(p)).key("update-confirm")));
         let card = widgets::overlay(p, col()).key(OVERLAY_ID).role("alertdialog").label(title.clone())

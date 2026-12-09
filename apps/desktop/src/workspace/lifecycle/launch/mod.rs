@@ -74,6 +74,7 @@ impl Mode {
             || crate::arg("--plugin-dir").is_some()
             || crate::flag("--plugin-index")
             || crate::flag("--plugin-hot")
+            || crate::flag("--plugins-eager")
         {
             Self::SessionTools
         } else {

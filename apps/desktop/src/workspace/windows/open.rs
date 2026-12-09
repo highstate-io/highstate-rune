@@ -167,7 +167,13 @@ pub(crate) fn launch(mode: LaunchMode, diagnostics: crate::diagnostics::Diagnost
         };
         OPENED.store(ids.len(), std::sync::atomic::Ordering::Relaxed);
         // Fit each saved frame to the available displays. If no usable frame exists, use the default first-window placement.
-        let frame = |id: &str| store::load_frame(mode, id).and_then(|f| super::placement::fit(f, displays)).or_else(|| super::placement::first(displays));
+        let frame = |id: &str| {
+            let fit = match mode {
+                LaunchMode::Standalone => super::placement::fit_standalone,
+                LaunchMode::SessionTools => super::placement::fit,
+            };
+            store::load_frame(mode, id).and_then(|f| fit(f, displays)).or_else(|| super::placement::first(displays))
+        };
         if mode == LaunchMode::Standalone {
             return ids.iter().map(|id| {
                 let w = Window { mode, ..Window::new(id.clone(), false) };

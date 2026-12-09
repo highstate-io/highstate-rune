@@ -100,6 +100,29 @@ fn was_maximized(mode: Mode) -> bool {
     matches!(mode, Mode::Maximized | Mode::FullScreen { maximized: true })
 }
 
+/// When the compositor provided only size and display, place the standalone
+/// window on that display without replacing its remembered normal size.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn fit_standalone(f: Frame, displays: &[Display]) -> Option<Frame> {
+    if (f.maximized || f.full_screen) && f.x.zip(f.y).is_none()
+        && let Some([x, y, w, h]) = f.display
+        && let Some(display) = displays.iter().find(|display| {
+            display.position == (x, y) && display.size == (w as u32, h as u32)
+        })
+    {
+        let center = |origin: i32, display: u32, window: u32| {
+            let start = i64::from(origin) + (i64::from(display) - i64::from(window)) / 2;
+            start.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32
+        };
+        return Some(Frame {
+            x: Some(center(x, display.size.0, f.width)),
+            y: Some(center(y, display.size.1, f.height)),
+            ..f
+        });
+    }
+    fit(f, displays)
+}
+
 /// Fits a saved window frame to the current displays.
 /// A frame with no position keeps its size and lets the system choose its position.
 /// A maximized or full-screen window reopens on its saved display if that display is present;

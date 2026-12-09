@@ -14,18 +14,31 @@ thread_local! {
     static PLACEMENT: RefCell<Placement> = const { RefCell::new(Placement::Loading) };
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, Default)]
 enum Observation {
     #[default]
     Opening,
-    #[cfg(not(target_arch = "wasm32"))]
-    OpeningPlaced,
-    /// Dimensions and show state may be known while the compositor has yet
-    /// to supply a frame with desktop coordinates.
-    #[cfg(not(target_arch = "wasm32"))]
-    AwaitingPlacement(Frame),
-    #[cfg(not(target_arch = "wasm32"))]
-    Interactive,
+    OpeningPlaced(Frame),
+    Interactive(Frame),
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Observation {
+    fn sample(self, sample: Sample) -> (Self, bool) {
+        let frame = sample.frame();
+        let full = matches!(sample, Sample::Full(_));
+        let next = |before: Frame| match sample {
+            Sample::Full(_) => remember_placement(frame, before),
+            Sample::Geometry(_) => Frame { x: before.x, y: before.y, display: before.display, ..frame },
+        };
+        match self {
+            Self::Opening if full => (Self::OpeningPlaced(frame), false),
+            Self::Opening => (self, false),
+            Self::OpeningPlaced(before) => (Self::OpeningPlaced(next(before)), false),
+            Self::Interactive(before) => (Self::Interactive(next(before)), geometry_edited(before, frame, full)),
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -49,13 +62,18 @@ impl Sample {
 struct WindowPlacement {
     id: String,
     frame: Option<Frame>,
+    #[cfg(not(target_arch = "wasm32"))]
     #[serde(skip)]
     observation: Observation,
 }
 
 impl WindowPlacement {
     fn new(id: String, frame: Option<Frame>) -> Self {
-        Self { id, frame, observation: Observation::Opening }
+        Self {
+            id, frame,
+            #[cfg(not(target_arch = "wasm32"))]
+            observation: Observation::Opening,
+        }
     }
 }
 
@@ -199,15 +217,16 @@ impl Placement {
             Event::Presented { id, size } => {
                 let window = self.windows_mut()?.iter_mut().find(|window| window.id == id)?;
                 window.observation = match window.observation {
-                    Observation::OpeningPlaced => Observation::Interactive,
+                    Observation::OpeningPlaced(frame) => Observation::Interactive(frame),
                     Observation::Opening if size.0 > 0 && size.1 > 0 => {
-                        let mut baseline = window.frame.unwrap_or_default();
+                        // Saved coordinates aren't an observation of this window.
+                        let mut baseline = Frame { x: None, y: None, display: None, ..window.frame.unwrap_or_default() };
                         // The drawn client size is the fallback before we know the
                         // desktop position. Keep restore bounds outside normal mode.
                         if !baseline.maximized && !baseline.full_screen {
                             (baseline.width, baseline.height) = size;
                         }
-                        Observation::AwaitingPlacement(baseline)
+                        Observation::Interactive(baseline)
                     }
                     other => other,
                 };
@@ -216,29 +235,17 @@ impl Placement {
             Event::Frame { id, sample } => {
                 let window = self.windows_mut()?.iter_mut().find(|window| window.id == id)?;
                 let frame = sample.frame();
+                let frame = window.frame.map_or(frame, |before| remember_placement(frame, before));
                 let before = window.frame.replace(frame);
                 let updated = before != Some(frame);
-                let edited = match window.observation {
-                    Observation::Opening => {
-                        #[cfg(not(target_arch = "wasm32"))]
-                        if matches!(sample, Sample::Full(_)) {
-                            window.observation = Observation::OpeningPlaced;
-                        }
-                        false
-                    }
-                    #[cfg(not(target_arch = "wasm32"))]
-                    Observation::OpeningPlaced => false,
-                    #[cfg(not(target_arch = "wasm32"))]
-                    Observation::Interactive => before.is_some_and(|before| geometry_edited(before, frame, matches!(sample, Sample::Full(_)))),
-                    #[cfg(not(target_arch = "wasm32"))]
-                    Observation::AwaitingPlacement(before) => {
-                        window.observation = match sample {
-                            Sample::Full(_) => Observation::Interactive,
-                            Sample::Geometry(_) => Observation::AwaitingPlacement(frame),
-                        };
-                        geometry_edited(before, frame, false)
-                    }
+                #[cfg(not(target_arch = "wasm32"))]
+                let edited = {
+                    let (observation, edited) = window.observation.sample(sample);
+                    window.observation = observation;
+                    edited
                 };
+                #[cfg(target_arch = "wasm32")]
+                let edited = false;
                 if edited {
                     self.keep_edits();
                 } else if !updated {
@@ -287,6 +294,14 @@ fn geometry_edited(before: Frame, after: Frame, observed_position: bool) -> bool
     };
     let resized = before.width > 0 && before.height > 0 && (before.width, before.height) != (after.width, after.height);
     moved || resized || before.maximized != after.maximized || before.full_screen != after.full_screen
+}
+
+fn remember_placement(mut frame: Frame, before: Frame) -> Frame {
+    if frame.x.zip(frame.y).is_none() {
+        (frame.x, frame.y) = (before.x, before.y);
+    }
+    frame.display = frame.display.or(before.display);
+    frame
 }
 
 fn dispatch(event: Event<'_>) {
