@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 #[cfg(not(target_arch = "wasm32"))]
-use highstate_storage::ImportGroup;
-use highstate_storage::{AppStorage, Storage, StorageConfig};
+use highstate_storage::{AppStorage, ImportGroup};
+use highstate_storage::{Storage, StorageConfig};
 
 use crate::launch::Mode;
 
@@ -77,7 +77,5 @@ pub(crate) fn read_previous_windows() -> std::io::Result<super::LegacyPlacementR
 
 #[cfg(target_arch = "wasm32")]
 pub(super) fn config(_: Mode) -> Option<StorageConfig> {
-    StorageConfig::app(AppStorage {
-        data: None, updates: None, official: Vec::new(), sidecar: Vec::new(), groups: Vec::new(), clock: crate::wall_ms,
-    }).map(crate::glyph_masks::early)
+    Some(StorageConfig::preferences())
 }

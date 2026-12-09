@@ -45,7 +45,7 @@ pub enum View {
 
 /// The action and release explicitly confirmed in the standalone dialog.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum Offer {
+pub enum Offer {
     Restart(String),
     Download(String),
 }
@@ -60,7 +60,8 @@ impl Offer {
     }
 }
 
-pub(crate) enum HandoffBlocked {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum HandoffBlocked {
     Refreshing,
     OfferChanged(View),
 }
@@ -128,6 +129,7 @@ pub enum Event {
     Unavailable,
     CheckRequested(Waiter),
     InstallRequested(Waiter),
+    ConfirmedInstallRequested(Waiter, Offer),
     WaiterCancelled(Waiter),
     /// The feed's current release when it differs from the running one, `None` when up to date.
     CheckSucceeded(Attempt, Option<Target>),
@@ -159,6 +161,7 @@ pub enum Effect {
     PersistClear,
     ResolveChecks(Vec<Waiter>, View),
     ResolveInstalls(Vec<Waiter>),
+    BlockConfirmedInstall(Waiter, HandoffBlocked),
     RejectInstalls(Vec<Waiter>, String),
     Log(bool, String),
 }
@@ -206,13 +209,15 @@ pub fn transition(state: &State, event: Event) -> Transition {
     if *state == State::Disabled {
         return match event {
             Event::CheckRequested(w) => with_checks(state.clone(), vec![w], Vec::new()),
-            Event::InstallRequested(w) => (state.clone(), vec![Effect::RejectInstalls(vec![w], NOT_READY.into())]),
+            Event::InstallRequested(w) | Event::ConfirmedInstallRequested(w, _) =>
+                (state.clone(), vec![Effect::RejectInstalls(vec![w], NOT_READY.into())]),
             _ => (state.clone(), Vec::new()),
         };
     }
     match event {
         Event::CheckRequested(w) => check_requested(state, w),
         Event::InstallRequested(w) => install_requested(state, w),
+        Event::ConfirmedInstallRequested(w, offer) => confirmed_handoff(state, w, &offer),
         Event::WaiterCancelled(w) => waiter_cancelled(state, w),
         settled => {
             if attempt_of(&settled) != active_attempt(state) {
@@ -243,7 +248,8 @@ fn starting(waiters: &[Waiter], event: Event) -> Transition {
         }
         Event::Unavailable => with_checks(State::Disabled, waiters.to_vec(), Vec::new()),
         Event::CheckRequested(w) => (State::Starting { waiters: plus(waiters, w) }, Vec::new()),
-        Event::InstallRequested(w) => (State::Starting { waiters: waiters.to_vec() }, vec![Effect::RejectInstalls(vec![w], NOT_READY.into())]),
+        Event::InstallRequested(w) | Event::ConfirmedInstallRequested(w, _) =>
+            (State::Starting { waiters: waiters.to_vec() }, vec![Effect::RejectInstalls(vec![w], NOT_READY.into())]),
         Event::WaiterCancelled(w) => (State::Starting { waiters: waiters.iter().copied().filter(|x| *x != w).collect() }, Vec::new()),
         _ => (State::Starting { waiters: waiters.to_vec() }, Vec::new()),
     }
@@ -252,7 +258,8 @@ fn starting(waiters: &[Waiter], event: Event) -> Transition {
 fn after_dispose(state: &State, event: Event) -> Transition {
     match event {
         Event::CheckRequested(w) => with_checks(state.clone(), vec![w], Vec::new()),
-        Event::InstallRequested(w) => (state.clone(), vec![Effect::RejectInstalls(vec![w], STOPPED.into())]),
+        Event::InstallRequested(w) | Event::ConfirmedInstallRequested(w, _) =>
+            (state.clone(), vec![Effect::RejectInstalls(vec![w], STOPPED.into())]),
         _ => (state.clone(), Vec::new()),
     }
 }
@@ -373,13 +380,13 @@ pub(crate) fn is_refreshing(state: &State) -> bool {
 
 /// The standalone UI has just joined a final check. Commit only its confirmed
 /// offer, and only if a new refresh has not started before the reply got back.
-pub(crate) fn confirmed_handoff(state: &State, w: Waiter, offer: &Offer) -> Result<Transition, HandoffBlocked> {
+fn confirmed_handoff(state: &State, w: Waiter, offer: &Offer) -> Transition {
     if is_refreshing(state) {
-        return Err(HandoffBlocked::Refreshing);
+        return (state.clone(), vec![Effect::BlockConfirmedInstall(w, HandoffBlocked::Refreshing)]);
     }
     let current = view(state);
     if !offer.matches(&current) {
-        return Err(HandoffBlocked::OfferChanged(current));
+        return (state.clone(), vec![Effect::BlockConfirmedInstall(w, HandoffBlocked::OfferChanged(current))]);
     }
     let (meta, attempt) = issue(state);
     let (version, plan, effect) = match state {
@@ -387,9 +394,9 @@ pub(crate) fn confirmed_handoff(state: &State, w: Waiter, offer: &Offer) -> Resu
         State::DownloadRequired { version, meta, url, .. } if meta.external => (
             version, Plan::Opening { attempt, url: url.clone() }, Effect::External(attempt, url.clone()),
         ),
-        _ => return Ok((state.clone(), vec![Effect::RejectInstalls(vec![w], EXTERNAL_UNAVAILABLE.into())])),
+        _ => return (state.clone(), vec![Effect::RejectInstalls(vec![w], EXTERNAL_UNAVAILABLE.into())]),
     };
-    Ok((State::Installing { meta, version: version.clone(), plan, installs: vec![w] }, vec![effect]))
+    (State::Installing { meta, version: version.clone(), plan, installs: vec![w] }, vec![effect])
 }
 
 // A caller that stops waiting leaves the shared work running for everyone else.

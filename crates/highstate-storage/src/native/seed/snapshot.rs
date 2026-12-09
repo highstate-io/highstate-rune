@@ -195,7 +195,7 @@ pub(in crate::native) enum QuietWal {
 
 /// `db` as nobody writing it leaves it; none when a WAL or a rollback journal is beside it, or it
 /// isn't a plain file.
-fn quiet(db: &Path, wal: &Path, journal: &Path, allow: QuietWal) -> Option<Quiet> {
+fn quiet(db: &Path, wal: &Path, journal: &Path, allow: QuietWal, max_bytes: u64) -> Option<Quiet> {
     let empty_wal_modified = match (allow, fs::symlink_metadata(wal)) {
         (QuietWal::Absent, Err(_)) => None,
         (QuietWal::MayBeEmpty, Err(e)) if e.kind() == io::ErrorKind::NotFound => None,
@@ -208,7 +208,7 @@ fn quiet(db: &Path, wal: &Path, journal: &Path, allow: QuietWal) -> Option<Quiet
         return None;
     }
     let meta = fs::symlink_metadata(db).ok()?;
-    if !meta.is_file() || meta.file_type().is_symlink() {
+    if !meta.is_file() || meta.file_type().is_symlink() || meta.len() > max_bytes {
         return None;
     }
     let (len, header) = read_prefix::<100>(db).ok()??;
@@ -221,7 +221,7 @@ enum Source {
     /// A verified private copy inside OUR profile directory, removed on drop.
     Copy { dir: PathBuf },
     /// The file itself, opened `immutable`: what it looked like when it was opened.
-    InPlace { db: PathBuf, wal: PathBuf, journal: PathBuf, allow: QuietWal, opened: Quiet },
+    InPlace { db: PathBuf, wal: PathBuf, journal: PathBuf, allow: QuietWal, max_bytes: u64, opened: Quiet },
     /// The file with its WAL applied, in memory ([`super::image`]).
     Image,
 }
@@ -250,7 +250,7 @@ impl Snapshot {
     pub(in crate::native) fn held(&self) -> bool {
         match &self.source {
             Source::Copy { .. } | Source::Image => true,
-            Source::InPlace { db, wal, journal, allow, opened } => quiet(db, wal, journal, *allow).as_ref() == Some(opened),
+            Source::InPlace { db, wal, journal, allow, max_bytes, opened } => quiet(db, wal, journal, *allow, *max_bytes).as_ref() == Some(opened),
         }
     }
 }
@@ -277,16 +277,13 @@ pub(super) fn open_in_place(official_dir: &Path) -> Option<Snapshot> {
 pub(in crate::native) fn open_quiet_db(
     db: &Path, wal: &Path, journal: &Path, allow: QuietWal, max_bytes: u64, encode_path: impl FnOnce(&Path) -> String,
 ) -> Option<Snapshot> {
-    let opened = quiet(db, wal, journal, allow)?;
-    if opened.len > max_bytes {
-        return None;
-    }
+    let opened = quiet(db, wal, journal, allow, max_bytes)?;
     let uri = format!("file:{}?mode=ro&immutable=1", encode_path(db));
     let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX | OpenFlags::SQLITE_OPEN_URI;
     let conn = Connection::open_with_flags(&uri, flags).ok()?;
     // The schema reads: it is a database SQLite can open this way.
     conn.query_row("SELECT count(*) FROM sqlite_master", [], |r| r.get::<_, i64>(0)).ok()?;
-    let source = Source::InPlace { db: db.to_owned(), wal: wal.to_owned(), journal: journal.to_owned(), allow, opened };
+    let source = Source::InPlace { db: db.to_owned(), wal: wal.to_owned(), journal: journal.to_owned(), allow, max_bytes, opened };
     Some(Snapshot { source, conn: Some(conn) })
 }
 

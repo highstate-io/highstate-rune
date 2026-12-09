@@ -9,8 +9,9 @@
 //! Start menu\Programs\Highstate.lnk              AppUserModelID set, so a pin and the
 //! Desktop\Highstate.lnk (optional)               window share one taskbar button
 //! HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\<app id>    Apps & features
-//! HKCU\Software\Classes\<app scheme>                   the app's links and toast clicks (never `opencode`)
-//! HKCU\Software\Classes\AppUserModelId\<app id>       the toasts' name and icon
+//! HKCU\Software\Classes\<app scheme>                   the app's links (never `opencode`)
+//! HKCU\Software\Classes\AppUserModelId\<app id>       the toasts' name, icon and activator
+//! HKCU\Software\Classes\CLSID\<toast activator>       the installed executable as a local COM server
 //! ```
 //!
 //! Nothing needs an administrator: every file is under the user's profile and every key under

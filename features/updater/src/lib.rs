@@ -37,7 +37,7 @@ use std::sync::OnceLock;
 use rune::Tx;
 
 use self::machine::View;
-use self::service::{Answer, Snapshot, Ticket, UpdaterService};
+use self::service::{Answer, Completion, Snapshot, Ticket, UpdaterService};
 
 /// Build identity supplied by the host binary so binary provenance stays in the executable crate.
 #[derive(Clone, Copy, Debug)]
@@ -206,7 +206,12 @@ pub struct Updater {
 enum Waiting {
     Check(Ticket, Box<dyn FnOnce(Option<StateView>)>),
     NativeCheck(Ticket, Box<dyn FnOnce(Option<View>)>),
-    Install(Ticket, Box<dyn FnOnce(Option<String>)>),
+    Install(Ticket, Box<dyn FnOnce(InstallReply)>),
+}
+
+enum InstallReply {
+    Finished(Option<String>),
+    Blocked(machine::HandoffBlocked),
 }
 
 thread_local! {
@@ -482,17 +487,18 @@ fn answer_waiting(service: &Rc<RefCell<UpdaterService>>) {
             let ticket = match &waiting[i] {
                 Waiting::Check(t, _) | Waiting::NativeCheck(t, _) | Waiting::Install(t, _) => *t,
             };
-            let Some(answer) = service.take_answer(ticket) else {
+            let Some(answer) = service.take_completion(ticket) else {
                 i += 1;
                 continue;
             };
             match (waiting.remove(i), answer) {
-                (Waiting::Check(_, done), Answer::Checked(view)) => done(Some(view_state(&view, service.snapshot()))),
-                (Waiting::NativeCheck(_, done), Answer::Checked(view)) => done(Some(view)),
-                (Waiting::Install(_, done), Answer::Installed(result)) => done(result.err()),
+                (Waiting::Check(_, done), Completion::Answer(Answer::Checked(view))) => done(Some(view_state(&view, service.snapshot()))),
+                (Waiting::NativeCheck(_, done), Completion::Answer(Answer::Checked(view))) => done(Some(view)),
+                (Waiting::Install(_, done), Completion::Answer(Answer::Installed(result))) => done(InstallReply::Finished(result.err())),
+                (Waiting::Install(_, done), Completion::HandoffBlocked(why)) => done(InstallReply::Blocked(why)),
                 (Waiting::Check(_, done), _) => done(None),
                 (Waiting::NativeCheck(_, done), _) => done(None),
-                (Waiting::Install(_, done), _) => done(None),
+                (Waiting::Install(_, done), _) => done(InstallReply::Finished(None)),
             }
         }
     });
@@ -582,7 +588,13 @@ pub fn install_with(s: &dyn UpdaterHost, done: impl FnOnce(Option<String>) + 'st
         return;
     };
     let ticket = service.borrow_mut().install();
-    WAITING.with_borrow_mut(|w| w.push(Waiting::Install(ticket, Box::new(done))));
+    WAITING.with_borrow_mut(|w| w.push(Waiting::Install(ticket, Box::new(move |reply| {
+        let error = match reply {
+            InstallReply::Finished(error) => error,
+            InstallReply::Blocked(_) => None,
+        };
+        done(error);
+    }))));
     answer_waiting(service);
 }
 
@@ -601,14 +613,13 @@ fn recheck_native(s: &dyn UpdaterHost, offer: &machine::Offer, done: impl FnOnce
 }
 
 fn install_confirmed_native(
-    s: &dyn UpdaterHost, offer: &machine::Offer, done: impl FnOnce(Option<String>) + 'static,
-) -> Result<(), machine::HandoffBlocked> {
+    s: &dyn UpdaterHost, offer: machine::Offer, done: impl FnOnce(InstallReply) + 'static,
+) {
     let Some(service) = s.updater().service_ref().filter(|s| s.borrow().snapshot().state != View::Disabled) else {
-        done(Some(NO_UPDATER.into()));
-        return Ok(());
+        done(InstallReply::Finished(Some(NO_UPDATER.into())));
+        return;
     };
-    let ticket = service.borrow_mut().install_confirmed(offer)?;
+    let ticket = service.borrow_mut().install_confirmed(offer);
     WAITING.with_borrow_mut(|w| w.push(Waiting::Install(ticket, Box::new(done))));
     answer_waiting(service);
-    Ok(())
 }

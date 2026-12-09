@@ -11,7 +11,7 @@ use highstate_ui::widgets::{self, BODY, BODY_MED, DialogSize, Fit, button, sized
 use rune::{El, Tx, col, row, spacer, text};
 use rune_kit::ButtonVariant;
 
-use super::{UpdaterHost, check_native, install_confirmed_native, recheck_native};
+use super::{InstallReply, UpdaterHost, check_native, install_confirmed_native, recheck_native};
 use super::machine::{HandoffBlocked, Offer, View};
 
 pub const OVERLAY_ID: &str = "dialog.standalone_update";
@@ -224,10 +224,13 @@ impl StandaloneDialog {
             }
             Effect::Install { token, offer } => {
                 let (send, wake) = (self.send.clone(), self.wake);
-                let installed = Rc::clone(&token);
-                if let Err(blocked) = install_confirmed_native(host, &offer, move |error| reply(&send, wake, installed, Event::Installed(error))) {
-                    reply(&self.send, self.wake, token, Event::HandoffBlocked(blocked));
-                }
+                install_confirmed_native(host, offer, move |outcome| {
+                    let event = match outcome {
+                        InstallReply::Finished(error) => Event::Installed(error),
+                        InstallReply::Blocked(why) => Event::HandoffBlocked(why),
+                    };
+                    reply(&send, wake, token, event);
+                });
                 false
             }
             Effect::Open { focus, prompt } => {

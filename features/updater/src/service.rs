@@ -65,6 +65,11 @@ pub enum Answer {
     Installed(Result<(), String>),
 }
 
+pub(crate) enum Completion {
+    Answer(Answer),
+    HandoffBlocked(machine::HandoffBlocked),
+}
+
 enum Job {
     Check(Attempt),
     Stage(Attempt),
@@ -95,7 +100,7 @@ pub struct UpdaterService {
     next: Ticket,
     /// The service's own requests (the schedule's checks, auto-install): nobody takes their answers.
     own: HashSet<Ticket>,
-    answers: HashMap<Ticket, Answer>,
+    answers: HashMap<Ticket, Completion>,
     quit: bool,
 }
 
@@ -158,15 +163,21 @@ impl UpdaterService {
         t
     }
 
-    pub(crate) fn install_confirmed(&mut self, offer: &machine::Offer) -> Result<Ticket, machine::HandoffBlocked> {
+    pub(crate) fn install_confirmed(&mut self, offer: machine::Offer) -> Ticket {
         let t = self.ticket();
-        let transition = machine::confirmed_handoff(&self.state, t, offer)?;
-        self.apply_transition(transition);
-        Ok(t)
+        self.dispatch(Event::ConfirmedInstallRequested(t, offer));
+        t
     }
 
     /// Ticket `t`'s answer, once.
     pub fn take_answer(&mut self, t: Ticket) -> Option<Answer> {
+        match self.take_completion(t)? {
+            Completion::Answer(answer) => Some(answer),
+            Completion::HandoffBlocked(_) => None,
+        }
+    }
+
+    pub(crate) fn take_completion(&mut self, t: Ticket) -> Option<Completion> {
         self.answers.remove(&t)
     }
 
@@ -246,10 +257,7 @@ impl UpdaterService {
         if let Event::ApplyFailed(ref why) = event {
             self.apply_error = Some(why.clone());
         }
-        self.apply_transition(machine::transition(&self.state, event));
-    }
-
-    fn apply_transition(&mut self, (next, effects): machine::Transition) {
+        let (next, effects) = machine::transition(&self.state, event);
         self.state = next;
         let view = machine::view(&self.state);
         if view != self.snapshot.state && !matches!(self.state, State::Disposed(_)) {
@@ -289,6 +297,10 @@ impl UpdaterService {
                 eprintln!("updater: install failed: {why}");
                 self.answer(tickets, |_| Answer::Installed(Err(why.clone())));
             }
+            Effect::BlockConfirmedInstall(ticket, why) => {
+                self.answers.insert(ticket, Completion::HandoffBlocked(why));
+                self.revision += 1;
+            }
             Effect::Log(_, message) => eprintln!("updater: {message}"),
         }
     }
@@ -296,7 +308,7 @@ impl UpdaterService {
     fn answer(&mut self, tickets: Vec<Ticket>, answer: impl Fn(Ticket) -> Answer) {
         for t in tickets {
             if !self.own.remove(&t) {
-                self.answers.insert(t, answer(t));
+                self.answers.insert(t, Completion::Answer(answer(t)));
                 self.revision += 1;
             }
         }

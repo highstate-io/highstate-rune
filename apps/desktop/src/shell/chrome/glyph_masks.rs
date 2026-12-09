@@ -4,6 +4,8 @@
 //! written when Rune hands over the masks in use (a few seconds after launch, then as they
 //! change), on Rune's thread. A run kept in memory (headless, fixtures) keeps none.
 
+#![cfg(not(target_arch = "wasm32"))]
+
 use highstate_storage::StorageConfig;
 
 const KEY: &str = "rune.text.masks";
@@ -18,7 +20,6 @@ pub fn early(config: StorageConfig) -> StorageConfig {
 }
 
 /// After `storage::start`: what Rune saves goes to the database (an unchanged row writes nothing).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn start() {
     if !crate::storage::on_disk() {
         return;

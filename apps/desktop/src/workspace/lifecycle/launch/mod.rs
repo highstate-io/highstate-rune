@@ -70,6 +70,7 @@ impl Mode {
             || crate::flag("--live")
             || crate::arg("--server").is_some()
             || crate::arg("--session").is_some()
+            || crate::arg("--directory").is_some_and(|dir| !dir.is_empty() && !dir.starts_with("--"))
             || crate::arg("--fixture").is_some()
             || crate::arg("--plugin-dir").is_some()
             || crate::flag("--plugin-index")

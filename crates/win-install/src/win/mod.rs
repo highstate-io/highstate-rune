@@ -129,6 +129,7 @@ pub fn unregister(p: &Product, root: &Path) -> Vec<String> {
     done.extend(registry::remove_entry(p));
     done.extend(registry::remove_scheme_if_ours(p.scheme(), root));
     done.extend(registry::remove_identity(p));
+    done.extend(registry::remove_toast_activator(p, root));
     if clear_notifications(p) {
         done.push(format!("cleared {}'s notifications from the notification center", p.id()));
     }
