@@ -45,6 +45,13 @@ pub(crate) fn in_use(data: &std::path::Path) -> bool {
     })
 }
 
+#[cfg(windows)]
+pub(crate) fn session_profile_in_use() -> bool {
+    let Some(data) = crate::dirs::data() else { return false };
+    let lease = highstate_storage::native::profile_lease_path(&StorageConfig::app_path(&data));
+    std::fs::File::open(lease).is_ok_and(|f| matches!(f.try_lock(), Err(std::fs::TryLockError::WouldBlock)))
+}
+
 /// The database for a run with a person at it (or the harness standing in for one, under a
 /// scratch root); none keeps the run in memory.
 #[cfg(not(target_arch = "wasm32"))]

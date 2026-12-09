@@ -179,12 +179,6 @@ pub fn event(app: &mut App, e: &crate::events::StreamEvent, sid: &str) {
     let _ = (app, e, sid);
 }
 
-/// A notification's link, opened with the app (`deep_links`).
-#[cfg(not(target_arch = "wasm32"))]
-pub fn clicked(_: &mut App, click: &rune_notify::Click) {
-    highstate_feature_notifications::clicked(click);
-}
-
 /// Only dedicated Windows notification activations select SessionTools during
 /// startup. A protocol URL alone does not establish that a notification exists.
 #[cfg(windows)]
@@ -193,11 +187,42 @@ pub(crate) fn is_session_activation(args: &[String]) -> bool {
 }
 
 #[cfg(windows)]
-fn is_notification_url(url: &str, scheme: &str) -> bool {
-    let Some((head, path)) = url.trim().split_once("://") else { return false };
-    head.eq_ignore_ascii_case(scheme) && path.strip_prefix("notification/").is_some_and(|tail| {
-        !tail.split('?').next().unwrap_or_default().trim_end_matches('/').is_empty()
-    })
+fn legacy_click(url: &str) -> Option<rune_notify::Click> {
+    let (scheme, rest) = url.trim().split_once("://")?;
+    if !scheme.eq_ignore_ascii_case(crate::launch::product().scheme()) {
+        return None;
+    }
+    let (id, query) = rest.strip_prefix("notification/")?.split_once('?')?;
+    let id = percent_encoding::percent_decode_str(id.trim_end_matches('/')).decode_utf8().ok()?;
+    let info = url::form_urlencoded::parse(query.as_bytes())
+        // The legacy protocol is for toast bodies, never for COM actions.
+        .filter(|(k, _)| matches!(k.as_ref(), "session" | "server" | "window"))
+        .map(|(key, value)| (key.into_owned(), value.into_owned()))
+        .collect();
+    let click = rune_notify::Click { id: id.into_owned(), info };
+    (!click.id.is_empty() && click.get("session").is_some_and(|session| !session.is_empty())).then_some(click)
+}
+
+/// Route a legacy toast body to the existing session profile owner. A URL may
+/// never start SessionTools: if the owner went away, let go of any instance
+/// name the handoff acquired and exit before starting storage or a GUI.
+#[cfg(windows)]
+pub(crate) fn forward_legacy_activation(args: &[String]) -> bool {
+    let [url] = args else { return false };
+    if legacy_click(url).is_none() || !crate::storage::session_profile_in_use() {
+        return false;
+    }
+    if rune::single_instance(&crate::launch::instance_id(crate::launch::Mode::SessionTools)) {
+        rune::release_instance();
+    }
+    true
+}
+
+#[cfg(windows)]
+pub(crate) fn open_notification_url(url: &str) -> bool {
+    let Some(click) = legacy_click(url) else { return false };
+    highstate_feature_notifications::clicked(&click);
+    true
 }
 
 /// Gives a windowed run the app's identity before its window opens.
@@ -206,76 +231,9 @@ pub fn identify() {
     highstate_feature_notifications::identify(&crate::launch::product(), crate::headless());
 }
 
-#[cfg(windows)]
-mod protocol {
-    use std::sync::Mutex;
-
-    enum State {
-        Settling(Vec<String>),
-        Ready,
-        Unavailable,
-    }
-
-    enum Event {
-        Open(String),
-        Settled(bool),
-    }
-
-    static LINKS: Mutex<State> = Mutex::new(State::Settling(Vec::new()));
-
-    fn step(state: &mut State, event: Event) -> Vec<String> {
-        match event {
-            Event::Open(url) => match state {
-                State::Settling(queued) => {
-                    queued.push(url);
-                    Vec::new()
-                }
-                State::Ready => vec![url],
-                State::Unavailable => Vec::new(),
-            },
-            Event::Settled(available) => {
-                let next = if available { State::Ready } else { State::Unavailable };
-                match std::mem::replace(state, next) {
-                    State::Settling(queued) if available => queued,
-                    _ => Vec::new(),
-                }
-            }
-        }
-    }
-
-    fn dispatch(event: Event) {
-        // Keep the lock through submission to the notifier inbox: a new Ready click
-        // must not overtake the clicks just collected while registration was settling.
-        let mut state = LINKS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let links = step(&mut state, event);
-        for url in links {
-            if let Some(click) = rune_notify::click_from_url(&url) {
-                highstate_feature_notifications::clicked(&click);
-            }
-        }
-    }
-
-    pub(super) fn ready(available: bool) {
-        dispatch(Event::Settled(available));
-    }
-
-    pub(crate) fn open(url: &str) -> bool {
-        if !super::is_notification_url(url, crate::launch::product().scheme()) {
-            return false;
-        }
-        dispatch(Event::Open(url.to_owned()));
-        true
-    }
-}
-
-#[cfg(windows)]
-pub(crate) use protocol::open as open_notification_url;
-
 /// Settles Windows toast registration and starts serving toast activations off the UI thread.
 pub fn settle_identity() {
-    #[cfg(windows)]
-    highstate_feature_notifications::settle_identity(&crate::launch::product(), crate::headless(), protocol::ready);
-    #[cfg(not(any(windows, target_arch = "wasm32")))]
+    #[cfg(not(target_arch = "wasm32"))]
     highstate_feature_notifications::settle_identity(&crate::launch::product(), crate::headless());
 }
 

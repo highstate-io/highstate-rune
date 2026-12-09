@@ -33,7 +33,7 @@ pub fn saved_window_placement(db: &Path) -> Option<Vec<Option<WindowFrame>>> {
     let journal = beside(db, "-journal");
     // Even SQLITE_OPEN_READ_ONLY can create WAL sidecars. Only open the
     // source in place if SQLite can safely treat it as immutable.
-    if let Some(snapshot) = snapshot::open_quiet_db(db, &wal, &journal, u64::MAX, encode_path)
+    if let Some(snapshot) = snapshot::open_quiet_db(db, &wal, &journal, snapshot::QuietWal::MayBeEmpty, u64::MAX, encode_path)
         && let Ok(windows) = read_snapshot(snapshot.conn())
         && snapshot.held()
     {

@@ -17,6 +17,7 @@ pub const OVERLAY_ID: &str = "dialog.standalone_update";
 pub trait StandaloneHost: UpdaterHost + AppOverlays {
     fn update_dialog_window(&self) -> &str;
     fn set_update_prompt(&mut self, presentation: Presentation);
+    fn close_update_overlay(&mut self, tx: Option<&mut Tx>);
 }
 
 struct Operation {
@@ -142,7 +143,7 @@ impl StandaloneDialog {
 
     pub fn check(&self, host: &mut dyn StandaloneHost, return_focus: Option<String>) {
         let window = host.update_dialog_window().to_owned();
-        self.advance(host, Event::Check(Operation { window, token: Rc::new(()), return_focus }));
+        self.advance(host, Event::Check(Operation { window, token: Rc::new(()), return_focus }), None);
     }
 
     fn is_owner(&self, host: &dyn StandaloneHost) -> bool {
@@ -156,31 +157,31 @@ impl StandaloneDialog {
         let mut changed = false;
         while let Ok((token, event)) = self.receive.try_recv() {
             if self.state.borrow().token().is_some_and(|current| Rc::ptr_eq(current, &token)) {
-                changed |= self.advance(host, event);
+                changed |= self.advance(host, event, None);
             }
         }
         changed
     }
 
-    pub fn confirm(&self, host: &mut dyn StandaloneHost) {
+    pub fn confirm(&self, host: &mut dyn StandaloneHost, tx: &mut Tx) {
         if self.is_owner(host) {
-            self.advance(host, Event::Confirm);
+            self.advance(host, Event::Confirm, Some(tx));
         }
     }
 
-    pub fn dismiss(&self, host: &mut dyn StandaloneHost) {
+    pub fn dismiss(&self, host: &mut dyn StandaloneHost, tx: &mut Tx) {
         if self.is_owner(host) {
-            self.advance(host, Event::Dismiss);
+            self.advance(host, Event::Dismiss, Some(tx));
         }
     }
 
     pub fn window_closed(&self, host: &mut dyn StandaloneHost) {
         if self.is_owner(host) {
-            self.advance(host, Event::WindowClosed);
+            self.advance(host, Event::WindowClosed, None);
         }
     }
 
-    fn advance(&self, host: &mut dyn StandaloneHost, event: Event) -> bool {
+    fn advance(&self, host: &mut dyn StandaloneHost, event: Event, tx: Option<&mut Tx>) -> bool {
         let Some(effect) = step(&mut self.state.borrow_mut(), event) else { return false };
         match effect {
             Effect::Check(token) => {
@@ -190,7 +191,7 @@ impl StandaloneDialog {
             }
             Effect::Install(token) => {
                 host.set_update_prompt(Presentation::default());
-                host.on_overlay_closed(OVERLAY_ID);
+                host.close_update_overlay(tx);
                 let (send, wake) = (self.send.clone(), self.wake);
                 install_with(host, move |error| reply(&send, wake, token, Event::Installed(error)));
                 true
@@ -202,7 +203,7 @@ impl StandaloneDialog {
             }
             Effect::Close => {
                 host.set_update_prompt(Presentation::default());
-                host.on_overlay_closed(OVERLAY_ID);
+                host.close_update_overlay(tx);
                 true
             }
             Effect::NotifyFailure(error) => {

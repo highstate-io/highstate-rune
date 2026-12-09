@@ -19,8 +19,6 @@ enum Observation {
     #[default]
     Opening,
     #[cfg(not(target_arch = "wasm32"))]
-    OpeningGeometry,
-    #[cfg(not(target_arch = "wasm32"))]
     OpeningPlaced,
     /// Dimensions and show state may be known while the compositor has yet
     /// to supply a frame with desktop coordinates.
@@ -160,8 +158,7 @@ impl Placement {
                 let window = self.windows_mut()?.iter_mut().find(|window| window.id == id)?;
                 window.observation = match (window.observation, frame) {
                     (Observation::OpeningPlaced, _) | (_, Some(_)) => Observation::Interactive,
-                    (Observation::OpeningGeometry, None) => Observation::AwaitingPlacement(window.frame),
-                    _ => Observation::AwaitingPlacement(None),
+                    (_, None) => Observation::AwaitingPlacement(window.frame),
                 };
                 if window.frame.replace(frame?) == frame {
                     return None;
@@ -175,16 +172,6 @@ impl Placement {
                 let edited = match window.observation {
                     Observation::Opening => {
                         #[cfg(not(target_arch = "wasm32"))]
-                        {
-                            window.observation = match sample {
-                                Sample::Full(_) => Observation::OpeningPlaced,
-                                Sample::Geometry(_) => Observation::OpeningGeometry,
-                            };
-                        }
-                        false
-                    }
-                    #[cfg(not(target_arch = "wasm32"))]
-                    Observation::OpeningGeometry => {
                         if matches!(sample, Sample::Full(_)) {
                             window.observation = Observation::OpeningPlaced;
                         }

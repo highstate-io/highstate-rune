@@ -308,10 +308,6 @@ pub fn open(s: &mut App, url: &str, tx: &mut Tx) {
     if crate::notifications::open_notification_url(url) {
         return;
     }
-    if let Some(click) = rune_notify::click_from_url(url) {
-        crate::notifications::clicked(s, &click);
-        return;
-    }
     if let Some(id) = console_return(url, crate::launch::product().scheme()) {
         match crate::windows::handle(&id) {
             Some(w) => w.focus(),
@@ -331,7 +327,7 @@ pub fn open(s: &mut App, url: &str, tx: &mut Tx) {
             return;
         }
         Some(Jump::Session(id)) => {
-            crate::notifications::clicked(s, &rune_notify::Click { id: String::new(), info: vec![("session".into(), id), ("server".into(), String::new())] });
+            highstate_feature_notifications::clicked(&rune_notify::Click { id: String::new(), info: vec![("session".into(), id), ("server".into(), String::new())] });
             return;
         }
         None => {}

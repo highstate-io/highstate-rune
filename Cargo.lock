@@ -2051,6 +2051,7 @@ dependencies = [
  "mlua",
  "net-trust",
  "office-preview",
+ "percent-encoding",
  "procwatch",
  "project-icon",
  "rune",

@@ -1,7 +1,7 @@
 //! Installs the updater feature's window-owned manual dialog in the standalone kernel.
 
 use highstate_feature_updater::standalone_dialog::{OVERLAY_ID, Presentation, StandaloneDialog, StandaloneHost};
-use highstate_kernel::{Feature, KernelBuilder, OverlayRegistration, Slot};
+use highstate_kernel::{Feature, KernelBuilder, OverlayEffect, OverlayEvent, OverlayRegistration, Slot};
 use rune::Tx;
 
 use crate::App;
@@ -25,6 +25,19 @@ impl StandaloneHost for App {
     fn set_update_prompt(&mut self, presentation: Presentation) {
         *self.kernel.slots.get_mut(&PRESENTATION) = presentation;
     }
+
+    fn close_update_overlay(&mut self, tx: Option<&mut Tx>) {
+        let effects = self.kernel.step_overlay(OverlayEvent::Close(OVERLAY_ID));
+        if let Some(tx) = tx {
+            // Escape already popped the entry and applied its effects before it
+            // invoked dismiss. A button closes the entry here and restores focus.
+            for effect in effects {
+                if let OverlayEffect::Dismissed { restore_focus: Some(focus), .. } = effect {
+                    tx.focus(focus, tx.focus_visible());
+                }
+            }
+        }
+    }
 }
 
 pub(crate) fn check(s: &mut App, tx: &mut Tx) {
@@ -33,12 +46,12 @@ pub(crate) fn check(s: &mut App, tx: &mut Tx) {
     }
 }
 
-fn dismiss(s: &mut App, _: &mut Tx) {
-    SHARED.with(|dialog| dialog.dismiss(s));
+fn dismiss(s: &mut App, tx: &mut Tx) {
+    SHARED.with(|dialog| dialog.dismiss(s, tx));
 }
 
-fn confirm(s: &mut App, _: &mut Tx) {
-    SHARED.with(|dialog| dialog.confirm(s));
+fn confirm(s: &mut App, tx: &mut Tx) {
+    SHARED.with(|dialog| dialog.confirm(s, tx));
 }
 
 pub(crate) fn window_closed(s: &mut App) {

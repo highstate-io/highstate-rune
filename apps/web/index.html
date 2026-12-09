@@ -235,10 +235,11 @@ function startPage() {
   // Report startup failures to this page's host, including on an ordinary visit.
   const unstarted = (stage, words) => fetch('diag', { method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true,
     body: JSON.stringify({ stage, source: String(words ?? '').slice(0, 300), ua: navigator.userAgent, standalone: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true }) }).catch(() => {});
-  const reported = { compiling: 'reported-compiling', waiting: 'reported-waiting', presented: 'reported-presented' };
+  const reported = { compiling: 'reported-compiling', waiting: 'reported-waiting' };
   let startup = 'idle';
   let checkTimer, pageTimer;
   function startupStep(state, event) {
+    if (state === 'presented' || state === 'failed') return [state, []];
     const afterReport = reported[state] ?? state;
     switch (event) {
       case 'boot':
@@ -246,15 +247,15 @@ function startPage() {
       case 'compiled':
         return [state === 'reported-compiling' ? 'reported-waiting' : 'waiting', [{ type: 'check', name: 'compiled' }]];
       case 'presented':
-        return [state === afterReport ? 'reported-presented' : 'presented', [{ type: 'present' }]];
+        return ['presented', [{ type: 'disarm' }, { type: 'present' }]];
       case 'error':
-        return [afterReport, [
+        return ['failed', [
+          { type: 'disarm' },
           { type: 'page', name: 'start-error' },
           { type: 'check', name: 'error', item: afterReport === 'reported-compiling' ? 'compiled' : 'firstframe', summary: state !== afterReport },
         ]];
       case 'check-deadline':
       case 'page-deadline':
-        if (afterReport === 'reported-presented') return [state, []];
         if (event === 'page-deadline') return [state, [{ type: 'page', name: 'no-frame-45s' }]];
         return [afterReport, [{ type: 'check', name: 'deadline', summary: state !== afterReport }]];
       default:
@@ -276,9 +277,11 @@ function startPage() {
         case 'page':
           unstarted(effect.name, status.textContent);
           break;
-        case 'present':
+        case 'disarm':
           clearTimeout(checkTimer);
           clearTimeout(pageTimer);
+          break;
+        case 'present':
           if (phoneCheck) stage('presented');
           status.remove();
           registerOfflineWorker().then(showOfflineStatus);

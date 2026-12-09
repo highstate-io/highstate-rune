@@ -21,6 +21,8 @@ use serde_json::Value;
 use crate::launch::Mode;
 
 mod profile;
+#[cfg(windows)]
+pub(crate) use profile::session_profile_in_use;
 
 #[cfg(windows)]
 pub(crate) use profile::in_use as profile_in_use;
