@@ -18,6 +18,8 @@ thread_local! {
 enum Observation {
     #[default]
     Opening,
+    #[cfg(not(target_arch = "wasm32"))]
+    OpeningPlaced,
     /// Dimensions and show state may be known while the compositor has yet
     /// to supply a frame with desktop coordinates.
     #[cfg(not(target_arch = "wasm32"))]
@@ -143,9 +145,9 @@ impl Placement {
             #[cfg(not(target_arch = "wasm32"))]
             Event::Presented { id, sample } => {
                 let window = self.windows_mut()?.iter_mut().find(|window| window.id == id)?;
-                window.observation = match sample {
-                    Some(Sample::Full(_)) => Observation::Interactive,
-                    partial => Observation::AwaitingPlacement(partial.map(Sample::frame)),
+                window.observation = match (window.observation, sample) {
+                    (Observation::OpeningPlaced, _) | (_, Some(Sample::Full(_))) => Observation::Interactive,
+                    (_, partial) => Observation::AwaitingPlacement(partial.map(Sample::frame)),
                 };
                 let frame = sample?.frame();
                 if window.frame.replace(frame) == Some(frame) {
@@ -157,7 +159,15 @@ impl Placement {
                 let frame = sample.frame();
                 let updated = window.frame.replace(frame) != Some(frame);
                 let edited = match window.observation {
-                    Observation::Opening => false,
+                    Observation::Opening => {
+                        #[cfg(not(target_arch = "wasm32"))]
+                        if matches!(sample, Sample::Full(_)) {
+                            window.observation = Observation::OpeningPlaced;
+                        }
+                        false
+                    }
+                    #[cfg(not(target_arch = "wasm32"))]
+                    Observation::OpeningPlaced => false,
                     #[cfg(not(target_arch = "wasm32"))]
                     Observation::Interactive => updated,
                     #[cfg(not(target_arch = "wasm32"))]
