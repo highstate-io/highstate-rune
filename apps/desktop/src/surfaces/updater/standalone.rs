@@ -1,7 +1,7 @@
 //! Installs the updater feature's window-owned manual dialog in the standalone kernel.
 
 use highstate_feature_updater::standalone_dialog::{OVERLAY_ID, Presentation, StandaloneDialog, StandaloneHost};
-use highstate_kernel::{Feature, KernelBuilder, OverlayEffect, OverlayEvent, OverlayRegistration, Slot};
+use highstate_kernel::{Feature, KernelBuilder, OverlayRegistration, Slot};
 use rune::Tx;
 
 use crate::App;
@@ -9,12 +9,7 @@ use crate::App;
 static PRESENTATION: Slot<Presentation> = Slot::new();
 
 thread_local! {
-    static SHARED: StandaloneDialog = StandaloneDialog::new(
-        |language, key, fallback| crate::plugin_host::sources::builtin_message("updater", language, key)
-            .unwrap_or(fallback)
-            .to_owned(),
-        crate::storage::wake_all,
-    );
+    static SHARED: StandaloneDialog = StandaloneDialog::new(crate::storage::wake_all);
 }
 
 impl StandaloneHost for App {
@@ -24,19 +19,6 @@ impl StandaloneHost for App {
 
     fn set_update_prompt(&mut self, presentation: Presentation) {
         *self.kernel.slots.get_mut(&PRESENTATION) = presentation;
-    }
-
-    fn close_update_overlay(&mut self, tx: Option<&mut Tx>) {
-        let effects = self.kernel.step_overlay(OverlayEvent::Close(OVERLAY_ID));
-        if let Some(tx) = tx {
-            // Escape already popped the entry and applied its effects before it
-            // invoked dismiss. A button closes the entry here and restores focus.
-            for effect in effects {
-                if let OverlayEffect::Dismissed { restore_focus: Some(focus), .. } = effect {
-                    tx.focus(focus, tx.focus_visible());
-                }
-            }
-        }
     }
 }
 

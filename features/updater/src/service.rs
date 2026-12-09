@@ -61,10 +61,8 @@ pub struct Snapshot {
 pub enum Answer {
     /// What the check found: up to date, ready, an error, or the work already under way.
     Checked(View),
-    /// The install handed off or opened the download (`Ok`), or why it couldn't.
+    /// The install handed off and the app quits (`Ok`), or why it couldn't.
     Installed(Result<(), String>),
-    /// The last recheck replaced the offer before handing anything off.
-    InstallOfferChanged(View),
 }
 
 enum Job {
@@ -144,11 +142,27 @@ impl UpdaterService {
         t
     }
 
+    pub(crate) fn recheck_offer(&mut self, offer: &machine::Offer) -> Result<Ticket, View> {
+        let current = machine::view(&self.state);
+        if offer.matches(&current) || machine::is_refreshing(&self.state) {
+            Ok(self.check())
+        } else {
+            Err(current)
+        }
+    }
+
     /// Restarts into the ready update (a last check first, which may download a newer one).
     pub fn install(&mut self) -> Ticket {
         let t = self.ticket();
         self.dispatch(Event::InstallRequested(t));
         t
+    }
+
+    pub(crate) fn install_confirmed(&mut self, offer: &machine::Offer) -> Result<Ticket, machine::HandoffBlocked> {
+        let t = self.ticket();
+        let transition = machine::confirmed_handoff(&self.state, t, offer)?;
+        self.apply_transition(transition);
+        Ok(t)
     }
 
     /// Ticket `t`'s answer, once.
@@ -232,7 +246,10 @@ impl UpdaterService {
         if let Event::ApplyFailed(ref why) = event {
             self.apply_error = Some(why.clone());
         }
-        let (next, effects) = machine::transition(&self.state, event);
+        self.apply_transition(machine::transition(&self.state, event));
+    }
+
+    fn apply_transition(&mut self, (next, effects): machine::Transition) {
         self.state = next;
         let view = machine::view(&self.state);
         if view != self.snapshot.state && !matches!(self.state, State::Disposed(_)) {
@@ -267,9 +284,6 @@ impl UpdaterService {
                     eprintln!("updater: handed off to the update; quitting");
                     self.quit = true;
                 }
-            }
-            Effect::ReplaceInstallOffer(tickets, view) => {
-                self.answer(tickets, |_| Answer::InstallOfferChanged(view.clone()));
             }
             Effect::RejectInstalls(tickets, why) => {
                 eprintln!("updater: install failed: {why}");

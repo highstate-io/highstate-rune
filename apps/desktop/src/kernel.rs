@@ -85,6 +85,11 @@ impl AppOverlays for App {
     fn on_overlay_closed(&mut self, id: &'static str) {
         let _ = self.kernel.step_overlay(OverlayEvent::Close(id));
     }
+
+    fn on_overlay_closed_with_tx(&mut self, id: &'static str, tx: &mut rune::Tx) {
+        let effects = self.kernel.step_overlay(OverlayEvent::Close(id));
+        self.kernel.overlay_dispatcher.clone().apply_effects(&effects, self, tx);
+    }
 }
 
 /// Registers the standalone shell's window services and packaged updater.

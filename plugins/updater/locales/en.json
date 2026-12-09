@@ -27,7 +27,6 @@
   "dialog.checkFailed.title": "Update Error",
   "dialog.upToDate.message": "You're up to date.",
   "dialog.upToDate.title": "No Updates",
-  "dialog.installed.message": "Version {{version}} is already installed. It will run the next time you open Highstate.",
   "dialog.ready.message": "Update {{version}} downloaded. Restart now?",
   "dialog.ready.title": "Update Ready",
   "dialog.restart": "Restart",

@@ -206,12 +206,7 @@ pub struct Updater {
 enum Waiting {
     Check(Ticket, Box<dyn FnOnce(Option<StateView>)>),
     NativeCheck(Ticket, Box<dyn FnOnce(Option<View>)>),
-    Install(Ticket, Box<dyn FnOnce(Result<InstallOutcome, String>)>),
-}
-
-enum InstallOutcome {
-    HandedOff,
-    OfferChanged(View),
+    Install(Ticket, Box<dyn FnOnce(Option<String>)>),
 }
 
 thread_local! {
@@ -494,11 +489,10 @@ fn answer_waiting(service: &Rc<RefCell<UpdaterService>>) {
             match (waiting.remove(i), answer) {
                 (Waiting::Check(_, done), Answer::Checked(view)) => done(Some(view_state(&view, service.snapshot()))),
                 (Waiting::NativeCheck(_, done), Answer::Checked(view)) => done(Some(view)),
-                (Waiting::Install(_, done), Answer::Installed(result)) => done(result.map(|()| InstallOutcome::HandedOff)),
-                (Waiting::Install(_, done), Answer::InstallOfferChanged(view)) => done(Ok(InstallOutcome::OfferChanged(view))),
+                (Waiting::Install(_, done), Answer::Installed(result)) => done(result.err()),
                 (Waiting::Check(_, done), _) => done(None),
                 (Waiting::NativeCheck(_, done), _) => done(None),
-                (Waiting::Install(_, done), _) => done(Ok(InstallOutcome::HandedOff)),
+                (Waiting::Install(_, done), _) => done(None),
             }
         }
     });
@@ -518,6 +512,10 @@ fn check_native(s: &dyn UpdaterHost, done: impl FnOnce(Option<View>) + 'static) 
         return;
     };
     let ticket = service.borrow_mut().check();
+    wait_native_check(service, ticket, done);
+}
+
+fn wait_native_check(service: &Rc<RefCell<UpdaterService>>, ticket: Ticket, done: impl FnOnce(Option<View>) + 'static) {
     WAITING.with_borrow_mut(|w| w.push(Waiting::NativeCheck(ticket, Box::new(done))));
     answer_waiting(service);
 }
@@ -579,33 +577,38 @@ pub fn check_with(s: &dyn UpdaterHost, done: impl FnOnce(Option<StateView>) + 's
 /// Restarts into the ready version, or opens a required download; passes `None` on hand-off or an
 /// error message on failure to `done`.
 pub fn install_with(s: &dyn UpdaterHost, done: impl FnOnce(Option<String>) + 'static) {
-    install_native(s, None, move |result| done(result.err()));
-}
-
-fn install_native(
-    s: &dyn UpdaterHost, confirmed: Option<&standalone_dialog::Offer>,
-    done: impl FnOnce(Result<InstallOutcome, String>) + 'static,
-) {
     let Some(service) = s.updater().service_ref().filter(|s| s.borrow().snapshot().state != View::Disabled) else {
-        done(Err(NO_UPDATER.into()));
+        done(Some(NO_UPDATER.into()));
         return;
     };
-    let request = {
-        let mut service = service.borrow_mut();
-        let view = &service.snapshot().state;
-        if confirmed.is_some_and(|offer| !offer.matches(view)) {
-            Err(view.clone())
-        } else {
-            Ok(service.install())
-        }
-    };
-    let ticket = match request {
-        Ok(ticket) => ticket,
-        Err(view) => {
-            done(Ok(InstallOutcome::OfferChanged(view)));
-            return;
-        }
-    };
+    let ticket = service.borrow_mut().install();
     WAITING.with_borrow_mut(|w| w.push(Waiting::Install(ticket, Box::new(done))));
     answer_waiting(service);
+}
+
+/// Start or join the final check. An already superseded settled offer can be
+/// displayed immediately, without starting another check or an install.
+fn recheck_native(s: &dyn UpdaterHost, offer: &machine::Offer, done: impl FnOnce(Option<View>) + 'static) {
+    let Some(service) = s.updater().service_ref() else {
+        done(Some(View::Error(NO_UPDATER.into())));
+        return;
+    };
+    let check = service.borrow_mut().recheck_offer(offer);
+    match check {
+        Ok(ticket) => wait_native_check(service, ticket, done),
+        Err(view) => done(Some(view)),
+    }
+}
+
+fn install_confirmed_native(
+    s: &dyn UpdaterHost, offer: &machine::Offer, done: impl FnOnce(Option<String>) + 'static,
+) -> Result<(), machine::HandoffBlocked> {
+    let Some(service) = s.updater().service_ref().filter(|s| s.borrow().snapshot().state != View::Disabled) else {
+        done(Some(NO_UPDATER.into()));
+        return Ok(());
+    };
+    let ticket = service.borrow_mut().install_confirmed(offer)?;
+    WAITING.with_borrow_mut(|w| w.push(Waiting::Install(ticket, Box::new(done))));
+    answer_waiting(service);
+    Ok(())
 }

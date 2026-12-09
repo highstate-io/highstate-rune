@@ -43,6 +43,28 @@ pub enum View {
     Error(String),
 }
 
+/// The action and release explicitly confirmed in the standalone dialog.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Offer {
+    Restart(String),
+    Download(String),
+}
+
+impl Offer {
+    pub(crate) fn matches(&self, view: &View) -> bool {
+        match (self, view) {
+            (Self::Restart(shown), View::Ready(current))
+            | (Self::Download(shown), View::DownloadRequired(current)) => shown == current,
+            _ => false,
+        }
+    }
+}
+
+pub(crate) enum HandoffBlocked {
+    Refreshing,
+    OfferChanged(View),
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Meta {
     pub current: String,
@@ -137,7 +159,6 @@ pub enum Effect {
     PersistClear,
     ResolveChecks(Vec<Waiter>, View),
     ResolveInstalls(Vec<Waiter>),
-    ReplaceInstallOffer(Vec<Waiter>, View),
     RejectInstalls(Vec<Waiter>, String),
     Log(bool, String),
 }
@@ -345,6 +366,32 @@ fn install_requested(state: &State, w: Waiter) -> Transition {
     }
 }
 
+pub(crate) fn is_refreshing(state: &State) -> bool {
+    matches!(state, State::Checking { .. } | State::Downloading { .. }
+        | State::Ready { refresh: Some(_), .. } | State::DownloadRequired { refresh: Some(_), .. })
+}
+
+/// The standalone UI has just joined a final check. Commit only its confirmed
+/// offer, and only if a new refresh has not started before the reply got back.
+pub(crate) fn confirmed_handoff(state: &State, w: Waiter, offer: &Offer) -> Result<Transition, HandoffBlocked> {
+    if is_refreshing(state) {
+        return Err(HandoffBlocked::Refreshing);
+    }
+    let current = view(state);
+    if !offer.matches(&current) {
+        return Err(HandoffBlocked::OfferChanged(current));
+    }
+    let (meta, attempt) = issue(state);
+    let (version, plan, effect) = match state {
+        State::Ready { version, .. } => (version, Plan::Restarting { attempt }, Effect::Restart(attempt)),
+        State::DownloadRequired { version, meta, url, .. } if meta.external => (
+            version, Plan::Opening { attempt, url: url.clone() }, Effect::External(attempt, url.clone()),
+        ),
+        _ => return Ok((state.clone(), vec![Effect::RejectInstalls(vec![w], EXTERNAL_UNAVAILABLE.into())])),
+    };
+    Ok((State::Installing { meta, version: version.clone(), plan, installs: vec![w] }, vec![effect]))
+}
+
 // A caller that stops waiting leaves the shared work running for everyone else.
 fn waiter_cancelled(state: &State, w: Waiter) -> Transition {
     let mut next = state.clone();
@@ -429,7 +476,7 @@ fn restart_settled(meta: &Meta, version: &str, plan: &Plan, installs: &[Waiter],
                 Some(Target::Restart(next)) => next,
                 external => {
                     let (next, mut effects) = discovered(state, external, waiters.clone());
-                    effects.push(Effect::ReplaceInstallOffer(installs.to_vec(), view(&next)));
+                    effects.push(Effect::ResolveInstalls(installs.to_vec()));
                     return (next, effects);
                 }
             };

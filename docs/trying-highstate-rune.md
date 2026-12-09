@@ -15,11 +15,11 @@ Highstate reads a closed legacy profile in place, including databases that retai
 
 The registered Highstate URL scheme can open a new window. On Windows, the standalone shell publishes **New Window** to the taskbar menu. Project and session links display a notice in the standalone app. Windows notification bodies and buttons use COM to reach the session tools. A legacy notification URL can reach a running session-tools instance, but cannot start one.
 
-Highstate does not publish a desktop update feed. A supported desktop package built in debug mode with an explicit test feed checks after the first frame. To check manually in that configuration, use **Check for Updates…** from the macOS app menu or Ctrl+Shift+U on Windows and Linux. On macOS and Windows, the standalone shell owns updates. If the displayed offer has already changed before confirmation, or the final restart check requires an external download instead, Highstate shows the replacement in the same window and asks again. On Windows, close the session tools before installing an update.
+Highstate does not publish a desktop update feed. A supported desktop package built in debug mode with an explicit test feed checks after the first frame. To check manually in that configuration, use **Check for Updates…** from the macOS app menu or Ctrl+Shift+U on Windows and Linux. On macOS and Windows, the standalone shell owns updates. Before handing off, it finishes any check or download already in progress, or checks the feed again. If the action or release version changes, Highstate shows the replacement in the same window and asks again. On Windows, close the session tools before installing an update.
 
 For desktop development on the inherited session tools, use `--live` for the local OpenCode service or `--server <url>` to attach to an existing server. `--fixture <path>` and `--scene <name>` are available for development and captures. The modes use separate databases (`standalone/window.sqlite` and `opencode.sqlite`). On Windows and Linux, launches reach the requested mode even when the other mode is open. On macOS, quit the running app bundle before reopening it in another mode.
 
-Use `--session <id>` to open a specific session in the developer tools. Add `--server <url>` to select an existing server explicitly. Plugin development flags such as `--plugin-hot` and `--plugins-eager` also open SessionTools.
+Use `--session <id>` to open a specific session from the local OpenCode service in SessionTools. Use `--server <url>` to attach SessionTools to an existing server. Plugin development flags such as `--plugin-hot` and `--plugins-eager` also open SessionTools.
 
 ## Browser and installed web app
 

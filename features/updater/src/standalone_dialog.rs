@@ -5,12 +5,14 @@ use std::rc::Rc;
 use std::sync::mpsc::{self, Receiver, Sender};
 
 use highstate_kernel::AppOverlays;
+use highstate_i18n::t;
 use highstate_ui::palette::{Pal, kit};
 use highstate_ui::widgets::{self, BODY, BODY_MED, DialogSize, Fit, button, sized_modal};
 use rune::{El, Tx, col, row, spacer, text};
 use rune_kit::ButtonVariant;
 
-use super::{InstallOutcome, UpdaterHost, check_native, install_native, machine::View};
+use super::{UpdaterHost, check_native, install_confirmed_native, recheck_native};
+use super::machine::{HandoffBlocked, Offer, View};
 
 pub const OVERLAY_ID: &str = "dialog.standalone_update";
 const DISMISS_KEY: &str = "update-dismiss";
@@ -18,7 +20,6 @@ const DISMISS_KEY: &str = "update-dismiss";
 pub trait StandaloneHost: UpdaterHost + AppOverlays {
     fn update_dialog_window(&self) -> &str;
     fn set_update_prompt(&mut self, presentation: Presentation);
-    fn close_update_overlay(&mut self, tx: Option<&mut Tx>);
 }
 
 struct Operation {
@@ -33,6 +34,7 @@ enum State {
     Idle,
     Checking(Operation),
     Confirming(Operation, Offer),
+    Rechecking(Operation, Offer),
     Installing(Operation),
     InstallingDetached(Rc<()>),
     ShowingResult(Operation),
@@ -42,7 +44,8 @@ impl State {
     fn operation(&self) -> Option<&Operation> {
         match self {
             Self::Idle | Self::InstallingDetached(_) => None,
-            Self::Checking(op) | Self::Confirming(op, _) | Self::Installing(op) | Self::ShowingResult(op) => Some(op),
+            Self::Checking(op) | Self::Confirming(op, _) | Self::Rechecking(op, _)
+            | Self::Installing(op) | Self::ShowingResult(op) => Some(op),
         }
     }
 
@@ -58,9 +61,11 @@ enum Event {
     Check(Operation),
     Checked(View),
     Confirm,
+    Rechecked(View),
     Dismiss,
     WindowClosed,
-    Installed(Result<InstallOutcome, String>),
+    HandoffBlocked(HandoffBlocked),
+    Installed(Option<String>),
 }
 
 enum Prompt {
@@ -68,22 +73,6 @@ enum Prompt {
     UpToDate,
     Installed(String),
     Confirm(Offer),
-}
-
-#[derive(Clone)]
-pub(super) enum Offer {
-    Restart(String),
-    Download(String),
-}
-
-impl Offer {
-    pub(super) fn matches(&self, view: &View) -> bool {
-        match (self, view) {
-            (Self::Restart(shown), View::Ready(current))
-            | (Self::Download(shown), View::DownloadRequired(current)) => shown == current,
-            _ => false,
-        }
-    }
 }
 
 /// Presentation owned and tracked by the host window.
@@ -94,6 +83,7 @@ enum Effect {
     Check(Rc<()>),
     Open { focus: Option<String>, prompt: Prompt },
     Close,
+    Recheck { token: Rc<()>, offer: Offer },
     Install { token: Rc<()>, offer: Offer },
     NotifyFailure(String),
 }
@@ -106,25 +96,21 @@ fn step(state: &mut State, event: Event) -> Option<Effect> {
         }
         (State::Checking(_), Event::Checked(View::Installing(_))) => (State::Idle, None),
         (State::Checking(op), Event::Checked(view))
-        | (State::Installing(op), Event::Installed(Ok(InstallOutcome::OfferChanged(view)))) => {
-            let focus = op.return_focus.clone();
-            let (next, prompt) = match view {
-                View::Ready(version) => confirmation(op, Offer::Restart(version)),
-                View::Installed(version) => (State::ShowingResult(op), Prompt::Installed(version)),
-                View::DownloadRequired(version) => confirmation(op, Offer::Download(version)),
-                View::UpToDate => (State::ShowingResult(op), Prompt::UpToDate),
-                View::Error(error) => (State::ShowingResult(op), Prompt::Error(Some(error))),
-                View::Starting => (State::ShowingResult(op), Prompt::Error(Some(super::NO_UPDATER.into()))),
-                View::Disabled | View::Idle | View::Checking | View::Downloading(_) | View::Installing(_) =>
-                    (State::ShowingResult(op), Prompt::Error(None)),
-            };
-            (next, Some(Effect::Open { focus, prompt }))
-        }
+        | (State::Installing(op), Event::HandoffBlocked(HandoffBlocked::OfferChanged(view))) => show(op, view),
         (State::Confirming(op, offer), Event::Confirm) => {
+            let effect = Effect::Recheck { token: Rc::clone(&op.token), offer: offer.clone() };
+            (State::Rechecking(op, offer), Some(effect))
+        }
+        (State::Rechecking(op, offer), Event::Rechecked(view)) if offer.matches(&view) => {
             let effect = Effect::Install { token: Rc::clone(&op.token), offer };
             (State::Installing(op), Some(effect))
         }
-        (State::Installing(op), Event::Installed(Err(error))) => {
+        (State::Rechecking(op, _), Event::Rechecked(view)) => show(op, view),
+        (State::Installing(op), Event::HandoffBlocked(HandoffBlocked::Refreshing)) => {
+            let effect = Effect::Check(Rc::clone(&op.token));
+            (State::Checking(op), Some(effect))
+        }
+        (State::Installing(op), Event::Installed(Some(error))) => {
             let effect = Effect::Open { focus: op.return_focus.clone(), prompt: Prompt::Error(Some(error)) };
             (State::ShowingResult(op), Some(effect))
         }
@@ -132,10 +118,10 @@ fn step(state: &mut State, event: Event) -> Option<Effect> {
             (State::Idle, Some(Effect::Close))
         }
         (State::Installing(op), Event::WindowClosed) => (State::InstallingDetached(op.token), None),
-        (State::InstallingDetached(_), Event::Installed(Err(error))) => (State::Idle, Some(Effect::NotifyFailure(error))),
-        (State::InstallingDetached(_), Event::Installed(Ok(_)))
-        | (State::Installing(_), Event::Installed(Ok(InstallOutcome::HandedOff)))
-        | (State::Checking(_), Event::WindowClosed) => (State::Idle, None),
+        (State::InstallingDetached(_), Event::Installed(Some(error))) => (State::Idle, Some(Effect::NotifyFailure(error))),
+        (State::Installing(_) | State::InstallingDetached(_), Event::Installed(None))
+        | (State::InstallingDetached(_), Event::HandoffBlocked(_))
+        | (State::Checking(_) | State::Rechecking(..), Event::WindowClosed) => (State::Idle, None),
         (current, _) => (current, None),
     };
     *state = next;
@@ -146,21 +132,31 @@ fn confirmation(op: Operation, offer: Offer) -> (State, Prompt) {
     (State::Confirming(op, offer.clone()), Prompt::Confirm(offer))
 }
 
-type Localize = fn(language: &str, key: &str, fallback: &str) -> String;
+fn show(op: Operation, view: View) -> (State, Option<Effect>) {
+    let focus = op.return_focus.clone();
+    let (state, prompt) = match view {
+        View::Ready(version) => confirmation(op, Offer::Restart(version)),
+        View::DownloadRequired(version) => confirmation(op, Offer::Download(version)),
+        View::Installed(version) => (State::ShowingResult(op), Prompt::Installed(version)),
+        View::UpToDate => (State::ShowingResult(op), Prompt::UpToDate),
+        View::Error(error) => (State::ShowingResult(op), Prompt::Error(Some(error))),
+        _ => (State::ShowingResult(op), Prompt::Error(None)),
+    };
+    (state, Some(Effect::Open { focus, prompt }))
+}
 
 /// One manual-update flow per application; only its initiating window presents prompts.
 pub struct StandaloneDialog {
     state: RefCell<State>,
     send: Sender<(Rc<()>, Event)>,
     receive: Receiver<(Rc<()>, Event)>,
-    localize: Localize,
     wake: fn(),
 }
 
 impl StandaloneDialog {
-    pub fn new(localize: Localize, wake: fn()) -> Self {
+    pub fn new(wake: fn()) -> Self {
         let (send, receive) = mpsc::channel();
-        Self { state: RefCell::new(State::Idle), send, receive, localize, wake }
+        Self { state: RefCell::new(State::Idle), send, receive, wake }
     }
 
     pub fn can_check(&self) -> bool {
@@ -220,12 +216,19 @@ impl StandaloneDialog {
                 check_native(host, move |view| reply(&send, wake, token, Event::Checked(view.unwrap_or(View::Idle))));
                 false
             }
-            Effect::Install { token, offer } => {
-                host.set_update_prompt(Presentation::default());
-                host.close_update_overlay(tx);
+            Effect::Recheck { token, offer } => {
+                close_prompt(host, tx);
                 let (send, wake) = (self.send.clone(), self.wake);
-                install_native(host, Some(&offer), move |result| reply(&send, wake, token, Event::Installed(result)));
+                recheck_native(host, &offer, move |view| reply(&send, wake, token, Event::Rechecked(view.unwrap_or(View::Idle))));
                 true
+            }
+            Effect::Install { token, offer } => {
+                let (send, wake) = (self.send.clone(), self.wake);
+                let installed = Rc::clone(&token);
+                if let Err(blocked) = install_confirmed_native(host, &offer, move |error| reply(&send, wake, installed, Event::Installed(error))) {
+                    reply(&self.send, self.wake, token, Event::HandoffBlocked(blocked));
+                }
+                false
             }
             Effect::Open { focus, prompt } => {
                 host.set_update_prompt(Presentation(Some(prompt)));
@@ -238,13 +241,11 @@ impl StandaloneDialog {
                 true
             }
             Effect::Close => {
-                host.set_update_prompt(Presentation::default());
-                host.close_update_overlay(tx);
+                close_prompt(host, tx);
                 true
             }
             Effect::NotifyFailure(error) => {
-                let title = (self.localize)(highstate_i18n::locale().id(), "dialog.checkFailed.title", "Update Error");
-                host.toast_fail(title, error);
+                host.toast_fail(t!("rune.updater.dialog.error.title").to_owned(), error);
                 true
             }
         }
@@ -255,55 +256,59 @@ impl StandaloneDialog {
         dismiss: fn(&mut S, &mut Tx), confirm: fn(&mut S, &mut Tx),
     ) -> Vec<El> {
         let Some(prompt) = &presentation.0 else { return Vec::new() };
-        let lang = highstate_i18n::locale().id();
-        let msg = |key, fallback| (self.localize)(lang, key, fallback);
         let (title, body, primary) = match prompt {
             Prompt::Error(error) => (
-                msg("dialog.checkFailed.title", "Update Error"),
-                error.clone().unwrap_or_else(|| msg("dialog.checkFailed.message", "Update check failed.")),
+                t!("rune.updater.dialog.error.title"),
+                error.clone().unwrap_or_else(|| t!("rune.updater.dialog.error.message").to_owned()),
                 None,
             ),
             Prompt::UpToDate => (
-                msg("dialog.upToDate.title", "No Updates"),
-                msg("dialog.upToDate.message", "You're up to date."),
+                t!("rune.updater.dialog.upToDate.title"),
+                t!("rune.updater.dialog.upToDate.message").to_owned(),
                 None,
             ),
             Prompt::Installed(version) => (
-                msg("section.title", "Updates"),
-                msg("dialog.installed.message", "Version {{version}} is already installed. It will run the next time you open Highstate.")
-                    .replace("{{version}}", &sanitize_version(version)),
+                t!("rune.updater.dialog.installed.title"),
+                t!("rune.updater.dialog.installed.message", version = sanitize_version(version)),
                 None,
             ),
             Prompt::Confirm(Offer::Restart(version)) => (
-                msg("dialog.ready.title", "Update Ready"),
-                msg("dialog.ready.message", "Update {{version}} downloaded. Restart now?")
-                    .replace("{{version}}", &sanitize_version(version)),
-                Some(msg("dialog.restart", "Restart")),
+                t!("rune.updater.dialog.ready.title"),
+                t!("rune.updater.dialog.ready.message", version = sanitize_version(version)),
+                Some(t!("rune.updater.dialog.restart")),
             ),
             Prompt::Confirm(Offer::Download(version)) => (
-                msg("dialog.available.title", "Update Available"),
-                msg("dialog.available.message", "Highstate {{version}} is available to download.")
-                    .replace("{{version}}", &sanitize_version(version)),
-                Some(msg("action.download", "Download Highstate")),
+                t!("rune.updater.dialog.available.title"),
+                t!("rune.updater.dialog.available.message", version = sanitize_version(version)),
+                Some(t!("rune.updater.dialog.download")),
             ),
         };
         let cancel = if primary.is_some() {
-            msg("dialog.later", "Later")
+            t!("rune.updater.dialog.later")
         } else {
-            highstate_i18n::t!("common.close").to_owned()
+            t!("common.close")
         };
         let footer = row().gap(8.0).child(spacer()).child(
             button(cancel, if primary.is_some() { ButtonVariant::Ghost } else { ButtonVariant::Contrast })
                 .on_press_tx(dismiss).build(kit(p)).key(DISMISS_KEY),
         ).children(primary.map(|label| button(label, ButtonVariant::Contrast)
             .on_press_tx(confirm).build(kit(p)).key("update-confirm")));
-        let card = widgets::overlay(p, col()).key(OVERLAY_ID).role("alertdialog").label(title.clone())
+        let card = widgets::overlay(p, col()).key(OVERLAY_ID).role("alertdialog").label(title)
             .fill(p.layer1).radius(12.0).padding(16.0).gap(16.0)
             .modal_tx(false, dismiss)
             .child(text(title).font(BODY_MED).color(p.text).wrap())
             .child(text(body).font(BODY).color(p.muted).wrap())
             .child(footer);
         sized_modal(OVERLAY_ID, p, DialogSize::Normal, Fit::Content, win, card)
+    }
+}
+
+fn close_prompt(host: &mut dyn StandaloneHost, tx: Option<&mut Tx>) {
+    host.set_update_prompt(Presentation::default());
+    if let Some(tx) = tx {
+        host.on_overlay_closed_with_tx(OVERLAY_ID, tx);
+    } else {
+        host.on_overlay_closed(OVERLAY_ID);
     }
 }
 

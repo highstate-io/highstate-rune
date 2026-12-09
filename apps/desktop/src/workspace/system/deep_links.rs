@@ -308,6 +308,11 @@ pub fn open(s: &mut App, url: &str, tx: &mut Tx) {
     if crate::notifications::open_notification_url(url) {
         return;
     }
+    #[cfg(not(windows))]
+    if let Some(click) = rune_notify::click_from_url(url) {
+        crate::notifications::clicked(s, &click);
+        return;
+    }
     if let Some(id) = console_return(url, crate::launch::product().scheme()) {
         match crate::windows::handle(&id) {
             Some(w) => w.focus(),

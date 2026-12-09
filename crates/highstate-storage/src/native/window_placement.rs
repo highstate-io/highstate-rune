@@ -19,7 +19,14 @@ fn beside(db: &Path, suffix: &str) -> PathBuf {
 fn encode_path(db: &Path) -> String {
     #[cfg(unix)]
     return snapshot::encode_uri_bytes(db.as_os_str().as_encoded_bytes());
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        let path = snapshot::encode_uri_path(db);
+        // SQLite rejects file://host. file:////host leaves the UNC prefix
+        // in the path with an empty URI authority.
+        if path.starts_with("//") { format!("//{path}") } else { path }
+    }
+    #[cfg(not(any(unix, windows)))]
     snapshot::encode_uri_path(db)
 }
 
@@ -39,6 +46,9 @@ pub fn saved_window_placement(db: &Path) -> Option<Vec<Option<WindowFrame>>> {
     {
         return Some(windows);
     }
+    // On Windows a path not representable in SQLite's URI form can still
+    // be read by the bounded image reader, even without a WAL.
+    #[cfg(not(windows))]
     if !wal.try_exists().ok()? {
         return None;
     }
