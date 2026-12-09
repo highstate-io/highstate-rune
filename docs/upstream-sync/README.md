@@ -87,6 +87,10 @@ Its report identifies the revision pair, Rune paths, affected Highstate consumer
 the import PR and requests review of the new head; the reviewer cannot edit code.
 Each model pass gets inert, read-only snapshots of the PR head and the pinned
 Rune commit, never a checkout of candidate code.
+The passes use ExetRouter's Responses WebSocket transport with the configured
+model's advertised context limits. Reviewers read scoped evidence in bounded
+ranges and keep it in context throughout the pass. A pass that exceeds the
+context limit fails closed.
 The architecture criteria are maintained in
 [the project reviewer](../../.opencode/agents/architecture-reviewer.md).
 
