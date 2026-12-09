@@ -61,8 +61,10 @@ pub struct Snapshot {
 pub enum Answer {
     /// What the check found: up to date, ready, an error, or the work already under way.
     Checked(View),
-    /// The install handed off and the app quits (`Ok`), or why it couldn't.
+    /// The install handed off or opened the download (`Ok`), or why it couldn't.
     Installed(Result<(), String>),
+    /// The last recheck replaced the offer before handing anything off.
+    InstallOfferChanged(View),
 }
 
 enum Job {
@@ -265,6 +267,9 @@ impl UpdaterService {
                     eprintln!("updater: handed off to the update; quitting");
                     self.quit = true;
                 }
+            }
+            Effect::ReplaceInstallOffer(tickets, view) => {
+                self.answer(tickets, |_| Answer::InstallOfferChanged(view.clone()));
             }
             Effect::RejectInstalls(tickets, why) => {
                 eprintln!("updater: install failed: {why}");

@@ -10,7 +10,7 @@ use highstate_ui::widgets::{self, BODY, BODY_MED, DialogSize, Fit, button, sized
 use rune::{El, Tx, col, row, spacer, text};
 use rune_kit::ButtonVariant;
 
-use super::{UpdaterHost, check_native, install_with, machine::View};
+use super::{InstallOutcome, UpdaterHost, check_native, install_native, machine::View};
 
 pub const OVERLAY_ID: &str = "dialog.standalone_update";
 
@@ -55,11 +55,11 @@ impl State {
 
 enum Event {
     Check(Operation),
-    Checked(Option<View>),
+    Checked(View),
     Confirm,
     Dismiss,
     WindowClosed,
-    Installed(Option<String>),
+    Installed(Result<InstallOutcome, String>),
 }
 
 enum Prompt {
@@ -88,18 +88,19 @@ fn step(state: &mut State, event: Event) -> Option<Effect> {
             let effect = Effect::Check(Rc::clone(&op.token));
             (State::Checking(op), Some(effect))
         }
-        (State::Checking(_), Event::Checked(Some(View::Installing(_)))) => (State::Idle, None),
-        (State::Checking(op), Event::Checked(view)) => {
+        (State::Checking(_), Event::Checked(View::Installing(_))) => (State::Idle, None),
+        (State::Checking(op), Event::Checked(view))
+        | (State::Installing(op), Event::Installed(Ok(InstallOutcome::OfferChanged(view)))) => {
             let focus = op.return_focus.clone();
             let (next, prompt) = match view {
-                Some(View::Ready(version)) => (State::Confirming(op), Prompt::Ready(version)),
-                Some(View::Installed(version)) => (State::ShowingResult(op), Prompt::Installed(version)),
-                Some(View::DownloadRequired(version)) => (State::Confirming(op), Prompt::Download(version)),
-                Some(View::UpToDate) => (State::ShowingResult(op), Prompt::UpToDate),
-                Some(View::Error(error)) => (State::ShowingResult(op), Prompt::Error(Some(error))),
-                Some(View::Starting) => (State::ShowingResult(op), Prompt::Error(Some(super::NO_UPDATER.into()))),
-                Some(View::Disabled | View::Idle | View::Checking | View::Downloading(_) | View::Installing(_))
-                | None => (State::ShowingResult(op), Prompt::Error(None)),
+                View::Ready(version) => (State::Confirming(op), Prompt::Ready(version)),
+                View::Installed(version) => (State::ShowingResult(op), Prompt::Installed(version)),
+                View::DownloadRequired(version) => (State::Confirming(op), Prompt::Download(version)),
+                View::UpToDate => (State::ShowingResult(op), Prompt::UpToDate),
+                View::Error(error) => (State::ShowingResult(op), Prompt::Error(Some(error))),
+                View::Starting => (State::ShowingResult(op), Prompt::Error(Some(super::NO_UPDATER.into()))),
+                View::Disabled | View::Idle | View::Checking | View::Downloading(_) | View::Installing(_) =>
+                    (State::ShowingResult(op), Prompt::Error(None)),
             };
             (next, Some(Effect::Open { focus, prompt }))
         }
@@ -107,7 +108,7 @@ fn step(state: &mut State, event: Event) -> Option<Effect> {
             let effect = Effect::Install(Rc::clone(&op.token));
             (State::Installing(op), Some(effect))
         }
-        (State::Installing(op), Event::Installed(Some(error))) => {
+        (State::Installing(op), Event::Installed(Err(error))) => {
             let effect = Effect::Open { focus: op.return_focus.clone(), prompt: Prompt::Error(Some(error)) };
             (State::ShowingResult(op), Some(effect))
         }
@@ -115,8 +116,9 @@ fn step(state: &mut State, event: Event) -> Option<Effect> {
             (State::Idle, Some(Effect::Close))
         }
         (State::Installing(op), Event::WindowClosed) => (State::InstallingDetached(op.token), None),
-        (State::InstallingDetached(_), Event::Installed(Some(error))) => (State::Idle, Some(Effect::NotifyFailure(error))),
-        (State::Installing(_) | State::InstallingDetached(_), Event::Installed(None))
+        (State::InstallingDetached(_), Event::Installed(Err(error))) => (State::Idle, Some(Effect::NotifyFailure(error))),
+        (State::InstallingDetached(_), Event::Installed(Ok(_)))
+        | (State::Installing(_), Event::Installed(Ok(InstallOutcome::HandedOff)))
         | (State::Checking(_), Event::WindowClosed) => (State::Idle, None),
         (current, _) => (current, None),
     };
@@ -195,14 +197,14 @@ impl StandaloneDialog {
         match effect {
             Effect::Check(token) => {
                 let (send, wake) = (self.send.clone(), self.wake);
-                check_native(host, move |view| reply(&send, wake, token, Event::Checked(view)));
+                check_native(host, move |view| reply(&send, wake, token, Event::Checked(view.unwrap_or(View::Idle))));
                 false
             }
             Effect::Install(token) => {
                 host.set_update_prompt(Presentation::default());
                 host.close_update_overlay(tx);
                 let (send, wake) = (self.send.clone(), self.wake);
-                install_with(host, move |error| reply(&send, wake, token, Event::Installed(error)));
+                install_native(host, move |result| reply(&send, wake, token, Event::Installed(result)));
                 true
             }
             Effect::Open { focus, prompt } => {

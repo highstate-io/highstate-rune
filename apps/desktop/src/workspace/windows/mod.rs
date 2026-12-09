@@ -418,15 +418,6 @@ impl App {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    fn placement_presented(&mut self) {
-        let frame = self.window_frame();
-        if frame.is_some() {
-            self.window.saved = frame;
-        }
-        store::standalone_presented(&self.window.id, frame);
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
     fn geometry_changed(&mut self, geometry: rune::WindowGeometry) {
         let (width, height) = geometry.physical_size;
         if width == 0 || height == 0 {

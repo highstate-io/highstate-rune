@@ -23,7 +23,7 @@ enum Observation {
     /// Dimensions and show state may be known while the compositor has yet
     /// to supply a frame with desktop coordinates.
     #[cfg(not(target_arch = "wasm32"))]
-    AwaitingPlacement(Option<Frame>),
+    AwaitingPlacement(Frame),
     #[cfg(not(target_arch = "wasm32"))]
     Interactive,
 }
@@ -97,7 +97,7 @@ enum Event<'a> {
     ReadFailed,
     WindowList(&'a [String]),
     #[cfg(not(target_arch = "wasm32"))]
-    Presented { id: &'a str, frame: Option<Frame> },
+    Presented { id: &'a str, size: (u32, u32) },
     Frame { id: &'a str, sample: Sample },
 }
 
@@ -196,15 +196,22 @@ impl Placement {
                 self.keep_edits();
             }
             #[cfg(not(target_arch = "wasm32"))]
-            Event::Presented { id, frame } => {
+            Event::Presented { id, size } => {
                 let window = self.windows_mut()?.iter_mut().find(|window| window.id == id)?;
-                window.observation = match (window.observation, frame) {
-                    (Observation::OpeningPlaced, _) | (_, Some(_)) => Observation::Interactive,
-                    (_, None) => Observation::AwaitingPlacement(window.frame),
+                window.observation = match window.observation {
+                    Observation::OpeningPlaced => Observation::Interactive,
+                    Observation::Opening if size.0 > 0 && size.1 > 0 => {
+                        let mut baseline = window.frame.unwrap_or_default();
+                        // The drawn client size is the fallback before we know the
+                        // desktop position. Keep restore bounds outside normal mode.
+                        if !baseline.maximized && !baseline.full_screen {
+                            (baseline.width, baseline.height) = size;
+                        }
+                        Observation::AwaitingPlacement(baseline)
+                    }
+                    other => other,
                 };
-                if window.frame.replace(frame?) == frame {
-                    return None;
-                }
+                return None;
             }
             Event::Frame { id, sample } => {
                 let window = self.windows_mut()?.iter_mut().find(|window| window.id == id)?;
@@ -227,9 +234,9 @@ impl Placement {
                     Observation::AwaitingPlacement(before) => {
                         window.observation = match sample {
                             Sample::Full(_) => Observation::Interactive,
-                            Sample::Geometry(_) => Observation::AwaitingPlacement(Some(frame)),
+                            Sample::Geometry(_) => Observation::AwaitingPlacement(frame),
                         };
-                        before.is_some_and(|before| geometry_edited(before, frame, false))
+                        geometry_edited(before, frame, false)
                     }
                 };
                 if edited {
@@ -273,9 +280,11 @@ fn restored(fallback: Vec<WindowPlacement>, recovered: Vec<WindowPlacement>, fir
 #[cfg(not(target_arch = "wasm32"))]
 fn geometry_edited(before: Frame, after: Frame, observed_position: bool) -> bool {
     // Outside restored mode the frame may carry requested restore bounds.
-    let moved = observed_position && !after.maximized && !after.full_screen
-        && before.x.zip(before.y).zip(after.x.zip(after.y))
-        .is_some_and(|(before, after)| before != after);
+    let moved = observed_position && if after.maximized || after.full_screen {
+        before.display.zip(after.display).is_some_and(|(before, after)| before != after)
+    } else {
+        before.x.zip(before.y).zip(after.x.zip(after.y)).is_some_and(|(before, after)| before != after)
+    };
     let resized = before.width > 0 && before.height > 0 && (before.width, before.height) != (after.width, after.height);
     moved || resized || before.maximized != after.maximized || before.full_screen != after.full_screen
 }
@@ -391,6 +400,6 @@ pub(super) fn save_frame(id: &str, sample: Sample) {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(in crate::workspace::windows) fn presented(id: &str, frame: Option<Frame>) {
-    dispatch(Event::Presented { id, frame });
+pub(in crate::workspace::windows) fn presented(id: &str, size: (u32, u32)) {
+    dispatch(Event::Presented { id, size });
 }

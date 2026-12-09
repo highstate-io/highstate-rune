@@ -137,6 +137,7 @@ pub enum Effect {
     PersistClear,
     ResolveChecks(Vec<Waiter>, View),
     ResolveInstalls(Vec<Waiter>),
+    ReplaceInstallOffer(Vec<Waiter>, View),
     RejectInstalls(Vec<Waiter>, String),
     Log(bool, String),
 }
@@ -428,7 +429,7 @@ fn restart_settled(meta: &Meta, version: &str, plan: &Plan, installs: &[Waiter],
                 Some(Target::Restart(next)) => next,
                 external => {
                     let (next, mut effects) = discovered(state, external, waiters.clone());
-                    effects.push(Effect::ResolveInstalls(installs.to_vec()));
+                    effects.push(Effect::ReplaceInstallOffer(installs.to_vec(), view(&next)));
                     return (next, effects);
                 }
             };

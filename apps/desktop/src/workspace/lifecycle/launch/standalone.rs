@@ -189,6 +189,7 @@ fn native_chrome(app: rune::App<App>) -> rune::App<App> {
     let app = app.gpu_backend(rune::GpuBackend::Metal)
         .on_open_url(crate::deep_links::open_standalone)
         .resize_sync(rune::ResizeSync::On)
+        .tab_visits_controls(true)
         .chrome(rune::Chrome { full_size_content: false, ..Default::default() });
     menu_items(false).into_iter().fold(app, |app, item| app.menu_item(item))
 }

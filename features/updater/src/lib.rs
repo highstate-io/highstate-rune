@@ -206,7 +206,12 @@ pub struct Updater {
 enum Waiting {
     Check(Ticket, Box<dyn FnOnce(Option<StateView>)>),
     NativeCheck(Ticket, Box<dyn FnOnce(Option<View>)>),
-    Install(Ticket, Box<dyn FnOnce(Option<String>)>),
+    Install(Ticket, Box<dyn FnOnce(Result<InstallOutcome, String>)>),
+}
+
+enum InstallOutcome {
+    HandedOff,
+    OfferChanged(View),
 }
 
 thread_local! {
@@ -489,10 +494,11 @@ fn answer_waiting(service: &Rc<RefCell<UpdaterService>>) {
             match (waiting.remove(i), answer) {
                 (Waiting::Check(_, done), Answer::Checked(view)) => done(Some(view_state(&view, service.snapshot()))),
                 (Waiting::NativeCheck(_, done), Answer::Checked(view)) => done(Some(view)),
-                (Waiting::Install(_, done), Answer::Installed(result)) => done(result.err()),
+                (Waiting::Install(_, done), Answer::Installed(result)) => done(result.map(|()| InstallOutcome::HandedOff)),
+                (Waiting::Install(_, done), Answer::InstallOfferChanged(view)) => done(Ok(InstallOutcome::OfferChanged(view))),
                 (Waiting::Check(_, done), _) => done(None),
                 (Waiting::NativeCheck(_, done), _) => done(None),
-                (Waiting::Install(_, done), _) => done(None),
+                (Waiting::Install(_, done), _) => done(Ok(InstallOutcome::HandedOff)),
             }
         }
     });
@@ -573,8 +579,12 @@ pub fn check_with(s: &dyn UpdaterHost, done: impl FnOnce(Option<StateView>) + 's
 /// Restarts into the ready version, or opens a required download; passes `None` on hand-off or an
 /// error message on failure to `done`.
 pub fn install_with(s: &dyn UpdaterHost, done: impl FnOnce(Option<String>) + 'static) {
+    install_native(s, move |result| done(result.err()));
+}
+
+fn install_native(s: &dyn UpdaterHost, done: impl FnOnce(Result<InstallOutcome, String>) + 'static) {
     let Some(service) = s.updater().service_ref().filter(|s| s.borrow().snapshot().state != View::Disabled) else {
-        done(Some(NO_UPDATER.into()));
+        done(Err(NO_UPDATER.into()));
         return;
     };
     let ticket = service.borrow_mut().install();

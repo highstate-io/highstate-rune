@@ -269,8 +269,6 @@ fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics:
                     crate::jump_list::publish_windows();
                 }
                 ready.update_if(|s, _| {
-                    #[cfg(not(target_arch = "wasm32"))]
-                    s.placement_presented();
                     crate::updater::start_if_packaged(s);
                     false
                 })
@@ -294,6 +292,14 @@ fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics:
         })
         .on_frame_drawn(move |rt| {
             if standalone {
+                #[cfg(not(target_arch = "wasm32"))]
+                {
+                    // Capture the first drawn size before the next native geometry event.
+                    let (width, height) = rt.window_viewport();
+                    let scale = rt.window_scale();
+                    let size = ((width * scale).round() as u32, (height * scale).round() as u32);
+                    store::standalone_presented(&rt.state.window.id, size);
+                }
                 drawn.drawn(rt);
                 crate::launch::trace::drawn_shifts(rt);
                 return;
