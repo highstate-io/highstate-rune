@@ -136,11 +136,12 @@ fn view(s: &App, cx: &mut Cx<App>) -> El {
     let splash = el().role("img").label_static("Highstate")
         .max_w(720.0).aspect_fit(width as f32 / height as f32)
         .pixels_fit(&SPLASH, rune::SurfaceFit::Fit);
-    let content = el().w_full().h_full().center().fill(background)
+    let content = el().key("zoom").w_full().h_full().center().fill(background)
         .pt(top + 24.0).pr(right + 24.0).pb(bottom + 24.0).pl(left + 24.0)
         .child(splash);
     #[cfg(not(target_arch = "wasm32"))]
-    let content = content.children(crate::status_toast::view(s, crate::palette::pal(s.dark(cx))));
+    let content = content.children(s.kernel.overlay_dispatcher.render_all(s, cx))
+        .children(crate::status_toast::view(s, crate::palette::pal(s.dark(cx))));
     content
 }
 
@@ -154,6 +155,9 @@ fn poll_window(s: &mut App, now: f64, tx: &mut rune::Tx) -> bool {
 fn window_keys(s: &mut App, event: &rune::KeyEvent, tx: &mut rune::Tx) -> bool {
     use crate::keymap::Bind;
 
+    if event.key == rune::Key::Escape && crate::shell::input::escape::key(s, event, tx) {
+        return true;
+    }
     for (bind, zoom) in [(Bind::ZoomIn, 1), (Bind::ZoomOut, -1), (Bind::ZoomReset, 0)] {
         if bind.matches_tx(event, tx) {
             s.zoom_by(zoom, tx);
@@ -183,7 +187,7 @@ fn menu_items(update_enabled: bool) -> [rune::MenuItem<App>; 3] {
                 windows::new_window(s);
             }
         }).id("File/NewWindow").menu("File").key_equivalent("mod+shift+n".parse().unwrap()),
-        MenuItem::new(t!("rune.updater.check"), |s: &mut App, _| crate::updater::standalone::check(s))
+        MenuItem::new(t!("rune.updater.check"), crate::updater::standalone::check)
             .id("App/CheckForUpdates").enabled(update_enabled),
         MenuItem::new(t!("desktop.menu.restart"), |_, tx| tx.relaunch()).id("App/Restart"),
     ]

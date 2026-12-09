@@ -397,7 +397,7 @@ impl App {
     }
 
     fn record_frame(&mut self, frame: store::Frame) {
-        if self.window.saved != Some(frame) {
+        if self.window.mode == Mode::Standalone || self.window.saved != Some(frame) {
             self.window.saved = Some(frame);
             store::save_frame(self.window.mode, &self.window.id, frame);
         }
@@ -420,10 +420,14 @@ impl App {
     #[cfg(not(target_arch = "wasm32"))]
     fn placement_presented(&mut self) {
         let frame = self.window_frame();
-        store::standalone_presented(&self.window.id, frame);
-        if let Some(frame) = frame {
-            self.window.saved = Some(frame);
-        }
+        let sample = match frame {
+            Some(frame) => {
+                self.window.saved = Some(frame);
+                Some(store::StandaloneSample::Full(frame))
+            }
+            None => self.window.saved.map(store::StandaloneSample::Geometry),
+        };
+        store::standalone_presented(&self.window.id, sample);
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -432,18 +436,22 @@ impl App {
         if width == 0 || height == 0 {
             return;
         }
-        let frame = self.window_frame().unwrap_or_else(|| {
-            // Some window systems report usable dimensions without desktop coordinates.
-            let mut frame = self.window.saved.unwrap_or_default();
-            if !geometry.maximized && !geometry.full_screen || frame.width == 0 || frame.height == 0 {
-                frame.width = width;
-                frame.height = height;
-            }
+        if let Some(frame) = self.window_frame() {
+            self.record_frame(frame);
+            return;
+        }
+        // Some window systems report usable dimensions without desktop coordinates.
+        let mut frame = self.window.saved.unwrap_or_default();
+        if !geometry.maximized && !geometry.full_screen || frame.width == 0 || frame.height == 0 {
+            frame.width = width;
+            frame.height = height;
+        }
+        if !geometry.full_screen {
             frame.maximized = geometry.maximized;
-            frame.full_screen = geometry.full_screen;
-            frame
-        });
-        self.record_frame(frame);
+        }
+        frame.full_screen = geometry.full_screen;
+        self.window.saved = Some(frame);
+        store::save_standalone_geometry(&self.window.id, frame);
     }
 
     /// Forgets the closed window and removes its saved files, unless it is the last window or

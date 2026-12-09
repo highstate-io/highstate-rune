@@ -76,11 +76,11 @@ const TABLE: &[Entry] = &[
         true
     }),
     #[cfg(not(any(target_arch = "wasm32", target_os = "macos")))]
-    direct(Bind::WindowCheckUpdates, Phase::WindowAccelerator, |s, _| {
+    direct(Bind::WindowCheckUpdates, Phase::WindowAccelerator, |s, tx| {
         if s.window.mode != crate::launch::Mode::Standalone || !crate::updater::manual_check_available(s) {
             return false;
         }
-        crate::updater::standalone::check(s);
+        crate::updater::standalone::check(s, tx);
         true
     }),
     // ── BeforePlugins (dispatched inside `App::shortcut` before plugin shortcuts) ────────────────

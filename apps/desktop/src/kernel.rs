@@ -93,6 +93,8 @@ pub(crate) fn build_standalone() -> Kernel<App> {
     #[cfg(not(target_arch = "wasm32"))]
     {
         b.add_stages(crate::tick::stage::ALL);
+        b.add_overlay_layers(&[crate::overlays::layer::DIALOG]);
+        b.add_overlay_key_bands(&[crate::overlays::key_band::MODAL]);
         b.with_feature(&crate::surfaces::updater::UpdaterFeature);
         b.with_feature(&crate::updater::standalone::UpdateDialog);
     }

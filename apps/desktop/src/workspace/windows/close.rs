@@ -76,6 +76,10 @@ impl App {
             // A run without the window list (headless) has nothing to hide with.
             CloseWindow::Hide => match self.app_handle() {
                 Some(app) => {
+                    #[cfg(not(target_arch = "wasm32"))]
+                    if self.window.mode == crate::launch::Mode::Standalone {
+                        crate::updater::standalone::window_closed(self);
+                    }
                     self.window.hidden = true;
                     self.window.focused = false;
                     super::set_focused(&self.window.id, false);
@@ -96,6 +100,10 @@ impl App {
         }
         match self.app_handle() {
             Some(app) if cfg!(target_os = "macos") && !rune::quitting() => {
+                #[cfg(not(target_arch = "wasm32"))]
+                if self.window.mode == crate::launch::Mode::Standalone {
+                    crate::updater::standalone::window_closed(self);
+                }
                 self.window.hidden = true;
                 self.window.focused = false;
                 super::set_focused(&self.window.id, false);

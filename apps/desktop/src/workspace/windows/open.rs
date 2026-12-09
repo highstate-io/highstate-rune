@@ -209,6 +209,9 @@ fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics:
     let (id, life) = (w.id.clone(), w.life);
     let mode = w.mode;
     let standalone = mode == LaunchMode::Standalone;
+    if standalone {
+        w.saved = frame;
+    }
     // What this window's view read from layout when it last rested or closed: its first view
     // is given the same rects, and runs once when the layout agrees with them.
     let layout = (!standalone && life.saved()).then(|| (store::load_layout(&id), id.clone()));

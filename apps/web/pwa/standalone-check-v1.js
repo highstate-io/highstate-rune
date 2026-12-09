@@ -1,4 +1,4 @@
-import { start as startCheck } from './check.js';
+import { start as startCheck } from './phone-check-v1.js';
 
 export function start(options) {
   startCheck({ ...options, watchStartup });

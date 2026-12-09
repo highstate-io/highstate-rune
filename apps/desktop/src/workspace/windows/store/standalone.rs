@@ -18,7 +18,29 @@ thread_local! {
 enum Observation {
     #[default]
     Opening,
+    /// Dimensions and show state may be known while the compositor has yet
+    /// to supply a frame with desktop coordinates.
+    #[cfg(not(target_arch = "wasm32"))]
+    AwaitingPlacement(Option<Frame>),
+    #[cfg(not(target_arch = "wasm32"))]
     Interactive,
+}
+
+#[derive(Clone, Copy)]
+pub(in crate::workspace::windows) enum Sample {
+    Full(Frame),
+    #[cfg(not(target_arch = "wasm32"))]
+    Geometry(Frame),
+}
+
+impl Sample {
+    fn frame(self) -> Frame {
+        match self {
+            Self::Full(frame) => frame,
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::Geometry(frame) => frame,
+        }
+    }
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -58,8 +80,8 @@ enum Event<'a> {
     },
     WindowList(&'a [String]),
     #[cfg(not(target_arch = "wasm32"))]
-    Presented { id: &'a str, frame: Option<Frame> },
-    Frame { id: &'a str, frame: Frame },
+    Presented { id: &'a str, sample: Option<Sample> },
+    Frame { id: &'a str, sample: Sample },
 }
 
 impl Placement {
@@ -119,21 +141,41 @@ impl Placement {
                 self.keep_edits();
             }
             #[cfg(not(target_arch = "wasm32"))]
-            Event::Presented { id, frame } => {
+            Event::Presented { id, sample } => {
                 let window = self.windows_mut()?.iter_mut().find(|window| window.id == id)?;
-                window.observation = Observation::Interactive;
-                let frame = frame?;
+                window.observation = match sample {
+                    Some(Sample::Full(_)) => Observation::Interactive,
+                    partial => Observation::AwaitingPlacement(partial.map(Sample::frame)),
+                };
+                let frame = sample?.frame();
                 if window.frame.replace(frame) == Some(frame) {
                     return None;
                 }
             }
-            Event::Frame { id, frame } => {
+            Event::Frame { id, sample } => {
                 let window = self.windows_mut()?.iter_mut().find(|window| window.id == id)?;
-                if window.frame.replace(frame) == Some(frame) {
-                    return None;
-                }
-                if matches!(window.observation, Observation::Interactive) {
+                let frame = sample.frame();
+                let updated = window.frame.replace(frame) != Some(frame);
+                let edited = match window.observation {
+                    Observation::Opening => false,
+                    #[cfg(not(target_arch = "wasm32"))]
+                    Observation::Interactive => updated,
+                    #[cfg(not(target_arch = "wasm32"))]
+                    Observation::AwaitingPlacement(before) => {
+                        window.observation = match sample {
+                            Sample::Full(_) => Observation::Interactive,
+                            Sample::Geometry(_) => Observation::AwaitingPlacement(Some(frame)),
+                        };
+                        before.is_some_and(|before| {
+                            (before.width, before.height, before.maximized, before.full_screen)
+                                != (frame.width, frame.height, frame.maximized, frame.full_screen)
+                        })
+                    }
+                };
+                if edited {
                     self.keep_edits();
+                } else if !updated {
+                    return None;
                 }
             }
         }
@@ -203,11 +245,11 @@ pub(super) fn save_ids(ids: &[String]) {
     dispatch(Event::WindowList(ids));
 }
 
-pub(super) fn save_frame(id: &str, frame: Frame) {
-    dispatch(Event::Frame { id, frame });
+pub(super) fn save_frame(id: &str, sample: Sample) {
+    dispatch(Event::Frame { id, sample });
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(in crate::workspace::windows) fn presented(id: &str, frame: Option<Frame>) {
-    dispatch(Event::Presented { id, frame });
+pub(in crate::workspace::windows) fn presented(id: &str, sample: Option<Sample>) {
+    dispatch(Event::Presented { id, sample });
 }

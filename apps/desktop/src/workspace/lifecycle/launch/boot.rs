@@ -183,15 +183,15 @@ pub fn product() -> win_install::Product {
     }
 }
 
-/// Builds of the same family and profile share an instance lock. Windows session tools have
-/// their own lock so COM can cold-start them while the standalone window is open.
+/// Builds of the same family, profile, and mode share an instance lock. Launches and URLs
+/// must reach the requested shell even when the other shell is open.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn instance_id(mode: super::Mode) -> String {
     use sha2::{Digest, Sha256};
     let data = crate::dirs::data().unwrap_or_default();
     let digest = Sha256::digest(data.display().to_string().to_lowercase().as_bytes());
     let tag: String = digest[..8].iter().map(|b| format!("{b:02x}")).collect();
-    let tools = if cfg!(windows) && mode == super::Mode::SessionTools { "-session-tools" } else { "" };
+    let tools = if mode == super::Mode::SessionTools { "-session-tools" } else { "" };
     format!("{}-{tag}{tools}", product().family())
 }
 

@@ -247,7 +247,10 @@ mod protocol {
     }
 
     fn dispatch(event: Event) {
-        let links = step(&mut LINKS.lock().unwrap_or_else(std::sync::PoisonError::into_inner), event);
+        // Keep the lock through submission to the notifier inbox: a new Ready click
+        // must not overtake the clicks just collected while registration was settling.
+        let mut state = LINKS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let links = step(&mut state, event);
         for url in links {
             if let Some(click) = rune_notify::click_from_url(&url) {
                 highstate_feature_notifications::clicked(&click);

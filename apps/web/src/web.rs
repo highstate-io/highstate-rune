@@ -28,7 +28,7 @@ fn page_args() -> Vec<String> {
     let Ok(params) = web_sys::UrlSearchParams::new_with_str(&search) else { return Vec::new() };
     let mut args = Vec::new();
     if let Some(value) = params.get("theme").filter(|value| matches!(value.as_str(), "light" | "dark")) {
-        args.extend(["--scheme".to_owned(), value]);
+        args.extend(["--theme".to_owned(), value]);
     }
     if let Some(value) = params.get("zoom").filter(|value| value.parse::<f32>().is_ok_and(f32::is_finite)) {
         args.extend(["--zoom".to_owned(), value]);
