@@ -205,6 +205,7 @@ pub struct Updater {
 /// A check or install a caller waits on, answered by the service's ticket.
 enum Waiting {
     Check(Ticket, Box<dyn FnOnce(Option<StateView>)>),
+    NativeCheck(Ticket, Box<dyn FnOnce(Option<View>)>),
     Install(Ticket, Box<dyn FnOnce(Option<String>)>),
 }
 
@@ -479,7 +480,7 @@ fn answer_waiting(service: &Rc<RefCell<UpdaterService>>) {
         let mut i = 0;
         while i < waiting.len() {
             let ticket = match &waiting[i] {
-                Waiting::Check(t, _) | Waiting::Install(t, _) => *t,
+                Waiting::Check(t, _) | Waiting::NativeCheck(t, _) | Waiting::Install(t, _) => *t,
             };
             let Some(answer) = service.take_answer(ticket) else {
                 i += 1;
@@ -487,8 +488,10 @@ fn answer_waiting(service: &Rc<RefCell<UpdaterService>>) {
             };
             match (waiting.remove(i), answer) {
                 (Waiting::Check(_, done), Answer::Checked(view)) => done(Some(view_state(&view, service.snapshot()))),
+                (Waiting::NativeCheck(_, done), Answer::Checked(view)) => done(Some(view)),
                 (Waiting::Install(_, done), Answer::Installed(result)) => done(result.err()),
                 (Waiting::Check(_, done), _) => done(None),
+                (Waiting::NativeCheck(_, done), _) => done(None),
                 (Waiting::Install(_, done), _) => done(None),
             }
         }
@@ -496,6 +499,22 @@ fn answer_waiting(service: &Rc<RefCell<UpdaterService>>) {
 }
 
 const NO_UPDATER: &str = "No updater runs in this build";
+
+pub fn manual_check_available(s: &dyn UpdaterHost) -> bool {
+    s.updater().service_ref().is_some_and(|service| {
+        !matches!(service.borrow().snapshot().state, View::Starting | View::Disabled | View::Installing(_))
+    })
+}
+
+fn check_native(s: &dyn UpdaterHost, done: impl FnOnce(Option<View>) + 'static) {
+    let Some(service) = s.updater().service_ref() else {
+        done(Some(View::Error(NO_UPDATER.into())));
+        return;
+    };
+    let ticket = service.borrow_mut().check();
+    WAITING.with_borrow_mut(|w| w.push(Waiting::NativeCheck(ticket, Box::new(done))));
+    answer_waiting(service);
+}
 
 /// Where the updater stands, as [`StateView`]; `None` while the service is still finding out
 /// (`View::Starting`) or when this copy never attached one (for example a secondary profile copy).

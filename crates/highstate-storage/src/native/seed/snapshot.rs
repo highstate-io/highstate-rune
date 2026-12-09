@@ -266,6 +266,32 @@ pub(in crate::native) fn open_quiet_db(db: &Path, max_bytes: u64) -> Option<Snap
     Some(Snapshot { source: Source::InPlace { db: db.to_owned(), opened }, conn: Some(conn) })
 }
 
+/// Reads only the requested rows in SQLite's private copy. Large legacy profiles
+/// cannot be deserialized into RAM and must not share the original WAL index.
+pub(in crate::native) fn with_placement_copy<T>(
+    db: &Path, wal: &Path, read: impl FnOnce(&Connection) -> rusqlite::Result<T>,
+) -> Option<T> {
+    let mut journal = db.as_os_str().to_owned();
+    journal.push("-journal");
+    let rollback_in_progress = || fs::symlink_metadata(Path::new(&journal)).is_ok_and(|m| m.len() > 0);
+    if rollback_in_progress() {
+        return None;
+    }
+    let before = read_stamp(db, wal).ok()?;
+    let dir = tempfile::Builder::new().prefix("highstate-placement-").tempdir().ok()?;
+    let copy = dir.path().join("placement.sqlite");
+    if !copy_file_capped(db, &copy, before.db_len).ok()? {
+        return None;
+    }
+    copy_file_capped(wal, &dir.path().join("placement.sqlite-wal"), before.wal_len).ok()?;
+    let after = read_stamp(db, wal).ok()?;
+    if rollback_in_progress() || !stamp_consistent(&before, &after) {
+        return None;
+    }
+    let conn = Connection::open_with_flags(copy, OpenFlags::SQLITE_OPEN_READ_WRITE).ok()?;
+    read(&conn).ok()
+}
+
 pub(super) enum SnapshotErr {
     NotFound,
     Retryable(String),

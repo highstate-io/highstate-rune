@@ -237,7 +237,7 @@ pub fn start_if_packaged(s: &mut App) {
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn manual_check_available(s: &App) -> bool {
-    highstate_feature_updater::state_view(s).is_some_and(|view| !matches!(view.phase, "disabled" | "installing"))
+    highstate_feature_updater::manual_check_available(s)
 }
 
 /// Reactive revision of the updater service (`0` on `wasm32`, where no updater runs).

@@ -34,6 +34,7 @@ impl Feature<App> for WindowServices {
             use crate::tick::stage;
 
             builder.schedule(stage::INGEST_LOCAL, "standalone.window-frame", |s, _, _| {
+                windows::store::poll_standalone_restore();
                 s.poll_window_frame();
                 false
             });
@@ -52,6 +53,13 @@ impl Feature<App> for WindowServices {
             }).after("standalone.storage-notice");
             builder.schedule(stage::REACT_STATUS, "standalone.toast", crate::status_toast::poll)
                 .after("standalone.announce");
+            builder.register_overlay(
+                highstate_kernel::OverlayRegistration::<App>::new("overlay.status_toast")
+                    .with_render(crate::overlays::layer::TOAST, |s, cx| {
+                        let width = cx.layout_with("zoom", |rect| rect[2]).unwrap_or_default();
+                        highstate_ui::toast::view_at_width(s, crate::palette::pal(s.dark(cx)), width).into_iter().collect()
+                    }),
+            );
             #[cfg(target_os = "macos")]
             {
                 builder.register_slot(&UPDATE_ITEM_ENABLED);
@@ -140,11 +148,7 @@ fn view(s: &App, cx: &mut Cx<App>) -> El {
         .pt(top + 24.0).pr(right + 24.0).pb(bottom + 24.0).pl(left + 24.0)
         .child(splash);
     #[cfg(not(target_arch = "wasm32"))]
-    let content = {
-        let viewport = cx.layout_with("zoom", |rect| rect[2]).unwrap_or_default();
-        content.children(s.kernel.overlay_dispatcher.render_all(s, cx))
-            .children(highstate_ui::toast::view_at_width(s, crate::palette::pal(s.dark(cx)), viewport))
-    };
+    let content = content.children(s.kernel.overlay_dispatcher.render_all(s, cx));
     content
 }
 
@@ -161,6 +165,7 @@ fn window_keys(s: &mut App, event: &rune::KeyEvent, tx: &mut rune::Tx) -> bool {
     if event.key == rune::Key::Escape && crate::shell::input::escape::key(s, event, tx) {
         return true;
     }
+    crate::status_toast::hotkey(s, event, tx);
     for (bind, zoom) in [(Bind::ZoomIn, 1), (Bind::ZoomOut, -1), (Bind::ZoomReset, 0)] {
         if bind.matches_tx(event, tx) {
             s.zoom_by(zoom, tx);

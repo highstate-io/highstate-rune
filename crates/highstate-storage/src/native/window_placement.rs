@@ -12,15 +12,26 @@ pub fn saved_window_placement(db: &Path) -> Option<Vec<Option<WindowFrame>>> {
     if !db.try_exists().ok()? {
         return Some(Vec::new());
     }
-    // Even SQLITE_OPEN_READ_ONLY can create WAL sidecars. Use the same
-    // immutable and in-memory readers used for the Desktop seed.
+    // Even SQLITE_OPEN_READ_ONLY can create WAL sidecars. Only open the
+    // source in place if SQLite can safely treat it as immutable.
     if let Some(snapshot) = snapshot::open_quiet_db(db, u64::MAX)
         && let Ok(windows) = read_snapshot(snapshot.conn())
         && snapshot.held()
     {
         return Some(windows);
     }
-    read_snapshot(&image::open_db(db).ok()?).ok()
+    let mut sidecar = db.as_os_str().to_owned();
+    sidecar.push("-wal");
+    let wal = Path::new(&sidecar);
+    if !wal.try_exists().ok()? {
+        return None;
+    }
+    if let Ok(conn) = image::open_files(db, wal)
+        && let Ok(windows) = read_snapshot(&conn)
+    {
+        return Some(windows);
+    }
+    snapshot::with_placement_copy(db, wal, read_snapshot)
 }
 
 fn read_snapshot(conn: &Connection) -> rusqlite::Result<Vec<Option<WindowFrame>>> {

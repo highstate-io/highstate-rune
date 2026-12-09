@@ -93,13 +93,26 @@ pub(crate) fn build_standalone() -> Kernel<App> {
     #[cfg(not(target_arch = "wasm32"))]
     {
         b.add_stages(crate::tick::stage::ALL);
-        b.add_overlay_layers(&[crate::overlays::layer::DIALOG]);
-        b.add_overlay_key_bands(&[crate::overlays::key_band::MODAL]);
+        b.add_overlay_layers(&[crate::overlays::layer::DIALOG, crate::overlays::layer::TOAST]);
+        b.add_overlay_key_bands(&[crate::overlays::key_band::POPUP, crate::overlays::key_band::MODAL]);
+        b.add_escape_bands(&[crate::overlays::escape_band::FALLBACK]);
+        register_toast_escape(&mut b);
         b.with_feature(&crate::surfaces::updater::UpdaterFeature);
         b.with_feature(&crate::updater::standalone::UpdateDialog);
     }
     b.with_feature(&crate::launch::standalone::WindowServices);
     b.build()
+}
+
+fn register_toast_escape(b: &mut KernelBuilder<App>) {
+    b.register_escape_layer(EscapeLayer::new(
+        "escape.toast",
+        crate::overlays::escape_band::FALLBACK,
+        |s| s.toast.current().is_some_and(|t| t.persistent),
+        |s, ev, tx| {
+            crate::status_toast::key(s, ev, tx);
+        },
+    ));
 }
 
 /// Builds a window's kernel with all decoupled features and core surfaces registered.
@@ -241,14 +254,7 @@ pub fn build() -> Kernel<App> {
         )
         .after("escape.toast"),
     );
-    b.register_escape_layer(EscapeLayer::new(
-        "escape.toast",
-        crate::overlays::escape_band::FALLBACK,
-        |s| s.toast.current().is_some_and(|t| t.persistent),
-        |s, ev, tx| {
-            crate::status_toast::key(s, ev, tx);
-        },
-    ));
+    register_toast_escape(&mut b);
     b.register_escape_layer(EscapeLayer::new(
         "escape.opening",
         crate::overlays::escape_band::SESSION_ACTION,

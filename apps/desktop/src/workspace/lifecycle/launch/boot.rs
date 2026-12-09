@@ -191,8 +191,10 @@ pub fn instance_id(mode: super::Mode) -> String {
     let data = crate::dirs::data().unwrap_or_default();
     let digest = Sha256::digest(data.display().to_string().to_lowercase().as_bytes());
     let tag: String = digest[..8].iter().map(|b| format!("{b:02x}")).collect();
-    let tools = if mode == super::Mode::SessionTools { "-session-tools" } else { "" };
-    format!("{}-{tag}{tools}", product().family())
+    // SessionTools still owns the old profile and receives launches forwarded to
+    // an already running pre-standalone build. The splash claims its own name.
+    let shell = if mode == super::Mode::Standalone { "-standalone" } else { "" };
+    format!("{}-{tag}{shell}", product().family())
 }
 
 /// Windows: the windows' title bar, taskbar and Alt+Tab icon, from icon resource 1 of the module

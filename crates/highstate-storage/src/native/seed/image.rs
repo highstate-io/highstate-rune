@@ -209,18 +209,18 @@ fn attempt(db: &Path, wal_file: &Path) -> Result<Connection, String> {
 /// `official_dir/drafts.sqlite` with its WAL applied, read-only, in memory. An error when it
 /// can't be read this way (written three times while it was read, over a cap, damaged).
 pub(super) fn open(official_dir: &Path) -> Result<Connection, String> {
-    open_db(&official_dir.join("drafts.sqlite"))
+    let db = official_dir.join("drafts.sqlite");
+    let wal = format!("{}-wal", db.display());
+    open_files(&db, wal.as_ref())
 }
 
-pub(in crate::native) fn open_db(db: &Path) -> Result<Connection, String> {
-    let mut wal = db.as_os_str().to_owned();
-    wal.push("-wal");
+pub(in crate::native) fn open_files(db: &Path, wal: &Path) -> Result<Connection, String> {
     let mut last = String::new();
     for attempt_no in 0..ATTEMPTS {
         if attempt_no > 0 {
             std::thread::sleep(Duration::from_millis(10u64 << attempt_no));
         }
-        match attempt(db, Path::new(&wal)) {
+        match attempt(db, wal) {
             Ok(conn) => return Ok(conn),
             Err(why) => last = why,
         }

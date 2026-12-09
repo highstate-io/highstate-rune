@@ -9,6 +9,15 @@ use highstate_storage::{AppStorage, Storage, StorageConfig};
 use crate::launch::Mode;
 
 #[cfg(not(target_arch = "wasm32"))]
+type LegacyWindows = Vec<Option<highstate_storage::WindowFrame>>;
+
+#[cfg(not(target_arch = "wasm32"))]
+thread_local! {
+    static LEGACY_READ: std::cell::RefCell<Option<std::sync::mpsc::Receiver<Option<LegacyWindows>>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn standalone_path(data: &std::path::Path) -> std::path::PathBuf {
     data.join("standalone").join("window.sqlite")
 }
@@ -59,7 +68,7 @@ pub(super) fn config(mode: Mode) -> Option<StorageConfig> {
 
 /// One-time placement copy from the old SQLite profile. Never open it for writing or import it.
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn previous_windows() -> Option<Vec<Option<highstate_storage::WindowFrame>>> {
+pub(crate) fn previous_windows() -> Option<LegacyWindows> {
     if !crate::attended() || crate::arg("--fixture").is_some() || crate::demo::requested() {
         return Some(Vec::new());
     }
@@ -68,10 +77,31 @@ pub(crate) fn previous_windows() -> Option<Vec<Option<highstate_storage::WindowF
     let (send, receive) = std::sync::mpsc::sync_channel(1);
     std::thread::Builder::new().name("highstate-previous-placement".into()).spawn(move || {
         let _ = send.send(highstate_storage::native::saved_window_placement(&path));
+        super::wake_all();
     }).ok()?;
-    // A cold disk or a large profile must not hold the first frame. The provisional
-    // profile stays eligible for an import on the next launch.
-    receive.recv_timeout(std::time::Duration::from_millis(40)).ok().flatten()
+    // A cold disk or a large WAL-backed profile must not hold the first frame.
+    // Keep an outstanding read so its result can be saved for the next launch.
+    match receive.recv_timeout(std::time::Duration::from_millis(40)) {
+        Ok(windows) => windows,
+        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => None,
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+            LEGACY_READ.with_borrow_mut(|pending| *pending = Some(receive));
+            None
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn take_previous_windows() -> Option<LegacyWindows> {
+    LEGACY_READ.with_borrow_mut(|pending| {
+        let windows = match pending.as_ref()?.try_recv() {
+            Ok(windows) => windows,
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => None,
+            Err(std::sync::mpsc::TryRecvError::Empty) => return None,
+        };
+        *pending = None;
+        windows
+    })
 }
 
 #[cfg(target_arch = "wasm32")]

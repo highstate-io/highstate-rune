@@ -10,7 +10,7 @@ use highstate_ui::widgets::{self, BODY, BODY_MED, DialogSize, Fit, button, sized
 use rune::{El, Tx, col, row, spacer, text};
 use rune_kit::ButtonVariant;
 
-use super::{StateView, UpdaterHost, check_with, install_with};
+use super::{UpdaterHost, check_native, install_with, machine::View};
 
 pub const OVERLAY_ID: &str = "dialog.standalone_update";
 
@@ -60,7 +60,7 @@ impl State {
 
 enum Event {
     Check(Operation),
-    Checked(Option<StateView>),
+    Checked(Option<View>),
     Confirm,
     Dismiss,
     WindowClosed,
@@ -89,21 +89,18 @@ fn step(state: &mut State, event: Event) -> Option<Effect> {
             let effect = Effect::Check(Rc::clone(&op.token));
             (State::Checking(op), Some(effect))
         }
-        (State::Checking(_), Event::Checked(Some(view))) if view.phase == "installing" => (State::Idle, None),
+        (State::Checking(_), Event::Checked(Some(View::Installing(_)))) => (State::Idle, None),
         (State::Checking(op), Event::Checked(view)) => {
             let effect = Effect::Open(op.return_focus.clone());
             let next = match view {
-                Some(view) if view.phase == "ready" => {
-                    State::Confirming(op, Prompt::Ready(view.version.unwrap_or_default()))
-                }
-                Some(view) if view.phase == "installed" => {
-                    State::ShowingResult(op, Prompt::Installed(view.version.unwrap_or_default()))
-                }
-                Some(view) if view.phase == "download-required" => {
-                    State::Confirming(op, Prompt::Download(view.version.unwrap_or_default()))
-                }
-                Some(view) if view.phase == "up-to-date" => State::ShowingResult(op, Prompt::UpToDate),
-                view => State::ShowingResult(op, Prompt::Error(view.and_then(|view| view.error))),
+                Some(View::Ready(version)) => State::Confirming(op, Prompt::Ready(version)),
+                Some(View::Installed(version)) => State::ShowingResult(op, Prompt::Installed(version)),
+                Some(View::DownloadRequired(version)) => State::Confirming(op, Prompt::Download(version)),
+                Some(View::UpToDate) => State::ShowingResult(op, Prompt::UpToDate),
+                Some(View::Error(error)) => State::ShowingResult(op, Prompt::Error(Some(error))),
+                Some(View::Starting) => State::ShowingResult(op, Prompt::Error(Some(super::NO_UPDATER.into()))),
+                Some(View::Disabled | View::Idle | View::Checking | View::Downloading(_) | View::Installing(_))
+                | None => State::ShowingResult(op, Prompt::Error(None)),
             };
             (next, Some(effect))
         }
@@ -190,7 +187,7 @@ impl StandaloneDialog {
         match effect {
             Effect::Check(token) => {
                 let (send, wake) = (self.send.clone(), self.wake);
-                check_with(host, move |view| reply(&send, wake, token, Event::Checked(view)));
+                check_native(host, move |view| reply(&send, wake, token, Event::Checked(view)));
                 false
             }
             Effect::Install(token) => {

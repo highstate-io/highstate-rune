@@ -119,6 +119,8 @@ pub fn load_frame(mode: Mode, id: &str) -> Option<Frame> {
 pub(super) use standalone::launch_ids as standalone_ids;
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) use standalone::presented as standalone_presented;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use standalone::poll_standalone_restore;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn save_standalone_geometry(id: &str, frame: Frame) {

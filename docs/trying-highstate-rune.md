@@ -9,7 +9,7 @@ cargo run --locked --profile dev-fast -p highstate-desktop
 On macOS, `apps/desktop/scripts/dev.sh` builds and installs `~/Applications/Highstate.app`.
 Highstate opens to a static placeholder. Use **File → New Window** (⇧⌘N) on macOS or Ctrl+Shift+N on Windows and Linux to open another one. Windows reopen where you left them. On the first standalone launch, Highstate can copy positions and sizes from its older SQLite profile. It saves standalone window preferences in a separate database. Session data and any pending profile import stay with the developer session tools.
 
-If the older profile cannot be read within the startup budget, Highstate uses provisional placement. It retries the copy on the next launch if the fallback windows and their placement stay as presented. A later move or resize reported by the window manager is preserved; filling in a missing coordinate alone does not count as a move.
+If the older profile cannot be read within the startup budget, Highstate uses provisional placement. A read that finishes in the background saves the recovered placement for the next launch, without changing the open windows. If the read fails, Highstate retries on the next launch. Both paths preserve later window list changes and moves or resizes reported by the window manager; filling in a missing coordinate alone does not count as a move.
 
 The registered Highstate URL scheme can open a new window. On Windows, the taskbar menu offers **New Window**. Project and session links display a notice in the standalone app.
 

@@ -68,6 +68,7 @@ enum Placement {
     #[serde(skip)]
     Loading,
     Provisional(Vec<WindowPlacement>),
+    RestoreOnLaunch { fallback: Vec<WindowPlacement>, recovered: Vec<WindowPlacement> },
     Saved(Vec<WindowPlacement>),
 }
 
@@ -82,6 +83,8 @@ enum Event<'a> {
         recovered: Option<Vec<WindowPlacement>>,
         first: WindowPlacement,
     },
+    #[cfg(not(target_arch = "wasm32"))]
+    LegacyReady(Vec<WindowPlacement>),
     WindowList(&'a [String]),
     #[cfg(not(target_arch = "wasm32"))]
     Presented { id: &'a str, frame: Option<Frame> },
@@ -94,6 +97,7 @@ impl Placement {
         match self {
             Self::Loading => &[],
             Self::Provisional(windows) | Self::Saved(windows) => windows,
+            Self::RestoreOnLaunch { fallback, .. } => fallback,
         }
     }
 
@@ -101,11 +105,12 @@ impl Placement {
         match self {
             Self::Loading => None,
             Self::Provisional(windows) | Self::Saved(windows) => Some(windows),
+            Self::RestoreOnLaunch { fallback, .. } => Some(fallback),
         }
     }
 
     fn keep_edits(&mut self) {
-        if let Self::Provisional(windows) = self {
+        if let Self::Provisional(windows) | Self::RestoreOnLaunch { fallback: windows, .. } = self {
             *self = Self::Saved(std::mem::take(windows));
         }
     }
@@ -133,6 +138,11 @@ impl Placement {
                 {
                     windows.push(first);
                 }
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            Event::LegacyReady(recovered) => {
+                let Self::Provisional(windows) = self else { return None };
+                *self = Self::RestoreOnLaunch { fallback: std::mem::take(windows), recovered };
             }
             Event::WindowList(ids) => {
                 let windows = self.windows_mut()?;
@@ -242,6 +252,9 @@ pub(in crate::workspace::windows) fn launch_ids() -> Vec<String> {
     let event = match stored {
         Some(placement @ Placement::Saved(_)) if !placement.windows().is_empty() => Event::Loaded(placement),
         Some(Placement::Provisional(windows)) => legacy(windows),
+        Some(Placement::RestoreOnLaunch { fallback, recovered }) => Event::LegacyRead {
+            provisional: fallback, recovered: Some(recovered), first: first_window(),
+        },
         _ => {
             let saved = earlier_windows("highstate.windowIds");
             if saved.is_empty() {
@@ -261,10 +274,25 @@ fn legacy(provisional: Vec<WindowPlacement>) -> Event<'static> {
     if provisional.len() > 1 {
         return Event::Migrated(provisional);
     }
-    let recovered = crate::storage::previous_windows().map(|frames| {
-        frames.into_iter().map(|frame| WindowPlacement::new(super::new_id(), frame)).collect()
-    });
-    Event::LegacyRead { provisional, recovered, first: WindowPlacement::new(super::new_id(), None) }
+    let recovered = crate::storage::previous_windows().map(recovered_windows);
+    Event::LegacyRead { provisional, recovered, first: first_window() }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn first_window() -> WindowPlacement {
+    WindowPlacement::new(super::new_id(), None)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn recovered_windows(frames: Vec<Option<Frame>>) -> Vec<WindowPlacement> {
+    frames.into_iter().map(|frame| WindowPlacement::new(super::new_id(), frame)).collect()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn poll_standalone_restore() {
+    if let Some(frames) = crate::storage::take_previous_windows() {
+        dispatch(Event::LegacyReady(recovered_windows(frames)));
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
