@@ -1,8 +1,10 @@
-use std::{path::Path, time::Duration};
+use std::path::Path;
 
-use rusqlite::{Connection, OpenFlags, OptionalExtension, Transaction};
+use rusqlite::{Connection, OptionalExtension, Transaction};
 
 use crate::WindowFrame;
+
+use super::seed::{image, snapshot};
 
 /// One read-only SQLite snapshot of the saved window list and frames. No windows
 /// is a valid result; `None` means the profile could not be read and can be retried.
@@ -10,13 +12,19 @@ pub fn saved_window_placement(db: &Path) -> Option<Vec<Option<WindowFrame>>> {
     if !db.try_exists().ok()? {
         return Some(Vec::new());
     }
-    read_snapshot(db).ok()
+    // Even SQLITE_OPEN_READ_ONLY can create WAL sidecars. Use the same
+    // immutable and in-memory readers used for the Desktop seed.
+    if let Some(snapshot) = snapshot::open_quiet_db(db, u64::MAX)
+        && let Ok(windows) = read_snapshot(snapshot.conn())
+        && snapshot.held()
+    {
+        return Some(windows);
+    }
+    read_snapshot(&image::open_db(db).ok()?).ok()
 }
 
-fn read_snapshot(db: &Path) -> rusqlite::Result<Vec<Option<WindowFrame>>> {
-    let mut conn = Connection::open_with_flags(db, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-    conn.busy_timeout(Duration::ZERO)?;
-    let tx = conn.transaction()?;
+fn read_snapshot(conn: &Connection) -> rusqlite::Result<Vec<Option<WindowFrame>>> {
+    let tx = conn.unchecked_transaction()?;
     let raw: Option<String> = tx.query_row(
         "SELECT value FROM state WHERE name = 'opencode.settings' AND key = 'windowIds'",
         [], |row| row.get(0),

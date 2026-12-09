@@ -183,7 +183,7 @@ struct Quiet {
 }
 
 /// `db` as nobody writing it leaves it; none when a WAL or a rollback journal is beside it, or it
-/// isn't a plain file of at most `MAX_SEED_DB_BYTES`.
+/// isn't a plain file.
 fn quiet(db: &Path) -> Option<Quiet> {
     let beside = |suffix: &str| PathBuf::from(format!("{}{suffix}", db.display()));
     // A WAL that exists, even empty, is a database someone has open.
@@ -191,7 +191,7 @@ fn quiet(db: &Path) -> Option<Quiet> {
         return None;
     }
     let meta = fs::symlink_metadata(db).ok()?;
-    if !meta.is_file() || meta.file_type().is_symlink() || meta.len() > MAX_SEED_DB_BYTES {
+    if !meta.is_file() || meta.file_type().is_symlink() {
         return None;
     }
     let (len, header) = read_prefix::<100>(db).ok()??;
@@ -210,13 +210,13 @@ enum Source {
 
 /// Read-only connection to the source database, an in-memory image, or a verified scratch copy. On drop, the
 /// connection closes before the scratch directory is removed.
-pub(super) struct Snapshot {
+pub(in crate::native) struct Snapshot {
     source: Source,
     conn: Option<Connection>,
 }
 
 impl Snapshot {
-    pub(super) fn conn(&self) -> &Connection {
+    pub(in crate::native) fn conn(&self) -> &Connection {
         self.conn.as_ref().expect("snapshot connection alive until drop")
     }
 
@@ -229,7 +229,7 @@ impl Snapshot {
     /// Whether what was read is what the database held all along: always for a copy or an image; for the file
     /// in place, when it is still as it was when it was opened (nothing wrote to it meanwhile).
     /// Ask after the last read; what a snapshot that didn't hold gave is thrown away.
-    pub(super) fn held(&self) -> bool {
+    pub(in crate::native) fn held(&self) -> bool {
         match &self.source {
             Source::Copy { .. } | Source::Image => true,
             Source::InPlace { db, opened } => quiet(db).as_ref() == Some(opened),
@@ -250,14 +250,20 @@ impl Drop for Snapshot {
 /// and `immutable`, so SQLite takes no lock, makes no `-shm` and reads only the pages asked for.
 /// None when it can't be read this way (a WAL beside it, not a database): [`open_snapshot`] then.
 pub(super) fn open_in_place(official_dir: &Path) -> Option<Snapshot> {
-    let db = official_dir.join("drafts.sqlite");
-    let opened = quiet(&db)?;
-    let uri = format!("file:{}?mode=ro&immutable=1", encode_uri_path(&db));
+    open_quiet_db(&official_dir.join("drafts.sqlite"), MAX_SEED_DB_BYTES)
+}
+
+pub(in crate::native) fn open_quiet_db(db: &Path, max_bytes: u64) -> Option<Snapshot> {
+    let opened = quiet(db)?;
+    if opened.len > max_bytes {
+        return None;
+    }
+    let uri = format!("file:{}?mode=ro&immutable=1", encode_uri_path(db));
     let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX | OpenFlags::SQLITE_OPEN_URI;
     let conn = Connection::open_with_flags(&uri, flags).ok()?;
     // The schema reads: it is a database SQLite can open this way.
     conn.query_row("SELECT count(*) FROM sqlite_master", [], |r| r.get::<_, i64>(0)).ok()?;
-    Some(Snapshot { source: Source::InPlace { db, opened }, conn: Some(conn) })
+    Some(Snapshot { source: Source::InPlace { db: db.to_owned(), opened }, conn: Some(conn) })
 }
 
 pub(super) enum SnapshotErr {

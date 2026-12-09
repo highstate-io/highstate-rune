@@ -13,7 +13,7 @@ const DEFAULT_SIZE: (f32, f32) = (1280.0, 800.0);
 /// The window's restored top-left position and content size, both in desktop pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Normal {
-    pub position: (i32, i32),
+    pub position: Option<(i32, i32)>,
     pub size: (u32, u32),
 }
 
@@ -44,14 +44,16 @@ impl Default for Placement {
 
 impl Placement {
     /// A window opening at `frame` (`fit`'s), or where the system puts a new one.
-    pub fn opening(frame: Option<&Frame>) -> Placement {
+    pub(super) fn opening(frame: Option<&Frame>, mode: crate::launch::Mode) -> Placement {
         let Some(f) = frame else { return Placement::default() };
+        let position = f.x.zip(f.y);
+        let keep_size = mode == crate::launch::Mode::Standalone && f.width > 0 && f.height > 0;
+        let normal = (position.is_some() || keep_size).then_some(Normal { position, size: (f.width, f.height) });
         let mode = match (f.full_screen, f.maximized) {
             (true, maximized) => Mode::FullScreen { maximized },
             (false, true) => Mode::Maximized,
             (false, false) => Mode::Restored,
         };
-        let normal = f.x.zip(f.y).map(|position| Normal { position, size: (f.width, f.height) });
         Placement::Opening { mode, normal }
     }
 
@@ -65,8 +67,8 @@ impl Placement {
             Placement::Opening { mode, normal } => (mode, normal),
             Placement::Placed { mode, normal, .. } => (mode, Some(normal)),
         };
-        let current = Normal { position: p.position, size: p.content_size };
-        let restore = p.restore.map(|(position, size)| Normal { position, size });
+        let current = Normal { position: Some(p.position), size: p.content_size };
+        let restore = p.restore.map(|(position, size)| Normal { position: Some(position), size });
         let (mode, normal) = match (p.full_screen, p.maximized) {
             // Full screen hides the frame it came from: keep the one from before it.
             (true, _) => (Mode::FullScreen { maximized: was_maximized(was) }, before.or(restore).unwrap_or(current)),
@@ -83,8 +85,8 @@ impl Placement {
     fn frame(self) -> Frame {
         let Placement::Placed { mode, normal, display } = self else { return Frame::default() };
         Frame {
-            x: Some(normal.position.0),
-            y: Some(normal.position.1),
+            x: normal.position.map(|p| p.0),
+            y: normal.position.map(|p| p.1),
             width: normal.size.0,
             height: normal.size.1,
             maximized: was_maximized(mode),

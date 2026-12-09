@@ -22,6 +22,11 @@ static CLOSE: Icon = Icon {
 /// of 600 pt or less, it leaves 16 pt on both sides and 16 pt below. [`toast_bottom`] lifts the
 /// stack 8 pt above `"dock"` or `"composer"` when they overlap the stack horizontally.
 pub fn view<S: ToastHost>(s: &S, p: &Pal) -> Option<El> {
+    view_at_width(s, p, s.viewport_width())
+}
+
+/// Render in a shell that measures its viewport separately from the toast host.
+pub fn view_at_width<S: ToastHost>(s: &S, p: &Pal, width: f32) -> Option<El> {
     let entries = s.toast().stack.entries();
     if entries.is_empty() {
         return None;
@@ -33,7 +38,6 @@ pub fn view<S: ToastHost>(s: &S, p: &Pal) -> Option<El> {
     let height = |id: u64| {
         entries.iter().find(|e| e.id == id).and_then(|e| rune::memo::layout_size(&key_of(e))).map_or(0.0, |[_, h]| h)
     };
-    let width = s.viewport_width();
     let narrow = width > 0.0 && width <= 600.0;
     let w = if narrow { (width - 32.0).max(0.0) } else { 320.0 };
     let mut reach = 0.0f32;

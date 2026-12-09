@@ -118,11 +118,11 @@ pub fn load_frame(mode: Mode, id: &str) -> Option<Frame> {
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) use standalone::launch_ids as standalone_ids;
 #[cfg(not(target_arch = "wasm32"))]
-pub(super) use standalone::{Sample as StandaloneSample, presented as standalone_presented};
+pub(super) use standalone::presented as standalone_presented;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn save_standalone_geometry(id: &str, frame: Frame) {
-    standalone::save_frame(id, StandaloneSample::Geometry(frame));
+    standalone::save_frame(id, standalone::Sample::Geometry(frame));
 }
 /// The key of a window's layout reads in its namespace.
 const LAYOUT: &str = "rune.layout";

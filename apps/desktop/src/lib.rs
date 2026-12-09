@@ -342,6 +342,22 @@ pub fn run_native() {
     if !headless() && !rune::single_instance(&launch::instance_id(mode)) {
         return launch::trace::finish(0);
     }
+    #[cfg(windows)]
+    let _session_tools_lock = if mode == launch::Mode::SessionTools && !headless() {
+        match highstate_feature_updater::shell_lock::session_tools() {
+            Ok(lock) => Some(lock),
+            Err(std::fs::TryLockError::WouldBlock) => {
+                eprintln!("Highstate is installing an update. Reopen SessionTools when it finishes.");
+                return launch::trace::finish(1);
+            }
+            Err(std::fs::TryLockError::Error(e)) => {
+                eprintln!("Could not open the Highstate update lock: {e}");
+                None
+            }
+        }
+    } else {
+        None
+    };
     storage::claimed();
     // Start/discover the local OpenCode background service (`servers::sidecar`, official
     // `BackgroundService`) and ask for the first reads now (`launch::head_start`).

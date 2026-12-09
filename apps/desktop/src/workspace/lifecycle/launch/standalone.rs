@@ -140,8 +140,11 @@ fn view(s: &App, cx: &mut Cx<App>) -> El {
         .pt(top + 24.0).pr(right + 24.0).pb(bottom + 24.0).pl(left + 24.0)
         .child(splash);
     #[cfg(not(target_arch = "wasm32"))]
-    let content = content.children(s.kernel.overlay_dispatcher.render_all(s, cx))
-        .children(crate::status_toast::view(s, crate::palette::pal(s.dark(cx))));
+    let content = {
+        let viewport = cx.layout_with("zoom", |rect| rect[2]).unwrap_or_default();
+        content.children(s.kernel.overlay_dispatcher.render_all(s, cx))
+            .children(highstate_ui::toast::view_at_width(s, crate::palette::pal(s.dark(cx)), viewport))
+    };
     content
 }
 
@@ -177,16 +180,22 @@ fn native_chrome(app: rune::App<App>) -> rune::App<App> {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn menu_items(update_enabled: bool) -> [rune::MenuItem<App>; 3] {
+fn menu_items(update_enabled: bool) -> Vec<rune::MenuItem<App>> {
     use highstate_i18n::t;
     use rune::MenuItem;
 
-    [
+    vec![
         MenuItem::new(t!("desktop.menu.newWindow"), |s: &mut App, _| {
             if !s.reveal() {
                 windows::new_window(s);
             }
         }).id("File/NewWindow").menu("File").key_equivalent("mod+shift+n".parse().unwrap()),
+        #[cfg(target_os = "macos")]
+        MenuItem::new(t!("desktop.menu.closeWindow"), App::close_window)
+            .id("File/CloseWindow").menu("File").key_equivalent("mod+shift+w".parse().unwrap()),
+        #[cfg(target_os = "macos")]
+        MenuItem::new(t!("rune.menu.file.closeAll"), App::close_all_windows)
+            .id("File/CloseAll").menu("File").alternate().key_equivalent("mod+alt+shift+w".parse().unwrap()),
         MenuItem::new(t!("rune.updater.check"), crate::updater::standalone::check)
             .id("App/CheckForUpdates").enabled(update_enabled),
         MenuItem::new(t!("desktop.menu.restart"), |_, tx| tx.relaunch()).id("App/Restart"),

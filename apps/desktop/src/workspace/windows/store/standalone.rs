@@ -19,6 +19,8 @@ enum Observation {
     #[default]
     Opening,
     #[cfg(not(target_arch = "wasm32"))]
+    OpeningGeometry,
+    #[cfg(not(target_arch = "wasm32"))]
     OpeningPlaced,
     /// Dimensions and show state may be known while the compositor has yet
     /// to supply a frame with desktop coordinates.
@@ -82,7 +84,7 @@ enum Event<'a> {
     },
     WindowList(&'a [String]),
     #[cfg(not(target_arch = "wasm32"))]
-    Presented { id: &'a str, sample: Option<Sample> },
+    Presented { id: &'a str, frame: Option<Frame> },
     Frame { id: &'a str, sample: Sample },
 }
 
@@ -144,24 +146,35 @@ impl Placement {
                 self.keep_edits();
             }
             #[cfg(not(target_arch = "wasm32"))]
-            Event::Presented { id, sample } => {
+            Event::Presented { id, frame } => {
                 let window = self.windows_mut()?.iter_mut().find(|window| window.id == id)?;
-                window.observation = match (window.observation, sample) {
-                    (Observation::OpeningPlaced, _) | (_, Some(Sample::Full(_))) => Observation::Interactive,
-                    (_, partial) => Observation::AwaitingPlacement(partial.map(Sample::frame)),
+                window.observation = match (window.observation, frame) {
+                    (Observation::OpeningPlaced, _) | (_, Some(_)) => Observation::Interactive,
+                    (Observation::OpeningGeometry, None) => Observation::AwaitingPlacement(window.frame),
+                    _ => Observation::AwaitingPlacement(None),
                 };
-                let frame = sample?.frame();
-                if window.frame.replace(frame) == Some(frame) {
+                if window.frame.replace(frame?) == frame {
                     return None;
                 }
             }
             Event::Frame { id, sample } => {
                 let window = self.windows_mut()?.iter_mut().find(|window| window.id == id)?;
                 let frame = sample.frame();
-                let updated = window.frame.replace(frame) != Some(frame);
+                let before = window.frame.replace(frame);
+                let updated = before != Some(frame);
                 let edited = match window.observation {
                     Observation::Opening => {
                         #[cfg(not(target_arch = "wasm32"))]
+                        {
+                            window.observation = match sample {
+                                Sample::Full(_) => Observation::OpeningPlaced,
+                                Sample::Geometry(_) => Observation::OpeningGeometry,
+                            };
+                        }
+                        false
+                    }
+                    #[cfg(not(target_arch = "wasm32"))]
+                    Observation::OpeningGeometry => {
                         if matches!(sample, Sample::Full(_)) {
                             window.observation = Observation::OpeningPlaced;
                         }
@@ -170,21 +183,14 @@ impl Placement {
                     #[cfg(not(target_arch = "wasm32"))]
                     Observation::OpeningPlaced => false,
                     #[cfg(not(target_arch = "wasm32"))]
-                    Observation::Interactive => updated,
+                    Observation::Interactive => before.is_some_and(|before| geometry_edited(before, frame, matches!(sample, Sample::Full(_)))),
                     #[cfg(not(target_arch = "wasm32"))]
                     Observation::AwaitingPlacement(before) => {
                         window.observation = match sample {
                             Sample::Full(_) => Observation::Interactive,
                             Sample::Geometry(_) => Observation::AwaitingPlacement(Some(frame)),
                         };
-                        before.is_some_and(|before| {
-                            let moved = matches!(sample, Sample::Full(_))
-                                && before.x.zip(before.y).zip(frame.x.zip(frame.y))
-                                    .is_some_and(|(before, after)| before != after);
-                            let resized = before.width > 0 && before.height > 0
-                                && (before.width, before.height) != (frame.width, frame.height);
-                            moved || resized || before.maximized != frame.maximized || before.full_screen != frame.full_screen
-                        })
+                        before.is_some_and(|before| geometry_edited(before, frame, false))
                     }
                 };
                 if edited {
@@ -196,6 +202,16 @@ impl Placement {
         }
         Some(self)
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn geometry_edited(before: Frame, after: Frame, observed_position: bool) -> bool {
+    // Outside restored mode the frame may carry requested restore bounds.
+    let moved = observed_position && !after.maximized && !after.full_screen
+        && before.x.zip(before.y).zip(after.x.zip(after.y))
+        .is_some_and(|(before, after)| before != after);
+    let resized = before.width > 0 && before.height > 0 && (before.width, before.height) != (after.width, after.height);
+    moved || resized || before.maximized != after.maximized || before.full_screen != after.full_screen
 }
 
 fn dispatch(event: Event<'_>) {
@@ -265,6 +281,6 @@ pub(super) fn save_frame(id: &str, sample: Sample) {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(in crate::workspace::windows) fn presented(id: &str, sample: Option<Sample>) {
-    dispatch(Event::Presented { id, sample });
+pub(in crate::workspace::windows) fn presented(id: &str, frame: Option<Frame>) {
+    dispatch(Event::Presented { id, frame });
 }

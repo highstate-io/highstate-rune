@@ -24,7 +24,7 @@ pub use state::{
     dismiss, dismiss_id, fail, fail_details, from_server, hotkey, key, noted, plain, poll, say,
     show, succeed, uploads_shown, visibility, waiting, write_title,
 };
-pub use view::{neutral_lift, view};
+pub use view::{neutral_lift, view, view_at_width};
 
 /// Default toast duration: five seconds.
 pub const DURATION: f64 = 5.0;

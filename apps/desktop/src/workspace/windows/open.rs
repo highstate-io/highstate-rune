@@ -204,7 +204,7 @@ pub(super) fn open(s: &App, mut w: Window, frame: Option<Frame>, inactive: bool)
 
 /// Window `w`'s spec: the app, at `frame` when it has one.
 fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics::Diagnostics) -> WindowSpec<App> {
-    w.placement = super::placement::Placement::opening(frame.as_ref());
+    w.placement = super::placement::Placement::opening(frame.as_ref(), w.mode);
     w.scale = display_scale(frame.as_ref()).unwrap_or(0.0);
     let (id, life) = (w.id.clone(), w.life);
     let mode = w.mode;

@@ -75,8 +75,6 @@ enum Trust {
     Anything,
 }
 
-pub(super) const INSTALL_IN_USE: &str = "Close the other Highstate process using this installation, then try the update again.";
-
 pub struct Windows {
     engine: Engine,
     version: String,
@@ -320,9 +318,9 @@ impl Windows {
         if receipt::at(&self.root).is_some_and(|r| r.version == version && r.sha256 == sha256) {
             return Ok(());
         }
-        if !win_install::running_under(&self.root).is_empty() {
-            return Err(INSTALL_IN_USE.to_owned());
-        }
+        // The helper takes the lock again after this process exits, closing the
+        // race with a SessionTools shell started after the preflight.
+        drop(super::shell_lock::for_update(&self.root)?);
         self.verify_quick(&dir)?;
         rune::marks::mark("update.handoff.verified");
         // The swap replaces the whole folder, so the setup's receipt goes into the next version.

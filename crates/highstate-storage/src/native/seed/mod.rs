@@ -14,8 +14,8 @@
 //!   settled migration does not run again.
 
 mod drafts;
-mod image;
-mod snapshot;
+pub(super) mod image;
+pub(super) mod snapshot;
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};

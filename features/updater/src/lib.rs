@@ -23,6 +23,8 @@ pub mod platform;
 pub mod policy;
 pub mod protocol;
 pub mod service;
+#[cfg(windows)]
+pub mod shell_lock;
 pub mod standalone_dialog;
 #[cfg(windows)]
 mod windows;

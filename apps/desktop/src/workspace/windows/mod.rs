@@ -420,14 +420,10 @@ impl App {
     #[cfg(not(target_arch = "wasm32"))]
     fn placement_presented(&mut self) {
         let frame = self.window_frame();
-        let sample = match frame {
-            Some(frame) => {
-                self.window.saved = Some(frame);
-                Some(store::StandaloneSample::Full(frame))
-            }
-            None => self.window.saved.map(store::StandaloneSample::Geometry),
-        };
-        store::standalone_presented(&self.window.id, sample);
+        if frame.is_some() {
+            self.window.saved = frame;
+        }
+        store::standalone_presented(&self.window.id, frame);
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -451,6 +447,7 @@ impl App {
         }
         frame.full_screen = geometry.full_screen;
         self.window.saved = Some(frame);
+        self.window.placement = placement::Placement::opening(Some(&frame), Mode::Standalone);
         store::save_standalone_geometry(&self.window.id, frame);
     }
 
