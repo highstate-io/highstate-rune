@@ -327,7 +327,7 @@ pub fn open(s: &mut App, url: &str, tx: &mut Tx) {
             return;
         }
         Some(Jump::Session(id)) => {
-            highstate_feature_notifications::clicked(&rune_notify::Click { id: String::new(), info: vec![("session".into(), id), ("server".into(), String::new())] });
+            crate::notifications::clicked(s, &rune_notify::Click { id: String::new(), info: vec![("session".into(), id), ("server".into(), String::new())] });
             return;
         }
         None => {}

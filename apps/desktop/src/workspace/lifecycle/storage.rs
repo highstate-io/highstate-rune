@@ -21,14 +21,14 @@ use serde_json::Value;
 use crate::launch::Mode;
 
 mod profile;
-#[cfg(windows)]
-pub(crate) use profile::session_profile_in_use;
 
 #[cfg(windows)]
 pub(crate) use profile::in_use as profile_in_use;
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) use profile::{previous_windows, take_previous_windows};
+pub(crate) use profile::read_previous_windows;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) type LegacyPlacementRead = std::sync::mpsc::Receiver<Option<Vec<Option<WindowFrame>>>>;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use profile::STANDALONE_PLACEMENT;

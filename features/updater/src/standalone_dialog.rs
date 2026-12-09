@@ -141,6 +141,10 @@ impl StandaloneDialog {
         Self { state: RefCell::new(State::Idle), send, receive, localize, wake }
     }
 
+    pub fn can_check(&self) -> bool {
+        matches!(*self.state.borrow(), State::Idle)
+    }
+
     pub fn check(&self, host: &mut dyn StandaloneHost, return_focus: Option<String>) {
         let window = host.update_dialog_window().to_owned();
         self.advance(host, Event::Check(Operation { window, token: Rc::new(()), return_focus }), None);
@@ -182,7 +186,12 @@ impl StandaloneDialog {
     }
 
     fn advance(&self, host: &mut dyn StandaloneHost, event: Event, tx: Option<&mut Tx>) -> bool {
-        let Some(effect) = step(&mut self.state.borrow_mut(), event) else { return false };
+        let was_available = self.can_check();
+        let effect = step(&mut self.state.borrow_mut(), event);
+        if self.can_check() != was_available {
+            (self.wake)();
+        }
+        let Some(effect) = effect else { return false };
         match effect {
             Effect::Check(token) => {
                 let (send, wake) = (self.send.clone(), self.wake);

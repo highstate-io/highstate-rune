@@ -48,7 +48,6 @@ function packagedModules(packaged) {
   const packageUrl = new URL(".", pathToFileURL(join(out, "app.js")))
   const modules = new Set(["app.js"])
   if (!bridge) modules.add("standalone-check-v1.js")
-  else if (available.has("check.js")) modules.add("check.js")
   for (const path of modules) {
     // JSON imports are assets too, but have no JS module dependencies.
     if (extname(path) === ".json") continue

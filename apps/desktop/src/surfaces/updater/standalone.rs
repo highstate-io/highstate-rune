@@ -40,6 +40,10 @@ impl StandaloneHost for App {
     }
 }
 
+pub(super) fn can_check() -> bool {
+    SHARED.with(StandaloneDialog::can_check)
+}
+
 pub(crate) fn check(s: &mut App, tx: &mut Tx) {
     if super::manual_check_available(s) {
         SHARED.with(|dialog| dialog.check(s, tx.focused().map(str::to_owned)));

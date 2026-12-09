@@ -9,15 +9,6 @@ use highstate_storage::{AppStorage, Storage, StorageConfig};
 use crate::launch::Mode;
 
 #[cfg(not(target_arch = "wasm32"))]
-type LegacyWindows = Vec<Option<highstate_storage::WindowFrame>>;
-
-#[cfg(not(target_arch = "wasm32"))]
-thread_local! {
-    static LEGACY_READ: std::cell::RefCell<Option<std::sync::mpsc::Receiver<Option<LegacyWindows>>>> =
-        const { std::cell::RefCell::new(None) };
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 fn standalone_path(data: &std::path::Path) -> std::path::PathBuf {
     data.join("standalone").join("window.sqlite")
 }
@@ -45,13 +36,6 @@ pub(crate) fn in_use(data: &std::path::Path) -> bool {
     })
 }
 
-#[cfg(windows)]
-pub(crate) fn session_profile_in_use() -> bool {
-    let Some(data) = crate::dirs::data() else { return false };
-    let lease = highstate_storage::native::profile_lease_path(&StorageConfig::app_path(&data));
-    std::fs::File::open(lease).is_ok_and(|f| matches!(f.try_lock(), Err(std::fs::TryLockError::WouldBlock)))
-}
-
 /// The database for a run with a person at it (or the harness standing in for one, under a
 /// scratch root); none keeps the run in memory.
 #[cfg(not(target_arch = "wasm32"))]
@@ -75,40 +59,20 @@ pub(super) fn config(mode: Mode) -> Option<StorageConfig> {
 
 /// One-time placement copy from the old SQLite profile. Never open it for writing or import it.
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn previous_windows() -> Option<LegacyWindows> {
-    if !crate::attended() || crate::arg("--fixture").is_some() || crate::demo::requested() {
-        return Some(Vec::new());
-    }
-    let Some(data) = crate::dirs::data() else { return Some(Vec::new()) };
-    let path = StorageConfig::app_path(&data);
+pub(crate) fn read_previous_windows() -> std::io::Result<super::LegacyPlacementRead> {
     let (send, receive) = std::sync::mpsc::sync_channel(1);
+    let data = crate::attended().then(crate::dirs::data).flatten();
+    let Some(data) = data.filter(|_| crate::arg("--fixture").is_none() && !crate::demo::requested()) else {
+        let _ = send.send(Some(Vec::new()));
+        return Ok(receive);
+    };
+    let path = StorageConfig::app_path(&data);
     std::thread::Builder::new().name("highstate-previous-placement".into()).spawn(move || {
-        let _ = send.send(highstate_storage::native::saved_window_placement(&path));
-        super::wake_all();
-    }).ok()?;
-    // A cold disk or a large WAL-backed profile must not hold the first frame.
-    // Keep an outstanding read so its result can be saved for the next launch.
-    match receive.recv_timeout(std::time::Duration::from_millis(40)) {
-        Ok(windows) => windows,
-        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => None,
-        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-            LEGACY_READ.with_borrow_mut(|pending| *pending = Some(receive));
-            None
+        if send.send(highstate_storage::native::saved_window_placement(&path)).is_ok() {
+            super::wake_all();
         }
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn take_previous_windows() -> Option<LegacyWindows> {
-    LEGACY_READ.with_borrow_mut(|pending| {
-        let windows = match pending.as_ref()?.try_recv() {
-            Ok(windows) => windows,
-            Err(std::sync::mpsc::TryRecvError::Disconnected) => None,
-            Err(std::sync::mpsc::TryRecvError::Empty) => return None,
-        };
-        *pending = None;
-        windows
-    })
+    })?;
+    Ok(receive)
 }
 
 #[cfg(target_arch = "wasm32")]

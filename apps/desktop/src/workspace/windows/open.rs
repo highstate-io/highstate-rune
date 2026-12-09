@@ -295,6 +295,7 @@ fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics:
         .on_frame_drawn(move |rt| {
             if standalone {
                 drawn.drawn(rt);
+                crate::launch::trace::drawn_shifts(rt);
                 return;
             }
             if let Some(hz) = display_hz.get() {

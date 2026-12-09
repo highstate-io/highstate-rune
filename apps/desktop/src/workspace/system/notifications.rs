@@ -179,6 +179,12 @@ pub fn event(app: &mut App, e: &crate::events::StreamEvent, sid: &str) {
     let _ = (app, e, sid);
 }
 
+/// A session link or a click opens its session through the notification inbox.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn clicked(_: &mut App, click: &rune_notify::Click) {
+    highstate_feature_notifications::clicked(click);
+}
+
 /// Only dedicated Windows notification activations select SessionTools during
 /// startup. A protocol URL alone does not establish that a notification exists.
 #[cfg(windows)]
@@ -203,17 +209,17 @@ fn legacy_click(url: &str) -> Option<rune_notify::Click> {
     (!click.id.is_empty() && click.get("session").is_some_and(|session| !session.is_empty())).then_some(click)
 }
 
-/// Route a legacy toast body to the existing session profile owner. A URL may
-/// never start SessionTools: if the owner went away, let go of any instance
-/// name the handoff acquired and exit before starting storage or a GUI.
+/// A legacy toast body can reach an incumbent SessionTools process. If there
+/// is none, release the claim before continuing with standalone startup.
 #[cfg(windows)]
 pub(crate) fn forward_legacy_activation(args: &[String]) -> bool {
     let [url] = args else { return false };
-    if legacy_click(url).is_none() || !crate::storage::session_profile_in_use() {
+    if legacy_click(url).is_none() {
         return false;
     }
     if rune::single_instance(&crate::launch::instance_id(crate::launch::Mode::SessionTools)) {
         rune::release_instance();
+        return false;
     }
     true
 }
