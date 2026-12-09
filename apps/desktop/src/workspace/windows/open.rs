@@ -264,7 +264,10 @@ fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics:
             // Stream batches wake the window for a quiet poll, which draws only what they change.
             if standalone {
                 #[cfg(windows)]
-                crate::notifications::repair_window_scheme();
+                {
+                    crate::notifications::repair_window_scheme();
+                    crate::jump_list::publish_windows();
+                }
                 ready.update_if(|s, _| {
                     #[cfg(not(target_arch = "wasm32"))]
                     s.placement_presented();

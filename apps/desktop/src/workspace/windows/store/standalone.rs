@@ -177,8 +177,12 @@ impl Placement {
                             Sample::Geometry(_) => Observation::AwaitingPlacement(Some(frame)),
                         };
                         before.is_some_and(|before| {
-                            (before.width, before.height, before.maximized, before.full_screen)
-                                != (frame.width, frame.height, frame.maximized, frame.full_screen)
+                            let moved = matches!(sample, Sample::Full(_))
+                                && before.x.zip(before.y).zip(frame.x.zip(frame.y))
+                                    .is_some_and(|(before, after)| before != after);
+                            let resized = before.width > 0 && before.height > 0
+                                && (before.width, before.height) != (frame.width, frame.height);
+                            moved || resized || before.maximized != frame.maximized || before.full_screen != frame.full_screen
                         })
                     }
                 };

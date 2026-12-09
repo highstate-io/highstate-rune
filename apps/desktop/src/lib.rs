@@ -389,8 +389,6 @@ pub fn run_native() {
         if mode == launch::Mode::SessionTools {
             launch::defer();
         }
-        #[cfg(windows)]
-        jump_list::publish_windows();
         rune::marks::mark("windows.launch");
         // Exit after quit_last without waiting for window and GPU teardown.
         QUIT_DIAGNOSTICS.with(|d| *d.borrow_mut() = Some(diagnostics.clone()));

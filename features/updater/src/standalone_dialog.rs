@@ -31,14 +31,22 @@ enum State {
     Checking(Operation),
     Confirming(Operation, Prompt),
     Installing(Operation),
+    InstallingDetached(Rc<()>),
     ShowingResult(Operation, Prompt),
 }
 
 impl State {
     fn operation(&self) -> Option<&Operation> {
         match self {
-            Self::Idle => None,
+            Self::Idle | Self::InstallingDetached(_) => None,
             Self::Checking(op) | Self::Confirming(op, _) | Self::Installing(op) | Self::ShowingResult(op, _) => Some(op),
+        }
+    }
+
+    fn token(&self) -> Option<&Rc<()>> {
+        match self {
+            Self::InstallingDetached(token) => Some(token),
+            state => state.operation().map(|op| &op.token),
         }
     }
 
@@ -72,6 +80,7 @@ enum Effect {
     Open(Option<String>),
     Close,
     Install(Rc<()>),
+    NotifyFailure(String),
 }
 
 fn step(state: &mut State, event: Event) -> Option<Effect> {
@@ -80,6 +89,7 @@ fn step(state: &mut State, event: Event) -> Option<Effect> {
             let effect = Effect::Check(Rc::clone(&op.token));
             (State::Checking(op), Some(effect))
         }
+        (State::Checking(_), Event::Checked(Some(view))) if view.phase == "installing" => (State::Idle, None),
         (State::Checking(op), Event::Checked(view)) => {
             let effect = Effect::Open(op.return_focus.clone());
             let next = match view {
@@ -108,8 +118,10 @@ fn step(state: &mut State, event: Event) -> Option<Effect> {
         (State::Confirming(..) | State::ShowingResult(..), Event::Dismiss | Event::WindowClosed) => {
             (State::Idle, Some(Effect::Close))
         }
-        (State::Installing(_), Event::Installed(None))
-        | (State::Checking(_) | State::Installing(_), Event::WindowClosed) => (State::Idle, None),
+        (State::Installing(op), Event::WindowClosed) => (State::InstallingDetached(op.token), None),
+        (State::InstallingDetached(_), Event::Installed(Some(error))) => (State::Idle, Some(Effect::NotifyFailure(error))),
+        (State::Installing(_) | State::InstallingDetached(_), Event::Installed(None))
+        | (State::Checking(_), Event::WindowClosed) => (State::Idle, None),
         (current, _) => (current, None),
     };
     *state = next;
@@ -148,7 +160,7 @@ impl StandaloneDialog {
         }
         let mut changed = false;
         while let Ok((token, event)) = self.receive.try_recv() {
-            if self.state.borrow().operation().is_some_and(|op| Rc::ptr_eq(&op.token, &token)) {
+            if self.state.borrow().token().is_some_and(|current| Rc::ptr_eq(current, &token)) {
                 changed |= self.advance(host, event);
             }
         }
@@ -193,6 +205,11 @@ impl StandaloneDialog {
             }
             Effect::Close => {
                 host.on_overlay_closed(OVERLAY_ID);
+                true
+            }
+            Effect::NotifyFailure(error) => {
+                let title = (self.localize)(highstate_i18n::locale().id(), "dialog.checkFailed.title", "Update Error");
+                host.toast_fail(title, error);
                 true
             }
         }

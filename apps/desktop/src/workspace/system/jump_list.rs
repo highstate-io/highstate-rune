@@ -1,10 +1,9 @@
 //! Window actions on the taskbar and Dock. Windows retains the list after exit,
 //! so its shared app identity advertises only actions the standalone shell accepts.
 //!
-//! It costs nothing at launch: the first list goes out from a poll after the window's first
-//! frame (and at least two seconds into the run), and later ones only when what they'd show changed, at most every
-//! two seconds, on polls the app runs anyway (no timer of its own). Rune commits it on a thread
-//! of its own; an unchanged list does nothing there either.
+//! Windows publishes its fixed list after the first standalone frame. The live Dock list
+//! is refreshed by existing polls, at most every two seconds. Rune commits each list off
+//! the UI thread and skips unchanged lists.
 
 #[cfg(not(target_arch = "wasm32"))]
 use rune::{JumpItem, JumpList};
@@ -16,13 +15,16 @@ pub fn poll(_: &mut App) {}
 
 #[cfg(windows)]
 pub fn publish_windows() {
-    let scheme = crate::launch::product().scheme().to_owned();
-    let list = JumpList::new().task(JumpItem::new(highstate_i18n::t!("desktop.menu.newWindow"), format!("{scheme}://new-window")));
-    if !crate::dirs::rooted() {
-        rune::set_jump_list(list);
-    } else if let Some(lead) = scratch_lead() {
-        rune::set_jump_list(list.lead(lead));
-    }
+    static PUBLISHED: std::sync::Once = std::sync::Once::new();
+    PUBLISHED.call_once(|| {
+        let scheme = crate::launch::product().scheme().to_owned();
+        let list = JumpList::new().task(JumpItem::new(highstate_i18n::t!("desktop.menu.newWindow"), format!("{scheme}://new-window")));
+        if !crate::dirs::rooted() {
+            rune::set_jump_list(list);
+        } else if let Some(lead) = scratch_lead() {
+            rune::set_jump_list(list.lead(lead));
+        }
+    });
 }
 
 /// What brings a scratch run's picks back to it, when they can come back: it has an identity of
