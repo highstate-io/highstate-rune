@@ -67,7 +67,7 @@ jobs:
     # that link and verifies that the environment allows only the main branch.
     environment: opencode-review
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 55
     env:
       OPENCODE_VERSION: 2.4.3
 
@@ -207,7 +207,7 @@ jobs:
 
       - name: Run the required independent reviews
         # Each pass runs under its own deadline, leaving time for publication.
-        timeout-minutes: 17
+        timeout-minutes: 27
         working-directory: review
         env:
           EXETROUTER_BASE_URL: ${{ vars.EXETROUTER_BASE_URL }}
@@ -238,12 +238,28 @@ jobs:
             cat "$RUNNER_TEMP/$pass.txt" "$RUNNER_TEMP/scope.txt" > "$RUNNER_TEMP/$pass.prompt"
             export XDG_DATA_HOME="$state/data" XDG_CACHE_HOME="$state/cache"
             export XDG_CONFIG_HOME="$state/config" XDG_STATE_HOME="$state/state"
-            if timeout --kill-after=10s 15m opencode run --standalone --agent reviewer \
+            if timeout --kill-after=10s 25m opencode run --standalone --agent reviewer \
               --model "exetrouter/$EXETROUTER_MODEL" --format json \
               < "$RUNNER_TEMP/$pass.prompt" > "$RUNNER_TEMP/$pass.jsonl"; then
               :
             else
               echo "OpenCode $pass review did not complete successfully (exit $?)."
+              # Only fixed counters: never publish reviewer text, tool output, or provider data.
+              local progress
+              if progress=$(timeout 5s jq -Rnc '
+                reduce (inputs | fromjson? | objects) as $event (
+                  {started_steps: 0, finished_steps: 0, tool_events: 0, error_events: 0};
+                  if $event.type == "step_start" then .started_steps += 1
+                  elif $event.type == "step_finish" then .finished_steps += 1
+                  elif $event.type == "tool_use" then .tool_events += 1
+                  elif $event.type == "error" then .error_events += 1
+                  else . end
+                )
+              ' "$RUNNER_TEMP/$pass.jsonl"); then
+                printf 'OpenCode %s review progress: %s\n' "$pass" "$progress"
+              else
+                printf 'OpenCode %s review progress unavailable.\n' "$pass"
+              fi
               return
             fi
             if timeout --kill-after=5s 10s jq -ser '
