@@ -28,10 +28,14 @@ const SEED_COPY_PREFIX: &str = ".seed-copy-";
 static COPY_SEQ: AtomicU64 = AtomicU64::new(1);
 
 /// Percent-encodes a filesystem path for a SQLite `file:` URI (`%`, `?`, `#`, spaces, non-ASCII).
-pub(super) fn encode_uri_path(path: &Path) -> String {
+pub(in crate::native) fn encode_uri_path(path: &Path) -> String {
     let raw = path.to_string_lossy().replace('\\', "/");
-    let mut out = String::with_capacity(raw.len() + 16);
-    for b in raw.bytes() {
+    encode_uri_bytes(raw.as_bytes())
+}
+
+pub(in crate::native) fn encode_uri_bytes(path: &[u8]) -> String {
+    let mut out = String::with_capacity(path.len() + 16);
+    for &b in path {
         let keep = b.is_ascii_alphanumeric() || matches!(b, b'/' | b':' | b'-' | b'_' | b'.' | b'~');
         if keep {
             out.push(b as char);
@@ -184,10 +188,9 @@ struct Quiet {
 
 /// `db` as nobody writing it leaves it; none when a WAL or a rollback journal is beside it, or it
 /// isn't a plain file.
-fn quiet(db: &Path) -> Option<Quiet> {
-    let beside = |suffix: &str| PathBuf::from(format!("{}{suffix}", db.display()));
+fn quiet(db: &Path, wal: &Path, journal: &Path) -> Option<Quiet> {
     // A WAL that exists, even empty, is a database someone has open.
-    if fs::symlink_metadata(beside("-wal")).is_ok() || fs::symlink_metadata(beside("-journal")).is_ok_and(|m| m.len() > 0) {
+    if fs::symlink_metadata(wal).is_ok() || fs::symlink_metadata(journal).is_ok_and(|m| m.len() > 0) {
         return None;
     }
     let meta = fs::symlink_metadata(db).ok()?;
@@ -203,7 +206,7 @@ enum Source {
     /// A verified private copy inside OUR profile directory, removed on drop.
     Copy { dir: PathBuf },
     /// The file itself, opened `immutable`: what it looked like when it was opened.
-    InPlace { db: PathBuf, opened: Quiet },
+    InPlace { db: PathBuf, wal: PathBuf, journal: PathBuf, opened: Quiet },
     /// The file with its WAL applied, in memory ([`super::image`]).
     Image,
 }
@@ -232,7 +235,7 @@ impl Snapshot {
     pub(in crate::native) fn held(&self) -> bool {
         match &self.source {
             Source::Copy { .. } | Source::Image => true,
-            Source::InPlace { db, opened } => quiet(db).as_ref() == Some(opened),
+            Source::InPlace { db, wal, journal, opened } => quiet(db, wal, journal).as_ref() == Some(opened),
         }
     }
 }
@@ -250,46 +253,26 @@ impl Drop for Snapshot {
 /// and `immutable`, so SQLite takes no lock, makes no `-shm` and reads only the pages asked for.
 /// None when it can't be read this way (a WAL beside it, not a database): [`open_snapshot`] then.
 pub(super) fn open_in_place(official_dir: &Path) -> Option<Snapshot> {
-    open_quiet_db(&official_dir.join("drafts.sqlite"), MAX_SEED_DB_BYTES)
+    let db = official_dir.join("drafts.sqlite");
+    let wal = PathBuf::from(format!("{}-wal", db.display()));
+    let journal = PathBuf::from(format!("{}-journal", db.display()));
+    open_quiet_db(&db, &wal, &journal, MAX_SEED_DB_BYTES, encode_uri_path)
 }
 
-pub(in crate::native) fn open_quiet_db(db: &Path, max_bytes: u64) -> Option<Snapshot> {
-    let opened = quiet(db)?;
+pub(in crate::native) fn open_quiet_db(
+    db: &Path, wal: &Path, journal: &Path, max_bytes: u64, encode_path: impl FnOnce(&Path) -> String,
+) -> Option<Snapshot> {
+    let opened = quiet(db, wal, journal)?;
     if opened.len > max_bytes {
         return None;
     }
-    let uri = format!("file:{}?mode=ro&immutable=1", encode_uri_path(db));
+    let uri = format!("file:{}?mode=ro&immutable=1", encode_path(db));
     let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX | OpenFlags::SQLITE_OPEN_URI;
     let conn = Connection::open_with_flags(&uri, flags).ok()?;
     // The schema reads: it is a database SQLite can open this way.
     conn.query_row("SELECT count(*) FROM sqlite_master", [], |r| r.get::<_, i64>(0)).ok()?;
-    Some(Snapshot { source: Source::InPlace { db: db.to_owned(), opened }, conn: Some(conn) })
-}
-
-/// Reads only the requested rows in SQLite's private copy. Large legacy profiles
-/// cannot be deserialized into RAM and must not share the original WAL index.
-pub(in crate::native) fn with_placement_copy<T>(
-    db: &Path, wal: &Path, read: impl FnOnce(&Connection) -> rusqlite::Result<T>,
-) -> Option<T> {
-    let mut journal = db.as_os_str().to_owned();
-    journal.push("-journal");
-    let rollback_in_progress = || fs::symlink_metadata(Path::new(&journal)).is_ok_and(|m| m.len() > 0);
-    if rollback_in_progress() {
-        return None;
-    }
-    let before = read_stamp(db, wal).ok()?;
-    let dir = tempfile::Builder::new().prefix("highstate-placement-").tempdir().ok()?;
-    let copy = dir.path().join("placement.sqlite");
-    if !copy_file_capped(db, &copy, before.db_len).ok()? {
-        return None;
-    }
-    copy_file_capped(wal, &dir.path().join("placement.sqlite-wal"), before.wal_len).ok()?;
-    let after = read_stamp(db, wal).ok()?;
-    if rollback_in_progress() || !stamp_consistent(&before, &after) {
-        return None;
-    }
-    let conn = Connection::open_with_flags(copy, OpenFlags::SQLITE_OPEN_READ_WRITE).ok()?;
-    read(&conn).ok()
+    let source = Source::InPlace { db: db.to_owned(), wal: wal.to_owned(), journal: journal.to_owned(), opened };
+    Some(Snapshot { source, conn: Some(conn) })
 }
 
 pub(super) enum SnapshotErr {

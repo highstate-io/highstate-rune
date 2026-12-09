@@ -185,14 +185,11 @@ pub fn clicked(_: &mut App, click: &rune_notify::Click) {
     highstate_feature_notifications::clicked(click);
 }
 
-/// A session notification may launch the app through COM or the installed URL scheme.
+/// Only dedicated Windows notification activations select SessionTools during
+/// startup. A protocol URL alone does not establish that a notification exists.
 #[cfg(windows)]
 pub(crate) fn is_session_activation(args: &[String]) -> bool {
-    let product = crate::launch::product();
-    args.iter().any(|arg| {
-        arg == "--toast-activated" || arg.eq_ignore_ascii_case("-Embedding")
-            || is_notification_url(arg, product.scheme())
-    })
+    args.iter().any(|arg| arg == "--toast-activated" || arg.eq_ignore_ascii_case("-Embedding"))
 }
 
 #[cfg(windows)]

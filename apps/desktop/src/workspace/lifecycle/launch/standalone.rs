@@ -20,7 +20,15 @@ static SPLASH: LazyLock<Pixels> = LazyLock::new(|| {
 static ANNOUNCEMENTS: Slot<Vec<crate::speech::Say>> = Slot::new();
 
 #[cfg(target_os = "macos")]
-static UPDATE_ITEM_ENABLED: Slot<bool> = Slot::new();
+static MENU: Slot<Menu> = Slot::new();
+
+#[cfg(target_os = "macos")]
+#[derive(Default, PartialEq, Eq)]
+enum Menu {
+    #[default]
+    BeforeLocalization,
+    Localized { update_enabled: bool },
+}
 
 pub(crate) struct WindowServices;
 
@@ -62,14 +70,15 @@ impl Feature<App> for WindowServices {
             );
             #[cfg(target_os = "macos")]
             {
-                builder.register_slot(&UPDATE_ITEM_ENABLED);
+                builder.register_slot(&MENU);
                 builder.schedule(stage::PERSIST_FLUSH, "standalone.update-menu", |s, _, _| {
                     let enabled = crate::updater::manual_check_available(s);
-                    if *s.kernel.slots.get(&UPDATE_ITEM_ENABLED) != enabled
+                    let menu = Menu::Localized { update_enabled: enabled };
+                    if *s.kernel.slots.get(&MENU) != menu
                         && let Some(app) = s.app_handle()
                         && app.set_menu(menu_items(enabled)).is_ok()
                     {
-                        *s.kernel.slots.get_mut(&UPDATE_ITEM_ENABLED) = enabled;
+                        *s.kernel.slots.get_mut(&MENU) = menu;
                     }
                     false
                 }).after("updater.poll_owed");

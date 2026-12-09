@@ -16,6 +16,7 @@ pub const OVERLAY_ID: &str = "dialog.standalone_update";
 
 pub trait StandaloneHost: UpdaterHost + AppOverlays {
     fn update_dialog_window(&self) -> &str;
+    fn set_update_prompt(&mut self, presentation: Presentation);
 }
 
 struct Operation {
@@ -29,17 +30,17 @@ enum State {
     #[default]
     Idle,
     Checking(Operation),
-    Confirming(Operation, Prompt),
+    Confirming(Operation),
     Installing(Operation),
     InstallingDetached(Rc<()>),
-    ShowingResult(Operation, Prompt),
+    ShowingResult(Operation),
 }
 
 impl State {
     fn operation(&self) -> Option<&Operation> {
         match self {
             Self::Idle | Self::InstallingDetached(_) => None,
-            Self::Checking(op) | Self::Confirming(op, _) | Self::Installing(op) | Self::ShowingResult(op, _) => Some(op),
+            Self::Checking(op) | Self::Confirming(op) | Self::Installing(op) | Self::ShowingResult(op) => Some(op),
         }
     }
 
@@ -47,13 +48,6 @@ impl State {
         match self {
             Self::InstallingDetached(token) => Some(token),
             state => state.operation().map(|op| &op.token),
-        }
-    }
-
-    fn prompt(&self) -> Option<&Prompt> {
-        match self {
-            Self::Confirming(_, prompt) | Self::ShowingResult(_, prompt) => Some(prompt),
-            _ => None,
         }
     }
 }
@@ -75,9 +69,13 @@ enum Prompt {
     Download(String),
 }
 
+/// Presentation owned and tracked by the host window.
+#[derive(Default)]
+pub struct Presentation(Option<Prompt>);
+
 enum Effect {
     Check(Rc<()>),
-    Open(Option<String>),
+    Open { focus: Option<String>, prompt: Prompt },
     Close,
     Install(Rc<()>),
     NotifyFailure(String),
@@ -91,26 +89,26 @@ fn step(state: &mut State, event: Event) -> Option<Effect> {
         }
         (State::Checking(_), Event::Checked(Some(View::Installing(_)))) => (State::Idle, None),
         (State::Checking(op), Event::Checked(view)) => {
-            let effect = Effect::Open(op.return_focus.clone());
-            let next = match view {
-                Some(View::Ready(version)) => State::Confirming(op, Prompt::Ready(version)),
-                Some(View::Installed(version)) => State::ShowingResult(op, Prompt::Installed(version)),
-                Some(View::DownloadRequired(version)) => State::Confirming(op, Prompt::Download(version)),
-                Some(View::UpToDate) => State::ShowingResult(op, Prompt::UpToDate),
-                Some(View::Error(error)) => State::ShowingResult(op, Prompt::Error(Some(error))),
-                Some(View::Starting) => State::ShowingResult(op, Prompt::Error(Some(super::NO_UPDATER.into()))),
+            let focus = op.return_focus.clone();
+            let (next, prompt) = match view {
+                Some(View::Ready(version)) => (State::Confirming(op), Prompt::Ready(version)),
+                Some(View::Installed(version)) => (State::ShowingResult(op), Prompt::Installed(version)),
+                Some(View::DownloadRequired(version)) => (State::Confirming(op), Prompt::Download(version)),
+                Some(View::UpToDate) => (State::ShowingResult(op), Prompt::UpToDate),
+                Some(View::Error(error)) => (State::ShowingResult(op), Prompt::Error(Some(error))),
+                Some(View::Starting) => (State::ShowingResult(op), Prompt::Error(Some(super::NO_UPDATER.into()))),
                 Some(View::Disabled | View::Idle | View::Checking | View::Downloading(_) | View::Installing(_))
-                | None => State::ShowingResult(op, Prompt::Error(None)),
+                | None => (State::ShowingResult(op), Prompt::Error(None)),
             };
-            (next, Some(effect))
+            (next, Some(Effect::Open { focus, prompt }))
         }
-        (State::Confirming(op, _), Event::Confirm) => {
+        (State::Confirming(op), Event::Confirm) => {
             let effect = Effect::Install(Rc::clone(&op.token));
             (State::Installing(op), Some(effect))
         }
         (State::Installing(op), Event::Installed(Some(error))) => {
-            let effect = Effect::Open(op.return_focus.clone());
-            (State::ShowingResult(op, Prompt::Error(Some(error))), Some(effect))
+            let effect = Effect::Open { focus: op.return_focus.clone(), prompt: Prompt::Error(Some(error)) };
+            (State::ShowingResult(op), Some(effect))
         }
         (State::Confirming(..) | State::ShowingResult(..), Event::Dismiss | Event::WindowClosed) => {
             (State::Idle, Some(Effect::Close))
@@ -191,16 +189,19 @@ impl StandaloneDialog {
                 false
             }
             Effect::Install(token) => {
+                host.set_update_prompt(Presentation::default());
                 host.on_overlay_closed(OVERLAY_ID);
                 let (send, wake) = (self.send.clone(), self.wake);
                 install_with(host, move |error| reply(&send, wake, token, Event::Installed(error)));
                 true
             }
-            Effect::Open(focus) => {
+            Effect::Open { focus, prompt } => {
+                host.set_update_prompt(Presentation(Some(prompt)));
                 host.on_overlay_opened(OVERLAY_ID, focus);
                 true
             }
             Effect::Close => {
+                host.set_update_prompt(Presentation::default());
                 host.on_overlay_closed(OVERLAY_ID);
                 true
             }
@@ -213,14 +214,10 @@ impl StandaloneDialog {
     }
 
     pub fn view<S: StandaloneHost + 'static>(
-        &self, host: &S, p: &Pal, win: [f32; 2],
+        &self, presentation: &Presentation, p: &Pal, win: [f32; 2],
         dismiss: fn(&mut S, &mut Tx), confirm: fn(&mut S, &mut Tx),
     ) -> Vec<El> {
-        if !self.is_owner(host) {
-            return Vec::new();
-        }
-        let state = self.state.borrow();
-        let Some(prompt) = state.prompt() else { return Vec::new() };
+        let Some(prompt) = &presentation.0 else { return Vec::new() };
         let lang = highstate_i18n::locale().id();
         let msg = |key, fallback| (self.localize)(lang, key, fallback);
         let (title, body, primary) = match prompt {

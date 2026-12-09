@@ -19,7 +19,6 @@ rusqlite = { version = "0.41", default-features = false, features = ["bundled", 
 highstate-search = { path = "../highstate-search" }
 highstate-servers = { path = "../highstate-servers" }
 memmap2 = "0.9"
-tempfile = "3"
 zstd = { version = "0.13", default-features = false }
 highstate-kit = { path = "../highstate-kit" }
 

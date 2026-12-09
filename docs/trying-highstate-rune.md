@@ -11,7 +11,9 @@ Highstate opens to a static placeholder. Use **File → New Window** (⇧⌘N) o
 
 If the older profile cannot be read within the startup budget, Highstate uses provisional placement. A read that finishes in the background saves the recovered placement for the next launch, without changing the open windows. If the read fails, Highstate retries on the next launch. Both paths preserve later window list changes and moves or resizes reported by the window manager; filling in a missing coordinate alone does not count as a move.
 
-The registered Highstate URL scheme can open a new window. On Windows, the taskbar menu offers **New Window**. Project and session links display a notice in the standalone app.
+Highstate reads a closed legacy profile in place. If there is a WAL, it reads a bounded snapshot in memory (up to 256 MiB for the database and 64 MiB for the WAL). Larger WAL-backed profiles remain eligible for a retry once the old app has checkpointed and closed its database. Highstate does not make a disk copy of the session profile.
+
+The registered Highstate URL scheme can open a new window. On Windows, the standalone shell publishes **New Window** to the taskbar menu. Project and session links display a notice in the standalone app. Windows notification activation through COM opens the session tools; a URL by itself does not switch modes.
 
 Highstate does not publish a desktop update feed. A supported desktop package built in debug mode with an explicit test feed checks after the first frame. To check manually in that configuration, use **Check for Updates…** from the macOS app menu or Ctrl+Shift+U on Windows and Linux. On macOS and Windows, the standalone shell owns updates. On Windows, close the session tools before installing an update.
 
