@@ -150,6 +150,9 @@ const staleSidecars = new Set(packaged.filter(path => /^(index\.html|sw\.js|mani
 const compressedSuffix = /\.(br|gz)$/
 // Keep the required package layout even when a directory has no matching shell files.
 for (const dir of ["icons", "fonts"]) readdirSync(join(out, dir))
+if (!bridge && !packaged.includes("branding/highstate-splash.png")) {
+  throw new Error("Missing required standalone splash: branding/highstate-splash.png")
+}
 const modules = packagedModules(packaged)
 const shell = [...new Set([
   "",

@@ -277,6 +277,10 @@ fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics:
             } else {
                 let wake = crate::launch::inbox_waker(ready.clone());
                 ready.update_if(move |s, tx| {
+                    #[cfg(windows)]
+                    if s.persists() && crate::arg("--fixture").is_none() {
+                        crate::jump_list::publish_windows();
+                    }
                     s.launch.inbox_wake = Some(wake);
                     crate::launch::ready(s, tx)
                 })

@@ -122,7 +122,8 @@ impl Placement {
             Event::LegacyRead { provisional, recovered, first } => {
                 *self = match recovered {
                     None => Self::Provisional(provisional),
-                    Some(recovered) if !provisional.is_empty() && recovered.iter().all(|w| w.frame.is_none()) => Self::Saved(provisional),
+                    Some(recovered) if !provisional.is_empty() && recovered.len() <= 1
+                        && recovered.iter().all(|w| w.frame.is_none()) => Self::Saved(provisional),
                     Some(recovered) => Self::Saved(recovered),
                 };
                 if let Some(windows) = self.windows_mut()

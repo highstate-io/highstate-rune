@@ -362,6 +362,11 @@ pub fn poll_owed(s: &mut dyn UpdaterHost) {
     }
 }
 
+/// Whether this debug build has an explicit test endpoint; Highstate has no production feed.
+pub fn debug_feed_configured() -> bool {
+    feed::debug_release_url().is_some()
+}
+
 /// Starts the update service, or joins this window to the one the first window started. Called
 /// after the first frame; the service's worker finds out whether this build updates
 /// (`platform::make`) off the UI thread, so this only creates channels and starts the thread.

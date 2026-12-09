@@ -582,6 +582,7 @@ fn register_core_systems(b: &mut KernelBuilder<App>) {
         s.kernel.slots.get_mut(&crate::prompt_history::PROMPTS).hydrate((*s.waker).clone());
         s.poll_window();
         s.poll_taskbar();
+        #[cfg(not(windows))]
         crate::jump_list::poll(s);
         // A window with its own id saves its frame itself (`windows`), as AppKit's one autosave
         // name can't tell windows apart.

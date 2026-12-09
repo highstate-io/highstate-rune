@@ -222,8 +222,14 @@ fn sync_install_on_quit_pref(s: &App) {
 /// shells can run concurrently from one installation, only standalone owns it.
 pub fn start_if_packaged(s: &mut App) {
     #[cfg(not(target_arch = "wasm32"))]
-    if !cfg!(any(windows, target_os = "macos")) || s.window.mode == crate::launch::Mode::Standalone {
-        highstate_feature_updater::start_if_packaged(s);
+    {
+        let allowed = match s.window.mode {
+            crate::launch::Mode::Standalone => highstate_feature_updater::debug_feed_configured(),
+            crate::launch::Mode::SessionTools => !cfg!(any(windows, target_os = "macos")),
+        };
+        if allowed {
+            highstate_feature_updater::start_if_packaged(s);
+        }
     }
     #[cfg(target_arch = "wasm32")]
     let _ = s;

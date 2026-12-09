@@ -1,16 +1,17 @@
 //! Window actions on the taskbar and Dock. Windows retains the list after exit,
 //! so its shared app identity advertises only actions the standalone shell accepts.
 //!
-//! Windows publishes its fixed list after the first standalone frame. The live Dock list
+//! Windows publishes its fixed list after the first standalone or persistent SessionTools frame. The live Dock list
 //! is refreshed by existing polls, at most every two seconds. Rune commits each list off
 //! the UI thread and skips unchanged lists.
 
 #[cfg(not(target_arch = "wasm32"))]
 use rune::{JumpItem, JumpList};
 
+#[cfg(not(windows))]
 use crate::App;
 
-#[cfg(any(windows, target_arch = "wasm32"))]
+#[cfg(target_arch = "wasm32")]
 pub fn poll(_: &mut App) {}
 
 #[cfg(windows)]
