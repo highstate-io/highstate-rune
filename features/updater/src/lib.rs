@@ -24,6 +24,9 @@ pub mod policy;
 pub mod protocol;
 pub mod service;
 #[cfg(windows)]
+pub mod shell_lock;
+pub mod standalone_dialog;
+#[cfg(windows)]
 mod windows;
 
 use std::cell::{Cell, RefCell};
@@ -33,8 +36,8 @@ use std::sync::OnceLock;
 
 use rune::Tx;
 
-use self::machine::View;
-use self::service::{Answer, Snapshot, Ticket, UpdaterService};
+use self::machine::{CheckResult, View};
+use self::service::{Completion, MakePlatform, Snapshot, Ticket, UpdateMode, UpdaterService};
 
 /// Build identity supplied by the host binary so binary provenance stays in the executable crate.
 #[derive(Clone, Copy, Debug)]
@@ -62,6 +65,9 @@ pub struct UpdaterConfig {
 pub trait UpdaterHost: highstate_kernel::AppEnv + highstate_kernel::AppFeedback {
     fn updater(&self) -> &Updater;
     fn updater_mut(&mut self) -> &mut Updater;
+    fn standalone_updates(&self) -> bool { false }
+    #[cfg(windows)]
+    fn previous_windows_update_profile(&self) -> Option<PathBuf> { None }
 }
 
 static CONFIG: OnceLock<UpdaterConfig> = OnceLock::new();
@@ -202,7 +208,13 @@ pub struct Updater {
 /// A check or install a caller waits on, answered by the service's ticket.
 enum Waiting {
     Check(Ticket, Box<dyn FnOnce(Option<StateView>)>),
-    Install(Ticket, Box<dyn FnOnce(Option<String>)>),
+    NativeCheck(Ticket, Box<dyn FnOnce(CheckResult)>),
+    Install(Ticket, Box<dyn FnOnce(InstallReply)>),
+}
+
+enum InstallReply {
+    Finished(Option<String>),
+    Blocked(machine::HandoffBlocked),
 }
 
 thread_local! {
@@ -361,6 +373,11 @@ pub fn poll_owed(s: &mut dyn UpdaterHost) {
     }
 }
 
+/// Whether this debug build has an explicit test endpoint; Highstate has no production feed.
+pub fn debug_feed_configured() -> bool {
+    feed::debug_release_url().is_some()
+}
+
 /// Starts the update service, or joins this window to the one the first window started. Called
 /// after the first frame; the service's worker finds out whether this build updates
 /// (`platform::make`) off the UI thread, so this only creates channels and starts the thread.
@@ -403,7 +420,9 @@ fn attach_service(s: &mut dyn UpdaterHost) {
             service
         }
         None => {
-            let service = Rc::new(RefCell::new(UpdaterService::start(Box::new(make_platform), build_version(), feed::feed_channel(), waker)));
+            let mode = if s.standalone_updates() { UpdateMode::Standalone } else { UpdateMode::Legacy };
+            let make = platform_factory(s, mode);
+            let service = Rc::new(RefCell::new(UpdaterService::start_mode(make, build_version(), feed::feed_channel(), waker, mode)));
             SHARED.with(|shared| *shared.borrow_mut() = Some(service.clone()));
             service
         }
@@ -417,6 +436,21 @@ fn attach_service(s: &mut dyn UpdaterHost) {
     updater.version = version;
     updater.channel = channel;
     step(&mut updater.state, LifecycleEvent::Attached { service, seen });
+}
+
+fn platform_factory(s: &dyn UpdaterHost, mode: UpdateMode) -> MakePlatform {
+    #[cfg(windows)]
+    if mode == UpdateMode::Standalone {
+        let previous = s.previous_windows_update_profile();
+        return Box::new(move || {
+            let platform = make_platform()?;
+            platform.recover_standalone_identity(previous.as_deref());
+            Some(platform)
+        });
+    }
+    #[cfg(not(windows))]
+    let _ = (s, mode);
+    Box::new(make_platform)
 }
 
 /// This build's platform updater, on the updater's worker thread.
@@ -471,23 +505,46 @@ fn answer_waiting(service: &Rc<RefCell<UpdaterService>>) {
         let mut i = 0;
         while i < waiting.len() {
             let ticket = match &waiting[i] {
-                Waiting::Check(t, _) | Waiting::Install(t, _) => *t,
+                Waiting::Check(t, _) | Waiting::NativeCheck(t, _) | Waiting::Install(t, _) => *t,
             };
-            let Some(answer) = service.take_answer(ticket) else {
+            let Some(answer) = service.take_completion(ticket) else {
                 i += 1;
                 continue;
             };
             match (waiting.remove(i), answer) {
-                (Waiting::Check(_, done), Answer::Checked(view)) => done(Some(view_state(&view, service.snapshot()))),
-                (Waiting::Install(_, done), Answer::Installed(result)) => done(result.err()),
+                (Waiting::Check(_, done), Completion::Checked { view, .. }) => done(Some(view_state(&view, service.snapshot()))),
+                (Waiting::NativeCheck(_, done), Completion::Checked { result, .. }) => done(result),
+                (Waiting::Install(_, done), Completion::Installed(result)) => done(InstallReply::Finished(result.err())),
+                (Waiting::Install(_, done), Completion::HandoffBlocked(why)) => done(InstallReply::Blocked(why)),
                 (Waiting::Check(_, done), _) => done(None),
-                (Waiting::Install(_, done), _) => done(None),
+                (Waiting::NativeCheck(_, done), _) => done(CheckResult::Status(View::Idle)),
+                (Waiting::Install(_, done), _) => done(InstallReply::Finished(None)),
             }
         }
     });
 }
 
 const NO_UPDATER: &str = "No updater runs in this build";
+
+pub fn manual_check_available(s: &dyn UpdaterHost) -> bool {
+    s.updater().service_ref().is_some_and(|service| {
+        !matches!(service.borrow().snapshot().state, View::Starting | View::Disabled | View::Installing(_))
+    })
+}
+
+fn check_native(s: &dyn UpdaterHost, done: impl FnOnce(CheckResult) + 'static) {
+    let Some(service) = s.updater().service_ref() else {
+        done(CheckResult::Status(View::Error(NO_UPDATER.into())));
+        return;
+    };
+    let ticket = service.borrow_mut().check();
+    wait_native_check(service, ticket, done);
+}
+
+fn wait_native_check(service: &Rc<RefCell<UpdaterService>>, ticket: Ticket, done: impl FnOnce(CheckResult) + 'static) {
+    WAITING.with_borrow_mut(|w| w.push(Waiting::NativeCheck(ticket, Box::new(done))));
+    answer_waiting(service);
+}
 
 /// Where the updater stands, as [`StateView`]; `None` while the service is still finding out
 /// (`View::Starting`) or when this copy never attached one (for example a secondary profile copy).
@@ -551,6 +608,38 @@ pub fn install_with(s: &dyn UpdaterHost, done: impl FnOnce(Option<String>) + 'st
         return;
     };
     let ticket = service.borrow_mut().install();
+    WAITING.with_borrow_mut(|w| w.push(Waiting::Install(ticket, Box::new(move |reply| {
+        let error = match reply {
+            InstallReply::Finished(error) => error,
+            InstallReply::Blocked(_) => None,
+        };
+        done(error);
+    }))));
+    answer_waiting(service);
+}
+
+/// Start or join the final check. An already superseded settled offer can be
+/// displayed immediately, without starting another check or an install.
+fn recheck_native(s: &dyn UpdaterHost, offer: &machine::Offer, done: impl FnOnce(CheckResult) + 'static) {
+    let Some(service) = s.updater().service_ref() else {
+        done(CheckResult::Status(View::Error(NO_UPDATER.into())));
+        return;
+    };
+    let check = service.borrow_mut().recheck_offer(offer);
+    match check {
+        Ok(ticket) => wait_native_check(service, ticket, done),
+        Err(result) => done(result),
+    }
+}
+
+fn install_confirmed_native(
+    s: &dyn UpdaterHost, offer: machine::Offer, done: impl FnOnce(InstallReply) + 'static,
+) {
+    let Some(service) = s.updater().service_ref().filter(|s| s.borrow().snapshot().state != View::Disabled) else {
+        done(InstallReply::Finished(Some(NO_UPDATER.into())));
+        return;
+    };
+    let ticket = service.borrow_mut().install_confirmed(offer);
     WAITING.with_borrow_mut(|w| w.push(Waiting::Install(ticket, Box::new(done))));
     answer_waiting(service);
 }

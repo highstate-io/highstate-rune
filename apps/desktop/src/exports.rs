@@ -4,11 +4,14 @@
 //! `workspace`, `surfaces`, `dialogs`, `stories`, `plugin_host`). Re-exporting them here keeps
 //! internal `crate::<module>::*` paths concise while `lib.rs` stays focused on crate bootstrap.
 
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use crate::shell::chrome::glyph_masks;
+
 #[allow(unused_imports)]
 pub(crate) use crate::shell::{
     appearance,
     appearance::{background, knobs, language, text_rendering},
-    chrome::{compositor, forms, glyph_masks, icons, scrollbar, status_toast, wheel, widgets},
+    chrome::{compositor, forms, icons, scrollbar, status_toast, wheel, widgets},
     commands,
     commands::type_to_compose,
     diag::{diagnostics, motion_log},
@@ -49,7 +52,7 @@ pub(crate) use crate::session::{
 #[allow(unused_imports)]
 pub(crate) use crate::workspace::{
     lifecycle::{
-        background_notice, idle, jobs, launch, new_session, new_worktree, page_sign_in, reconnect, restore, rune_mcp, start_location,
+        background_notice, idle, jobs, launch, new_session, new_worktree, reconnect, restore, rune_mcp, start_location,
         served, storage, tips,
     },
     projects,

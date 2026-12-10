@@ -117,6 +117,10 @@ impl Platform for Linux {
         Ok(self.engine.check_target(&self.target)?.map(|found| Target::External { version: found.version, url: self.latest() }))
     }
 
+    fn check_standalone(&self) -> Result<Option<Target>, String> {
+        self.engine.check_offer(&self.target, Some(&self.target))
+    }
+
     fn stage(&self, _progress: &dyn Fn(u64, u64)) -> Result<(), String> {
         Err("Linux builds update from a download".into())
     }

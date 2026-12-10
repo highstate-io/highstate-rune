@@ -66,7 +66,9 @@ impl App {
         match close_window(others, cfg!(target_os = "macos")) {
             CloseWindow::Close => {
                 #[cfg(not(target_arch = "wasm32"))]
-                if !cfg!(target_os = "macos") && !others && crate::background_notice::holds_quit(self, tx) {
+                if self.window.mode == crate::launch::Mode::SessionTools && !cfg!(target_os = "macos") && !others
+                    && crate::background_notice::holds_quit(self, tx)
+                {
                     return;
                 }
                 tx.close_window();
@@ -74,6 +76,10 @@ impl App {
             // A run without the window list (headless) has nothing to hide with.
             CloseWindow::Hide => match self.app_handle() {
                 Some(app) => {
+                    #[cfg(not(target_arch = "wasm32"))]
+                    if self.window.mode == crate::launch::Mode::Standalone {
+                        crate::updater::standalone::window_closed(self);
+                    }
                     self.window.hidden = true;
                     self.window.focused = false;
                     super::set_focused(&self.window.id, false);
@@ -94,6 +100,10 @@ impl App {
         }
         match self.app_handle() {
             Some(app) if cfg!(target_os = "macos") && !rune::quitting() => {
+                #[cfg(not(target_arch = "wasm32"))]
+                if self.window.mode == crate::launch::Mode::Standalone {
+                    crate::updater::standalone::window_closed(self);
+                }
                 self.window.hidden = true;
                 self.window.focused = false;
                 super::set_focused(&self.window.id, false);
@@ -113,7 +123,7 @@ impl App {
         true
     }
 
-    fn app_handle(&self) -> Option<rune::AppHandle<App>> {
+    pub(crate) fn app_handle(&self) -> Option<rune::AppHandle<App>> {
         let id = &self.window.id;
         OPEN.with(|o| o.borrow().iter().find(|w| &w.id == id).map(|w| w.app.clone()))
     }

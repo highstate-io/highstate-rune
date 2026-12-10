@@ -16,6 +16,9 @@ pub mod host;
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
+#[cfg(windows)]
+mod windows_delivery;
+
 use highstate_kit::servers::ServerKey;
 use rune::{Tx, Waker};
 use serde_json::Value;
@@ -407,17 +410,25 @@ impl Sink for System {
             .info("session", &note.session)
             .info("server", server)
             .info("window", &note.window);
-        rune_notify::post(&note.ask.as_ref().map_or(n.clone(), |ask| actions::buttons(n, ask)));
+        #[cfg(windows)]
+        let n = n.info("rune.id", &note.id);
+        let notification = note.ask.as_ref().map_or(n.clone(), |ask| actions::buttons(n, ask));
+        #[cfg(windows)]
+        windows_delivery::post(&note.id, notification);
+        #[cfg(not(windows))]
+        rune_notify::post(&notification);
     }
 
     fn remove(&mut self, id: &str) {
+        #[cfg(windows)]
+        windows_delivery::remove(id);
+        #[cfg(not(windows))]
         rune_notify::remove(&[id]);
     }
 
 }
 
-/// A notification's link, opened with the app (`deep_links`): its session opens as a click's
-/// does. On Windows every click comes this way, also the one that starts the app after it quit.
+/// A legacy notification link delivered to the running session tools.
 pub fn clicked(click: &rune_notify::Click) {
     Notifier::click(click.clone());
 }
@@ -442,10 +453,9 @@ pub fn identify(product: &win_install::Product, headless: bool) {
     let _ = (product, headless);
 }
 
-/// After the first frame, off the UI thread: the registered install's toasts open the app's
-/// scheme, so a toast left in the notification center starts it again; another copy (a zip, a
-/// build folder, a harness run) reads only, and its clicks reach it while it runs. Only the
-/// registered install writes, and only its own scheme when it went missing (`repair_scheme`). Then the toast activator is served (`rune_notify::serve_activations`).
+/// After the first frame, repairs the registered install's scheme and COM
+/// registration before posting toasts. A portable copy
+/// receives clicks through the notification's event while it runs.
 #[cfg(target_os = "windows")]
 pub fn settle_identity(product: &win_install::Product, headless: bool) {
     static SETTLED: std::sync::Once = std::sync::Once::new();
@@ -459,31 +469,36 @@ pub fn settle_identity(product: &win_install::Product, headless: bool) {
 #[cfg(target_os = "windows")]
 fn settle_once(product: win_install::Product) {
     let spawned = std::thread::Builder::new().name("opencode-identity".into()).spawn(move || {
-        let started = rune::time::Instant::now();
-        let Some(root) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(std::path::Path::to_path_buf)) else {
-            return;
-        };
-        let found = win_install::settle_identity(&product, &root);
-        // The registered install keeps its scheme pointed at itself; another copy, the exe renamed
-        // or a scratch `RUNE_DIRS_ROOT` run writes nothing (`repair_scheme` checks each).
-        if let Some(done) = win_install::repair_scheme(&product, &root) {
-            eprintln!("notifications: {done}");
-        }
-        if found == win_install::Identity::Installed
-            && let Err(e) = rune_notify::adopt(&rune_notify::Identity::new(product.id(), product.name()).activation(product.scheme()))
-        {
-            eprintln!("notifications: {e}");
-        }
-        // A toast's button reaches this process straight away where the install registered the
-        // activator; elsewhere the registration is inert and buttons act through the toast's event.
-        if let Err(e) = rune_notify::serve_activations(&product.toast_activator()) {
-            eprintln!("notifications: toast activator: {e}");
-        }
-        eprintln!("notifications: {} ({found:?}), settled in {} µs off the UI thread", product.id(), started.elapsed().as_micros());
+        settle_registration(&product);
+        windows_delivery::settled();
     });
     if let Err(e) = spawned {
         eprintln!("notifications: {e}");
+        windows_delivery::settled();
     }
+}
+
+#[cfg(target_os = "windows")]
+fn settle_registration(product: &win_install::Product) {
+    let started = rune::time::Instant::now();
+    let Some(root) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(std::path::Path::to_path_buf)) else {
+        return;
+    };
+    let found = win_install::settle_identity(product, &root);
+    if let Some(done) = win_install::repair_scheme(product, &root) {
+        eprintln!("notifications: {done}");
+    }
+    match win_install::repair_toast_activator(product, &root) {
+        Ok(Some(done)) => eprintln!("notifications: {done}"),
+        Ok(None) => {}
+        Err(e) => eprintln!("notifications: could not repair the toast activator: {e}"),
+    }
+    // The adopted identity has no protocol activation scheme: new toasts
+    // use the activator where registered, or their own event handler.
+    if let Err(e) = rune_notify::serve_activations(&product.toast_activator()) {
+        eprintln!("notifications: toast activator: {e}");
+    }
+    eprintln!("notifications: {} ({found:?}), settled in {} µs off the UI thread", product.id(), started.elapsed().as_micros());
 }
 
 #[cfg(not(target_os = "windows"))]

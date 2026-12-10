@@ -212,6 +212,12 @@ fn ns(t: Instant) -> u64 {
     }
 }
 
+pub(crate) fn drawn_shifts(rt: &rune::Runtime<App>) {
+    if on() && super::shifts::on() {
+        super::shifts::drawn(rt, BOOT.get().map_or(0, |b| Instant::now().checked_duration_since(b.at).unwrap_or_default().as_millis()));
+    }
+}
+
 /// After a frame drew: the first with the session's messages, and the first with live content
 /// (the window's server answered and Home, a draft or the session with messages shows), then
 /// each frame that changed what the window shows, until `pixels.stable`.
@@ -220,7 +226,7 @@ pub fn drawn(rt: &rune::Runtime<App>) {
         return;
     }
     let s = &rt.state;
-    super::shifts::drawn(rt, BOOT.get().map_or(0, |b| Instant::now().checked_duration_since(b.at).unwrap_or_default().as_millis()));
+    drawn_shifts(rt);
     #[cfg(not(target_arch = "wasm32"))]
     let _ = FIRST_IO.get_or_init(|| (io_counters(), crate::flag("--launch-trace-threads").then(threads).unwrap_or_default()));
     let rows = s.painted_session().map_or(0, |(_, rows)| rows);
@@ -316,6 +322,15 @@ fn settle(tx: &mut Tx) {
 
 /// `poll`: a traced quit, once, when it's due.
 pub fn poll(tx: &mut Tx) {
+    poll_with_ready_mark(tx, "content.live");
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn poll_standalone(tx: &mut Tx) {
+    poll_with_ready_mark(tx, "frame.first.presented");
+}
+
+fn poll_with_ready_mark(tx: &mut Tx, ready: &str) {
     if on() {
         settle(tx);
     }
@@ -330,7 +345,7 @@ pub fn poll(tx: &mut Tx) {
         arm(&QUIT_WAKE, Instant::now() + Duration::from_millis(50), tx);
         return;
     };
-    let live = at("content.live");
+    let live = at(ready);
     let due = live.unwrap_or(first + CONTENT_WAIT) + after;
     let now = Instant::now();
     if now < due {

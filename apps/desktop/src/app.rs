@@ -463,7 +463,7 @@ impl App {
     pub fn set_zoom(&mut self, dir: i32) {
         *self.zoom = shortcuts::step_zoom(*self.zoom, dir);
         self.gestures.zoom_pinch.leveled();
-        if self.persists() {
+        if self.persists() || self.window.mode == launch::Mode::Standalone {
             tabs::save_zoom(*self.zoom);
         }
     }

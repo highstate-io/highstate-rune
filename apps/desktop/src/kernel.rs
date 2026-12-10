@@ -85,6 +85,39 @@ impl AppOverlays for App {
     fn on_overlay_closed(&mut self, id: &'static str) {
         let _ = self.kernel.step_overlay(OverlayEvent::Close(id));
     }
+
+    fn on_overlay_closed_with_tx(&mut self, id: &'static str, tx: &mut rune::Tx) {
+        let effects = self.kernel.step_overlay(OverlayEvent::Close(id));
+        self.kernel.overlay_dispatcher.clone().apply_effects(&effects, self, tx);
+    }
+}
+
+/// Registers the standalone shell's window services and packaged updater.
+pub(crate) fn build_standalone() -> Kernel<App> {
+    let mut b = KernelBuilder::new();
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        b.add_stages(crate::tick::stage::ALL);
+        b.add_overlay_layers(&[crate::overlays::layer::DIALOG, crate::overlays::layer::TOAST]);
+        b.add_overlay_key_bands(&[crate::overlays::key_band::POPUP, crate::overlays::key_band::MODAL]);
+        b.add_escape_bands(&[crate::overlays::escape_band::FALLBACK]);
+        register_toast_escape(&mut b);
+        b.with_feature(&crate::surfaces::updater::UpdaterFeature);
+        b.with_feature(&crate::updater::standalone::UpdateDialog);
+    }
+    b.with_feature(&crate::launch::standalone::WindowServices);
+    b.build()
+}
+
+fn register_toast_escape(b: &mut KernelBuilder<App>) {
+    b.register_escape_layer(EscapeLayer::new(
+        "escape.toast",
+        crate::overlays::escape_band::FALLBACK,
+        |s| s.toast.current().is_some_and(|t| t.persistent),
+        |s, ev, tx| {
+            crate::status_toast::key(s, ev, tx);
+        },
+    ));
 }
 
 /// Builds a window's kernel with all decoupled features and core surfaces registered.
@@ -99,8 +132,6 @@ pub fn build() -> Kernel<App> {
     b.with_feature(&crate::surfaces::egg::EggFeature);
     #[cfg(feature = "office")]
     b.with_feature(&crate::surfaces::office::OfficeFeature);
-    #[cfg(not(target_arch = "wasm32"))]
-    b.with_feature(&crate::surfaces::updater::UpdaterFeature);
     b.with_feature(&crate::line_comments::AnnotationsFeature);
     b.with_feature(&crate::attachments::ComposerInputFeature);
     b.with_feature(&crate::connect::ConnectFeature);
@@ -226,14 +257,7 @@ pub fn build() -> Kernel<App> {
         )
         .after("escape.toast"),
     );
-    b.register_escape_layer(EscapeLayer::new(
-        "escape.toast",
-        crate::overlays::escape_band::FALLBACK,
-        |s| s.toast.current().is_some_and(|t| t.persistent),
-        |s, ev, tx| {
-            crate::status_toast::key(s, ev, tx);
-        },
-    ));
+    register_toast_escape(&mut b);
     b.register_escape_layer(EscapeLayer::new(
         "escape.opening",
         crate::overlays::escape_band::SESSION_ACTION,
@@ -355,14 +379,9 @@ fn register_core_systems(b: &mut KernelBuilder<App>) {
         crate::text_rendering::poll(s, tx);
         false
     });
-    // Precaution: `updater.poll` reads `I18N` via `t!("common.requestFailed")` before locale changes.
-    let language_poll = b.schedule(stage::INGEST_LOCAL, "language.poll", |s, _, tx| {
+    b.schedule(stage::INGEST_LOCAL, "language.poll", |s, _, tx| {
         crate::language::poll(s, tx)
     });
-    #[cfg(not(target_arch = "wasm32"))]
-    language_poll.after("updater.poll");
-    #[cfg(target_arch = "wasm32")]
-    let _ = language_poll;
 
     // Precaution: `notifications.poll` can change `route` or answer `pending`/`requests` read by `speech.poll`.
     let speech_poll = b.schedule(stage::INGEST_DISPATCH, "speech.poll", |s, _, tx| {
@@ -567,6 +586,7 @@ fn register_core_systems(b: &mut KernelBuilder<App>) {
         s.kernel.slots.get_mut(&crate::prompt_history::PROMPTS).hydrate((*s.waker).clone());
         s.poll_window();
         s.poll_taskbar();
+        #[cfg(not(windows))]
         crate::jump_list::poll(s);
         // A window with its own id saves its frame itself (`windows`), as AppKit's one autosave
         // name can't tell windows apart.

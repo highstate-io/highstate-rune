@@ -285,9 +285,30 @@ fn folder_name(dir: &str) -> String {
         .to_owned()
 }
 
-/// `App::on_open_url`.
+/// Standalone only accepts the window action; session and project links cannot opt in to OpenCode.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn open_standalone(s: &mut App, url: &str, tx: &mut Tx) {
+    let product = crate::launch::product();
+    let own = product.scheme();
+    if jump(url, own) == Some(Jump::NewWindow) {
+        if !s.reveal() {
+            crate::windows::new_window(s);
+        }
+    } else if url.trim().split_once("://").is_some_and(|(scheme, _)| scheme.eq_ignore_ascii_case(own)) {
+        s.reveal();
+        crate::status_toast::say(s, "Highstate can't open this link", "Project and session links are unavailable in standalone Highstate.");
+        tx.instant();
+    }
+}
+
+/// `App::on_open_url` for the opt-in session tools.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn open(s: &mut App, url: &str, tx: &mut Tx) {
+    #[cfg(windows)]
+    if crate::notifications::open_notification_url(url) {
+        return;
+    }
+    #[cfg(not(windows))]
     if let Some(click) = rune_notify::click_from_url(url) {
         crate::notifications::clicked(s, &click);
         return;

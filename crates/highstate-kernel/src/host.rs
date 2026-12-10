@@ -76,4 +76,7 @@ pub trait AppFeedback {
 pub trait AppOverlays {
     fn on_overlay_opened(&mut self, _id: &'static str, _return_focus: Option<String>) {}
     fn on_overlay_closed(&mut self, _id: &'static str) {}
+    fn on_overlay_closed_with_tx(&mut self, id: &'static str, _tx: &mut rune::Tx) {
+        self.on_overlay_closed(id);
+    }
 }

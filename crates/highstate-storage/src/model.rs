@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 /// Window geometry from Electron's `window-state-<id>.json`, including the display it was saved
 /// on. In desktop pixels, `x` and `y` locate the frame's top-left corner; `width` and `height`
 /// measure the content.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct WindowFrame {
     pub x: Option<i32>,
     pub y: Option<i32>,

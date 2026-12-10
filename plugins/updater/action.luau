@@ -23,6 +23,9 @@ local function main(state: UpdaterState?): Action
     elseif phase == "installing" then
         return { label = "action.installing" }
     elseif phase == "disabled" then
+        if state.error == "standalone-only" then
+            return { label = "action.unavailable", description = "check.standaloneOnly" }
+        end
         -- The host says `isolated` when it keeps updates off in a scratch-root run.
         return { label = "action.unavailable", description = if state.error == "isolated" then "check.isolated" else "check.unavailable" }
     end

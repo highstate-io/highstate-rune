@@ -13,7 +13,7 @@ const DEFAULT_SIZE: (f32, f32) = (1280.0, 800.0);
 /// The window's restored top-left position and content size, both in desktop pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Normal {
-    pub position: (i32, i32),
+    pub position: Option<(i32, i32)>,
     pub size: (u32, u32),
 }
 
@@ -31,43 +31,76 @@ pub enum Mode {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Placement {
     /// Opened as `mode` at `normal` (what it was saved with; none for a new window), not read yet.
-    Opening { mode: Mode, normal: Option<Normal> },
+    Opening { mode: Mode, normal: Option<Normal>, display: Option<[i32; 4]> },
     /// Read: shown as `mode` on `display`, restoring to `normal`.
     Placed { mode: Mode, normal: Normal, display: Option<[i32; 4]> },
 }
 
 impl Default for Placement {
     fn default() -> Self {
-        Placement::Opening { mode: Mode::Restored, normal: None }
+        Placement::Opening { mode: Mode::Restored, normal: None, display: None }
+    }
+}
+
+pub(super) enum Observation {
+    Full(WindowPlacement),
+    #[cfg(not(target_arch = "wasm32"))]
+    Geometry(rune::WindowGeometry),
+    IgnoreMinimized,
+    Unavailable,
+}
+
+impl From<Option<WindowPlacement>> for Observation {
+    fn from(placement: Option<WindowPlacement>) -> Self {
+        match placement {
+            Some(p) if p.minimized => Self::IgnoreMinimized,
+            Some(p) => Self::Full(p),
+            None => Self::Unavailable,
+        }
     }
 }
 
 impl Placement {
     /// A window opening at `frame` (`fit`'s), or where the system puts a new one.
-    pub fn opening(frame: Option<&Frame>) -> Placement {
+    pub(super) fn opening(frame: Option<&Frame>, mode: crate::launch::Mode) -> Placement {
         let Some(f) = frame else { return Placement::default() };
+        let position = f.x.zip(f.y);
+        let keep_size = mode == crate::launch::Mode::Standalone && f.width > 0 && f.height > 0;
+        let normal = (position.is_some() || keep_size).then_some(Normal { position, size: (f.width, f.height) });
         let mode = match (f.full_screen, f.maximized) {
             (true, maximized) => Mode::FullScreen { maximized },
             (false, true) => Mode::Maximized,
             (false, false) => Mode::Restored,
         };
-        let normal = f.x.zip(f.y).map(|position| Normal { position, size: (f.width, f.height) });
-        Placement::Opening { mode, normal }
+        Placement::Opening { mode, normal, display: f.display }
     }
 
     /// The window was read at `p`. A minimized window changes nothing: it opens again as it
     /// was shown before. Returns the frame to save, unless it's minimized.
-    pub fn step(self, p: WindowPlacement) -> (Placement, Option<Frame>) {
-        if p.minimized {
-            return (self, None);
-        }
-        let (was, before) = match self {
-            Placement::Opening { mode, normal } => (mode, normal),
-            Placement::Placed { mode, normal, .. } => (mode, Some(normal)),
+    pub(super) fn step(self, sample: Observation) -> (Placement, Option<Frame>) {
+        let (was, before, _previous_display) = match self {
+            Placement::Opening { mode, normal, display } => (mode, normal, display),
+            Placement::Placed { mode, normal, display } => (mode, Some(normal), display),
         };
-        let current = Normal { position: p.position, size: p.content_size };
-        let restore = p.restore.map(|(position, size)| Normal { position, size });
-        let (mode, normal) = match (p.full_screen, p.maximized) {
+        let (current, restore, display, maximized, full_screen) = match sample {
+            Observation::Full(p) => (
+                Normal { position: Some(p.position), size: p.content_size },
+                p.restore.map(|(position, size)| Normal { position: Some(position), size }),
+                p.display.map(|((x, y), (w, h))| [x, y, w as i32, h as i32]),
+                p.maximized,
+                p.full_screen,
+            ),
+            #[cfg(not(target_arch = "wasm32"))]
+            Observation::Geometry(p) if p.physical_size.0 > 0 && p.physical_size.1 > 0 => (
+                Normal { position: before.and_then(|normal| normal.position), size: p.physical_size },
+                None,
+                _previous_display,
+                p.maximized,
+                p.full_screen,
+            ),
+            _ => return (self, None),
+        };
+        let (mode, normal) = match (full_screen, maximized) {
             // Full screen hides the frame it came from: keep the one from before it.
             (true, _) => (Mode::FullScreen { maximized: was_maximized(was) }, before.or(restore).unwrap_or(current)),
             // The system's record follows the window across displays; ours only as a fallback.
@@ -75,7 +108,6 @@ impl Placement {
             // For restored and snapped windows, save the current bounds.
             (false, false) => (Mode::Restored, current),
         };
-        let display = p.display.map(|((x, y), (w, h))| [x, y, w as i32, h as i32]);
         let next = Placement::Placed { mode, normal, display };
         (next, Some(next.frame()))
     }
@@ -83,8 +115,8 @@ impl Placement {
     fn frame(self) -> Frame {
         let Placement::Placed { mode, normal, display } = self else { return Frame::default() };
         Frame {
-            x: Some(normal.position.0),
-            y: Some(normal.position.1),
+            x: normal.position.map(|p| p.0),
+            y: normal.position.map(|p| p.1),
             width: normal.size.0,
             height: normal.size.1,
             maximized: was_maximized(mode),
@@ -96,6 +128,29 @@ impl Placement {
 
 fn was_maximized(mode: Mode) -> bool {
     matches!(mode, Mode::Maximized | Mode::FullScreen { maximized: true })
+}
+
+/// When the compositor provided only size and display, place the standalone
+/// window on that display without replacing its remembered normal size.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn standalone_opening_frame(f: Frame, displays: &[Display]) -> Frame {
+    if (f.maximized || f.full_screen) && f.x.zip(f.y).is_none()
+        && let Some([x, y, w, h]) = f.display
+        && let Some(display) = displays.iter().find(|display| {
+            display.position == (x, y) && display.size == (w as u32, h as u32)
+        })
+    {
+        let center = |origin: i32, display: u32, window: u32| {
+            let start = i64::from(origin) + (i64::from(display) - i64::from(window)) / 2;
+            start.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32
+        };
+        return Frame {
+            x: Some(center(x, display.size.0, f.width)),
+            y: Some(center(y, display.size.1, f.height)),
+            ..f
+        };
+    }
+    f
 }
 
 /// Fits a saved window frame to the current displays.

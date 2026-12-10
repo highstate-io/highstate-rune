@@ -7,14 +7,9 @@
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use highstate_feature_updater::{
-    BuildInfo, StateView, Updater, UpdaterConfig, UpdaterHost, finish_quit, handoff_quit,
-    installs_on_quit, poll, poll_owed, shared_enabled,
+    BuildInfo, Updater, UpdaterConfig, UpdaterHost, finish_quit, handoff_quit,
+    installs_on_quit, poll, poll_owed,
 };
-
-#[cfg(target_arch = "wasm32")]
-pub fn shared_enabled() -> bool {
-    false
-}
 
 #[cfg(not(target_arch = "wasm32"))]
 use highstate_kernel::{Feature, KernelBuilder};
@@ -22,209 +17,72 @@ use rune_luau::{Completer, Data};
 
 use crate::App;
 
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod standalone;
+
+#[cfg(not(target_arch = "wasm32"))]
+const STANDALONE_ONLY: &str = "standalone-only";
+
 #[cfg(target_arch = "wasm32")]
 const NO_UPDATER: &str = "No updater runs in this build";
 
-#[cfg(not(target_arch = "wasm32"))]
-fn state_to_data(view: StateView) -> Data {
-    let fields = [
-        ("phase", Data::String(view.phase.into())),
-        ("version", view.version.map_or(Data::Nil, Data::String)),
-        ("progress", view.progress.map_or(Data::Nil, Data::Number)),
-        ("error", view.error.map_or(Data::Nil, Data::String)),
-    ];
-    Data::Map(fields.into_iter().filter(|(_, v)| *v != Data::Nil).map(|(k, v)| (k.to_owned(), v)).collect())
+pub(crate) fn session_tools_phase() -> Option<&'static str> {
+    (!cfg!(target_arch = "wasm32")).then_some("disabled")
 }
 
-/// Where the updater stands, as the `UpdaterState` Luau record (`Data::Nil` when unavailable).
-pub fn state_data(s: &App) -> Data {
+/// SessionTools hosts plugins but gives update ownership to the standalone process.
+pub fn state_data(_s: &App) -> Data {
     #[cfg(not(target_arch = "wasm32"))]
-    {
-        highstate_feature_updater::state_view(s).map_or(Data::Nil, state_to_data)
-    }
+    return session_tools_phase().map_or(Data::Nil, |phase| Data::Map([
+        ("phase".to_owned(), Data::String(phase.into())),
+        ("error".to_owned(), Data::String(STANDALONE_ONLY.into())),
+    ].into_iter().collect()));
     #[cfg(target_arch = "wasm32")]
-    {
-        let _ = s;
-        Data::Nil
-    }
+    Data::Nil
 }
 
-/// `Updater:CheckAsync()`: checks now and completes `done` with the `UpdaterState` record.
 pub fn check_async(s: &App, done: Completer) {
     #[cfg(not(target_arch = "wasm32"))]
-    highstate_feature_updater::check_with(s, move |view| {
-        done.complete(view.map_or(Data::Nil, state_to_data));
-    });
+    done.complete(state_data(s));
     #[cfg(target_arch = "wasm32")]
     {
         let _ = s;
-        done.complete(Data::Map(
-            [
-                ("phase".to_owned(), Data::String("error".into())),
-                ("error".to_owned(), Data::String(NO_UPDATER.into())),
-            ]
-            .into_iter()
-            .collect(),
-        ));
+        done.complete(Data::Map([
+            ("phase".to_owned(), Data::String("error".into())),
+            ("error".to_owned(), Data::String(NO_UPDATER.into())),
+        ].into_iter().collect()));
     }
 }
 
-/// `Updater:InstallAsync()`: restarts into the ready version or opens a required download;
-/// completes `done` with `Data::Nil` on hand-off or an error string.
-pub fn install_async(s: &App, done: Completer) {
+pub fn install_async(_s: &App, done: Completer) {
     #[cfg(not(target_arch = "wasm32"))]
-    highstate_feature_updater::install_with(s, move |err| {
-        done.complete(err.map_or(Data::Nil, Data::String));
-    });
+    done.complete(Data::String(highstate_i18n::t!("rune.updater.standaloneOnly").into()));
     #[cfg(target_arch = "wasm32")]
-    {
-        let _ = s;
-        done.complete(Data::String(NO_UPDATER.into()));
-    }
+    done.complete(Data::String(NO_UPDATER.into()));
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-fn sanitize_version(raw: &str) -> String {
-    raw.trim().chars().filter(|c| !c.is_control()).take(64).collect()
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-struct DialogGuard;
-
-#[cfg(not(target_arch = "wasm32"))]
-impl Drop for DialogGuard {
-    fn drop(&mut self) {
-        CHECK_DIALOG_ACTIVE.store(false, std::sync::atomic::Ordering::Release);
-    }
-}
-
-/// Check for updates from the app menu on non-beta channels and show the result in a native dialog.
-pub fn check_with_dialog(s: &mut App) {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        use std::sync::atomic::Ordering;
-        use highstate_feature_updater::dialog;
-
-        if highstate_feature_updater::is_suppressed() {
-            return;
-        }
-        if CHECK_DIALOG_ACTIVE.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire).is_err() {
-            return;
-        }
-        let guard = DialogGuard;
-        let lang = highstate_i18n::locale().id();
-        let msg = |key: &str, fallback: &str| {
-            crate::plugin_host::sources::builtin_message("updater", lang, key).unwrap_or(fallback).to_owned()
-        };
-        let err_title = msg("dialog.checkFailed.title", "Update Error");
-        let err_msg = msg("dialog.checkFailed.message", "Update check failed.");
-        let ok_title = msg("dialog.upToDate.title", "No Updates");
-        let ok_msg = msg("dialog.upToDate.message", "You're up to date.");
-        let ready_title = msg("dialog.ready.title", "Update Ready");
-        let ready_tpl = msg("dialog.ready.message", "Update {{version}} downloaded. Restart now?");
-        let avail_title = msg("dialog.available.title", "Update Available");
-        let avail_tpl = msg("dialog.available.message", "Highstate {{version}} is available to download.");
-        let download_label = msg("action.download", "Download Highstate");
-        let restart_label = msg("dialog.restart", "Restart");
-        let later_label = msg("dialog.later", "Later");
-        let waker = (*s.waker).clone();
-        highstate_feature_updater::check_with(s, move |view| {
-            let guard = guard;
-            let Some(view) = view else { return };
-            match view.phase {
-                "error" => {
-                    std::thread::Builder::new().name("opencode-update-dialog".into()).spawn(move || {
-                        let _guard = guard;
-                        dialog::alert(dialog::Kind::Error, &err_title, &err_msg);
-                    }).ok();
-                }
-                "up-to-date" => {
-                    std::thread::Builder::new().name("opencode-update-dialog".into()).spawn(move || {
-                        let _guard = guard;
-                        dialog::alert(dialog::Kind::Info, &ok_title, &ok_msg);
-                    }).ok();
-                }
-                "ready" | "installed" => {
-                    let version = sanitize_version(view.version.as_deref().unwrap_or_default());
-                    let body = ready_tpl.replace("{{version}}", &version);
-                    std::thread::Builder::new().name("opencode-update-dialog".into()).spawn(move || {
-                        let _guard = guard;
-                        if dialog::confirm(&ready_title, &body, &restart_label, &later_label) {
-                            PENDING_DIALOG_INSTALL.store(true, Ordering::Release);
-                            if let Some(w) = waker {
-                                w();
-                            }
-                        }
-                    }).ok();
-                }
-                "download-required" => {
-                    let version = sanitize_version(view.version.as_deref().unwrap_or_default());
-                    let body = avail_tpl.replace("{{version}}", &version);
-                    std::thread::Builder::new().name("opencode-update-dialog".into()).spawn(move || {
-                        let _guard = guard;
-                        if dialog::confirm(&avail_title, &body, &download_label, &later_label) {
-                            PENDING_DIALOG_INSTALL.store(true, Ordering::Release);
-                            if let Some(w) = waker {
-                                w();
-                            }
-                        }
-                    }).ok();
-                }
-                _ => {}
-            }
-        });
-    }
-    #[cfg(target_arch = "wasm32")]
-    let _ = s;
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-static CHECK_DIALOG_ACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-#[cfg(not(target_arch = "wasm32"))]
-static PENDING_DIALOG_INSTALL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-#[cfg(not(target_arch = "wasm32"))]
-thread_local! {
-    static INSTALL_ON_QUIT_STORE_VER: std::cell::Cell<u64> = const { std::cell::Cell::new(u64::MAX) };
-}
-
-/// Syncs `plugin.updater` / `installOnQuit` (`{"enabled": bool}`, default `false`) into
-/// `highstate_feature_updater::set_install_on_quit` whenever the store version changes.
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn sync_install_on_quit_pref() {
-    let ver = crate::plugin_host::services::store::store_version("updater", "installOnQuit");
-    let changed = INSTALL_ON_QUIT_STORE_VER.with(|v| {
-        if v.get() == ver {
-            false
-        } else {
-            v.set(ver);
-            true
-        }
-    });
-    if !changed {
-        return;
-    }
-    let enabled = crate::plugin_host::stores::text("updater", "plugin.updater", "installOnQuit")
-        .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
-        .and_then(|v| v.get("enabled")?.as_bool())
-        .unwrap_or(false);
-    highstate_feature_updater::set_install_on_quit(enabled);
-}
-
-/// Starts the update service after the first frame when this build updates itself.
+/// Only standalone owns the installation's updater, including its rollout preference.
 pub fn start_if_packaged(s: &mut App) {
     #[cfg(not(target_arch = "wasm32"))]
-    highstate_feature_updater::start_if_packaged(s);
+    {
+        if s.window.mode == crate::launch::Mode::Standalone && highstate_feature_updater::debug_feed_configured() {
+            highstate_feature_updater::start_if_packaged(s);
+        }
+    }
     #[cfg(target_arch = "wasm32")]
     let _ = s;
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn manual_check_available(s: &App) -> bool {
+    standalone::can_check() && highstate_feature_updater::manual_check_available(s)
 }
 
 /// Reactive revision of the updater service (`0` on `wasm32`, where no updater runs).
 pub(crate) fn revision(s: &App) -> u64 {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        s.kernel.slots.get(&UPDATER).revision()
+        s.kernel.slots.try_get(&UPDATER).map_or(0, Updater::revision)
     }
     #[cfg(target_arch = "wasm32")]
     {
@@ -237,7 +95,7 @@ pub(crate) fn revision(s: &App) -> u64 {
 pub(crate) fn revision_untracked(s: &App) -> u64 {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        s.kernel.slots.untracked(&UPDATER).revision()
+        s.kernel.slots.try_untracked(&UPDATER).map_or(0, Updater::revision)
     }
     #[cfg(target_arch = "wasm32")]
     {
@@ -250,12 +108,10 @@ pub(crate) fn revision_untracked(s: &App) -> u64 {
 pub(crate) fn display_version(s: &App) -> String {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        let updater = s.kernel.slots.get(&UPDATER);
-        if updater.version.is_empty() {
-            build_version().to_owned()
-        } else {
-            updater.version.clone()
-        }
+        s.kernel.slots.try_get(&UPDATER)
+            .map(|updater| &updater.version)
+            .filter(|version| !version.is_empty())
+            .map_or_else(|| build_version().to_owned(), String::clone)
     }
     #[cfg(target_arch = "wasm32")]
     {
@@ -327,6 +183,15 @@ impl UpdaterHost for App {
     fn updater_mut(&mut self) -> &mut Updater {
         self.kernel.slots.get_mut(&UPDATER)
     }
+
+    fn standalone_updates(&self) -> bool {
+        self.window.mode == crate::launch::Mode::Standalone
+    }
+
+    #[cfg(windows)]
+    fn previous_windows_update_profile(&self) -> Option<std::path::PathBuf> {
+        crate::dirs::data().map(|data| highstate_storage::StorageConfig::app_path(&data))
+    }
 }
 
 /// Kernel feature registration for the self-updater.
@@ -341,34 +206,12 @@ impl Feature<App> for UpdaterFeature {
 
     fn register(&self, builder: &mut KernelBuilder<App>) {
         builder.register_slot(&UPDATER);
-        builder.schedule(crate::tick::stage::INGEST_LOCAL, "updater.poll", |s, _, tx| {
-            sync_install_on_quit_pref();
-            if PENDING_DIALOG_INSTALL.swap(false, std::sync::atomic::Ordering::AcqRel) && !highstate_feature_updater::is_suppressed() {
-                let lang = highstate_i18n::locale().id();
-                let err_title = crate::plugin_host::sources::builtin_message("updater", lang, "dialog.checkFailed.title")
-                    .unwrap_or("Update Error")
-                    .to_owned();
-                highstate_feature_updater::install_with(s, move |err| {
-                    if let Some(err) = err {
-                        eprintln!("updater: menu dialog install failed: {err}");
-                        if CHECK_DIALOG_ACTIVE.compare_exchange(false, true, std::sync::atomic::Ordering::AcqRel, std::sync::atomic::Ordering::Acquire).is_ok() {
-                            let guard = DialogGuard;
-                            std::thread::Builder::new().name("opencode-update-dialog".into()).spawn(move || {
-                                let _guard = guard;
-                                highstate_feature_updater::dialog::alert(highstate_feature_updater::dialog::Kind::Error, &err_title, &err);
-                            }).ok();
-                        }
-                    }
-                });
-            }
-            poll(s, tx)
-        });
+        builder.schedule(crate::tick::stage::INGEST_LOCAL, "updater.poll", |s, _, tx| poll(s, tx));
         builder.schedule(crate::tick::stage::PERSIST_FLUSH, "updater.poll_owed", |s, _, _| {
             poll_owed(s);
             false
         });
         builder.add_close("updater.closing", |s| {
-            sync_install_on_quit_pref();
             s.kernel.slots.get_mut(&UPDATER).closing();
         });
     }

@@ -14,7 +14,9 @@ highstate-i18n = { path = "../../crates/opencode-i18n" }
 highstate-kernel = { path = "../../crates/highstate-kernel" }
 highstate-platform = { path = "../../crates/highstate-platform" }
 highstate-storage = { path = "../../crates/highstate-storage" }
+highstate-ui = { path = "../../crates/highstate-ui" }
 rune.workspace = true
+rune-kit.workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 sha2 = "0.10"

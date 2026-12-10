@@ -179,10 +179,56 @@ pub fn event(app: &mut App, e: &crate::events::StreamEvent, sid: &str) {
     let _ = (app, e, sid);
 }
 
-/// A notification's link, opened with the app (`deep_links`).
+/// A session link or a click opens its session through the notification inbox.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn clicked(_: &mut App, click: &rune_notify::Click) {
     highstate_feature_notifications::clicked(click);
+}
+
+/// Only dedicated Windows notification activations select SessionTools during
+/// startup. A protocol URL alone does not establish that a notification exists.
+#[cfg(windows)]
+pub(crate) fn is_session_activation(args: &[String]) -> bool {
+    args.iter().any(|arg| arg == "--toast-activated" || arg.eq_ignore_ascii_case("-Embedding"))
+}
+
+#[cfg(windows)]
+fn legacy_click(url: &str) -> Option<rune_notify::Click> {
+    let (scheme, rest) = url.trim().split_once("://")?;
+    if !scheme.eq_ignore_ascii_case(crate::launch::product().scheme()) {
+        return None;
+    }
+    let (id, query) = rest.strip_prefix("notification/")?.split_once('?')?;
+    let id = percent_encoding::percent_decode_str(id.trim_end_matches('/')).decode_utf8().ok()?;
+    let info = url::form_urlencoded::parse(query.as_bytes())
+        // The legacy protocol is for toast bodies, never for COM actions.
+        .filter(|(k, _)| matches!(k.as_ref(), "session" | "server" | "window"))
+        .map(|(key, value)| (key.into_owned(), value.into_owned()))
+        .collect();
+    let click = rune_notify::Click { id: id.into_owned(), info };
+    (!click.id.is_empty() && click.get("session").is_some_and(|session| !session.is_empty())).then_some(click)
+}
+
+/// A legacy toast body can reach an incumbent SessionTools process. If there
+/// is none, release the claim before continuing with standalone startup.
+#[cfg(windows)]
+pub(crate) fn forward_legacy_activation(args: &[String]) -> bool {
+    let [url] = args else { return false };
+    if legacy_click(url).is_none() {
+        return false;
+    }
+    if rune::single_instance(&crate::launch::instance_id(crate::launch::Mode::SessionTools)) {
+        rune::release_instance();
+        return false;
+    }
+    true
+}
+
+#[cfg(windows)]
+pub(crate) fn open_notification_url(url: &str) -> bool {
+    let Some(click) = legacy_click(url) else { return false };
+    highstate_feature_notifications::clicked(&click);
+    true
 }
 
 /// Gives a windowed run the app's identity before its window opens.
@@ -195,6 +241,23 @@ pub fn identify() {
 pub fn settle_identity() {
     #[cfg(not(target_arch = "wasm32"))]
     highstate_feature_notifications::settle_identity(&crate::launch::product(), crate::headless());
+}
+
+/// Repair an installed standalone copy's window links without starting the
+/// session tools' toast activation server.
+#[cfg(windows)]
+pub fn repair_window_scheme() {
+    static REPAIRED: std::sync::Once = std::sync::Once::new();
+    REPAIRED.call_once(|| {
+        std::thread::Builder::new().name("highstate-url-scheme".into()).spawn(|| {
+            if let Ok(exe) = std::env::current_exe()
+                && let Some(root) = exe.parent()
+                && let Some(done) = win_install::repair_scheme(&crate::launch::product(), root)
+            {
+                eprintln!("Highstate URL scheme: {done}");
+            }
+        }).ok();
+    });
 }
 
 /// Captures a COM toast-button activation when launched after quit.

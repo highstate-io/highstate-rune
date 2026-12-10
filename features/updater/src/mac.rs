@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 
 use super::engine::{self, Engine, Facts};
 use super::feed;
-use super::platform::Platform;
+use super::platform::{Platform, StageOutcome};
 
 /// Bundle ID accepted by the macOS update backend.
 pub const TEAM_BUNDLE_ID: &str = "io.highstate.rune";
@@ -119,6 +119,12 @@ impl Mac {
         Mac { engine: Engine::new(facts), bundle, exe_rel, check_team, check_gatekeeper, staged: Mutex::new(None) }
     }
 
+    fn installed_target(&self) -> Option<super::machine::Target> {
+        let receipt = read_installed_receipt(&self.engine.facts.updates)?;
+        (file_id(&self.bundle.path.join(&self.exe_rel)) == Some((receipt.dev, receipt.ino))
+            && receipt.version != self.bundle.version).then(|| super::machine::Target::Installed(receipt.version))
+    }
+
     /// Swaps the staged bundle in, without opening it (`install` spawns the post-exit relaunch
     /// helper). Writes a receipt keyed by the placed executable's `(dev, ino)` into `Updates/`
     /// after `swap` succeeds so the record survives even when `apply` runs after `storage::close()`.
@@ -153,11 +159,8 @@ impl Platform for Mac {
     }
 
     fn check(&self) -> Result<Option<super::machine::Target>, String> {
-        if let Some(r) = read_installed_receipt(&self.engine.facts.updates)
-            && file_id(&self.bundle.path.join(&self.exe_rel)) == Some((r.dev, r.ino))
-            && r.version != self.bundle.version
-        {
-            return Ok(Some(super::machine::Target::Installed(r.version)));
+        if let Some(installed) = self.installed_target() {
+            return Ok(Some(installed));
         }
         let Some(version) = self.engine.check()? else { return Ok(None) };
         // A bundle this user can't replace (translocated, read-only, another user's) is never
@@ -167,6 +170,15 @@ impl Platform for Mac {
             return Ok(Some(super::machine::Target::External { version, url: self.download_url() }));
         }
         Ok(Some(super::machine::Target::Restart(version)))
+    }
+
+    fn check_standalone(&self) -> Result<Option<super::machine::Target>, String> {
+        if let Some(installed) = self.installed_target() {
+            return Ok(Some(installed));
+        }
+        let target = feed::target_name();
+        let download = check_replaceable(&self.bundle.path).is_err().then(|| format!("{target}-dmg"));
+        self.engine.check_offer(target, download.as_deref())
     }
 
     fn stage(&self, progress: &dyn Fn(u64, u64)) -> Result<(), String> {
@@ -209,6 +221,18 @@ impl Platform for Mac {
                 Err(e)
             }
         }
+    }
+
+    fn stage_standalone(&self, progress: &dyn Fn(u64, u64)) -> Result<StageOutcome, String> {
+        self.stage(progress)?;
+        let found = self.engine.found().ok_or_else(|| "No update manifest checked".to_owned())?;
+        let staged = self.staged.lock().unwrap_or_else(|e| e.into_inner());
+        let staged = staged.as_ref().ok_or_else(|| "No verified update was staged".to_owned())?;
+        let bundle_version = plist_field(&staged.app.join("Contents/Info.plist"), "CFBundleShortVersionString")?;
+        if staged.sha256 != found.target.sha256 || staged.version != found.version || bundle_version != found.version {
+            return Err("The staged update does not match the manifest's release version.".to_owned());
+        }
+        Ok(StageOutcome::Ready)
     }
 
     fn install(&self) -> Result<(), String> {

@@ -33,9 +33,8 @@ pub fn installed_root(p: &Product) -> Option<PathBuf> {
 }
 
 /// Registers the install at `root`: the Start menu shortcut (and, when asked, the desktop
-/// shortcut), the uninstall entry, the app's URL scheme and its notification identity. Only the
-/// setup and the updater write registration; at launch the registered install only puts its own
-/// scheme back when it went missing (`repair_scheme`).
+/// shortcut), the uninstall entry, the app's URL scheme and its notification identity. The
+/// registered copy can also repair its own scheme and toast activator at launch.
 pub fn register(p: &Product, root: &Path, desktop_shortcut: bool) -> Result<Vec<String>, String> {
     let exe = root.join(EXE);
     if !exe.is_file() {
@@ -104,6 +103,28 @@ pub fn repair_scheme(p: &Product, root: &Path) -> Option<String> {
     Some(format!("pointed {}:// at {}", p.scheme(), exe.display()))
 }
 
+/// Repair old registered installs that were upgraded without running setup.
+/// Apply the same ownership checks as scheme repair, even if the scheme is current.
+pub fn repair_toast_activator(p: &Product, root: &Path) -> Result<Option<String>, String> {
+    let exe = root.join(EXE);
+    let running = std::env::current_exe().ok();
+    let dirs_root = std::env::var_os("RUNE_DIRS_ROOT");
+    let entry_root = registry::entry_root(p);
+    let registration = SchemeWrite {
+        exe_name: running.as_deref().and_then(Path::file_name),
+        dirs_root: dirs_root.as_deref(),
+        entry_root: entry_root.as_deref(),
+        root,
+        exe_present: exe.is_file(),
+        command: None,
+    };
+    if !scheme::owns_registration(&registration) || registry::toast_activator_is_current(p, &exe) {
+        return Ok(None);
+    }
+    registry::write_identity(p, root)?;
+    Ok(Some(format!("registered the toast activator for {}", exe.display())))
+}
+
 /// What `settle_identity` found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Identity {
@@ -129,6 +150,7 @@ pub fn unregister(p: &Product, root: &Path) -> Vec<String> {
     done.extend(registry::remove_entry(p));
     done.extend(registry::remove_scheme_if_ours(p.scheme(), root));
     done.extend(registry::remove_identity(p));
+    done.extend(registry::remove_toast_activator(p, root));
     if clear_notifications(p) {
         done.push(format!("cleared {}'s notifications from the notification center", p.id()));
     }

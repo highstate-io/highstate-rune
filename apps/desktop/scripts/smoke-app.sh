@@ -1,5 +1,5 @@
 #!/bin/sh
-# Launches a packaged Highstate.app with a throwaway HOME and an unreachable --server port
+# Launches a packaged Highstate.app with a throwaway profile and no arguments
 # for a few seconds and fails if it exits early. Verifies headless snapshot rendering first when
 # OPENCODE_RUNE_SMOKE_HEADLESS=1 (for CI runners with no GUI WindowServer session).
 #   apps/desktop/scripts/smoke-app.sh "<Highstate.app>"
@@ -42,7 +42,7 @@ if [ "${OPENCODE_RUNE_SMOKE_HEADLESS:-0}" = "1" ]; then
   exit 0
 fi
 
-HOME="$home" "$exe" --server http://127.0.0.1:9 > "$home/output.log" 2>&1 &
+HOME="$home" RUNE_DIRS_ROOT="$home" "$exe" > "$home/output.log" 2>&1 &
 pid=$!
 sleep "$seconds"
 if ! kill -0 "$pid" 2>/dev/null; then

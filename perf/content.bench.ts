@@ -102,9 +102,9 @@ async function template(hook: Hook, state: string, shape: (home: string) => void
   rmSync(dir, { recursive: true, force: true })
   for (const d of ["home/AppData/Roaming", "home/AppData/Local", "home/Documents", "tmp", "xdg/config", "xdg/data", "xdg/cache"]) mkdirSync(join(dir, d), { recursive: true })
   await register(dir)
-  settle(hook, dir, ["--session", SESSION], 3000)
+  settle(hook, dir, ["--live", "--session", SESSION], 3000)
   shape(dir)
-  settle(hook, dir, [], 3000)
+  settle(hook, dir, ["--live"], 3000)
   for (const f of readdirSync(dir)) if (f.endsWith(".jsonl") || f.endsWith(".log")) rmSync(join(dir, f), { force: true })
   writeFileSync(join(dir, "ready"), new Date().toISOString())
   return dir
@@ -121,7 +121,7 @@ const restored = (state: string, shape: (home: string) => void = () => {}) => as
 
 export default bench({
   targets: {
-    opencode: native("highstate-rune", { name: "Highstate, a real server", output: true, viewport: { width: 1280, height: 800 } }),
+    opencode: native("highstate-rune", { name: "Highstate, a real server", output: true, viewport: { width: 1280, height: 800 }, args: ["--live"] }),
   },
   cases: {
     // To the app's own "content live": the server answered and the open session's rows show.

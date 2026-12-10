@@ -472,6 +472,11 @@ pub fn load() -> Settings {
     stored::load()
 }
 
+/// Read preferences without migrating shared records.
+pub fn load_read_only() -> Settings {
+    stored::load_read_only()
+}
+
 /// Written behind; an unchanged set writes nothing.
 pub fn save(settings: &Settings) {
     stored::save(settings);

@@ -11,10 +11,11 @@ Highstate Designer is being brought to a native client built on [Rune](https://g
 ## Run locally
 
 ```sh
-cargo run --locked --profile dev-fast -p highstate-desktop -- --live
+cargo run --locked --profile dev-fast -p highstate-desktop
 ```
 
-To use an existing OpenCode server for the agent integration, pass `--server <url>`.
+Highstate opens to a standalone placeholder. See [Trying Highstate](docs/trying-highstate-rune.md)
+for the browser build and opt-in desktop development tools.
 
 ## Contributing
 

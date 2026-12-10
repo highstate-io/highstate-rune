@@ -1839,9 +1839,9 @@
       { "name": "Close", "kind": "method", "sig": "(document: OfficeDocument) -> ()", "doc": "Releases it and ends its thread." }
     ] },
     { "name": "Updater", "halves": ["window", "app"], "doc": "App updates. The host checks, downloads and verifies on its own schedule. Plugins can show progress and request a check or installation.", "members": [
-      { "name": "State", "kind": "method", "sig": "() -> UpdaterState?", "doc": "Where it stands; nil when no updater runs in this build. Read in a render, it redraws as it moves." },
-      { "name": "CheckAsync", "kind": "method", "sig": "() -> UpdaterState", "yields": true, "doc": "Checks for a newer version now, joining a check already running, and resumes with the state the check settled on: `up-to-date`, `ready`, `download-required`, `error`, or the work under way." },
-      { "name": "InstallAsync", "kind": "method", "sig": "() -> string?", "yields": true, "doc": "Restarts into the ready version, or opens a required download's page: resumes with nil once it handed off (a restart then quits the app on its own), else why it could not." },
+      { "name": "State", "kind": "method", "sig": "() -> UpdaterState?", "doc": "Native Highstate SessionTools reports `phase = \"disabled\"` and `error = \"standalone-only\"`: update controls belong to standalone Highstate. Other hosts may return nil when no updater runs; a live state read in a render redraws as it moves." },
+      { "name": "CheckAsync", "kind": "method", "sig": "() -> UpdaterState", "yields": true, "doc": "In native Highstate SessionTools, returns the disabled state without checking. An updater-enabled host starts or joins a check and resumes with the settled state or the work under way." },
+      { "name": "InstallAsync", "kind": "method", "sig": "() -> string?", "yields": true, "doc": "In native Highstate SessionTools, returns a message directing the user to standalone Highstate without handing off. An updater-enabled host restarts into the ready version or opens a required download, returning nil on handoff or a reason it could not proceed." },
       { "name": "StateChanged", "kind": "signal", "payload": "UpdaterState?", "doc": "Fires with each new state." }
     ] },
     { "name": "Diagnostics", "halves": ["window", "app"], "doc": "Developer diagnostics. Local and beta builds only, except `Get` of an experiment and `HeapSnapshotAsync`; elsewhere the rest return nil.", "members": [

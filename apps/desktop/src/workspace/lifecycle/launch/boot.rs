@@ -183,16 +183,18 @@ pub fn product() -> win_install::Product {
     }
 }
 
-/// Builds that share a product family and data directory share a single-instance lock. A second
-/// launch forwards its links to the process holding the database lock. Debug builds and runs
-/// with a separate `RUNE_DIRS_ROOT` use their own data directories.
+/// Builds of the same family, profile, and mode share an instance lock. Launches and URLs
+/// must reach the requested shell even when the other shell is open.
 #[cfg(not(target_arch = "wasm32"))]
-pub fn instance_id() -> String {
+pub fn instance_id(mode: super::Mode) -> String {
     use sha2::{Digest, Sha256};
     let data = crate::dirs::data().unwrap_or_default();
     let digest = Sha256::digest(data.display().to_string().to_lowercase().as_bytes());
     let tag: String = digest[..8].iter().map(|b| format!("{b:02x}")).collect();
-    format!("{}-{tag}", product().family())
+    // SessionTools still owns the old profile and receives launches forwarded to
+    // an already running pre-standalone build. The splash claims its own name.
+    let shell = if mode == super::Mode::Standalone { "-standalone" } else { "" };
+    format!("{}-{tag}{shell}", product().family())
 }
 
 /// Windows: the windows' title bar, taskbar and Alt+Tab icon, from icon resource 1 of the module
@@ -236,6 +238,7 @@ pub fn initial_server() -> Server {
 }
 
 /// `main`, for runs that call `on_ready`: the server reads wait for it.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn defer() {
     DEFERRED.store(true, Ordering::Relaxed);
 }
@@ -248,13 +251,6 @@ pub fn deferred() -> bool {
 /// What [`First::fetch`] reads; the projects' answer says whether the server is OpenCode's.
 const FIRST_READS: [&str; 7] =
     ["/api/project", "/api/session?limit=120", "/api/model", "/api/agent", "/api/provider", "/api/session/active", "/api/config"];
-
-/// The page, as it starts: the browser asks for the first reads while the module starts and
-/// draws its first frame, and `on_ready`'s reads take up the answers.
-#[cfg(target_arch = "wasm32")]
-pub fn start_first_reads() {
-    initial_server().start_gets(&FIRST_READS);
-}
 
 /// The first reads: projects, sessions, models and agents, providers, and what's running.
 pub struct First {
@@ -276,7 +272,7 @@ impl First {
             crate::telemetry::launch_read(path, start);
             r
         };
-        // A page started them with itself (`start_first_reads`); a retry starts them here.
+        // A browser can ask for the reads concurrently while it is waiting on the first answer.
         #[cfg(target_arch = "wasm32")]
         server.start_gets(&FIRST_READS);
         let [projects, paths @ ..] = FIRST_READS;
@@ -317,7 +313,7 @@ fn newest_page(id: &str) -> String {
 }
 
 /// Asks `server` for the restored session's newest page (`page`, its path) without waiting for
-/// it. A page's reader asks for its own (`start_first_reads` asked for the rest as it started).
+/// it. A page's reader asks for its own.
 fn ask_page(server: &Server, page: Option<String>) -> Option<session_pages::Early> {
     #[cfg(target_arch = "wasm32")]
     {

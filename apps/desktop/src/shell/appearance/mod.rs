@@ -50,7 +50,15 @@ pub const FACE_WEIGHTS: &[rune::text::FaceWeights] = &[
 /// with `--ui-font` and `--code-font` applied as `apply_args` applies them.
 pub fn launch_families() -> (&'static str, &'static str) {
     crate::init_features();
-    let mut settings = if crate::arg("--fixture").is_some() { Default::default() } else { crate::settings::load() };
+    font_families(if crate::arg("--fixture").is_some() { Default::default() } else { crate::settings::load() })
+}
+
+pub(crate) fn standalone_families() -> (&'static str, &'static str) {
+    crate::init_features();
+    font_families(crate::settings::load_read_only())
+}
+
+fn font_families(mut settings: crate::settings::Settings) -> (&'static str, &'static str) {
     apply_font_args(&mut settings);
     let (sans, mono) = families(&settings);
     // Once per launch: the window's spec keeps them for the app's life.

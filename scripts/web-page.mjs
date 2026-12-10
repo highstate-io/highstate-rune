@@ -26,7 +26,7 @@ if (!process.versions.bun && !vm.SourceTextModule && !process.execArgv.includes(
 
 const root = fileURLToPath(new URL("..", import.meta.url))
 const locales = join(root, "crates", "opencode-i18n", "locales")
-const SHARED = ["common.connect", "common.ok"]
+const SHARED = ["common.ok"]
 
 function moduleScanner() {
   if (process.versions.bun) {
@@ -47,6 +47,7 @@ function packagedModules(packaged) {
   const available = new Set(packaged)
   const packageUrl = new URL(".", pathToFileURL(join(out, "app.js")))
   const modules = new Set(["app.js"])
+  if (!bridge) modules.add("standalone-check-v1.js")
   for (const path of modules) {
     // JSON imports are assets too, but have no JS module dependencies.
     if (extname(path) === ".json") continue
@@ -112,7 +113,6 @@ function packagePage() {
   // `</` can't end the script element early: JSON never needs it raw.
   const json = JSON.stringify(page).replaceAll("</", "<\\/")
   const html = readFileSync(join(root, "apps", "web", "index.html"), "utf8")
-    .replace('/* bounded-response-reader */', () => readFileSync(join(root, 'crates', 'ureq-web', 'src', 'body.js'), 'utf8'))
     .replace(`${pageTag}{}</script>`, () => `${pageTag}${json}</script>`)
   return { html, page }
 }
@@ -149,6 +149,9 @@ const staleSidecars = new Set(packaged.filter(path => /^(index\.html|sw\.js|mani
 const compressedSuffix = /\.(br|gz)$/
 // Keep the required package layout even when a directory has no matching shell files.
 for (const dir of ["icons", "fonts"]) readdirSync(join(out, dir))
+if (!bridge && !packaged.includes("branding/highstate-splash.png")) {
+  throw new Error("Missing required standalone splash: branding/highstate-splash.png")
+}
 const modules = packagedModules(packaged)
 const shell = [...new Set([
   "",
@@ -157,7 +160,7 @@ const shell = [...new Set([
   "manifest.webmanifest",
   ...packagedIcons(),
   ...page.locales.map(([id]) => id).filter(id => id !== "en").map(id => `i18n/${id}.json`),
-  ...packaged.filter((f) => /^(fonts|i18n|spell|sounds|icons|snippets)\//.test(f) && !compressedSuffix.test(f)),
+  ...packaged.filter((f) => /^(branding|fonts|i18n|spell|sounds|icons|snippets)\//.test(f) && !compressedSuffix.test(f)),
 ])]
 // Compressed sidecars affect the build version, but fetch the ordinary URLs:
 // the server negotiates the encoding and the browser verifies decoded bytes.

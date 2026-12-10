@@ -1,4 +1,5 @@
-//! Desktop stores app state in `opencode.sqlite`. At startup, `highstate_storage` opens storage on a
+//! Desktop stores window preferences in `standalone/window.sqlite` and session tools' state in
+//! `opencode.sqlite`. At startup, `highstate_storage` opens storage on a
 //! dedicated thread and supplies the first frame with a single read (the boot packet). Reads then use
 //! memory. State, document, and window writes request `Storage::commit_soon`, sharing a commit on the
 //! next storage-thread turn so a process exit can lose at most the pending change. The web build uses
@@ -13,9 +14,25 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::Duration;
 
-use highstate_storage::{AppStorage, BootPacket, FlushReason, ImportGroup, Lookup, Opening, PluginRecord, Storage, StorageConfig, WindowFrame};
+use highstate_storage::{BootPacket, FlushReason, Lookup, Opening, PluginRecord, Storage, WindowFrame};
 use rune::Waker;
 use serde_json::Value;
+
+use crate::launch::Mode;
+
+mod profile;
+
+#[cfg(windows)]
+pub(crate) use profile::in_use as profile_in_use;
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use profile::read_previous_windows;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) type LegacyPlacementRead = std::sync::mpsc::Receiver<Option<Vec<Option<WindowFrame>>>>;
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use profile::STANDALONE_PLACEMENT;
+pub(crate) use profile::set_standalone_placement;
 
 /// Where the open is.
 enum Phase {
@@ -266,6 +283,7 @@ type StorageTask = Box<dyn FnOnce(&Storage) + Send>;
 #[derive(Default)]
 struct Queued {
     state: Vec<(String, String, Option<Arc<str>>)>,
+    standalone_placement: Option<Arc<str>>,
     docs: Vec<(String, Option<String>, u64)>,
     frames: Vec<(String, WindowFrame)>,
     forgotten: Vec<String>,
@@ -319,7 +337,11 @@ fn send(event: Event) {
         let Some(phase) = guard.take() else { return };
         let (next, mut effect) = step(phase, event);
         // Before the lock goes: a window that sees the storage ready sees why it's in memory too.
-        if let Some(Effect::Adopt(_, _, opened, _)) = &mut effect {
+        if let Some(Effect::Adopt(storage, queued, opened, _)) = &mut effect {
+            // Publish the last standalone placement before allowing subsequent window writes.
+            if let Some(placement) = queued.standalone_placement.take() {
+                profile::write_standalone_placement(storage, placement);
+            }
             let was_opened = std::mem::replace(opened, Opened::Saving { drafts_replayed: false, dropped_drafts: None });
             let held_by_another_copy = matches!(was_opened, Opened::Memory(_)) && highstate_storage::held_by_another_copy();
             told().boot.step(BootNoticeEvent::Adopted { opened: was_opened, held_by_another_copy });
@@ -395,29 +417,14 @@ pub(crate) fn wake_all() {
 /// `main`, first thing: opens the database on its own thread, or keeps this run in memory. The
 /// boot record's raw read starts now, beside the instance claim that follows; SQLite's open, which
 /// locks the file, waits for the claim ([`claimed`]), so a launch that hands off never takes it.
-pub fn start() {
-    let phase = match config() {
+pub fn start(mode: Mode) {
+    let phase = match profile::config(mode) {
         Some(config) => Phase::Opening { opening: Storage::open_async(config) },
         None => Phase::Memory(Storage::memory()),
     };
     *lock() = Some(phase);
     rune::marks::mark("storage.started");
     rune::marks::mark("instance.claim");
-}
-
-/// The database for a run with a person at it (or the harness standing in for one, under a
-/// scratch root); none keeps the run in memory.
-fn config() -> Option<StorageConfig> {
-    if !crate::attended() || crate::arg("--fixture").is_some() || crate::demo::requested() {
-        return None;
-    }
-    let mut sidecar = vec![highstate_kit::client::DEFAULT_SERVER.to_owned()];
-    sidecar.extend(crate::arg("--server"));
-    // Every group of legacy files is cut over: the app reads and writes none of them.
-    let groups = ImportGroup::ALL.to_vec();
-    let config = StorageConfig::app(AppStorage { data: crate::dirs::data(), updates: crate::dirs::updates(), official: crate::dirs::official(), sidecar, groups, clock: crate::wall_ms })?;
-    // SQLite's open waits for the instance claim (`claimed`); the record's raw read doesn't.
-    Some(crate::glyph_masks::early(config.after_claim().on_packet(|| rune::marks::mark("storage.packet"))))
 }
 
 /// The first window presented its first frame: stage B is joined off the UI thread.

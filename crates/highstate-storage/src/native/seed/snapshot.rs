@@ -28,10 +28,14 @@ const SEED_COPY_PREFIX: &str = ".seed-copy-";
 static COPY_SEQ: AtomicU64 = AtomicU64::new(1);
 
 /// Percent-encodes a filesystem path for a SQLite `file:` URI (`%`, `?`, `#`, spaces, non-ASCII).
-pub(super) fn encode_uri_path(path: &Path) -> String {
+pub(in crate::native) fn encode_uri_path(path: &Path) -> String {
     let raw = path.to_string_lossy().replace('\\', "/");
-    let mut out = String::with_capacity(raw.len() + 16);
-    for b in raw.bytes() {
+    encode_uri_bytes(raw.as_bytes())
+}
+
+pub(in crate::native) fn encode_uri_bytes(path: &[u8]) -> String {
+    let mut out = String::with_capacity(path.len() + 16);
+    for &b in path {
         let keep = b.is_ascii_alphanumeric() || matches!(b, b'/' | b':' | b'-' | b'_' | b'.' | b'~');
         if keep {
             out.push(b as char);
@@ -180,22 +184,36 @@ struct Quiet {
     len: u64,
     modified: Option<SystemTime>,
     header: [u8; 100],
+    empty_wal_modified: Option<SystemTime>,
+}
+
+#[derive(Clone, Copy)]
+pub(in crate::native) enum QuietWal {
+    Absent,
+    MayBeEmpty,
 }
 
 /// `db` as nobody writing it leaves it; none when a WAL or a rollback journal is beside it, or it
-/// isn't a plain file of at most `MAX_SEED_DB_BYTES`.
-fn quiet(db: &Path) -> Option<Quiet> {
-    let beside = |suffix: &str| PathBuf::from(format!("{}{suffix}", db.display()));
-    // A WAL that exists, even empty, is a database someone has open.
-    if fs::symlink_metadata(beside("-wal")).is_ok() || fs::symlink_metadata(beside("-journal")).is_ok_and(|m| m.len() > 0) {
+/// isn't a plain file.
+fn quiet(db: &Path, wal: &Path, journal: &Path, allow: QuietWal, max_bytes: u64) -> Option<Quiet> {
+    let empty_wal_modified = match (allow, fs::symlink_metadata(wal)) {
+        (QuietWal::Absent, Err(_)) => None,
+        (QuietWal::MayBeEmpty, Err(e)) if e.kind() == io::ErrorKind::NotFound => None,
+        (QuietWal::MayBeEmpty, Ok(meta)) if meta.is_file() && meta.len() == 0 => {
+            Some(meta.modified().ok()?)
+        }
+        _ => return None,
+    };
+    if fs::symlink_metadata(journal).is_ok_and(|m| m.len() > 0) {
         return None;
     }
     let meta = fs::symlink_metadata(db).ok()?;
-    if !meta.is_file() || meta.file_type().is_symlink() || meta.len() > MAX_SEED_DB_BYTES {
+    if !meta.is_file() || meta.file_type().is_symlink() || meta.len() > max_bytes {
         return None;
     }
     let (len, header) = read_prefix::<100>(db).ok()??;
-    (len == meta.len() && &header[..16] == b"SQLite format 3\0").then(|| Quiet { len, modified: meta.modified().ok(), header })
+    (len == meta.len() && &header[..16] == b"SQLite format 3\0")
+        .then(|| Quiet { len, modified: meta.modified().ok(), header, empty_wal_modified })
 }
 
 /// Backing storage for a read-only [`Snapshot`].
@@ -203,20 +221,20 @@ enum Source {
     /// A verified private copy inside OUR profile directory, removed on drop.
     Copy { dir: PathBuf },
     /// The file itself, opened `immutable`: what it looked like when it was opened.
-    InPlace { db: PathBuf, opened: Quiet },
+    InPlace { db: PathBuf, wal: PathBuf, journal: PathBuf, allow: QuietWal, max_bytes: u64, opened: Quiet },
     /// The file with its WAL applied, in memory ([`super::image`]).
     Image,
 }
 
 /// Read-only connection to the source database, an in-memory image, or a verified scratch copy. On drop, the
 /// connection closes before the scratch directory is removed.
-pub(super) struct Snapshot {
+pub(in crate::native) struct Snapshot {
     source: Source,
     conn: Option<Connection>,
 }
 
 impl Snapshot {
-    pub(super) fn conn(&self) -> &Connection {
+    pub(in crate::native) fn conn(&self) -> &Connection {
         self.conn.as_ref().expect("snapshot connection alive until drop")
     }
 
@@ -229,10 +247,10 @@ impl Snapshot {
     /// Whether what was read is what the database held all along: always for a copy or an image; for the file
     /// in place, when it is still as it was when it was opened (nothing wrote to it meanwhile).
     /// Ask after the last read; what a snapshot that didn't hold gave is thrown away.
-    pub(super) fn held(&self) -> bool {
+    pub(in crate::native) fn held(&self) -> bool {
         match &self.source {
             Source::Copy { .. } | Source::Image => true,
-            Source::InPlace { db, opened } => quiet(db).as_ref() == Some(opened),
+            Source::InPlace { db, wal, journal, allow, max_bytes, opened } => quiet(db, wal, journal, *allow, *max_bytes).as_ref() == Some(opened),
         }
     }
 }
@@ -251,13 +269,22 @@ impl Drop for Snapshot {
 /// None when it can't be read this way (a WAL beside it, not a database): [`open_snapshot`] then.
 pub(super) fn open_in_place(official_dir: &Path) -> Option<Snapshot> {
     let db = official_dir.join("drafts.sqlite");
-    let opened = quiet(&db)?;
-    let uri = format!("file:{}?mode=ro&immutable=1", encode_uri_path(&db));
+    let wal = PathBuf::from(format!("{}-wal", db.display()));
+    let journal = PathBuf::from(format!("{}-journal", db.display()));
+    open_quiet_db(&db, &wal, &journal, QuietWal::Absent, MAX_SEED_DB_BYTES, encode_uri_path)
+}
+
+pub(in crate::native) fn open_quiet_db(
+    db: &Path, wal: &Path, journal: &Path, allow: QuietWal, max_bytes: u64, encode_path: impl FnOnce(&Path) -> String,
+) -> Option<Snapshot> {
+    let opened = quiet(db, wal, journal, allow, max_bytes)?;
+    let uri = format!("file:{}?mode=ro&immutable=1", encode_path(db));
     let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX | OpenFlags::SQLITE_OPEN_URI;
     let conn = Connection::open_with_flags(&uri, flags).ok()?;
     // The schema reads: it is a database SQLite can open this way.
     conn.query_row("SELECT count(*) FROM sqlite_master", [], |r| r.get::<_, i64>(0)).ok()?;
-    Some(Snapshot { source: Source::InPlace { db, opened }, conn: Some(conn) })
+    let source = Source::InPlace { db: db.to_owned(), wal: wal.to_owned(), journal: journal.to_owned(), allow, max_bytes, opened };
+    Some(Snapshot { source, conn: Some(conn) })
 }
 
 pub(super) enum SnapshotErr {

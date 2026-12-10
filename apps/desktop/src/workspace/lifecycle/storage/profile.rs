@@ -1,0 +1,81 @@
+//! Profile selection. The standalone shell opens only Highstate's own database.
+
+use std::sync::Arc;
+
+#[cfg(not(target_arch = "wasm32"))]
+use highstate_storage::{AppStorage, ImportGroup};
+use highstate_storage::{Storage, StorageConfig};
+
+use crate::launch::Mode;
+
+#[cfg(not(target_arch = "wasm32"))]
+fn standalone_path(data: &std::path::Path) -> std::path::PathBuf {
+    data.join("standalone").join("window.sqlite")
+}
+
+pub(crate) const STANDALONE_PLACEMENT: &str = "highstate.windowPlacement";
+
+pub(crate) fn set_standalone_placement(value: String) {
+    let value = Arc::<str>::from(value);
+    super::with(
+        |storage| write_standalone_placement(storage, value.clone()),
+        |_, queued| queued.standalone_placement = Some(value.clone()),
+    );
+}
+
+pub(super) fn write_standalone_placement(storage: &Storage, value: Arc<str>) {
+    storage.state().set("opencode.settings", STANDALONE_PLACEMENT, value);
+    storage.commit_soon();
+}
+
+#[cfg(windows)]
+pub(crate) fn in_use(data: &std::path::Path) -> bool {
+    [StorageConfig::app_path(data), standalone_path(data)].iter().any(|db| {
+        let lease = highstate_storage::native::profile_lease_path(db);
+        std::fs::File::open(lease).is_ok_and(|f| f.try_lock().is_err())
+    })
+}
+
+/// The database for a run with a person at it (or the harness standing in for one, under a
+/// scratch root); none keeps the run in memory.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn config(mode: Mode) -> Option<StorageConfig> {
+    if !crate::attended() || crate::arg("--fixture").is_some() || crate::demo::requested() {
+        return None;
+    }
+    let config = match mode {
+        Mode::Standalone => StorageConfig::native(standalone_path(&crate::dirs::data()?), crate::wall_ms),
+        Mode::SessionTools => {
+            let mut sidecar = vec![highstate_kit::client::DEFAULT_SERVER.to_owned()];
+            sidecar.extend(crate::arg("--server"));
+            // Every group of legacy files is cut over: the app reads and writes none of them.
+            let groups = ImportGroup::ALL.to_vec();
+            StorageConfig::app(AppStorage { data: crate::dirs::data(), updates: crate::dirs::updates(), official: crate::dirs::official(), sidecar, groups, clock: crate::wall_ms })?
+        }
+    };
+    // SQLite's open waits for the instance claim (`claimed`); the record's raw read doesn't.
+    Some(crate::glyph_masks::early(config.after_claim().on_packet(|| rune::marks::mark("storage.packet"))))
+}
+
+/// One-time placement copy from the old SQLite profile. Never open it for writing or import it.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn read_previous_windows() -> std::io::Result<super::LegacyPlacementRead> {
+    let (send, receive) = std::sync::mpsc::sync_channel(1);
+    let data = crate::attended().then(crate::dirs::data).flatten();
+    let Some(data) = data.filter(|_| crate::arg("--fixture").is_none() && !crate::demo::requested()) else {
+        send.send(Some(Vec::new())).ok();
+        return Ok(receive);
+    };
+    let path = StorageConfig::app_path(&data);
+    std::thread::Builder::new().name("highstate-previous-placement".into()).spawn(move || {
+        if send.send(highstate_storage::native::saved_window_placement(&path)).is_ok() {
+            super::wake_all();
+        }
+    })?;
+    Ok(receive)
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(super) fn config(_: Mode) -> Option<StorageConfig> {
+    Some(StorageConfig::preferences())
+}

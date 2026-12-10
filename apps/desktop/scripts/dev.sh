@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One-command dev build and install of "Highstate.app" into ~/Applications.
-#   apps/desktop/scripts/dev.sh              build (dev profile), install, relaunch with --live
+#   apps/desktop/scripts/dev.sh              build (dev profile), install, and launch Highstate
 #   apps/desktop/scripts/dev.sh --release    same with the release profile
 # Skips the relaunch when the binary is unchanged.
 set -uo pipefail
@@ -32,7 +32,7 @@ if [ "$(cat "$STAMP" 2>/dev/null)" = "$sha" ] && [ -n "$(pids)" ]; then
   exit 0
 fi
 before="$(pids)"
-"$ROOT/apps/desktop/scripts/bundle.sh" "$bin" --live >/dev/null || { say "bundle.sh failed"; exit 1; }
+"$ROOT/apps/desktop/scripts/bundle.sh" "$bin" >/dev/null || { say "bundle.sh failed"; exit 1; }
 mkdir -p "$(dirname "$STAMP")"; echo "$sha" > "$STAMP"
 after=""
 for _ in $(seq 1 50); do

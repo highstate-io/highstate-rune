@@ -28,8 +28,8 @@ use rune::Waker;
 use rune::time::Instant;
 
 use super::feed;
-use super::machine::{self, Attempt, Effect, Event, Plan, State, View};
-use super::platform::Platform;
+use super::machine::{self, Attempt, CheckResult, Effect, Event, Plan, State, View};
+use super::platform::{Platform, StageOutcome};
 
 /// A caller's check or install, answered by [`UpdaterService::take_answer`].
 pub type Ticket = u64;
@@ -65,6 +65,19 @@ pub enum Answer {
     Installed(Result<(), String>),
 }
 
+#[derive(Clone)]
+pub(crate) enum Completion {
+    Checked { view: View, result: CheckResult },
+    Installed(Result<(), String>),
+    HandoffBlocked(machine::HandoffBlocked),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum UpdateMode {
+    Legacy,
+    Standalone,
+}
+
 enum Job {
     Check(Attempt),
     Stage(Attempt),
@@ -81,6 +94,7 @@ enum Message {
 }
 
 pub struct UpdaterService {
+    mode: UpdateMode,
     state: State,
     snapshot: Snapshot,
     revision: u64,
@@ -95,7 +109,7 @@ pub struct UpdaterService {
     next: Ticket,
     /// The service's own requests (the schedule's checks, auto-install): nobody takes their answers.
     own: HashSet<Ticket>,
-    answers: HashMap<Ticket, Answer>,
+    answers: HashMap<Ticket, Completion>,
     quit: bool,
 }
 
@@ -103,15 +117,19 @@ impl UpdaterService {
     /// The service, starting: its worker makes the platform updater with `make` off the UI
     /// thread, and `waker` hears when it's up. `version` is this build's until then.
     pub fn start(make: MakePlatform, version: &str, channel: String, waker: Option<Waker>) -> Self {
+        Self::start_mode(make, version, channel, waker, UpdateMode::Legacy)
+    }
+
+    pub(crate) fn start_mode(make: MakePlatform, version: &str, channel: String, waker: Option<Waker>, mode: UpdateMode) -> Self {
         let state = machine::init();
         let (jobs, job_rx) = std::sync::mpsc::channel();
         let (msg_tx, messages) = std::sync::mpsc::channel();
         let progress = Arc::new([AtomicU64::new(0), AtomicU64::new(0)]);
         let wakers = Arc::new(Mutex::new(waker.into_iter().collect()));
         let worker = Worker { messages: msg_tx, wakers: wakers.clone(), progress: progress.clone(), last_wake: Mutex::new(Instant::now()) };
-        std::thread::Builder::new().name("opencode-updater".into()).spawn(move || worker.run(make, job_rx)).ok();
+        std::thread::Builder::new().name("opencode-updater".into()).spawn(move || worker.run(make, job_rx, mode)).ok();
         let snapshot = Snapshot { state: machine::view(&state), progress: None, version: version.to_owned(), channel };
-        UpdaterService { state, snapshot, revision: 0, apply_error: None, platform: OnceCell::new(), jobs, messages, progress, wakers, next: 0, own: HashSet::new(), answers: HashMap::new(), quit: false }
+        UpdaterService { mode, state, snapshot, revision: 0, apply_error: None, platform: OnceCell::new(), jobs, messages, progress, wakers, next: 0, own: HashSet::new(), answers: HashMap::new(), quit: false }
     }
 
     /// Wakes waker's event loop whenever the worker has news (each window's).
@@ -142,6 +160,15 @@ impl UpdaterService {
         t
     }
 
+    pub(crate) fn recheck_offer(&mut self, offer: &machine::Offer) -> Result<Ticket, CheckResult> {
+        let current = machine::check_result(&self.state, machine::view(&self.state));
+        if matches!(&current, CheckResult::Offer(actual) if actual == offer) || machine::is_refreshing(&self.state) {
+            Ok(self.check())
+        } else {
+            Err(current)
+        }
+    }
+
     /// Restarts into the ready update (a last check first, which may download a newer one).
     pub fn install(&mut self) -> Ticket {
         let t = self.ticket();
@@ -149,8 +176,22 @@ impl UpdaterService {
         t
     }
 
+    pub(crate) fn install_confirmed(&mut self, offer: machine::Offer) -> Ticket {
+        let t = self.ticket();
+        self.dispatch(Event::ConfirmedInstallRequested(t, offer));
+        t
+    }
+
     /// Ticket `t`'s answer, once.
     pub fn take_answer(&mut self, t: Ticket) -> Option<Answer> {
+        match self.take_completion(t)? {
+            Completion::Checked { view, .. } => Some(Answer::Checked(view)),
+            Completion::Installed(result) => Some(Answer::Installed(result)),
+            Completion::HandoffBlocked(_) => None,
+        }
+    }
+
+    pub(crate) fn take_completion(&mut self, t: Ticket) -> Option<Completion> {
         self.answers.remove(&t)
     }
 
@@ -201,7 +242,7 @@ impl UpdaterService {
             self.snapshot.progress = progress;
             self.revision += 1;
         }
-        if self.platform.get().is_some_and(|p| p.auto_install()) && matches!(self.snapshot.state, View::Ready(_)) {
+        if self.mode == UpdateMode::Legacy && self.platform.get().is_some_and(|p| p.auto_install()) && matches!(self.snapshot.state, View::Ready(_)) {
             let t = self.ticket();
             self.own.insert(t);
             self.dispatch(Event::InstallRequested(t));
@@ -213,7 +254,8 @@ impl UpdaterService {
     /// ready update not already installing goes in on the way out on a thread of its own
     /// (`super::finish_quit` waits for it before the process exits).
     pub fn quitting(&mut self) {
-        if matches!(self.state, State::Ready { ref refresh, .. } if !matches!(refresh, Some(machine::Refresh::Staging { .. })))
+        if self.mode == UpdateMode::Legacy
+            && matches!(self.state, State::Ready { ref refresh, .. } if !matches!(refresh, Some(machine::Refresh::Staging { .. })))
             && let Some(platform) = self.platform.get().filter(|p| p.installs_on_quit()).cloned()
         {
             super::install_on_quit(platform);
@@ -258,9 +300,12 @@ impl UpdaterService {
             // The staged version (`ready`), in the app's state: memory now, the storage behind.
             Effect::PersistSet(version) => highstate_platform::storage::write_json(super::engine::NAMESPACE, "ready", &serde_json::json!(version)),
             Effect::PersistClear => highstate_platform::storage::delete(super::engine::NAMESPACE, "ready"),
-            Effect::ResolveChecks(tickets, view) => self.answer(tickets, |_| Answer::Checked(view.clone())),
+            Effect::ResolveChecks(tickets, view) => {
+                let result = machine::check_result(&self.state, view.clone());
+                self.answer(tickets, Completion::Checked { view, result });
+            }
             Effect::ResolveInstalls(tickets) => {
-                self.answer(tickets, |_| Answer::Installed(Ok(())));
+                self.answer(tickets, Completion::Installed(Ok(())));
                 if matches!(self.state, State::Installing { plan: Plan::Quitting, .. }) {
                     eprintln!("updater: handed off to the update; quitting");
                     self.quit = true;
@@ -268,16 +313,20 @@ impl UpdaterService {
             }
             Effect::RejectInstalls(tickets, why) => {
                 eprintln!("updater: install failed: {why}");
-                self.answer(tickets, |_| Answer::Installed(Err(why.clone())));
+                self.answer(tickets, Completion::Installed(Err(why)));
+            }
+            Effect::BlockConfirmedInstall(ticket, why) => {
+                self.answers.insert(ticket, Completion::HandoffBlocked(why));
+                self.revision += 1;
             }
             Effect::Log(_, message) => eprintln!("updater: {message}"),
         }
     }
 
-    fn answer(&mut self, tickets: Vec<Ticket>, answer: impl Fn(Ticket) -> Answer) {
+    fn answer(&mut self, tickets: Vec<Ticket>, answer: Completion) {
         for t in tickets {
             if !self.own.remove(&t) {
-                self.answers.insert(t, answer(t));
+                self.answers.insert(t, answer.clone());
                 self.revision += 1;
             }
         }
@@ -298,7 +347,7 @@ struct Worker {
 }
 
 impl Worker {
-    fn run(self, make: MakePlatform, jobs: Receiver<Job>) {
+    fn run(self, make: MakePlatform, jobs: Receiver<Job>, mode: UpdateMode) {
         let started = Instant::now();
         let Some(platform) = make() else {
             eprintln!("updater: none in this build (found in {} µs, off the UI thread)", started.elapsed().as_micros());
@@ -321,15 +370,26 @@ impl Worker {
                 }
                 Err(RecvTimeoutError::Disconnected) => return,
                 Ok(Job::Check(a)) => {
-                    let event = match platform.check() {
+                    let checked = match mode {
+                        UpdateMode::Legacy => platform.check(),
+                        UpdateMode::Standalone => platform.check_standalone(),
+                    };
+                    let event = match checked {
                         Ok(target) => Event::CheckSucceeded(a, target),
                         Err(e) => Event::CheckFailed(a, e),
                     };
                     self.send(Message::Event(event));
                 }
                 Ok(Job::Stage(a)) => {
-                    let event = match platform.stage(&|done, total| self.downloaded(done, total)) {
-                        Ok(()) => Event::StageSucceeded(a),
+                    let progress = |done, total| self.downloaded(done, total);
+                    let staged = match mode {
+                        UpdateMode::Legacy => platform.stage(&progress).map(|()| StageOutcome::Ready),
+                        UpdateMode::Standalone => platform.stage_standalone(&progress),
+                    };
+                    let event = match staged {
+                        Ok(StageOutcome::Ready) => Event::StageSucceeded(a),
+                        #[cfg(windows)]
+                        Ok(StageOutcome::ManualDownload { artifact, url }) => Event::StageManualDownload(a, artifact, url),
                         Err(e) => match platform.fallback_download_url() {
                             Some(url) => Event::StageFallback(a, url, e),
                             None => Event::StageFailed(a, e),
@@ -338,7 +398,11 @@ impl Worker {
                     self.send(Message::Event(event));
                 }
                 Ok(Job::Install(a)) => {
-                    let event = match platform.install() {
+                    let installed = match mode {
+                        UpdateMode::Legacy => platform.install(),
+                        UpdateMode::Standalone => platform.install_standalone(),
+                    };
+                    let event = match installed {
                         Ok(()) => Event::RestartSucceeded(a),
                         Err(e) => match platform.fallback_download_url() {
                             Some(url) => Event::RestartFallback(a, url, e),

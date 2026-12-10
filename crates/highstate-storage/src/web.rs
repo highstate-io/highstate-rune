@@ -49,6 +49,10 @@ pub struct BootReport {
 type StateKey = (String, String);
 type Value = Option<Arc<str>>;
 
+fn is_preference(name: &str, key: &str) -> bool {
+    matches!((name, key), ("opencode.global.dat", "language" | "zoom" | "settings.v3" | "rune.settings"))
+}
+
 pub(crate) struct Web {
     ls: Option<web_sys::Storage>,
     pub(crate) idb: Idb,
@@ -62,6 +66,7 @@ pub(crate) struct Web {
 
 /// The IndexedDB connection, as it opens.
 pub(crate) enum Idb {
+    Disabled,
     Opening(Vec<Cmd>),
     Open(IdbDatabase),
     Failed,
@@ -85,10 +90,17 @@ pub(crate) fn now_ms() -> i64 {
 impl Storage {
     /// Opens the browser's stores: `localStorage` read into memory now, IndexedDB opening behind.
     pub fn open_web() -> (Storage, BootReport) {
+        Self::open_browser(StorageConfig::SessionProfile)
+    }
+
+    fn open_browser(config: StorageConfig) -> (Storage, BootReport) {
         let start = js_sys::Date::now();
         let mut report = BootReport::default();
         let ls = web_sys::window().and_then(|w| w.local_storage().ok().flatten());
-        let mut cache = crate::cache::Cache { complete: true, docs_index: DocsIndex::Loading, ..Default::default() };
+        let session_profile = matches!(config, StorageConfig::SessionProfile);
+        let mut cache = crate::cache::Cache {
+            complete: true, docs_index: if session_profile { DocsIndex::Loading } else { DocsIndex::Ready }, ..Default::default()
+        };
         let mut rows: BTreeMap<String, BTreeMap<String, Arc<str>>> = BTreeMap::new();
         if let Some(ls) = &ls {
             for i in 0..ls.length().unwrap_or(0) {
@@ -96,6 +108,9 @@ impl Storage {
                 let Some(row) = full.strip_prefix(PROFILE_PREFIX) else { continue };
                 let Some((name, key)) = row.split_once(':') else { continue };
                 if !(name.starts_with("opencode.") || name.starts_with("plugin.") || name.starts_with("rune.")) {
+                    continue;
+                }
+                if !session_profile && !is_preference(name, key) {
                     continue;
                 }
                 let Some(value) = ls.get_item(&full).ok().flatten() else { continue };
@@ -123,10 +138,17 @@ impl Storage {
         }
         let cache = Arc::new(std::sync::Mutex::new(cache));
         let mut seq = Seq::default();
-        let (gc, gc_effects) = draft_gc::initial(&mut seq, now_ms(), STARTUP_COLLECT_DELAY_MS);
-        let web = Rc::new(RefCell::new(Web { ls, idb: Idb::Opening(Vec::new()), seq, state: WriteBehindState::Idle, gc, touched: HashMap::new(), cache: cache.clone() }));
-        open_idb(&web);
-        gc_run(&web, gc_effects.into_iter().collect());
+        let (idb, gc, gc_effects) = if session_profile {
+            let (gc, effects) = draft_gc::initial(&mut seq, now_ms(), STARTUP_COLLECT_DELAY_MS);
+            (Idb::Opening(Vec::new()), gc, effects.into_iter().collect())
+        } else {
+            (Idb::Disabled, DraftGcState::Closed, Vec::new())
+        };
+        let web = Rc::new(RefCell::new(Web { ls, idb, seq, state: WriteBehindState::Idle, gc, touched: HashMap::new(), cache: cache.clone() }));
+        if session_profile {
+            open_idb(&web);
+            gc_run(&web, gc_effects);
+        }
         report.micros = (js_sys::Date::now() - start) * 1000.0;
         (Storage::from_parts(cache, Backend { web: Some(web) }), report)
     }
@@ -190,6 +212,13 @@ fn ls_set(web: &Rc<RefCell<Web>>, key: &str, value: Option<&str>) -> Result<(), 
 }
 
 fn handle(web: &Rc<RefCell<Web>>, cmd: Cmd) {
+    if matches!(web.borrow().idb, Idb::Disabled)
+        && !matches!(&cmd, Cmd::State { name, key, .. } if is_preference(name, key))
+        && !matches!(cmd, Cmd::CommitSoon)
+    {
+        offline(cmd);
+        return;
+    }
     match cmd {
         Cmd::State { name, key, value } => {
             state_event(web, WriteBehindEvent::Set { key: (name, key), value });
@@ -390,7 +419,7 @@ fn idb(web: &Rc<RefCell<Web>>, cmd: Cmd) {
         queue.push(cmd);
         return;
     }
-    if matches!(web.borrow().idb, Idb::Failed) {
+    if matches!(web.borrow().idb, Idb::Disabled | Idb::Failed) {
         offline(cmd);
         return;
     }
@@ -605,14 +634,22 @@ fn collect(web: &Rc<RefCell<Web>>, attempt: rune::machine::Attempt, at_ms: i64, 
     });
 }
 
-/// The browser's stores need no configuration: [`StorageConfig::app`] is the one way to ask for them.
-pub struct StorageConfig(());
+/// Which portion of the browser profile this host needs.
+pub enum StorageConfig {
+    SessionProfile,
+    Preferences,
+}
 
 impl StorageConfig {
     /// The app's storage ([`crate::AppStorage`]): in the browser, its own stores; the folders
     /// and the import mean nothing here.
     pub fn app(_app: crate::AppStorage) -> Option<StorageConfig> {
-        Some(StorageConfig(()))
+        Some(Self::SessionProfile)
+    }
+
+    /// Read startup preferences without opening the legacy session IndexedDB.
+    pub fn preferences() -> Self {
+        Self::Preferences
     }
 
     /// The native open's packet hook: here the packet is ready at once.
@@ -657,8 +694,8 @@ impl Opening {
 
 impl Storage {
     /// [`Storage::open_web`], as an [`Opening`] whose packet is built from what it read.
-    pub fn open_async(_config: StorageConfig) -> Opening {
-        let (storage, report) = Storage::open_web();
+    pub fn open_async(config: StorageConfig) -> Opening {
+        let (storage, report) = Storage::open_browser(config);
         let boot = crate::boot_packet::from_cache(&storage.cache());
         Opening { boot, ready: Some((storage, report)) }
     }

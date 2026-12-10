@@ -21,6 +21,18 @@ pub enum Target {
     Restart(String),
     /// Offer its download, at `url`.
     External { version: String, url: String },
+    /// A standalone offer bound to the exact artifact named by the manifest.
+    Artifact(Offer),
+}
+
+impl Target {
+    fn restart_release(self) -> Result<Release, Self> {
+        match self {
+            Self::Restart(version) => Ok(Release::Legacy(version)),
+            Self::Artifact(Offer::Restart(artifact)) => Ok(Release::Verified(artifact)),
+            other => Err(other),
+        }
+    }
 }
 
 /// What windows see (`UpdaterState`).
@@ -44,6 +56,46 @@ pub enum View {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Artifact {
+    pub version: String,
+    pub sha256: String,
+}
+
+/// The action and artifact explicitly confirmed in the standalone dialog.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Offer {
+    Restart(Artifact),
+    Download { artifact: Artifact, url: String },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Release {
+    Legacy(String),
+    Verified(Artifact),
+}
+
+impl Release {
+    fn label(&self) -> &str {
+        match self {
+            Self::Legacy(version) => version,
+            Self::Verified(artifact) => &artifact.version,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CheckResult {
+    Status(View),
+    Offer(Offer),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum HandoffBlocked {
+    Refreshing,
+    OfferChanged(CheckResult),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Meta {
     pub current: String,
     /// The last attempt id issued; a result for any other attempt is stale.
@@ -64,7 +116,7 @@ pub struct ExternalRefresh {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Refresh {
     Checking { attempt: Attempt, waiters: Vec<Waiter> },
-    Staging { attempt: Attempt, next: String, waiters: Vec<Waiter> },
+    Staging { attempt: Attempt, next: Release, waiters: Vec<Waiter> },
 }
 
 /// The step an installation is at (`InstallingPlan`). A restart: a last check for a newer
@@ -74,7 +126,7 @@ pub enum Refresh {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Plan {
     Checking { attempt: Attempt, waiters: Vec<Waiter> },
-    Staging { attempt: Attempt, next: String, waiters: Vec<Waiter> },
+    Staging { attempt: Attempt, next: Release, waiters: Vec<Waiter> },
     Restarting { attempt: Attempt },
     Quitting,
     ExternalChecking { url: String, attempt: Attempt, waiters: Vec<Waiter> },
@@ -87,12 +139,12 @@ pub enum State {
     Disabled,
     Idle(Meta),
     Checking { meta: Meta, attempt: Attempt, waiters: Vec<Waiter> },
-    Downloading { meta: Meta, attempt: Attempt, version: String, waiters: Vec<Waiter> },
+    Downloading { meta: Meta, attempt: Attempt, version: Release, waiters: Vec<Waiter> },
     UpToDate(Meta),
     Installed { meta: Meta, version: String },
-    Ready { meta: Meta, version: String, refresh: Option<Refresh> },
-    DownloadRequired { meta: Meta, version: String, url: String, refresh: Option<ExternalRefresh> },
-    Installing { meta: Meta, version: String, plan: Plan, installs: Vec<Waiter> },
+    Ready { meta: Meta, version: Release, refresh: Option<Refresh> },
+    DownloadRequired { meta: Meta, version: Release, url: String, refresh: Option<ExternalRefresh> },
+    Installing { meta: Meta, version: Release, plan: Plan, installs: Vec<Waiter> },
     Error { meta: Meta, message: String },
     Disposed(View),
 }
@@ -106,11 +158,14 @@ pub enum Event {
     Unavailable,
     CheckRequested(Waiter),
     InstallRequested(Waiter),
+    ConfirmedInstallRequested(Waiter, Offer),
     WaiterCancelled(Waiter),
     /// The feed's current release when it differs from the running one, `None` when up to date.
     CheckSucceeded(Attempt, Option<Target>),
     CheckFailed(Attempt, String),
     StageSucceeded(Attempt),
+    #[cfg(windows)]
+    StageManualDownload(Attempt, Artifact, String),
     StageFailed(Attempt, String),
     /// In-app staging failed on a platform with a manual download link (Linux): fall back to `DownloadRequired`.
     StageFallback(Attempt, String, String),
@@ -137,6 +192,7 @@ pub enum Effect {
     PersistClear,
     ResolveChecks(Vec<Waiter>, View),
     ResolveInstalls(Vec<Waiter>),
+    BlockConfirmedInstall(Waiter, HandoffBlocked),
     RejectInstalls(Vec<Waiter>, String),
     Log(bool, String),
 }
@@ -154,14 +210,24 @@ pub fn view(state: &State) -> View {
         State::Disabled => View::Disabled,
         State::Idle(_) => View::Idle,
         State::Checking { .. } => View::Checking,
-        State::Downloading { version, .. } => View::Downloading(version.clone()),
+        State::Downloading { version, .. } => View::Downloading(version.label().to_owned()),
         State::UpToDate(_) => View::UpToDate,
         State::Installed { version, .. } => View::Installed(version.clone()),
-        State::Ready { version, .. } => View::Ready(version.clone()),
-        State::DownloadRequired { version, .. } => View::DownloadRequired(version.clone()),
-        State::Installing { version, .. } => View::Installing(version.clone()),
+        State::Ready { version, .. } => View::Ready(version.label().to_owned()),
+        State::DownloadRequired { version, .. } => View::DownloadRequired(version.label().to_owned()),
+        State::Installing { version, .. } => View::Installing(version.label().to_owned()),
         State::Error { message, .. } => View::Error(message.clone()),
         State::Disposed(last) => last.clone(),
+    }
+}
+
+pub(crate) fn check_result(state: &State, view: View) -> CheckResult {
+    match state {
+        State::Ready { version: Release::Verified(artifact), .. } =>
+            CheckResult::Offer(Offer::Restart(artifact.clone())),
+        State::DownloadRequired { version: Release::Verified(artifact), url, .. } =>
+            CheckResult::Offer(Offer::Download { artifact: artifact.clone(), url: url.clone() }),
+        _ => CheckResult::Status(view),
     }
 }
 
@@ -184,13 +250,15 @@ pub fn transition(state: &State, event: Event) -> Transition {
     if *state == State::Disabled {
         return match event {
             Event::CheckRequested(w) => with_checks(state.clone(), vec![w], Vec::new()),
-            Event::InstallRequested(w) => (state.clone(), vec![Effect::RejectInstalls(vec![w], NOT_READY.into())]),
+            Event::InstallRequested(w) | Event::ConfirmedInstallRequested(w, _) =>
+                (state.clone(), vec![Effect::RejectInstalls(vec![w], NOT_READY.into())]),
             _ => (state.clone(), Vec::new()),
         };
     }
     match event {
         Event::CheckRequested(w) => check_requested(state, w),
         Event::InstallRequested(w) => install_requested(state, w),
+        Event::ConfirmedInstallRequested(w, offer) => confirmed_handoff(state, w, &offer),
         Event::WaiterCancelled(w) => waiter_cancelled(state, w),
         settled => {
             if attempt_of(&settled) != active_attempt(state) {
@@ -221,7 +289,8 @@ fn starting(waiters: &[Waiter], event: Event) -> Transition {
         }
         Event::Unavailable => with_checks(State::Disabled, waiters.to_vec(), Vec::new()),
         Event::CheckRequested(w) => (State::Starting { waiters: plus(waiters, w) }, Vec::new()),
-        Event::InstallRequested(w) => (State::Starting { waiters: waiters.to_vec() }, vec![Effect::RejectInstalls(vec![w], NOT_READY.into())]),
+        Event::InstallRequested(w) | Event::ConfirmedInstallRequested(w, _) =>
+            (State::Starting { waiters: waiters.to_vec() }, vec![Effect::RejectInstalls(vec![w], NOT_READY.into())]),
         Event::WaiterCancelled(w) => (State::Starting { waiters: waiters.iter().copied().filter(|x| *x != w).collect() }, Vec::new()),
         _ => (State::Starting { waiters: waiters.to_vec() }, Vec::new()),
     }
@@ -230,7 +299,8 @@ fn starting(waiters: &[Waiter], event: Event) -> Transition {
 fn after_dispose(state: &State, event: Event) -> Transition {
     match event {
         Event::CheckRequested(w) => with_checks(state.clone(), vec![w], Vec::new()),
-        Event::InstallRequested(w) => (state.clone(), vec![Effect::RejectInstalls(vec![w], STOPPED.into())]),
+        Event::InstallRequested(w) | Event::ConfirmedInstallRequested(w, _) =>
+            (state.clone(), vec![Effect::RejectInstalls(vec![w], STOPPED.into())]),
         _ => (state.clone(), Vec::new()),
     }
 }
@@ -344,6 +414,32 @@ fn install_requested(state: &State, w: Waiter) -> Transition {
     }
 }
 
+pub(crate) fn is_refreshing(state: &State) -> bool {
+    matches!(state, State::Checking { .. } | State::Downloading { .. }
+        | State::Ready { refresh: Some(_), .. } | State::DownloadRequired { refresh: Some(_), .. })
+}
+
+/// The standalone UI has just joined a final check. Commit only its confirmed
+/// offer, and only if a new refresh has not started before the reply got back.
+fn confirmed_handoff(state: &State, w: Waiter, offer: &Offer) -> Transition {
+    if is_refreshing(state) {
+        return (state.clone(), vec![Effect::BlockConfirmedInstall(w, HandoffBlocked::Refreshing)]);
+    }
+    let current = check_result(state, view(state));
+    if !matches!(&current, CheckResult::Offer(actual) if actual == offer) {
+        return (state.clone(), vec![Effect::BlockConfirmedInstall(w, HandoffBlocked::OfferChanged(current))]);
+    }
+    let (meta, attempt) = issue(state);
+    let (version, plan, effect) = match state {
+        State::Ready { version, .. } => (version, Plan::Restarting { attempt }, Effect::Restart(attempt)),
+        State::DownloadRequired { version, meta, url, .. } if meta.external => (
+            version, Plan::Opening { attempt, url: url.clone() }, Effect::External(attempt, url.clone()),
+        ),
+        _ => return (state.clone(), vec![Effect::RejectInstalls(vec![w], EXTERNAL_UNAVAILABLE.into())]),
+    };
+    (State::Installing { meta, version: version.clone(), plan, installs: vec![w] }, vec![effect])
+}
+
 // A caller that stops waiting leaves the shared work running for everyone else.
 fn waiter_cancelled(state: &State, w: Waiter) -> Transition {
     let mut next = state.clone();
@@ -370,9 +466,12 @@ fn settle(state: &State, event: Event) -> Transition {
             _ => (state.clone(), Vec::new()),
         },
         State::Downloading { meta, version, waiters, .. } => match event {
-            Event::StageSucceeded(_) => with_checks(State::Ready { meta: meta.clone(), version: version.clone(), refresh: None }, waiters.clone(), vec![Effect::PersistSet(version.clone())]),
+            Event::StageSucceeded(_) => with_checks(State::Ready { meta: meta.clone(), version: version.clone(), refresh: None }, waiters.clone(), vec![Effect::PersistSet(version.label().to_owned())]),
+            #[cfg(windows)]
+            Event::StageManualDownload(_, artifact, url) =>
+                discovered(state, Some(Target::Artifact(Offer::Download { artifact, url })), waiters.clone()),
             Event::StageFallback(_, url, message) => with_checks(
-                State::DownloadRequired { meta: meta.clone(), version: version.clone(), url, refresh: None },
+                State::DownloadRequired { meta: meta.clone(), version: Release::Legacy(version.label().to_owned()), url, refresh: None },
                 waiters.clone(),
                 vec![Effect::PersistClear, Effect::Log(true, format!("staging failed, falling back to download link: {message}"))],
             ),
@@ -382,6 +481,8 @@ fn settle(state: &State, event: Event) -> Transition {
         State::Ready { meta, version, refresh: Some(refresh) } => refresh_settled(meta, version, refresh, state, event),
         State::DownloadRequired { meta, version, url, refresh: Some(r) } => match event {
             Event::CheckSucceeded(_, target) => discovered(state, target, r.waiters.clone()),
+            Event::CheckFailed(_, message) if matches!(version, Release::Verified(_)) =>
+                with_checks(State::Error { meta: meta.clone(), message }, r.waiters.clone(), Vec::new()),
             Event::CheckFailed(_, message) => {
                 let offered = State::DownloadRequired { meta: meta.clone(), version: version.clone(), url: url.clone(), refresh: None };
                 with_checks(offered, r.waiters.clone(), vec![external_refresh_failed(&message)])
@@ -394,29 +495,40 @@ fn settle(state: &State, event: Event) -> Transition {
     }
 }
 
-fn refresh_settled(meta: &Meta, version: &str, refresh: &Refresh, state: &State, event: Event) -> Transition {
+fn refresh_settled(meta: &Meta, version: &Release, refresh: &Refresh, state: &State, event: Event) -> Transition {
     let ready = State::Ready { meta: meta.clone(), version: version.to_owned(), refresh: None };
     match (refresh, event) {
         (Refresh::Checking { waiters, .. }, Event::CheckSucceeded(_, target)) => {
             if keeps_staged(version, target.as_ref()) {
                 return with_checks(ready, waiters.clone(), Vec::new());
             }
-            let Some(Target::Restart(next)) = target else { return discovered(state, target, waiters.clone()) };
+            let next = match target.map(Target::restart_release) {
+                Some(Ok(next)) => next,
+                Some(Err(other)) => return discovered(state, Some(other), waiters.clone()),
+                None => return discovered(state, None, waiters.clone()),
+            };
             let (meta, attempt) = issue(state);
             (State::Ready { meta, version: version.to_owned(), refresh: Some(Refresh::Staging { attempt, next, waiters: waiters.clone() }) }, vec![Effect::Stage(attempt)])
         }
         (Refresh::Staging { next, waiters, .. }, Event::StageSucceeded(_)) => {
-            with_checks(State::Ready { meta: meta.clone(), version: next.clone(), refresh: None }, waiters.clone(), vec![Effect::PersistSet(next.clone())])
+            with_checks(State::Ready { meta: meta.clone(), version: next.clone(), refresh: None }, waiters.clone(), vec![Effect::PersistSet(next.label().to_owned())])
+        }
+        #[cfg(windows)]
+        (Refresh::Staging { waiters, .. }, Event::StageManualDownload(_, artifact, url)) =>
+            discovered(state, Some(Target::Artifact(Offer::Download { artifact, url })), waiters.clone()),
+        (Refresh::Checking { waiters, .. } | Refresh::Staging { waiters, .. }, Event::CheckFailed(_, message) | Event::StageFailed(_, message))
+            if matches!(version, Release::Verified(_)) => {
+            with_checks(State::Error { meta: meta.clone(), message }, waiters.clone(), Vec::new())
         }
         (Refresh::Checking { waiters, .. } | Refresh::Staging { waiters, .. }, Event::CheckFailed(_, message) | Event::StageFailed(_, message)) => {
-            with_checks(ready, waiters.clone(), vec![staged_refresh_failed(version, &message)])
+            with_checks(ready, waiters.clone(), vec![staged_refresh_failed(version.label(), &message)])
         }
         _ => (state.clone(), Vec::new()),
     }
 }
 
 // The installation hands off only for a release it keeps or has just staged.
-fn restart_settled(meta: &Meta, version: &str, plan: &Plan, installs: &[Waiter], state: &State, event: Event) -> Transition {
+fn restart_settled(meta: &Meta, version: &Release, plan: &Plan, installs: &[Waiter], state: &State, event: Event) -> Transition {
     match (plan, event) {
         (Plan::Checking { waiters, .. }, Event::CheckSucceeded(_, target)) => {
             if keeps_staged(version, target.as_ref()) {
@@ -424,10 +536,10 @@ fn restart_settled(meta: &Meta, version: &str, plan: &Plan, installs: &[Waiter],
             }
             // A check that finds an external download instead cancels the restart, so the app
             // never quits into a superseded staged update.
-            let next = match target {
-                Some(Target::Restart(next)) => next,
-                external => {
-                    let (next, mut effects) = discovered(state, external, waiters.clone());
+            let next = match target.map(Target::restart_release).transpose() {
+                Ok(Some(next)) => next,
+                other => {
+                    let (next, mut effects) = discovered(state, other.err(), waiters.clone());
                     effects.push(Effect::ResolveInstalls(installs.to_vec()));
                     return (next, effects);
                 }
@@ -438,15 +550,15 @@ fn restart_settled(meta: &Meta, version: &str, plan: &Plan, installs: &[Waiter],
         }
         // The staged release still installs when the last-minute check or download fails.
         (Plan::Checking { waiters, .. }, Event::CheckFailed(_, message)) | (Plan::Staging { waiters, .. }, Event::StageFailed(_, message)) => {
-            restart(state, version, waiters.clone(), vec![staged_refresh_failed(version, &message)])
+            restart(state, version, waiters.clone(), vec![staged_refresh_failed(version.label(), &message)])
         }
-        (Plan::Staging { next, waiters, .. }, Event::StageSucceeded(_)) => restart(state, next, waiters.clone(), vec![Effect::PersistSet(next.clone())]),
+        (Plan::Staging { next, waiters, .. }, Event::StageSucceeded(_)) => restart(state, next, waiters.clone(), vec![Effect::PersistSet(next.label().to_owned())]),
         (Plan::Restarting { .. }, Event::RestartSucceeded(_)) => {
             (State::Installing { meta: meta.clone(), version: version.to_owned(), plan: Plan::Quitting, installs: Vec::new() }, vec![Effect::ResolveInstalls(installs.to_vec())])
         }
         // The app keeps running, so the user can retry (or download manually on Linux).
         (Plan::Restarting { .. }, Event::RestartFallback(_, url, message)) => (
-            State::DownloadRequired { meta: meta.clone(), version: version.to_owned(), url, refresh: None },
+            State::DownloadRequired { meta: meta.clone(), version: Release::Legacy(version.label().to_owned()), url, refresh: None },
             vec![
                 Effect::PersistClear,
                 Effect::Log(true, format!("install failed, falling back to download link: {message}")),
@@ -462,10 +574,10 @@ fn restart_settled(meta: &Meta, version: &str, plan: &Plan, installs: &[Waiter],
 
 // The external installer opens the current download only. Once it opened, or failed to, the
 // download stays offered: the app keeps running, so the user can open it again.
-fn external_settled(meta: &Meta, version: &str, plan: &Plan, installs: &[Waiter], state: &State, event: Event) -> Transition {
-    let offered = |version: &str, url: &str| State::DownloadRequired { meta: meta.clone(), version: version.to_owned(), url: url.to_owned(), refresh: None };
+fn external_settled(meta: &Meta, version: &Release, plan: &Plan, installs: &[Waiter], state: &State, event: Event) -> Transition {
+    let offered = |version: &Release, url: &str| State::DownloadRequired { meta: meta.clone(), version: version.to_owned(), url: url.to_owned(), refresh: None };
     match (plan, event) {
-        (Plan::ExternalChecking { waiters, .. }, Event::CheckSucceeded(_, Some(Target::External { version, url }))) => open(state, &version, &url, waiters.clone(), Vec::new()),
+        (Plan::ExternalChecking { waiters, .. }, Event::CheckSucceeded(_, Some(Target::External { version, url }))) => open(state, &Release::Legacy(version), &url, waiters.clone(), Vec::new()),
         (Plan::ExternalChecking { waiters, .. }, Event::CheckSucceeded(_, target)) => {
             let (next, mut effects) = discovered(state, target, waiters.clone());
             effects.push(Effect::RejectInstalls(installs.to_vec(), EXTERNAL_UNAVAILABLE.into()));
@@ -481,21 +593,24 @@ fn external_settled(meta: &Meta, version: &str, plan: &Plan, installs: &[Waiter]
 // What a fresh check found when no staged update is kept.
 fn discovered(state: &State, target: Option<Target>, waiters: Vec<Waiter>) -> Transition {
     let m = meta(state);
-    match target {
-        Some(Target::Installed(version)) => with_checks(State::Installed { meta: m, version }, waiters, vec![Effect::PersistClear]),
+    match target.map(Target::restart_release).transpose() {
+        Err(Target::Installed(version)) => with_checks(State::Installed { meta: m, version }, waiters, vec![Effect::PersistClear]),
         // The engine already decided this is another build (by its SHA-256 when known), so a
         // release with the running version's text still installs (`release:docs/protocol.md`,
         // "Client rules" 4).
-        Some(Target::Restart(version)) => {
+        Ok(Some(version)) => {
             let (meta, attempt) = issue(state);
             (State::Downloading { meta, attempt, version, waiters }, vec![Effect::Stage(attempt)])
         }
-        Some(Target::External { version, url }) => with_checks(State::DownloadRequired { meta: m, version, url, refresh: None }, waiters, vec![Effect::PersistClear]),
+        Err(Target::External { version, url }) =>
+            with_checks(State::DownloadRequired { meta: m, version: Release::Legacy(version), url, refresh: None }, waiters, vec![Effect::PersistClear]),
+        Err(Target::Artifact(Offer::Download { artifact, url })) =>
+            with_checks(State::DownloadRequired { meta: m, version: Release::Verified(artifact), url, refresh: None }, waiters, vec![Effect::PersistClear]),
         _ => with_checks(State::UpToDate(m), waiters, vec![Effect::PersistClear]),
     }
 }
 
-fn open(state: &State, version: &str, url: &str, waiters: Vec<Waiter>, mut effects: Vec<Effect>) -> Transition {
+fn open(state: &State, version: &Release, url: &str, waiters: Vec<Waiter>, mut effects: Vec<Effect>) -> Transition {
     let (meta, attempt) = issue(state);
     let installs = match state {
         State::Installing { installs, .. } => installs.clone(),
@@ -505,7 +620,7 @@ fn open(state: &State, version: &str, url: &str, waiters: Vec<Waiter>, mut effec
     with_checks(State::Installing { meta, version: version.to_owned(), plan: Plan::Opening { url: url.to_owned(), attempt }, installs }, waiters, effects)
 }
 
-fn restart(state: &State, version: &str, waiters: Vec<Waiter>, mut effects: Vec<Effect>) -> Transition {
+fn restart(state: &State, version: &Release, waiters: Vec<Waiter>, mut effects: Vec<Effect>) -> Transition {
     let (meta, attempt) = issue(state);
     let installs = match state {
         State::Installing { installs, .. } => installs.clone(),
@@ -515,16 +630,19 @@ fn restart(state: &State, version: &str, waiters: Vec<Waiter>, mut effects: Vec<
     with_checks(State::Installing { meta, version: version.to_owned(), plan: Plan::Restarting { attempt }, installs }, waiters, effects)
 }
 
-fn keeps_staged(staged: &str, target: Option<&Target>) -> bool {
-    match target {
-        None => true,
-        Some(Target::Restart(t)) => t == staged,
-        Some(Target::External { .. } | Target::Installed(_)) => false,
+fn keeps_staged(staged: &Release, target: Option<&Target>) -> bool {
+    match (staged, target) {
+        (Release::Legacy(_), None) => true,
+        (Release::Legacy(current), Some(Target::Restart(next))) => current == next,
+        (Release::Verified(current), Some(Target::Artifact(Offer::Restart(next)))) => current == next,
+        _ => false,
     }
 }
 
 fn attempt_of(event: &Event) -> Option<Attempt> {
     match event {
+        #[cfg(windows)]
+        Event::StageManualDownload(a, ..) => Some(*a),
         Event::CheckSucceeded(a, _)
         | Event::CheckFailed(a, _)
         | Event::StageSucceeded(a)

@@ -5,10 +5,7 @@
 .DESCRIPTION
   Builds apps/web for wasm32-unknown-unknown, runs wasm-bindgen, and puts the page in
   target/web/. Then serves that folder on http://127.0.0.1:<Port>; open it in Chrome or Edge
-  (WebGPU) and give it a server URL, or open it with ?server=<url> (and &password=<pw>).
-
-  The OpenCode server must allow the page's origin: a page on http://localhost:<any> or
-  http://127.0.0.1:<any> always is. A page anywhere else needs `opencode serve --cors <origin>`.
+  (WebGPU).
 
   Needs: rustup's wasm32-unknown-unknown target, wasm-bindgen-cli at the Cargo.lock version
   (cargo install wasm-bindgen-cli --version <v> --locked), WASI SDK 33 or newer for Luau's C++
@@ -122,7 +119,7 @@ if (-not $NoBuild) {
   if ($Dev -or $Names) { $warm += '--keep-names' }
   & $js (Join-Path $PSScriptRoot 'web-warm.mjs') @warm
   if ($LASTEXITCODE) { throw "web-warm failed ($LASTEXITCODE)" }
-  # The fonts the page fetches after its first frame (apps/desktop/src/lib.rs's LATE_FONTS), and the terminal's when one attaches (TERMINAL_FONTS).
+  # Optional fonts served beside the app and included in the offline bundle.
   New-Item -ItemType Directory -Force (Join-Path $next 'fonts') | Out-Null
   Copy-Item (Join-Path $root 'apps/desktop/assets/fonts/*') (Join-Path $next 'fonts') -Include 'OpenMono-Italic.ttf', 'OpenMono-Icons.ttf', 'CommitMono-*.otf', '*-LICENSE.txt', 'OpenMono-OFL.txt'
   # The spell checker's Hunspell dictionaries (SCOWL's en_US, wooorm/dictionaries `dictionary-en`), fetched when a field first checks.
@@ -144,6 +141,8 @@ if (-not $NoBuild) {
   Copy-Item -Recurse (Join-Path $root 'apps/desktop/assets/sounds') (Join-Path $next 'sounds')
   # What a phone's Home Screen reads: the web app manifest and the app's icons (`apps/web/pwa`).
   Copy-Item -Recurse (Join-Path $root 'apps/web/pwa/*') $next
+  # The HTML launch screen uses the same artwork as the app's embedded placeholder.
+  Copy-Item -Recurse (Join-Path $root 'apps/desktop/assets/branding') $next
   # The page (with the module's size, the build's id and its English messages) and its service worker.
   & $js (Join-Path $PSScriptRoot 'web-page.mjs') $next
   if ($LASTEXITCODE) { throw "web-page failed ($LASTEXITCODE)" }

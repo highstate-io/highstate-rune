@@ -3,21 +3,46 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+#[cfg(windows)]
+use super::machine::Artifact;
 use super::machine::Target;
+
+pub enum StageOutcome {
+    Ready,
+    #[cfg(windows)]
+    ManualDownload { artifact: Artifact, url: String },
+}
 
 pub trait Platform: Send + Sync + 'static {
     /// The running build's version, as the feed names releases.
     fn version(&self) -> &str;
 
+    #[cfg(windows)]
+    fn recover_standalone_identity(&self, _previous_profile: Option<&Path>) {}
+
     /// The release to install, `None` when the running build is current.
     fn check(&self) -> Result<Option<Target>, String>;
+
+    /// Checks for a standalone offer bound to a manifest artifact. Platforms
+    /// without an artifact-aware feed may report status, but cannot offer a handoff.
+    fn check_standalone(&self) -> Result<Option<Target>, String> {
+        self.check()
+    }
 
     /// Downloads, verifies and stages the release the last check found; `progress` hears the
     /// download's bytes so far and its total.
     fn stage(&self, progress: &dyn Fn(u64, u64)) -> Result<(), String>;
 
+    fn stage_standalone(&self, progress: &dyn Fn(u64, u64)) -> Result<StageOutcome, String> {
+        self.stage(progress).map(|()| StageOutcome::Ready)
+    }
+
     /// Hands off to the staged update; once this returns `Ok` the app must quit.
     fn install(&self) -> Result<(), String>;
+
+    fn install_standalone(&self) -> Result<(), String> {
+        self.install()
+    }
 
     /// After `install`, the app starts the update itself by quitting and starting again
     /// (`Tx::relaunch`, the app menu's Restart), rather than the hand-off starting it (Windows'

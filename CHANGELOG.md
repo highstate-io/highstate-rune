@@ -6,8 +6,12 @@ Changes to Highstate are listed here. Rune imports have their own section.
 
 ### Highstate
 
+- Desktop and web now open directly to a static Highstate splash image. Desktop saves its window
+  preferences separately from session tools, so their saved sessions, drafts, and pending profile
+  imports stay intact. The web app still works offline after its first installation.
 - The desktop and web clients use Highstate branding. On Windows, Highstate
-  registers its own project-link scheme and leaves `opencode://` to OpenCode.
+  registers its own URL scheme, leaves `opencode://` to OpenCode, and offers
+  **New Window** in its taskbar menu.
 - Removed the embedded Chromium browser. External links and OAuth still open in
   the system browser. When restoring a workspace, Highstate drops retired
   browser tabs and keeps the remaining panels.
@@ -19,8 +23,7 @@ Changes to Highstate are listed here. Rune imports have their own section.
   still open files whose paths match an artifact URL.
 - Saved Highstate tool previews keep their format across upgrades and rollback.
   Server metadata cannot override the client-recorded result in new previews.
-- Highstate’s web preferences and sign-in records are separate from Rune’s.
-  Re-add servers previously saved through **Settings → Servers** after upgrading.
+- Highstate’s web preferences and legacy sign-in records are separate from Rune’s.
   Each deployment path has its own installed PWA identity. Offline updates
   verify the new bundle before switching versions, including when a static
   host serves WebAssembly with a missing or incorrect MIME type. The first tab

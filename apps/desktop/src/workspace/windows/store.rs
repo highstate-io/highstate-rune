@@ -6,17 +6,17 @@
 use serde_json::Value;
 
 use super::Window;
+use crate::launch::Mode;
 
 pub use highstate_storage::WindowFrame as Frame;
 
-/// The window ids saved at the last quit, in the order they opened; none when no list was
-/// ever saved (a fresh profile).
-pub fn saved_ids() -> Option<Vec<String>> {
-    crate::storage::window_ids()
-}
+mod standalone;
 
-pub fn save_ids(ids: &[String]) {
-    crate::storage::save_window_ids(ids);
+pub(super) fn save_ids(mode: Mode, ids: &[String]) {
+    match mode {
+        Mode::Standalone => standalone::save_ids(ids),
+        Mode::SessionTools => crate::storage::save_window_ids(ids),
+    }
 }
 
 /// A new window's id.
@@ -36,8 +36,8 @@ pub fn new_id() -> String {
 /// (`reopen::keep_orphans`), so none stays in the boot record. A profile whose list is not empty
 /// may hold lost windows too (its last quit kept the list): `reopen::sweep_lost` takes those
 /// once the first frame is up.
-pub fn launch_ids() -> (Vec<String>, bool) {
-    let saved = saved_ids();
+pub(super) fn launch_ids() -> (Vec<String>, bool) {
+    let saved = crate::storage::window_ids();
     let mut ids = saved.clone().unwrap_or_default();
     if saved.is_some() && ids.is_empty() {
         let mut left = orphaned();
@@ -53,7 +53,7 @@ pub fn launch_ids() -> (Vec<String>, bool) {
         ids.push(new_id());
     }
     if saved.as_ref() != Some(&ids) {
-        save_ids(&ids);
+        save_ids(Mode::SessionTools, &ids);
     }
     (ids, saved.is_none())
 }
@@ -78,11 +78,7 @@ fn orphaned() -> Vec<(String, usize)> {
     windows
 }
 
-/// Recognizes the format of IDs from [`new_id`]: 12 hexadecimal timestamp digits followed by
-/// 14 characters. Imported Desktop windows use UUIDs.
-pub(super) fn ours(id: &str) -> bool {
-    id.len() == 26 && id.as_bytes()[..12].iter().all(u8::is_ascii_hexdigit)
-}
+pub(super) use highstate_storage::is_generated_window_id as ours;
 
 /// Whether window `id` was made before the id `mark` was: ours sort newest first, and an
 /// imported one is older than any of ours.
@@ -112,10 +108,24 @@ pub fn forget(id: &str) {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub fn load_frame(id: &str) -> Option<Frame> {
-    crate::storage::frame(id)
+pub fn load_frame(mode: Mode, id: &str) -> Option<Frame> {
+    match mode {
+        Mode::Standalone => standalone::frame(id),
+        Mode::SessionTools => crate::storage::frame(id),
+    }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) use standalone::launch_ids as standalone_ids;
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) use standalone::presented as standalone_presented;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use standalone::poll_standalone_restore;
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn save_standalone_geometry(id: &str, frame: Frame) {
+    standalone::save_frame(id, standalone::Sample::Geometry(frame));
+}
 /// The key of a window's layout reads in its namespace.
 const LAYOUT: &str = "rune.layout";
 
@@ -155,8 +165,11 @@ pub fn save_layout(id: &str, seed: &rune::LayoutSeed) {
 }
 
 /// Written behind, as the window settles after a move and as it closes.
-pub fn save_frame(id: &str, frame: Frame) {
-    crate::storage::set_frame(id, frame);
+pub fn save_frame(mode: Mode, id: &str, frame: Frame) {
+    match mode {
+        Mode::Standalone => standalone::save_frame(id, standalone::Sample::Full(frame)),
+        Mode::SessionTools => crate::storage::set_frame(id, frame),
+    }
 }
 
 #[cfg(target_os = "linux")]

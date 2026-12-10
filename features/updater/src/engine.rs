@@ -138,6 +138,34 @@ impl Engine {
 
     /// [`Engine::check`] for release target `target_name`.
     pub fn check_target(&self, target_name: &str) -> Result<Option<Found>, String> {
+        self.check_targets(target_name, |_| None).map(|(found, _)| found)
+    }
+
+    /// Standalone binds the prompt to artifacts from the same manifest snapshot.
+    /// A separate manual installer, when advertised, has its own digest and URL.
+    pub(crate) fn check_offer(&self, target_name: &str, download_target: Option<&str>) -> Result<Option<super::machine::Target>, String> {
+        self.check_selected_offer(target_name, |_| download_target)
+    }
+
+    pub(crate) fn check_selected_offer<'a>(
+        &self, target_name: &str, manual_target: impl FnOnce(&Found) -> Option<&'a str>,
+    ) -> Result<Option<super::machine::Target>, String> {
+        use super::machine::{Artifact, Offer, Target};
+        let (found, download) = self.check_targets(target_name, manual_target)?;
+        Ok(found.map(|found| {
+            Target::Artifact(match download {
+                Some(target) => Offer::Download {
+                    artifact: Artifact { version: found.version, sha256: target.sha256 },
+                    url: target.url,
+                },
+                None => Offer::Restart(Artifact { version: found.version, sha256: found.target.sha256 }),
+            })
+        }))
+    }
+
+    fn check_targets<'a>(
+        &self, target_name: &str, manual_target: impl FnOnce(&Found) -> Option<&'a str>,
+    ) -> Result<(Option<Found>, Option<Target>), String> {
         let url = protocol::manifest_url(&self.facts.service, &self.facts.channel);
         let fail = |why: &str| -> String {
             eprintln!("updater: check failed ({url}): {why}");
@@ -158,7 +186,22 @@ impl Engine {
         if let Ok(mut slot) = self.found.lock() {
             slot.clone_from(&found);
         }
-        Ok(found)
+        // Decide rollout and compare the installed digest using the normal
+        // update target, not a different container from the same release.
+        let download = match found.as_ref().and_then(manual_target) {
+            Some(target) if target == target_name => manifest.release.target,
+            Some(target) => Some(checked_download(&text, &url, target).map_err(|e| fail(&e))?),
+            None => None,
+        };
+        Ok((found, download))
+    }
+
+    /// The installer from the same manifest as the artifact just staged by the worker.
+    #[cfg(windows)]
+    pub(super) fn last_checked_download(&self, target: &str) -> Result<Target, String> {
+        let cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
+        let text = cache.body.as_deref().ok_or_else(|| "No update manifest checked".to_owned())?;
+        checked_download(text, &cache.url, target)
     }
 
     pub fn found(&self) -> Option<Found> {
@@ -217,10 +260,16 @@ impl Engine {
     }
 }
 
+fn checked_download(manifest: &str, url: &str, target: &str) -> Result<Target, String> {
+    protocol::parse_manifest(manifest, url, target)?.release.target
+        .ok_or_else(|| format!("The update does not advertise an installer for {target}."))
+}
+
 /// Updater storage namespace. `ready` holds the staged version, `rune.rolloutBucket` holds this
 /// install's rollout bucket (0–99), and `rune.installedRelease` holds `<version> <sha256>` for
 /// the last staged release. The storage layer persists in-memory writes.
 pub const NAMESPACE: &str = "plugin.updater";
+pub(super) const INSTALLED_RELEASE: &str = "rune.installedRelease";
 
 #[allow(clippy::disallowed_methods)]
 fn load_or_create_rollout_bucket() -> u8 {
@@ -239,12 +288,12 @@ fn load_or_create_rollout_bucket() -> u8 {
 /// The SHA-256 of the archive the running build was installed from, when an update installed it:
 /// the release last staged, if that's the version running now.
 pub fn read_installed_sha(running_version: &str) -> Option<String> {
-    let raw = highstate_platform::storage::read_json(NAMESPACE, "rune.installedRelease")?;
+    let raw = highstate_platform::storage::read_json(NAMESPACE, INSTALLED_RELEASE)?;
     let (ver, sha) = raw.as_str()?.split_once(' ')?;
     (ver == running_version && sha.len() == 64).then(|| sha.to_owned())
 }
 
 /// Records the verified archive only after its bundle has reached the install path.
 pub fn record_installed(version: &str, sha256: &str) {
-    highstate_platform::storage::write_json(NAMESPACE, "rune.installedRelease", &serde_json::json!(format!("{version} {sha256}")));
+    highstate_platform::storage::write_json(NAMESPACE, INSTALLED_RELEASE, &serde_json::json!(format!("{version} {sha256}")));
 }

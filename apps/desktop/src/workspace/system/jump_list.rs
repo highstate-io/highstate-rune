@@ -1,23 +1,45 @@
-//! The taskbar's jump list (`rune::set_jump_list`): New session and New window, then the recent
-//! projects and sessions on the app's own server, each a link on the app's scheme
-//! (`deep_links`) that reaches the running app through `single_instance`, or starts it.
+//! Window actions on the taskbar and Dock. Windows retains the list after exit,
+//! so its shared app identity advertises only actions the standalone shell accepts.
 //!
-//! It costs nothing at launch: the first list goes out from a poll after the window's first
-//! frame (and at least two seconds into the run), and later ones only when what they'd show changed, at most every
-//! two seconds, on polls the app runs anyway (no timer of its own). Rune commits it on a thread
-//! of its own; an unchanged list does nothing there either.
+//! Windows publishes its fixed list after the first standalone or persistent SessionTools frame. The live Dock list
+//! is refreshed by existing polls, at most every two seconds. Rune commits each list off
+//! the UI thread and skips unchanged lists.
 
 #[cfg(not(target_arch = "wasm32"))]
 use rune::{JumpItem, JumpList};
 
+#[cfg(not(windows))]
 use crate::App;
 
-/// `poll`, in a live window: sends the list when it changed (no-op on `wasm32`, which has no
-/// OS taskbar jump list).
 #[cfg(target_arch = "wasm32")]
 pub fn poll(_: &mut App) {}
 
+#[cfg(windows)]
+pub fn publish_windows() {
+    static PUBLISHED: std::sync::Once = std::sync::Once::new();
+    PUBLISHED.call_once(|| {
+        let scheme = crate::launch::product().scheme().to_owned();
+        let list = JumpList::new().task(JumpItem::new(highstate_i18n::t!("desktop.menu.newWindow"), format!("{scheme}://new-window")));
+        if !crate::dirs::rooted() {
+            rune::set_jump_list(list);
+        } else if let Some(lead) = scratch_lead() {
+            rune::set_jump_list(list.lead(lead));
+        }
+    });
+}
+
+/// What brings a scratch run's picks back to it, when they can come back: it has an identity of
+/// its own and is a debug build.
 #[cfg(not(target_arch = "wasm32"))]
+fn scratch_lead() -> Option<String> {
+    let own_identity = rune::extra_args().iter().any(|a| a.starts_with("--app-id="));
+    // Debug-only harness jump-list helper reads RUNE_DIRS_ROOT (set at startup via --dirs-root) to forward it to jump-list tasks.
+    #[allow(clippy::disallowed_methods)]
+    let root = std::env::var("RUNE_DIRS_ROOT").ok()?;
+    (own_identity && cfg!(debug_assertions)).then(|| format!("--dirs-root={root}"))
+}
+
+#[cfg(not(any(windows, target_arch = "wasm32")))]
 mod native {
     use super::*;
 
@@ -51,16 +73,6 @@ mod native {
         }
     }
 
-    /// What brings a scratch run's picks back to it, when they can come back: it has an identity of
-    /// its own and is a debug build.
-    fn scratch_lead() -> Option<String> {
-        let own_identity = rune::extra_args().iter().any(|a| a.starts_with("--app-id="));
-        // Debug-only harness jump-list helper reads RUNE_DIRS_ROOT (set at startup via --dirs-root) to forward it to jump-list tasks.
-        #[allow(clippy::disallowed_methods)]
-        let root = std::env::var("RUNE_DIRS_ROOT").ok()?;
-        (own_identity && cfg!(debug_assertions)).then(|| format!("--dirs-root={root}"))
-    }
-
     fn list(s: &App) -> JumpList {
         let scheme = crate::launch::product().scheme().to_owned();
         let link = |path: &str| format!("{scheme}://{path}");
@@ -89,7 +101,7 @@ mod native {
 }
 
 /// `poll`, in a live window: sends the list when it changed.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(windows, target_arch = "wasm32")))]
 pub fn poll(s: &mut App) {
     native::poll(s);
 }

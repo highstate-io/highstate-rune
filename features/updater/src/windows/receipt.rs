@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use super::super::engine::NAMESPACE;
+use super::super::engine::{self, NAMESPACE};
 use super::bundle::{self, BundleId};
 
 const STAGE: &str = "rune.stagedBundle";
@@ -45,6 +45,21 @@ impl Release {
 struct ApplyFailure {
     version: String,
     error: String,
+    #[serde(default, skip_serializing_if = "ApplyFailureKind::is_publish")]
+    kind: ApplyFailureKind,
+}
+
+#[derive(Default, Serialize, Deserialize, PartialEq, Eq)]
+enum ApplyFailureKind {
+    #[default]
+    Publish,
+    SessionToolsLock,
+}
+
+impl ApplyFailureKind {
+    fn is_publish(&self) -> bool {
+        *self == Self::Publish
+    }
 }
 
 pub(super) fn staged() -> Option<Release> {
@@ -72,21 +87,62 @@ pub(super) fn staged_dir_if_matches(root: &Path, version: &str, sha256: &str) ->
 }
 
 pub(super) fn at(root: &Path) -> Option<Release> {
-    if let Some(mut r) = read(STAGE).filter(|r| bundle::matches_id(root, &r.bundle)) {
-        // Refresh `file_id` at `root` so even on filesystems (FAT32/exFAT) whose synthetic IDs
-        // move across a directory rename, later launches match `file_id` without re-hashing.
-        r.bundle.file_id = bundle::current_file_id(root);
-        highstate_platform::storage::write_json(NAMESPACE, INSTALL, &serde_json::json!(r));
-        super::super::engine::record_installed(&r.version, &r.sha256);
+    if let Some(r) = read(STAGE).filter(|r| bundle::matches_id(root, &r.bundle)) {
+        let r = record_install(root, r);
         highstate_platform::storage::delete(NAMESPACE, STAGE);
         return Some(r);
     }
     read(INSTALL).filter(|r| bundle::matches_id(root, &r.bundle))
 }
 
+fn record_install(root: &Path, mut release: Release) -> Release {
+    // FAT32/exFAT file IDs can change on rename. Store the identity at the
+    // actual install path so later launches need not hash the executable.
+    release.bundle.file_id = bundle::current_file_id(root);
+    highstate_platform::storage::write_json(NAMESPACE, INSTALL, &serde_json::json!(release));
+    engine::record_installed(&release.version, &release.sha256);
+    release
+}
+
+/// Recover only an archive identity that can be tied to the running install.
+/// A naked `rune.installedRelease` from the other profile is not proof.
+pub(super) fn recover_standalone_identity(root: &Path, running_version: &str, previous: Option<&Path>) {
+    let valid_digest = |release: &Release| release.version == running_version
+        && release.sha256.len() == 64 && release.sha256.bytes().all(|byte| byte.is_ascii_hexdigit());
+    if let Some(current) = at(root) {
+        if valid_digest(&current) {
+            if engine::read_installed_sha(running_version).as_deref() != Some(current.sha256.as_str()) {
+                engine::record_installed(&current.version, &current.sha256);
+            }
+        } else {
+            highstate_platform::storage::delete(NAMESPACE, engine::INSTALLED_RELEASE);
+        }
+        return;
+    }
+    let recovered = previous.and_then(highstate_storage::native::saved_windows_updater_receipts)
+        .and_then(|receipts| {
+            [receipts.staged, receipts.installed].into_iter().flatten()
+                .filter_map(|json| serde_json::from_str::<Release>(&json).ok())
+                .find(|release| valid_digest(release) && bundle::matches_id(root, &release.bundle))
+        });
+    if let Some(release) = recovered {
+        record_install(root, release);
+    } else {
+        highstate_platform::storage::delete(NAMESPACE, engine::INSTALLED_RELEASE);
+    }
+}
+
 pub(crate) fn record_apply_failure(updates: &Path, version: &str, error: &str) {
+    record_failure(updates, version, error, ApplyFailureKind::Publish);
+}
+
+pub(crate) fn record_lock_refusal(updates: &Path, version: &str, error: &str) {
+    record_failure(updates, version, error, ApplyFailureKind::SessionToolsLock);
+}
+
+fn record_failure(updates: &Path, version: &str, error: &str, kind: ApplyFailureKind) {
     std::fs::create_dir_all(updates).ok();
-    let payload = serde_json::to_vec(&ApplyFailure { version: version.into(), error: error.into() }).unwrap_or_default();
+    let payload = serde_json::to_vec(&ApplyFailure { version: version.into(), error: error.into(), kind }).unwrap_or_default();
     std::fs::write(updates.join(APPLY_FAILED), payload).ok();
 }
 
@@ -99,7 +155,7 @@ pub(super) fn take_apply_failure(updates: &Path, running_version: &str, installe
     let raw = std::fs::read(&path).ok()?;
     std::fs::remove_file(&path).ok();
     let f: ApplyFailure = serde_json::from_slice(&raw).ok()?;
-    if f.version == running_version || installed_version == Some(f.version.as_str()) {
+    if f.kind.is_publish() && (f.version == running_version || installed_version == Some(f.version.as_str())) {
         return None;
     }
     eprintln!("updater: previous helper couldn't install {}: {}", f.version, f.error);

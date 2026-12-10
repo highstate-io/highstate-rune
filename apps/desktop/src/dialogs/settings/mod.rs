@@ -510,18 +510,6 @@ impl SettingsHost for App {
         crate::plugin_host::server_row(self, p, &c)
     }
 
-    fn can_page_sign_out(&self) -> bool {
-        crate::page_sign_in::can_sign_out()
-    }
-
-    fn is_page_server(&self, url: &str) -> bool {
-        crate::page_sign_in::is_page_server(url)
-    }
-
-    fn page_sign_out(&mut self) {
-        crate::page_sign_in::sign_out();
-    }
-
     fn before_settings_open(&mut self) {
         self.close_picker(false);
         self.close_switcher(false);

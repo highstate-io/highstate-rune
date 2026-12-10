@@ -103,8 +103,8 @@ pub fn remove_scheme_if_ours(scheme: &str, root: &Path) -> Option<String> {
     CURRENT_USER.remove_tree(&path).ok().map(|()| format!("removed HKCU\\{path}"))
 }
 
-/// The name and icon Windows shows on the install's toasts (`AppUserModelId\<id>`), which the app
-/// takes without writing (`rune_notify::adopt`).
+/// The toast identity and COM activator for the installed executable. Write the
+/// local server before publishing its CLSID on the AppUserModelID.
 pub fn write_identity(p: &Product, root: &Path) -> Result<(), String> {
     let key = CURRENT_USER.create(identity_key(p)).map_err(|e| format!("notification identity: {e}"))?;
     key.set_string("DisplayName", p.name()).map_err(|e| format!("notification identity name: {e}"))?;
@@ -114,12 +114,49 @@ pub fn write_identity(p: &Product, root: &Path) -> Result<(), String> {
     } else {
         key.remove_value("IconUri").ok();
     }
-    Ok(())
+    let clsid = p.toast_activator();
+    let class = CURRENT_USER.create(toast_class_key(&clsid)).map_err(|e| format!("toast activator class: {e}"))?;
+    let server = class.create("LocalServer32").map_err(|e| format!("toast activator server: {e}"))?;
+    let exe = root.join(EXE);
+    let exe = exe.to_string_lossy();
+    server.set_string("ServerExecutable", exe.as_ref()).map_err(|e| format!("toast activator executable: {e}"))?;
+    server.set_string("", format!("\"{exe}\" --toast-activated")).map_err(|e| format!("toast activator command: {e}"))?;
+    key.set_string("CustomActivator", clsid).map_err(|e| format!("notification activator: {e}"))
 }
 
+pub(super) fn toast_activator_is_current(p: &Product, exe: &Path) -> bool {
+    let clsid = p.toast_activator();
+    let current = CURRENT_USER.open(identity_key(p)).and_then(|key| key.get_string("CustomActivator"));
+    if !current.is_ok_and(|value| value.eq_ignore_ascii_case(&clsid)) {
+        return false;
+    }
+    let Ok(server) = CURRENT_USER.open(format!(r"{}\LocalServer32", toast_class_key(&clsid))) else {
+        return false;
+    };
+    server.get_string("ServerExecutable").is_ok_and(|value| super::scheme::same_path(Path::new(&value), exe))
+        && server.get_string("").is_ok_and(|value| {
+            value.strip_prefix('"').and_then(|value| value.split_once('"')).is_some_and(|(program, args)| {
+                super::scheme::same_path(Path::new(program), exe) && args == " --toast-activated"
+            })
+        })
+}
+
+fn toast_class_key(clsid: &str) -> String {
+    format!(r"Software\Classes\CLSID\{clsid}")
+}
 
 fn identity_key(p: &Product) -> String {
     format!(r"Software\Classes\AppUserModelId\{}", p.id())
+}
+
+/// Remove the local server only if it still points at the uninstalling copy.
+pub fn remove_toast_activator(p: &Product, root: &Path) -> Option<String> {
+    let path = toast_class_key(&p.toast_activator());
+    let executable = CURRENT_USER.open(format!(r"{path}\LocalServer32")).ok()?.get_string("ServerExecutable").ok()?;
+    if !super::scheme::same_path(Path::new(&executable), &root.join(EXE)) {
+        return None;
+    }
+    CURRENT_USER.remove_tree(&path).ok().map(|()| format!("removed HKCU\\{path}"))
 }
 
 /// The identity the install registered for its toasts, and the notification settings Windows

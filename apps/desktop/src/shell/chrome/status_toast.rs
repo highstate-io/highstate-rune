@@ -77,7 +77,7 @@ impl ToastHost for App {
     }
 
     fn composer_clearance(&self) -> ComposerClearance {
-        if self.settings_open() {
+        if self.window.mode == crate::launch::Mode::Standalone || self.settings_open() {
             return ComposerClearance::None;
         }
         match &*self.route {
@@ -96,11 +96,19 @@ impl ToastHost for App {
     }
 
     fn announce(&mut self, words: String, region: LiveRegion) {
-        self.kernel.slots.get_mut(&crate::speech::SPEECH).say(words, region);
+        if self.window.mode == crate::launch::Mode::Standalone {
+            crate::launch::standalone::announce(self, words, region);
+        } else {
+            self.kernel.slots.get_mut(&crate::speech::SPEECH).say(words, region);
+        }
     }
 
     fn announce_urgent(&mut self) {
-        self.kernel.slots.get_mut(&crate::speech::SPEECH).urgent();
+        if self.window.mode == crate::launch::Mode::Standalone {
+            crate::launch::standalone::announce_urgent(self);
+        } else {
+            self.kernel.slots.get_mut(&crate::speech::SPEECH).urgent();
+        }
     }
 
     fn on_focus_taken(&mut self) {
@@ -182,12 +190,16 @@ impl ToastHost for App {
     }
 
     fn on_dismissed(&mut self, id: u64, tx: &mut Tx) {
-        crate::tips::dismissed(self, id, tx);
+        if self.window.mode != crate::launch::Mode::Standalone {
+            crate::tips::dismissed(self, id, tx);
+        }
     }
 
     fn on_closed(&mut self, id: u64) {
-        crate::undo::toast_closed(self, id);
-        crate::crash_notice::toast_closed(self, id);
+        if self.window.mode != crate::launch::Mode::Standalone {
+            crate::undo::toast_closed(self, id);
+            crate::crash_notice::toast_closed(self, id);
+        }
     }
 
     fn reveal_path(&mut self, path: &Path) {

@@ -91,6 +91,7 @@ pub fn motion_log() -> Option<PathBuf> {
 /// Where the updater downloads a release and keeps its records: the team bundle's caches on
 /// macOS (the folder it always had; stable's and beta's bundles their own), the app's cache folder
 /// elsewhere.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn updates() -> Option<PathBuf> {
     let app = app()?;
     let bundle = match option_env!("OPENCODE_RUNE_BUILD_CHANNEL") {

@@ -148,13 +148,13 @@ impl Read for Image {
     }
 }
 
-fn attempt(db: &Path, wal_file: &Path) -> Result<Connection, String> {
+fn attempt(db: &Path, wal_file: &Path, journal: &Path, max_db_bytes: u64) -> Result<Connection, String> {
     let before = read_stamp(db, wal_file)?;
-    if before.db_len > MAX_SEED_DB_BYTES || before.wal_len > MAX_SEED_WAL_BYTES {
+    if before.db_len > max_db_bytes || before.wal_len > MAX_SEED_WAL_BYTES {
         return Err(format!("{}: over the size cap ({} B, WAL {} B)", db.display(), before.db_len, before.wal_len));
     }
     // A rollback journal with content: a writer without a WAL is in the middle of a commit.
-    if fs::symlink_metadata(format!("{}-journal", db.display())).is_ok_and(|m| m.len() > 0) {
+    if fs::symlink_metadata(journal).is_ok_and(|m| m.len() > 0) {
         return Err(format!("{}: a rollback journal is beside it", db.display()));
     }
     let wal = match before.wal_len {
@@ -187,7 +187,7 @@ fn attempt(db: &Path, wal_file: &Path) -> Result<Connection, String> {
     let page_size = page_size as u64;
     let pages = wal.as_ref().map_or(before.db_len / page_size, |w| u64::from(w.pages));
     let len = pages * page_size;
-    if len == 0 || len > MAX_SEED_DB_BYTES {
+    if len == 0 || len > max_db_bytes {
         return Err(format!("{}: {pages} pages of {page_size} B", db.display()));
     }
     let mut in_wal: Vec<u32> = wal.as_ref().map(|w| w.at.keys().copied().collect()).unwrap_or_default();
@@ -206,21 +206,22 @@ fn attempt(db: &Path, wal_file: &Path) -> Result<Connection, String> {
     }
 }
 
-fn wal_path(db: &Path) -> String {
-    format!("{}-wal", db.display())
-}
-
 /// `official_dir/drafts.sqlite` with its WAL applied, read-only, in memory. An error when it
 /// can't be read this way (written three times while it was read, over a cap, damaged).
 pub(super) fn open(official_dir: &Path) -> Result<Connection, String> {
     let db = official_dir.join("drafts.sqlite");
-    let wal = wal_path(&db);
+    let wal = format!("{}-wal", db.display());
+    let journal = format!("{}-journal", db.display());
+    open_files(&db, wal.as_ref(), journal.as_ref(), MAX_SEED_DB_BYTES)
+}
+
+pub(in crate::native) fn open_files(db: &Path, wal: &Path, journal: &Path, max_db_bytes: u64) -> Result<Connection, String> {
     let mut last = String::new();
     for attempt_no in 0..ATTEMPTS {
         if attempt_no > 0 {
             std::thread::sleep(Duration::from_millis(10u64 << attempt_no));
         }
-        match attempt(&db, wal.as_ref()) {
+        match attempt(db, wal, journal, max_db_bytes) {
             Ok(conn) => return Ok(conn),
             Err(why) => last = why,
         }
