@@ -5,7 +5,7 @@
 // posted the moment it's reached, so a page that stops names where.
 const STEPS = ['loaded', 'signin', 'compiled', 'firstframe', 'handover', 'browser', 'jspi', 'webgpu', 'memory', 'frames', 'worker', 'standalone', 'textsize', 'safearea', 'keyboard', 'landscape'];
 
-export function start({ say, ready, watchStartup = watchSignIn }) {
+export function start({ say, ready, watchStartup = watchSignIn, makeSubmission }) {
   const controlledAtLoad = !!navigator.serviceWorker?.controller;
   const sessionPage = watchStartup === watchSignIn;
   const steps = sessionPage ? STEPS : STEPS.filter(id => id !== 'signin' && id !== 'frames');
@@ -45,7 +45,7 @@ export function start({ say, ready, watchStartup = watchSignIn }) {
   panel.id = 'check';
   panel.setAttribute('aria-labelledby', 'check-title');
   document.body.append(panel);
-  let status = '';
+  let legacyStatus = '';
 
   // Built once, so the field keeps its focus (and the keyboard stays up) while results come in;
   // `render` refreshes the words, the list and the button.
@@ -67,8 +67,10 @@ export function start({ say, ready, watchStartup = watchSignIn }) {
   field.onblur = () => keyboard('closed');
   field.onkeydown = e => { if (e.key === 'Enter') field.blur(); };
   $('#check-send').onclick = send;
+  const submission = makeSubmission?.(postReport, showSubmission);
 
   function render() {
+    const status = submission ? submission.status() : legacyStatus;
     const row = ([id, r]) => `<li><code>${id}</code><span>${escape(r.value)}</span><b class="${r.state}">${escape(say({ ok: 'rune.web.check.works', fail: 'rune.web.check.failed', none: 'rune.web.check.none' }[r.state]))}</b></li>`;
     $('.measuring').textContent = say('rune.web.check.measuring');
     $('.measuring').hidden = !panel.hasAttribute('data-hidden');
@@ -86,22 +88,36 @@ export function start({ say, ready, watchStartup = watchSignIn }) {
     $('.error').textContent = status === 'error' ? say('rune.web.check.notSent') : '';
   }
 
+  const reportItems = () => [...results].map(([item, r]) => ({ item, state: r.state, value: r.value }));
+
   // Each field of a diag line must be a number, a boolean or a short string (`web-serve.ts`).
-  async function send() {
-    status = 'sending'; render();
-    const items = [...results].map(([item, r]) => ({ item, state: r.state, value: r.value }));
-    try {
-      const response = await fetch('diag', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ check: code, items }), keepalive: true });
-      if (!response.ok) throw new Error(String(response.status));
-      sent = true; status = 'sent';
-    } catch { status = 'error'; }
+  async function postReport(body) {
+    const response = await fetch('diag', { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true });
+    if (!response.ok) throw new Error(String(response.status));
+  }
+  function showSubmission(status) {
     render();
-    $(status === 'sent' ? '.code' : '.error').scrollIntoView({ block: 'center' });
+    if (status === 'sent' || status === 'error') {
+      $(status === 'sent' ? '.code' : '.error').scrollIntoView({ block: 'center' });
+    }
+  }
+  async function send() {
+    const body = JSON.stringify({ check: code, items: reportItems() });
+    if (submission) {
+      submission.submit(body);
+      return;
+    }
+    legacyStatus = 'sending'; render();
+    try {
+      await postReport(body);
+      sent = true; legacyStatus = 'sent';
+    } catch { legacyStatus = 'error'; }
+    showSubmission(legacyStatus);
   }
   // A check left without Send still reports what it measured.
   addEventListener('pagehide', () => {
-    if (sent) return;
-    const items = [...results].map(([item, r]) => ({ item, state: r.state, value: r.value }));
+    if (submission ? !submission.needsBeacon() : sent) return;
+    const items = reportItems();
     navigator.sendBeacon?.('diag', new Blob([JSON.stringify({ check: code, partial: true, items })], { type: 'application/json' }));
   });
 

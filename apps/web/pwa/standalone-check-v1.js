@@ -1,7 +1,41 @@
 import { start as startCheck } from './phone-check-v1.js';
 
 export function start(options) {
-  startCheck({ ...options, watchStartup });
+  startCheck({ ...options, watchStartup, makeSubmission });
+}
+
+function step(state, event) {
+  const begin = request => [{ kind: 'sending', request }, request];
+  if (event.kind === 'submit') {
+    if (state.kind !== 'sending' && state.kind !== 'queued') return begin(event.request);
+    if (state.request.body === event.request.body) return [{ kind: 'sending', request: state.request }, null];
+    return [{ kind: 'queued', request: state.request, next: event.request }, null];
+  }
+  if (state.request?.id !== event.id) return [state, null];
+  if (state.kind === 'queued') return begin(state.next);
+  return [{ kind: event.result }, null];
+}
+
+// Manual and automatic reports share one transport. A newer summary follows
+// the current request, and only the latest submitted result is shown.
+function makeSubmission(post, show) {
+  let state = { kind: 'idle' };
+  const status = () => state.kind === 'queued' ? 'sending' : state.kind;
+  function dispatch(event) {
+    const [next, request] = step(state, event);
+    const previous = status();
+    state = next;
+    if (status() !== previous) show(status());
+    if (request) {
+      const finish = result => dispatch({ kind: 'finished', id: request.id, result });
+      post(request.body).then(() => finish('sent'), () => finish('error'));
+    }
+  }
+  return {
+    status,
+    submit: body => dispatch({ kind: 'submit', request: { body, id: Symbol() } }),
+    needsBeacon: () => state.kind === 'idle' || state.kind === 'error',
+  };
 }
 
 // The standalone page owns its deadlines and records its outcome even if this

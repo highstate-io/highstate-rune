@@ -124,6 +124,23 @@ pub fn write_identity(p: &Product, root: &Path) -> Result<(), String> {
     key.set_string("CustomActivator", clsid).map_err(|e| format!("notification activator: {e}"))
 }
 
+pub(super) fn toast_activator_is_current(p: &Product, exe: &Path) -> bool {
+    let clsid = p.toast_activator();
+    let current = CURRENT_USER.open(identity_key(p)).and_then(|key| key.get_string("CustomActivator"));
+    if !current.is_ok_and(|value| value.eq_ignore_ascii_case(&clsid)) {
+        return false;
+    }
+    let Ok(server) = CURRENT_USER.open(format!(r"{}\LocalServer32", toast_class_key(&clsid))) else {
+        return false;
+    };
+    server.get_string("ServerExecutable").is_ok_and(|value| super::scheme::same_path(Path::new(&value), exe))
+        && server.get_string("").is_ok_and(|value| {
+            value.strip_prefix('"').and_then(|value| value.split_once('"')).is_some_and(|(program, args)| {
+                super::scheme::same_path(Path::new(program), exe) && args == " --toast-activated"
+            })
+        })
+}
+
 fn toast_class_key(clsid: &str) -> String {
     format!(r"Software\Classes\CLSID\{clsid}")
 }

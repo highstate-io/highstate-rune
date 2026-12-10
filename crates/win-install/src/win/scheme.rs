@@ -27,11 +27,14 @@ pub struct SchemeWrite<'a> {
 /// scheme is missing or no longer exactly what `write_scheme` writes. Any other copy (a zip, a
 /// build folder, a PR build, a harness run, the exe renamed) writes nothing.
 pub fn may_write_scheme(w: &SchemeWrite) -> bool {
+    owns_registration(w) && w.command.is_none_or(|c| !command_is_current(c, &w.root.join(EXE)))
+}
+
+pub(super) fn owns_registration(w: &SchemeWrite) -> bool {
     w.exe_name.is_some_and(|n| n.eq_ignore_ascii_case(EXE))
         && w.dirs_root.is_none()
         && w.entry_root.is_some_and(|r| same_path(r, w.root))
         && w.exe_present
-        && w.command.is_none_or(|c| !command_is_current(c, &w.root.join(EXE)))
 }
 
 /// Whether a scheme's command is exactly what `write_scheme` writes for `exe`: `"<exe>" "%1"`.

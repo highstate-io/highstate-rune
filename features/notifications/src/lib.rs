@@ -16,6 +16,9 @@ pub mod host;
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
+#[cfg(windows)]
+mod windows_delivery;
+
 use highstate_kit::servers::ServerKey;
 use rune::{Tx, Waker};
 use serde_json::Value;
@@ -409,10 +412,17 @@ impl Sink for System {
             .info("window", &note.window);
         #[cfg(windows)]
         let n = n.info("rune.id", &note.id);
-        rune_notify::post(&note.ask.as_ref().map_or(n.clone(), |ask| actions::buttons(n, ask)));
+        let notification = note.ask.as_ref().map_or(n.clone(), |ask| actions::buttons(n, ask));
+        #[cfg(windows)]
+        windows_delivery::post(&note.id, notification);
+        #[cfg(not(windows))]
+        rune_notify::post(&notification);
     }
 
     fn remove(&mut self, id: &str) {
+        #[cfg(windows)]
+        windows_delivery::remove(id);
+        #[cfg(not(windows))]
         rune_notify::remove(&[id]);
     }
 
@@ -443,8 +453,8 @@ pub fn identify(product: &win_install::Product, headless: bool) {
     let _ = (product, headless);
 }
 
-/// After the first frame, repairs the registered install's scheme for old links
-/// and serves COM activation for toast bodies and buttons. A portable copy
+/// After the first frame, repairs the registered install's scheme and COM
+/// registration before posting toasts. A portable copy
 /// receives clicks through the notification's event while it runs.
 #[cfg(target_os = "windows")]
 pub fn settle_identity(product: &win_install::Product, headless: bool) {
@@ -459,26 +469,36 @@ pub fn settle_identity(product: &win_install::Product, headless: bool) {
 #[cfg(target_os = "windows")]
 fn settle_once(product: win_install::Product) {
     let spawned = std::thread::Builder::new().name("opencode-identity".into()).spawn(move || {
-        let started = rune::time::Instant::now();
-        let Some(root) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(std::path::Path::to_path_buf)) else {
-            return;
-        };
-        let found = win_install::settle_identity(&product, &root);
-        // The registered install keeps its scheme pointed at itself; another copy, the exe renamed
-        // or a scratch `RUNE_DIRS_ROOT` run writes nothing (`repair_scheme` checks each).
-        if let Some(done) = win_install::repair_scheme(&product, &root) {
-            eprintln!("notifications: {done}");
-        }
-        // The adopted identity has no protocol activation scheme: new toasts
-        // use the activator where registered, or their own event handler.
-        if let Err(e) = rune_notify::serve_activations(&product.toast_activator()) {
-            eprintln!("notifications: toast activator: {e}");
-        }
-        eprintln!("notifications: {} ({found:?}), settled in {} µs off the UI thread", product.id(), started.elapsed().as_micros());
+        settle_registration(&product);
+        windows_delivery::settled();
     });
     if let Err(e) = spawned {
         eprintln!("notifications: {e}");
+        windows_delivery::settled();
     }
+}
+
+#[cfg(target_os = "windows")]
+fn settle_registration(product: &win_install::Product) {
+    let started = rune::time::Instant::now();
+    let Some(root) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(std::path::Path::to_path_buf)) else {
+        return;
+    };
+    let found = win_install::settle_identity(product, &root);
+    if let Some(done) = win_install::repair_scheme(product, &root) {
+        eprintln!("notifications: {done}");
+    }
+    match win_install::repair_toast_activator(product, &root) {
+        Ok(Some(done)) => eprintln!("notifications: {done}"),
+        Ok(None) => {}
+        Err(e) => eprintln!("notifications: could not repair the toast activator: {e}"),
+    }
+    // The adopted identity has no protocol activation scheme: new toasts
+    // use the activator where registered, or their own event handler.
+    if let Err(e) = rune_notify::serve_activations(&product.toast_activator()) {
+        eprintln!("notifications: toast activator: {e}");
+    }
+    eprintln!("notifications: {} ({found:?}), settled in {} µs off the UI thread", product.id(), started.elapsed().as_micros());
 }
 
 #[cfg(not(target_os = "windows"))]

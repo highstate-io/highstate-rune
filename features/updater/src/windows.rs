@@ -521,13 +521,7 @@ pub fn beside(root: &Path, what: &str) -> PathBuf {
 
 fn check_replaceable(root: &Path) -> Result<(), String> {
     let parent = root.parent().ok_or_else(|| "The install folder has no parent folder.".to_owned())?;
-    let probe = parent.join(format!(".highstate-rune-update-probe-{}", std::process::id()));
-    std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&probe)
-        .map(drop)
-        .and_then(|()| std::fs::remove_file(&probe))
+    super::shell_lock::probe_replaceable(root)
         .map_err(|_| format!("{} is not writable, so Highstate can't update itself there.", parent.display()))
 }
 
