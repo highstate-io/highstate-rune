@@ -37,7 +37,7 @@ use std::sync::OnceLock;
 use rune::Tx;
 
 use self::machine::{CheckResult, View};
-use self::service::{Completion, Snapshot, Ticket, UpdateMode, UpdaterService};
+use self::service::{Completion, MakePlatform, Snapshot, Ticket, UpdateMode, UpdaterService};
 
 /// Build identity supplied by the host binary so binary provenance stays in the executable crate.
 #[derive(Clone, Copy, Debug)]
@@ -66,6 +66,8 @@ pub trait UpdaterHost: highstate_kernel::AppEnv + highstate_kernel::AppFeedback 
     fn updater(&self) -> &Updater;
     fn updater_mut(&mut self) -> &mut Updater;
     fn standalone_updates(&self) -> bool { false }
+    #[cfg(windows)]
+    fn previous_windows_update_profile(&self) -> Option<PathBuf> { None }
 }
 
 static CONFIG: OnceLock<UpdaterConfig> = OnceLock::new();
@@ -419,7 +421,8 @@ fn attach_service(s: &mut dyn UpdaterHost) {
         }
         None => {
             let mode = if s.standalone_updates() { UpdateMode::Standalone } else { UpdateMode::Legacy };
-            let service = Rc::new(RefCell::new(UpdaterService::start_mode(Box::new(make_platform), build_version(), feed::feed_channel(), waker, mode)));
+            let make = platform_factory(s, mode);
+            let service = Rc::new(RefCell::new(UpdaterService::start_mode(make, build_version(), feed::feed_channel(), waker, mode)));
             SHARED.with(|shared| *shared.borrow_mut() = Some(service.clone()));
             service
         }
@@ -433,6 +436,21 @@ fn attach_service(s: &mut dyn UpdaterHost) {
     updater.version = version;
     updater.channel = channel;
     step(&mut updater.state, LifecycleEvent::Attached { service, seen });
+}
+
+fn platform_factory(s: &dyn UpdaterHost, mode: UpdateMode) -> MakePlatform {
+    #[cfg(windows)]
+    if mode == UpdateMode::Standalone {
+        let previous = s.previous_windows_update_profile();
+        return Box::new(move || {
+            let platform = make_platform()?;
+            platform.recover_standalone_identity(previous.as_deref());
+            Some(platform)
+        });
+    }
+    #[cfg(not(windows))]
+    let _ = (s, mode);
+    Box::new(make_platform)
 }
 
 /// This build's platform updater, on the updater's worker thread.

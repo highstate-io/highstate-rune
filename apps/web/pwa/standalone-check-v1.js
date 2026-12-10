@@ -7,12 +7,21 @@ export function start(options) {
 function step(state, event) {
   const begin = request => [{ kind: 'sending', request }, request];
   if (event.kind === 'submit') {
-    if (state.kind !== 'sending' && state.kind !== 'queued') return begin(event.request);
-    if (state.request.body === event.request.body) return [{ kind: 'sending', request: state.request }, null];
+    if (state.kind !== 'sending' && state.kind !== 'queued' && state.kind !== 'delegated') {
+      return begin(event.request);
+    }
+    if (state.kind !== 'delegated' && state.request.body === event.request.body) {
+      return [{ kind: 'sending', request: state.request }, null];
+    }
     return [{ kind: 'queued', request: state.request, next: event.request }, null];
+  }
+  if (event.kind === 'beacon-accepted') {
+    if (state.kind !== 'queued' || state.next.id !== event.id) return [state, null];
+    return [{ kind: 'delegated', request: state.request }, null];
   }
   if (state.request?.id !== event.id) return [state, null];
   if (state.kind === 'queued') return begin(state.next);
+  if (state.kind === 'delegated') return [{ kind: 'beaconed' }, null];
   return [{ kind: event.result }, null];
 }
 
@@ -20,7 +29,10 @@ function step(state, event) {
 // the current request, and only the latest submitted result is shown.
 function makeSubmission(post, show) {
   let state = { kind: 'idle' };
-  const status = () => state.kind === 'queued' ? 'sending' : state.kind;
+  const status = () => {
+    if (state.kind === 'queued' || state.kind === 'delegated') return 'sending';
+    return state.kind;
+  };
   function dispatch(event) {
     const [next, request] = step(state, event);
     const previous = status();
@@ -34,7 +46,14 @@ function makeSubmission(post, show) {
   return {
     status,
     submit: body => dispatch({ kind: 'submit', request: { body, id: Symbol() } }),
-    needsBeacon: () => state.kind === 'idle' || state.kind === 'error',
+    pageHidden(snapshot, beacon) {
+      if (state.kind === 'queued') {
+        const { id, body } = state.next;
+        if (beacon(body)) dispatch({ kind: 'beacon-accepted', id });
+      } else if (state.kind === 'idle' || state.kind === 'error') {
+        beacon(snapshot());
+      }
+    },
   };
 }
 

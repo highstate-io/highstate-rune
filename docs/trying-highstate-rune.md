@@ -17,6 +17,8 @@ The registered Highstate URL scheme can open a new window. On Windows, the stand
 
 Highstate does not publish a desktop update feed. A supported desktop package built in debug mode with an explicit test feed checks after the first frame. To check manually in that configuration, open Highstate without SessionTools and use **Check for Updates…** from the macOS app menu or Ctrl+Shift+U on Windows and Linux. Before handing off, it finishes any check or download already in progress, or checks the feed again. If the action, release version, or artifact digest changes, Highstate shows the replacement in the same window and asks again. External downloads open the artifact URL from that manifest rather than a channel alias. On Windows, close SessionTools before installing an update. A build that cannot confirm support for the SessionTools lock is offered through its manual setup download.
 
+On Windows, the test-feed updater can read old update receipts to recognize a replacement of the currently installed version. It copies the archive digest into the standalone database only when the receipt identifies the running installation.
+
 For desktop development on the inherited session tools, use `--live` for the local OpenCode service or `--server <url>` to attach to an existing server. `--fixture <path>` and `--scene <name>` are available for development and captures. The modes use separate databases (`standalone/window.sqlite` and `opencode.sqlite`). On Windows and Linux, launches reach the requested mode even when the other mode is open. On macOS, quit the running app bundle before reopening it in another mode.
 
 Use `--session <id>` to open a specific session from the local OpenCode service in SessionTools. Use `--server <url>` to attach SessionTools to an existing server, or `--directory <workspace>` to open it with that workspace as its default directory. Plugin development flags such as `--plugin-hot` and `--plugins-eager` also open SessionTools.
@@ -31,7 +33,7 @@ The installed app's identity is its launch URL: for example, `/team-a/?pwa=highs
 
 Standalone reads browser appearance preferences from local storage without migrating them. It does not open the legacy Highstate IndexedDB that bridge pages use for drafts and attachments. It leaves legacy local-storage sign-in records unused and expires the mount's password cookie as described above.
 
-The optional standalone `?check=1` diagnostics send one full report at a time. If startup reaches a deadline or error while a manually requested report is still being sent, the latest summary follows it.
+The optional standalone `?check=1` diagnostics send one full report at a time. If startup reaches a deadline or error while a manually requested report is still being sent, the latest summary follows it. When leaving the page, Highstate asks the browser to send any queued summary.
 
 Each mount manages its own Highstate service-worker cache; browser preferences are still shared across Highstate mounts on the same origin. Use separate origins for separate browser profiles.
 

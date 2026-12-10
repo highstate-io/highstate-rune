@@ -23,6 +23,9 @@ pub(crate) mod standalone;
 #[cfg(not(target_arch = "wasm32"))]
 const STANDALONE_ONLY: &str = "standalone-only";
 
+#[cfg(target_arch = "wasm32")]
+const NO_UPDATER: &str = "No updater runs in this build";
+
 pub(crate) fn session_tools_phase() -> Option<&'static str> {
     (!cfg!(target_arch = "wasm32")).then_some("disabled")
 }
@@ -46,7 +49,7 @@ pub fn check_async(s: &App, done: Completer) {
         let _ = s;
         done.complete(Data::Map([
             ("phase".to_owned(), Data::String("error".into())),
-            ("error".to_owned(), Data::String("No updater runs in this build".into())),
+            ("error".to_owned(), Data::String(NO_UPDATER.into())),
         ].into_iter().collect()));
     }
 }
@@ -55,7 +58,7 @@ pub fn install_async(_s: &App, done: Completer) {
     #[cfg(not(target_arch = "wasm32"))]
     done.complete(Data::String(highstate_i18n::t!("rune.updater.standaloneOnly").into()));
     #[cfg(target_arch = "wasm32")]
-    done.complete(Data::String("No updater runs in this build".into()));
+    done.complete(Data::String(NO_UPDATER.into()));
 }
 
 /// Only standalone owns the installation's updater, including its rollout preference.
@@ -183,6 +186,11 @@ impl UpdaterHost for App {
 
     fn standalone_updates(&self) -> bool {
         self.window.mode == crate::launch::Mode::Standalone
+    }
+
+    #[cfg(windows)]
+    fn previous_windows_update_profile(&self) -> Option<std::path::PathBuf> {
+        crate::dirs::data().map(|data| highstate_storage::StorageConfig::app_path(&data))
     }
 }
 

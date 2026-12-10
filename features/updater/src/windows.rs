@@ -184,6 +184,10 @@ impl Platform for Windows {
         &self.version
     }
 
+    fn recover_standalone_identity(&self, previous_profile: Option<&Path>) {
+        receipt::recover_standalone_identity(&self.root, &self.version, previous_profile);
+    }
+
     fn check(&self) -> Result<Option<super::machine::Target>, String> {
         // A racing launch can own the workspace on the old image. That process must never
         // replace the newer tree it is no longer running from, even on an offline check.

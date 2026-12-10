@@ -261,7 +261,7 @@ function startPage() {
         return ['failed', [
           { type: 'disarm' },
           { type: 'page', name: 'start-error' },
-          { type: 'check', name: 'error', item: afterReport === 'reported-compiling' ? 'compiled' : 'firstframe', summary: state !== afterReport },
+          { type: 'check', name: 'error', item: afterReport === 'reported-compiling' ? 'compiled' : 'firstframe', summary: true },
         ]];
       case 'check-deadline':
       case 'page-deadline':

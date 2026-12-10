@@ -9,6 +9,9 @@ pub(crate) mod lease;
 pub mod boot_record;
 pub mod import;
 pub mod journal;
+mod legacy_snapshot;
+#[cfg(windows)]
+mod legacy_windows_updater;
 mod schema;
 pub mod search;
 pub mod seed;
@@ -26,6 +29,8 @@ pub use boot::{BootReport, Opening};
 pub use import::{ImportConfig, ImportGroup};
 #[cfg(windows)]
 pub use lease::path as profile_lease_path;
+#[cfg(windows)]
+pub use legacy_windows_updater::{WindowsUpdaterReceipts, saved_windows_updater_receipts};
 pub use schema::SCHEMA_VERSION;
 pub use window_placement::saved_window_placement;
 

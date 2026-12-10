@@ -116,9 +116,10 @@ export function start({ say, ready, watchStartup = watchSignIn, makeSubmission }
   }
   // A check left without Send still reports what it measured.
   addEventListener('pagehide', () => {
-    if (submission ? !submission.needsBeacon() : sent) return;
-    const items = reportItems();
-    navigator.sendBeacon?.('diag', new Blob([JSON.stringify({ check: code, partial: true, items })], { type: 'application/json' }));
+    const snapshot = () => JSON.stringify({ check: code, partial: true, items: reportItems() });
+    const beacon = body => navigator.sendBeacon?.('diag', new Blob([body], { type: 'application/json' }));
+    if (submission) submission.pageHidden(snapshot, beacon);
+    else if (!sent) beacon(snapshot());
   });
 
   // What the page can say at once.

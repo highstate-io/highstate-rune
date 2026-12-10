@@ -269,6 +269,7 @@ fn checked_download(manifest: &str, url: &str, target: &str) -> Result<Target, S
 /// install's rollout bucket (0–99), and `rune.installedRelease` holds `<version> <sha256>` for
 /// the last staged release. The storage layer persists in-memory writes.
 pub const NAMESPACE: &str = "plugin.updater";
+pub(super) const INSTALLED_RELEASE: &str = "rune.installedRelease";
 
 #[allow(clippy::disallowed_methods)]
 fn load_or_create_rollout_bucket() -> u8 {
@@ -287,12 +288,12 @@ fn load_or_create_rollout_bucket() -> u8 {
 /// The SHA-256 of the archive the running build was installed from, when an update installed it:
 /// the release last staged, if that's the version running now.
 pub fn read_installed_sha(running_version: &str) -> Option<String> {
-    let raw = highstate_platform::storage::read_json(NAMESPACE, "rune.installedRelease")?;
+    let raw = highstate_platform::storage::read_json(NAMESPACE, INSTALLED_RELEASE)?;
     let (ver, sha) = raw.as_str()?.split_once(' ')?;
     (ver == running_version && sha.len() == 64).then(|| sha.to_owned())
 }
 
 /// Records the verified archive only after its bundle has reached the install path.
 pub fn record_installed(version: &str, sha256: &str) {
-    highstate_platform::storage::write_json(NAMESPACE, "rune.installedRelease", &serde_json::json!(format!("{version} {sha256}")));
+    highstate_platform::storage::write_json(NAMESPACE, INSTALLED_RELEASE, &serde_json::json!(format!("{version} {sha256}")));
 }

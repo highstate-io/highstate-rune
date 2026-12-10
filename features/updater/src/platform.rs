@@ -17,6 +17,9 @@ pub trait Platform: Send + Sync + 'static {
     /// The running build's version, as the feed names releases.
     fn version(&self) -> &str;
 
+    #[cfg(windows)]
+    fn recover_standalone_identity(&self, _previous_profile: Option<&Path>) {}
+
     /// The release to install, `None` when the running build is current.
     fn check(&self) -> Result<Option<Target>, String>;
 
