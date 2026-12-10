@@ -167,13 +167,9 @@ pub(crate) fn launch(mode: LaunchMode, diagnostics: crate::diagnostics::Diagnost
         };
         OPENED.store(ids.len(), std::sync::atomic::Ordering::Relaxed);
         // Fit each saved frame to the available displays. If no usable frame exists, use the default first-window placement.
-        let frame = |id: &str| {
-            let fit = match mode {
-                LaunchMode::Standalone => super::placement::fit_standalone,
-                LaunchMode::SessionTools => super::placement::fit,
-            };
-            store::load_frame(mode, id).and_then(|f| fit(f, displays)).or_else(|| super::placement::first(displays))
-        };
+        let frame = |id: &str| store::load_frame(mode, id)
+            .and_then(|f| super::placement::fit(f, displays))
+            .or_else(|| super::placement::first(displays));
         if mode == LaunchMode::Standalone {
             return ids.iter().map(|id| {
                 let w = Window { mode, ..Window::new(id.clone(), false) };
@@ -211,6 +207,18 @@ pub(super) fn open(s: &App, mut w: Window, frame: Option<Frame>, inactive: bool)
 /// Window `w`'s spec: the app, at `frame` when it has one.
 fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics::Diagnostics) -> WindowSpec<App> {
     w.placement = super::placement::Placement::opening(frame.as_ref(), w.mode);
+    // The full-screen window can open on its saved monitor even when the
+    // compositor never supplied normal coordinates. Keep the synthetic
+    // position out of the state that tracks normal bounds.
+    #[cfg(not(target_arch = "wasm32"))]
+    let frame = if w.mode == LaunchMode::Standalone {
+        frame.map(|f| {
+            let displays = DISPLAYS.lock().unwrap_or_else(|e| e.into_inner());
+            super::placement::standalone_opening_frame(f, &displays)
+        })
+    } else {
+        frame
+    };
     w.scale = display_scale(frame.as_ref()).unwrap_or(0.0);
     let (id, life) = (w.id.clone(), w.life);
     let mode = w.mode;

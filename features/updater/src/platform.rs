@@ -37,6 +37,10 @@ pub trait Platform: Send + Sync + 'static {
     /// Hands off to the staged update; once this returns `Ok` the app must quit.
     fn install(&self) -> Result<(), String>;
 
+    fn install_standalone(&self) -> Result<(), String> {
+        self.install()
+    }
+
     /// After `install`, the app starts the update itself by quitting and starting again
     /// (`Tx::relaunch`, the app menu's Restart), rather than the hand-off starting it (Windows'
     /// helper puts the update in place and restarts after the app exits, and macOS's detached

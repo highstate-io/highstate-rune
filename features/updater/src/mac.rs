@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 
 use super::engine::{self, Engine, Facts};
 use super::feed;
-use super::platform::Platform;
+use super::platform::{Platform, StageOutcome};
 
 /// Bundle ID accepted by the macOS update backend.
 pub const TEAM_BUNDLE_ID: &str = "io.highstate.rune";
@@ -221,6 +221,18 @@ impl Platform for Mac {
                 Err(e)
             }
         }
+    }
+
+    fn stage_standalone(&self, progress: &dyn Fn(u64, u64)) -> Result<StageOutcome, String> {
+        self.stage(progress)?;
+        let found = self.engine.found().ok_or_else(|| "No update manifest checked".to_owned())?;
+        let staged = self.staged.lock().unwrap_or_else(|e| e.into_inner());
+        let staged = staged.as_ref().ok_or_else(|| "No verified update was staged".to_owned())?;
+        let bundle_version = plist_field(&staged.app.join("Contents/Info.plist"), "CFBundleShortVersionString")?;
+        if staged.sha256 != found.target.sha256 || staged.version != found.version || bundle_version != found.version {
+            return Err("The staged update does not match the manifest's release version.".to_owned());
+        }
+        Ok(StageOutcome::Ready)
     }
 
     fn install(&self) -> Result<(), String> {

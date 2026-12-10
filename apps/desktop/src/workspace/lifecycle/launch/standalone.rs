@@ -3,19 +3,27 @@
 use std::sync::LazyLock;
 
 use highstate_kernel::{Feature, KernelBuilder, Slot};
-use rune::{AppSpec, Cx, El, LiveRegion, Pixels, color::hex, el};
+use rune::{AppSpec, Color, Cx, El, LiveRegion, Pixels, el};
 
 use crate::{App, appearance, shortcuts, tabs, windows};
 
-static SPLASH: LazyLock<Pixels> = LazyLock::new(|| {
+static SPLASH: LazyLock<Option<Pixels>> = LazyLock::new(|| {
     let bytes = include_bytes!("../../../../assets/branding/highstate-splash.png");
-    let image = image::load_from_memory_with_format(bytes, image::ImageFormat::Png)
-        .expect("bundled Highstate splash must be a readable PNG")
-        .into_rgba8();
+    let image = match image::load_from_memory_with_format(bytes, image::ImageFormat::Png) {
+        Ok(image) => image.into_rgba8(),
+        Err(error) => {
+            eprintln!("Could not decode the bundled Highstate splash: {error}");
+            return None;
+        }
+    };
     let pixels = Pixels::new();
     pixels.set(image.width(), image.height(), image.into_raw());
-    pixels
+    Some(pixels)
 });
+
+// Linear sRGB equivalents of the HTML splash's #080808 and #fafafa.
+const DARK_BACKGROUND: Color = Color { r: 0.002_428_216, g: 0.002_428_216, b: 0.002_428_216, a: 1.0 };
+const LIGHT_BACKGROUND: Color = Color { r: 0.955_973_3, g: 0.955_973_3, b: 0.955_973_3, a: 1.0 };
 
 static ANNOUNCEMENTS: Slot<Vec<crate::speech::Say>> = Slot::new();
 
@@ -144,18 +152,20 @@ fn view(s: &App, cx: &mut Cx<App>) -> El {
     let background = if let Some(contrast) = cx.system_contrast() {
         contrast.window
     } else if s.dark(cx) {
-        hex("#080808").unwrap()
+        DARK_BACKGROUND
     } else {
-        hex("#fafafa").unwrap()
+        LIGHT_BACKGROUND
     };
     let [top, right, bottom, left] = cx.safe_area().map(|inset| inset / *s.zoom);
-    let (width, height) = SPLASH.size();
-    let splash = el().role("img").label_static("Highstate")
-        .max_w(720.0).aspect_fit(width as f32 / height as f32)
-        .pixels_fit(&SPLASH, rune::SurfaceFit::Fit);
+    let splash = SPLASH.as_ref().map(|pixels| {
+        let (width, height) = pixels.size();
+        el().role("img").label_static("Highstate")
+            .max_w(720.0).aspect_fit(width as f32 / height as f32)
+            .pixels_fit(pixels, rune::SurfaceFit::Fit)
+    });
     let content = el().key("zoom").w_full().h_full().center().fill(background)
         .pt(top + 24.0).pr(right + 24.0).pb(bottom + 24.0).pl(left + 24.0)
-        .child(splash);
+        .children(splash);
     #[cfg(not(target_arch = "wasm32"))]
     let content = content.children(s.kernel.overlay_dispatcher.render_all(s, cx));
     content
@@ -200,19 +210,30 @@ fn menu_items(update_enabled: bool) -> Vec<rune::MenuItem<App>> {
     use rune::MenuItem;
 
     vec![
-        MenuItem::new(t!("desktop.menu.newWindow"), |s: &mut App, _| {
+        with_shortcut(MenuItem::new(t!("desktop.menu.newWindow"), |s: &mut App, _| {
             if !s.reveal() {
                 windows::new_window(s);
             }
-        }).id("File/NewWindow").menu("File").key_equivalent("mod+shift+n".parse().unwrap()),
+        }).id("File/NewWindow").menu("File"), "mod+shift+n"),
         #[cfg(target_os = "macos")]
-        MenuItem::new(t!("desktop.menu.closeWindow"), App::close_window)
-            .id("File/CloseWindow").menu("File").key_equivalent("mod+shift+w".parse().unwrap()),
+        with_shortcut(MenuItem::new(t!("desktop.menu.closeWindow"), App::close_window)
+            .id("File/CloseWindow").menu("File"), "mod+shift+w"),
         #[cfg(target_os = "macos")]
-        MenuItem::new(t!("rune.menu.file.closeAll"), App::close_all_windows)
-            .id("File/CloseAll").menu("File").alternate().key_equivalent("mod+alt+shift+w".parse().unwrap()),
+        with_shortcut(MenuItem::new(t!("rune.menu.file.closeAll"), App::close_all_windows)
+            .id("File/CloseAll").menu("File").alternate(), "mod+alt+shift+w"),
         MenuItem::new(t!("rune.updater.check"), crate::updater::standalone::check)
             .id("App/CheckForUpdates").enabled(update_enabled),
         MenuItem::new(t!("desktop.menu.restart"), |_, tx| tx.relaunch()).id("App/Restart"),
     ]
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn with_shortcut(item: rune::MenuItem<App>, chord: &str) -> rune::MenuItem<App> {
+    match chord.parse() {
+        Ok(shortcut) => item.key_equivalent(shortcut),
+        Err(error) => {
+            eprintln!("Could not register the Highstate menu shortcut {chord}: {error}");
+            item
+        }
+    }
 }

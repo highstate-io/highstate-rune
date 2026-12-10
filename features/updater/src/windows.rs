@@ -61,11 +61,24 @@ const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
 
 static SEQ: AtomicU64 = AtomicU64::new(1);
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum UpdatePath {
+    Legacy,
+    Standalone,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum StagedHelper {
+    Legacy,
+    SupportsSessionToolsLock,
+    MissingSessionToolsLock,
+}
+
 struct Staged {
     version: String,
     sha256: String,
     dir: PathBuf,
-    supports_session_tools_lock: bool,
+    helper: StagedHelper,
 }
 
 /// Whose builds an update may carry.
@@ -194,73 +207,23 @@ impl Platform for Windows {
         let can_replace = self.owned && check_replaceable(&self.root).is_ok();
         self.engine.check_selected_offer(target, |found| {
             let incompatible = self.staged.lock().is_ok_and(|staged| {
-                staged.as_ref().is_some_and(|staged| staged.sha256 == found.target.sha256 && !staged.supports_session_tools_lock)
+                staged.as_ref().is_some_and(|staged| staged.sha256 == found.target.sha256 && staged.helper == StagedHelper::MissingSessionToolsLock)
             });
             (!can_replace || incompatible).then_some(setup.as_str())
         })
     }
 
     fn stage(&self, progress: &dyn Fn(u64, u64)) -> Result<(), String> {
-        let found = self.engine.found().ok_or_else(|| "No update to download".to_owned())?;
-        if let Some(staged_dir) = receipt::staged_dir_if_matches(&self.root, &found.version, &found.target.sha256) {
-            self.verify_quick(&staged_dir)?;
-            let supports_session_tools_lock = first_start(&staged_dir.join(EXE));
-            *self.staged.lock().unwrap_or_else(|e| e.into_inner()) = Some(Staged { version: found.version, sha256: found.target.sha256, dir: staged_dir, supports_session_tools_lock });
-            return Ok(());
-        }
-        if let Ok(staged) = self.staged.lock()
-            && let Some(st) = staged.as_ref()
-            && st.sha256 == found.target.sha256
-            && st.version == found.version
-            && st.dir.join(EXE).is_file()
-        {
-            return Ok(());
-        }
-        check_replaceable(&self.root)?;
-        let updates = &self.engine.facts.updates;
-        std::fs::create_dir_all(updates).map_err(|e| format!("could not create update dir: {e}"))?;
-        let seq = SEQ.fetch_add(1, Ordering::Relaxed);
-        let download = updates.join(format!("download-{}-{seq}", std::process::id()));
-        let unpack = beside(&self.root, &format!("staging-{}-{seq}", std::process::id()));
-        let result: Result<Staged, String> = (|| {
-            std::fs::create_dir_all(&download).map_err(|e| format!("could not create download dir: {e}"))?;
-            let zip = download.join("update.zip");
-            let found = self.engine.download(&zip, progress)?;
-            log(&format!("updater: downloaded {} ({} bytes, SHA-256 {} matches)", found.version, found.target.size, found.target.sha256));
-            std::fs::create_dir_all(&unpack).map_err(|e| format!("could not create unpack dir: {e}"))?;
-            unpack_zip(&zip, &unpack)?;
-            let app = locate(&unpack)?;
-            self.verify(&app)?;
-            // Always stage into a PID-tagged sibling directory so another profile sharing this
-            // install root sees our live PID in `sweep()` and never retires our active stage, and
-            // an obstructed legacy `.ready-<sha256>` (locked file or reparse point) is never touched.
-            let dest = beside(&self.root, &format!("ready-{}-{}-{seq}", found.target.sha256, std::process::id()));
-            if std::fs::symlink_metadata(&dest).is_ok() {
-                return Err(format!("could not stage the update: stage path {} already exists", dest.display()));
-            }
-            std::fs::rename(&app, &dest).map_err(|e| format!("could not stage the update: {e}"))?;
-            receipt::stage(&dest, &found.version, &found.target.sha256)?;
-            flush(&dest);
-            let supports_session_tools_lock = first_start(&dest.join(EXE));
-            Ok(Staged { version: found.version, sha256: found.target.sha256, dir: dest, supports_session_tools_lock })
-        })();
-        std::fs::remove_dir_all(&download).ok();
-        std::fs::remove_dir_all(&unpack).ok();
-        let staged = result?;
-        log(&format!("updater: {} staged in {}", staged.version, staged.dir.display()));
-        if let Ok(mut slot) = self.staged.lock() {
-            *slot = Some(staged);
-        }
-        Ok(())
+        self.stage_for(UpdatePath::Legacy, progress)
     }
 
     fn stage_standalone(&self, progress: &dyn Fn(u64, u64)) -> Result<StageOutcome, String> {
-        self.stage(progress)?;
+        self.stage_for(UpdatePath::Standalone, progress)?;
         let found = self.engine.found().ok_or_else(|| "No update manifest checked".to_owned())?;
         let staged = self.staged.lock().unwrap_or_else(|e| e.into_inner());
-        let staged = staged.as_ref().filter(|staged| staged.sha256 == found.target.sha256)
+        let staged = staged.as_ref().filter(|staged| staged.sha256 == found.target.sha256 && staged.version == found.version)
             .ok_or_else(|| "No verified update was staged".to_owned())?;
-        if staged.supports_session_tools_lock {
+        if staged.helper == StagedHelper::SupportsSessionToolsLock {
             return Ok(StageOutcome::Ready);
         }
         let setup = self.engine.last_checked_download(&format!("{}-setup", feed::target_name()))?;
@@ -271,7 +234,11 @@ impl Platform for Windows {
     }
 
     fn install(&self) -> Result<(), String> {
-        self.hand_off(true)
+        self.hand_off(UpdatePath::Legacy, true)
+    }
+
+    fn install_standalone(&self) -> Result<(), String> {
+        self.hand_off(UpdatePath::Standalone, true)
     }
 
     /// Opt-in install-on-quit.
@@ -280,7 +247,7 @@ impl Platform for Windows {
     }
 
     fn install_on_quit(&self) {
-        if let Err(e) = self.hand_off(false) {
+        if let Err(e) = self.hand_off(UpdatePath::Legacy, false) {
             log(&format!("updater: couldn't install on quit: {e}"));
         }
     }
@@ -312,6 +279,60 @@ impl Platform for Windows {
 }
 
 impl Windows {
+    fn stage_for(&self, path: UpdatePath, progress: &dyn Fn(u64, u64)) -> Result<(), String> {
+        let found = self.engine.found().ok_or_else(|| "No update to download".to_owned())?;
+        if let Some(staged_dir) = receipt::staged_dir_if_matches(&self.root, &found.version, &found.target.sha256) {
+            self.verify_quick(&staged_dir)?;
+            let helper = first_start(&staged_dir.join(EXE), path);
+            *self.staged.lock().unwrap_or_else(|e| e.into_inner()) = Some(Staged { version: found.version, sha256: found.target.sha256, dir: staged_dir, helper });
+            return Ok(());
+        }
+        if let Ok(staged) = self.staged.lock()
+            && let Some(st) = staged.as_ref()
+            && st.sha256 == found.target.sha256
+            && (path == UpdatePath::Legacy || (st.version == found.version && st.helper != StagedHelper::Legacy))
+            && st.dir.join(EXE).is_file()
+        {
+            return Ok(());
+        }
+        check_replaceable(&self.root)?;
+        let updates = &self.engine.facts.updates;
+        std::fs::create_dir_all(updates).map_err(|e| format!("could not create update dir: {e}"))?;
+        let seq = SEQ.fetch_add(1, Ordering::Relaxed);
+        let download = updates.join(format!("download-{}-{seq}", std::process::id()));
+        let unpack = beside(&self.root, &format!("staging-{}-{seq}", std::process::id()));
+        let result: Result<Staged, String> = (|| {
+            std::fs::create_dir_all(&download).map_err(|e| format!("could not create download dir: {e}"))?;
+            let zip = download.join("update.zip");
+            let found = self.engine.download(&zip, progress)?;
+            log(&format!("updater: downloaded {} ({} bytes, SHA-256 {} matches)", found.version, found.target.size, found.target.sha256));
+            std::fs::create_dir_all(&unpack).map_err(|e| format!("could not create unpack dir: {e}"))?;
+            unpack_zip(&zip, &unpack)?;
+            let app = locate(&unpack)?;
+            self.verify(&app)?;
+            // Always stage into a PID-tagged sibling directory so another profile sharing this
+            // install root sees our live PID in `sweep()` and never retires our active stage, and
+            // an obstructed legacy `.ready-<sha256>` (locked file or reparse point) is never touched.
+            let dest = beside(&self.root, &format!("ready-{}-{}-{seq}", found.target.sha256, std::process::id()));
+            if std::fs::symlink_metadata(&dest).is_ok() {
+                return Err(format!("could not stage the update: stage path {} already exists", dest.display()));
+            }
+            std::fs::rename(&app, &dest).map_err(|e| format!("could not stage the update: {e}"))?;
+            receipt::stage(&dest, &found.version, &found.target.sha256)?;
+            flush(&dest);
+            let helper = first_start(&dest.join(EXE), path);
+            Ok(Staged { version: found.version, sha256: found.target.sha256, dir: dest, helper })
+        })();
+        std::fs::remove_dir_all(&download).ok();
+        std::fs::remove_dir_all(&unpack).ok();
+        let staged = result?;
+        log(&format!("updater: {} staged in {}", staged.version, staged.dir.display()));
+        if let Ok(mut slot) = self.staged.lock() {
+            *slot = Some(staged);
+        }
+        Ok(())
+    }
+
     fn installed_target(&self) -> Option<super::machine::Target> {
         let installed = receipt::at(&self.root)?;
         (installed.version != self.version).then(|| super::machine::Target::Installed(installed.version))
@@ -347,22 +368,24 @@ impl Windows {
 
     /// Starts the staged version's executable as the helper, which swaps the folders once this
     /// process exits.
-    fn hand_off(&self, relaunch: bool) -> Result<(), String> {
+    fn hand_off(&self, path: UpdatePath, relaunch: bool) -> Result<(), String> {
         // Record verification and process startup separately in the launch trace.
         rune::marks::mark("update.handoff.start");
         let staged = self.staged.lock().ok().and_then(|s| s.as_ref().map(|s| {
-            (s.version.clone(), s.sha256.clone(), s.dir.clone(), s.supports_session_tools_lock)
+            (s.version.clone(), s.sha256.clone(), s.dir.clone(), s.helper)
         })).ok_or_else(|| "No staged update ready to install.".to_owned())?;
-        let (version, sha256, dir, supports_session_tools_lock) = staged;
-        if !supports_session_tools_lock {
+        let (version, sha256, dir, staged_helper) = staged;
+        if path == UpdatePath::Standalone && staged_helper != StagedHelper::SupportsSessionToolsLock {
             return Err("This update requires the manual installer.".to_owned());
         }
         if receipt::at(&self.root).is_some_and(|r| r.version == version && r.sha256 == sha256) {
             return Ok(());
         }
-        // The helper takes the lock again after this process exits, closing the
-        // race with a SessionTools shell started after the preflight.
-        drop(super::shell_lock::for_update(&self.root)?);
+        if path == UpdatePath::Standalone {
+            // The helper takes the lock again after this process exits, closing
+            // the race with a SessionTools shell started after the preflight.
+            drop(super::shell_lock::for_update(&self.root)?);
+        }
         self.verify_quick(&dir)?;
         rune::marks::mark("update.handoff.verified");
         // The swap replaces the whole folder, so the setup's receipt goes into the next version.
@@ -372,14 +395,18 @@ impl Windows {
         rune::marks::mark("update.handoff.receipt");
         let updates = &self.engine.facts.updates;
         let helper = updates.join(format!("opencode-update-helper-{}.exe", std::process::id()));
-        // The thin launcher loads a same-named DLL first. A reused PID must
-        // never pick up an old helper DLL instead of the probed staged one.
-        for path in [&helper, &helper.with_extension("dll")] {
-            if let Err(e) = std::fs::remove_file(path)
-                && e.kind() != std::io::ErrorKind::NotFound
-            {
-                return Err(format!("could not clear the previous update helper: {e}"));
+        if path == UpdatePath::Standalone {
+            // The thin launcher loads a same-named DLL first. A reused PID
+            // must not pick up an old helper DLL instead of the probed one.
+            for old in [&helper, &helper.with_extension("dll")] {
+                if let Err(e) = std::fs::remove_file(old)
+                    && e.kind() != std::io::ErrorKind::NotFound
+                {
+                    return Err(format!("could not clear the previous update helper: {e}"));
+                }
             }
+        } else {
+            std::fs::remove_file(&helper).ok();
         }
         // Link the helper to the staged executable so both names refer to the same file.
         // Fall back to copying when a hard link is unavailable, e.g. across volumes.
@@ -405,6 +432,9 @@ impl Windows {
             .arg(updates)
             .arg("--cwd")
             .arg(std::env::current_dir().unwrap_or_else(|_| self.root.clone()));
+        if path == UpdatePath::Standalone {
+            cmd.arg(super::apply::REQUIRE_LOCK);
+        }
         if relaunch {
             cmd.arg("--relaunch");
         }
@@ -445,12 +475,16 @@ fn flush(dir: &Path) {
 /// Windows scan the executable and load the adjacent app library. A suspended process
 /// would not load the library. Version reporting exits before storage or window setup;
 /// terminate the process if it does not exit within ten seconds.
-/// Warm up the staged image and verify it will acquire the lock before a swap.
-fn first_start(exe: &Path) -> bool {
+/// Warm up the staged image; standalone also proves the helper understands its lock protocol.
+fn first_start(exe: &Path, path: UpdatePath) -> StagedHelper {
     let started = rune::time::Instant::now();
-    let child = Command::new(exe).args(["--version", super::apply::LOCK_PROBE])
-        .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).creation_flags(CREATE_NO_WINDOW).spawn();
-    match child {
+    let mut command = Command::new(exe);
+    command.arg("--version");
+    if path == UpdatePath::Standalone {
+        command.arg(super::apply::LOCK_PROBE);
+    }
+    let child = command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).creation_flags(CREATE_NO_WINDOW).spawn();
+    let status = match child {
         Ok(mut child) => {
             let status = (0..1_000).find_map(|_| match child.try_wait() {
                 Ok(Some(status)) => Some(status),
@@ -463,14 +497,20 @@ fn first_start(exe: &Path) -> bool {
                 child.kill().ok();
                 child.wait().ok();
             }
-            let supported = status.and_then(|status| status.code()) == Some(super::apply::LOCK_SUPPORTED);
-            log(&format!("updater: staged helper supports the SessionTools lock: {supported} (probe took {} us)", started.elapsed().as_micros()));
-            supported
+            log(&format!("updater: the staged {EXE} ran once ({}) in {} us",
+                if status.is_some() { "its library loaded" } else { "ended after 10 s" }, started.elapsed().as_micros()));
+            status
         }
         Err(e) => {
             log(&format!("updater: the staged {EXE} could not be run ahead: {e}"));
-            false
+            None
         }
+    };
+    match path {
+        UpdatePath::Legacy => StagedHelper::Legacy,
+        UpdatePath::Standalone if status.and_then(|status| status.code()) == Some(super::apply::LOCK_SUPPORTED) =>
+            StagedHelper::SupportsSessionToolsLock,
+        UpdatePath::Standalone => StagedHelper::MissingSessionToolsLock,
     }
 }
 /// `<root's parent>\.<root's name>.<what>`: beside the install, on its volume.

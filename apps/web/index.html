@@ -100,11 +100,17 @@ function startPage() {
     const known = id => typeof id === 'string' && (id === 'en' || tags.some(([k]) => k === id));
     const arg = params.get('language');
     if (known(arg)) return arg;
-    try {
-      // Same profile prefix as crates/highstate-storage/src/web.rs.
-      const saved = JSON.parse(localStorage.getItem('highstate-rune:opencode.global.dat:language') ?? 'null')?.locale;
-      if (known(saved)) return saved;
-    } catch {}
+    // Same profile prefix as crates/highstate-storage/src/web.rs. Decode the
+    // old combined preferences without asking either shell to migrate them.
+    const preference = key => {
+      try { return JSON.parse(localStorage.getItem('highstate-rune:opencode.global.dat:' + key) ?? 'null'); }
+      catch { return null; }
+    };
+    const legacy = preference('rune.settings');
+    const saved = legacy && Object.hasOwn(legacy, 'showAgentPicker')
+      ? legacy.language
+      : preference('language')?.locale;
+    if (known(saved)) return saved;
     for (const wanted of navigator.languages ?? [navigator.language]) {
       const w = wanted.toLowerCase();
       const exact = tags.find(([, tag]) => tag.toLowerCase() === w);
@@ -115,8 +121,8 @@ function startPage() {
     }
     return 'en';
   }
+  const id = localeId();
   const messagesReady = (async () => {
-    const id = localeId();
     const meta = (PAGE.locales ?? []).find(([k]) => k === id);
     document.documentElement.lang = meta?.[1] ?? id;
     document.documentElement.dir = meta?.[2] ? 'rtl' : 'ltr';
@@ -303,7 +309,7 @@ function startPage() {
       // Keep the module's exports for the measuring harness.
       globalThis.__runeWasm = await app.default({ module_or_path: module });
       advance('compiled');
-      app.start();
+      app.start(id);
     } catch (error) {
       status.textContent = error instanceof Error ? error.message : String(error);
       advance('error');

@@ -63,7 +63,7 @@ pub(crate) fn read_previous_windows() -> std::io::Result<super::LegacyPlacementR
     let (send, receive) = std::sync::mpsc::sync_channel(1);
     let data = crate::attended().then(crate::dirs::data).flatten();
     let Some(data) = data.filter(|_| crate::arg("--fixture").is_none() && !crate::demo::requested()) else {
-        let _ = send.send(Some(Vec::new()));
+        send.send(Some(Vec::new())).ok();
         return Ok(receive);
     };
     let path = StorageConfig::app_path(&data);

@@ -349,7 +349,7 @@ pub fn run_native() {
     #[cfg(windows)]
     let _session_tools_lock = if mode == launch::Mode::SessionTools && !headless() {
         match highstate_feature_updater::shell_lock::session_tools() {
-            Ok(lock) => Some(lock),
+            Ok(lock) => lock,
             Err(std::fs::TryLockError::WouldBlock) => {
                 eprintln!("Highstate is installing an update. Reopen SessionTools when it finishes.");
                 launch::trace::finish(0);
@@ -357,7 +357,8 @@ pub fn run_native() {
             }
             Err(std::fs::TryLockError::Error(e)) => {
                 eprintln!("Could not open the Highstate update lock: {e}");
-                None
+                launch::trace::finish(0);
+                std::process::exit(1);
             }
         }
     } else {

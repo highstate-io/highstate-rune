@@ -15,7 +15,6 @@ return plugin.defineWindow(function(ctx)
     local Updater = ctx:GetService("Updater")
     local Store = ctx:GetService("Store")
     local Toast = ctx:GetService("Toast")
-    local Contracts = ctx:GetService("Contracts")
     local App = ctx:GetService("App")
     local installOnQuit = Store:Value("installOnQuit", { enabled = false }) :: StoreValue<InstallOnQuit>
     local changed = ctx:CreateSignal()
@@ -202,31 +201,11 @@ return plugin.defineWindow(function(ctx)
         end,
     })
 
-    -- Only the focused window handles checks requested from the beta app menu.
-    local focused = true
-    ctx.FocusChanged:Connect(function(f: boolean)
-        focused = f
-    end)
     Updater.StateChanged:Connect(function(state: UpdaterState?)
         if state and state.phase == "installed" and state.version then
             installed(state.version, false)
         end
     end)
-    local menu = Contracts:Use("updater")
-    local checks = if menu:State() == "active" then (menu:Get() :: any).checks else 0
-    menu.Changed:Connect(function()
-        if menu:State() ~= "active" then
-            return
-        end
-        local now = (menu:Get() :: any).checks
-        if now ~= checks then
-            checks = now
-            if focused then
-                act("check")
-            end
-        end
-    end)
-
     ctx.Disposing:Connect(function()
         dispatchWindow({ type = "disposed" })
     end)

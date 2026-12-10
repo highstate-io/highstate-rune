@@ -5836,11 +5836,11 @@ export type OfficeService = {
 
 --- App updates. The host checks, downloads and verifies on its own schedule. Plugins can show progress and request a check or installation. Both halves: `ctx:GetService("Updater")`.
 export type UpdaterService = {
-    --- Where it stands; nil when no updater runs in this build. Read in a render, it redraws as it moves.
+    --- Native Highstate SessionTools reports `phase = "disabled"` and `error = "standalone-only"`: update controls belong to standalone Highstate. Other hosts may return nil when no updater runs; a live state read in a render redraws as it moves.
     State: (self: UpdaterService) -> UpdaterState?,
-    --- Checks for a newer version now, joining a check already running, and resumes with the state the check settled on: `up-to-date`, `ready`, `download-required`, `error`, or the work under way. Yields: call it from a handler, a task or a signal callback.
+    --- In native Highstate SessionTools, returns the disabled state without checking. An updater-enabled host starts or joins a check and resumes with the settled state or the work under way. Yields: call it from a handler, a task or a signal callback.
     CheckAsync: (self: UpdaterService) -> UpdaterState,
-    --- Restarts into the ready version, or opens a required download's page: resumes with nil once it handed off (a restart then quits the app on its own), else why it could not. Yields: call it from a handler, a task or a signal callback.
+    --- In native Highstate SessionTools, returns a message directing the user to standalone Highstate without handing off. An updater-enabled host restarts into the ready version or opens a required download, returning nil on handoff or a reason it could not proceed. Yields: call it from a handler, a task or a signal callback.
     InstallAsync: (self: UpdaterService) -> string?,
     --- Fires with each new state.
     StateChanged: Signal<UpdaterState?>,

@@ -38,8 +38,9 @@ const RENAME_TRIES: u32 = 128;
 const QUICK_TRIES: u32 = 50;
 
 /// Run as an extra argument to `--version` so older binaries exit without opening a window.
-pub(super) const LOCK_PROBE: &str = "--check-session-tools-lock-v1";
+pub(super) const LOCK_PROBE: &str = "--check-session-tools-lock-v2";
 pub(super) const LOCK_SUPPORTED: i32 = 73;
+pub(super) const REQUIRE_LOCK: &str = "--require-session-tools-lock";
 
 /// Applies the update and exits, when this run is the update helper. `product` supplies the
 /// build's Windows install identity for refreshing the Apps & features uninstall entry.
@@ -55,6 +56,13 @@ pub fn run_if_asked(product: impl FnOnce() -> win_install::Product) {
 }
 
 #[derive(Default)]
+enum LockRequirement {
+    #[default]
+    Legacy,
+    SessionTools,
+}
+
+#[derive(Default)]
 struct Args {
     wait: u32,
     root: PathBuf,
@@ -66,6 +74,7 @@ struct Args {
     /// The app's working folder, which the new version starts in.
     cwd: PathBuf,
     relaunch: bool,
+    lock: LockRequirement,
     rest: Vec<String>,
 }
 
@@ -83,6 +92,7 @@ fn parse() -> Option<Args> {
             "--updates" => a.updates = it.next()?.into(),
             "--cwd" => a.cwd = it.next()?.into(),
             "--relaunch" => a.relaunch = true,
+            REQUIRE_LOCK => a.lock = LockRequirement::SessionTools,
             "--" => {
                 a.rest = it.collect();
                 break;
@@ -121,14 +131,25 @@ fn run(product: &win_install::Product) -> i32 {
         }
     };
     log("the staged build is identified");
-    let placed = super::shell_lock::for_update(&a.root).and_then(|_lock| {
-        publish(&a.root, &a.staged, &old, &log).map_err(|e| e.to_string())
-    });
+    let update_lock = match a.lock {
+        LockRequirement::Legacy => None,
+        LockRequirement::SessionTools => match super::shell_lock::for_update(&a.root) {
+            Ok(lock) => Some(lock),
+            Err(error) => {
+                log(&format!("couldn't acquire the SessionTools lock: {error}; nothing changed"));
+                super::windows::receipt::record_lock_refusal(&a.updates, &a.version, &error);
+                start(&a, &log);
+                return 1;
+            }
+        },
+    };
+    let placed = publish(&a.root, &a.staged, &old, &log);
+    drop(update_lock);
     let mode = match placed {
         Ok(mode) => mode,
         Err(e) => {
             log(&format!("couldn't publish {}: {e}; previous install and stage unchanged", a.version));
-            super::windows::receipt::record_apply_failure(&a.updates, &a.version, &e);
+            super::windows::receipt::record_apply_failure(&a.updates, &a.version, &e.to_string());
             start(&a, &log);
             return 1;
         }

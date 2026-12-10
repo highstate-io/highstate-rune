@@ -6,9 +6,12 @@ use wasm_bindgen::{JsCast, closure::Closure, prelude::wasm_bindgen};
 /// Called once the module is loaded. JSPI lets Rune's background tasks wait without holding
 /// the page.
 #[wasm_bindgen(jspi)]
-pub fn start() {
+pub fn start(locale: Option<String>) {
     rune::task::start_runners();
-    let args = page_args();
+    let mut args = page_args();
+    if let Some(locale) = locale {
+        args.extend(["--language".to_owned(), locale]);
+    }
     rune::tooling::Args::parse_from(args.clone());
     flush_on_pagehide();
     web_api::app().args(args).run();
@@ -35,9 +38,6 @@ fn page_args() -> Vec<String> {
     }
     if let Some(value) = params.get("ui-font").filter(|value| !value.is_empty()) {
         args.extend(["--ui-font".to_owned(), value]);
-    }
-    if let Some(value) = params.get("language").filter(|value| !value.is_empty()) {
-        args.extend(["--language".to_owned(), value]);
     }
     args
 }

@@ -11,13 +11,7 @@ app = "app.luau"
 name = "installOnQuit"
 
 [[settings_search]]
-id = "settings-install-on-quit"
-page = "general"
-title = "Install updates on quit"
-description = "Automatically install downloaded updates when you quit Highstate"
-
-[[settings_search]]
 id = "settings-check-updates"
 page = "general"
 title = "Check for updates"
-description = "Manually check for updates and install if available"
+description = "Open Highstate without SessionTools to check for updates"

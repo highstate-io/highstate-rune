@@ -45,6 +45,21 @@ impl Release {
 struct ApplyFailure {
     version: String,
     error: String,
+    #[serde(default, skip_serializing_if = "ApplyFailureKind::is_publish")]
+    kind: ApplyFailureKind,
+}
+
+#[derive(Default, Serialize, Deserialize, PartialEq, Eq)]
+enum ApplyFailureKind {
+    #[default]
+    Publish,
+    SessionToolsLock,
+}
+
+impl ApplyFailureKind {
+    fn is_publish(&self) -> bool {
+        *self == Self::Publish
+    }
 }
 
 pub(super) fn staged() -> Option<Release> {
@@ -85,8 +100,16 @@ pub(super) fn at(root: &Path) -> Option<Release> {
 }
 
 pub(crate) fn record_apply_failure(updates: &Path, version: &str, error: &str) {
+    record_failure(updates, version, error, ApplyFailureKind::Publish);
+}
+
+pub(crate) fn record_lock_refusal(updates: &Path, version: &str, error: &str) {
+    record_failure(updates, version, error, ApplyFailureKind::SessionToolsLock);
+}
+
+fn record_failure(updates: &Path, version: &str, error: &str, kind: ApplyFailureKind) {
     std::fs::create_dir_all(updates).ok();
-    let payload = serde_json::to_vec(&ApplyFailure { version: version.into(), error: error.into() }).unwrap_or_default();
+    let payload = serde_json::to_vec(&ApplyFailure { version: version.into(), error: error.into(), kind }).unwrap_or_default();
     std::fs::write(updates.join(APPLY_FAILED), payload).ok();
 }
 
@@ -99,7 +122,7 @@ pub(super) fn take_apply_failure(updates: &Path, running_version: &str, installe
     let raw = std::fs::read(&path).ok()?;
     std::fs::remove_file(&path).ok();
     let f: ApplyFailure = serde_json::from_slice(&raw).ok()?;
-    if f.version == running_version || installed_version == Some(f.version.as_str()) {
+    if f.kind.is_publish() && (f.version == running_version || installed_version == Some(f.version.as_str())) {
         return None;
     }
     eprintln!("updater: previous helper couldn't install {}: {}", f.version, f.error);

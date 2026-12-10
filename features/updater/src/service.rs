@@ -398,7 +398,11 @@ impl Worker {
                     self.send(Message::Event(event));
                 }
                 Ok(Job::Install(a)) => {
-                    let event = match platform.install() {
+                    let installed = match mode {
+                        UpdateMode::Legacy => platform.install(),
+                        UpdateMode::Standalone => platform.install_standalone(),
+                    };
+                    let event = match installed {
                         Ok(()) => Event::RestartSucceeded(a),
                         Err(e) => match platform.fallback_download_url() {
                             Some(url) => Event::RestartFallback(a, url, e),

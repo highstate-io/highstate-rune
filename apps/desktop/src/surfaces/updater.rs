@@ -23,13 +23,17 @@ pub(crate) mod standalone;
 #[cfg(not(target_arch = "wasm32"))]
 const STANDALONE_ONLY: &str = "standalone-only";
 
+pub(crate) fn session_tools_phase() -> Option<&'static str> {
+    (!cfg!(target_arch = "wasm32")).then_some("disabled")
+}
+
 /// SessionTools hosts plugins but gives update ownership to the standalone process.
 pub fn state_data(_s: &App) -> Data {
     #[cfg(not(target_arch = "wasm32"))]
-    return Data::Map([
-        ("phase".to_owned(), Data::String("disabled".into())),
+    return session_tools_phase().map_or(Data::Nil, |phase| Data::Map([
+        ("phase".to_owned(), Data::String(phase.into())),
         ("error".to_owned(), Data::String(STANDALONE_ONLY.into())),
-    ].into_iter().collect());
+    ].into_iter().collect()));
     #[cfg(target_arch = "wasm32")]
     Data::Nil
 }
