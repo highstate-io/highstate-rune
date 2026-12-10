@@ -132,8 +132,6 @@ pub fn build() -> Kernel<App> {
     b.with_feature(&crate::surfaces::egg::EggFeature);
     #[cfg(feature = "office")]
     b.with_feature(&crate::surfaces::office::OfficeFeature);
-    #[cfg(not(target_arch = "wasm32"))]
-    b.with_feature(&crate::surfaces::updater::UpdaterFeature);
     b.with_feature(&crate::line_comments::AnnotationsFeature);
     b.with_feature(&crate::attachments::ComposerInputFeature);
     b.with_feature(&crate::connect::ConnectFeature);
@@ -381,14 +379,9 @@ fn register_core_systems(b: &mut KernelBuilder<App>) {
         crate::text_rendering::poll(s, tx);
         false
     });
-    // Precaution: `updater.poll` reads `I18N` via `t!("common.requestFailed")` before locale changes.
-    let language_poll = b.schedule(stage::INGEST_LOCAL, "language.poll", |s, _, tx| {
+    b.schedule(stage::INGEST_LOCAL, "language.poll", |s, _, tx| {
         crate::language::poll(s, tx)
     });
-    #[cfg(not(target_arch = "wasm32"))]
-    language_poll.after("updater.poll");
-    #[cfg(target_arch = "wasm32")]
-    let _ = language_poll;
 
     // Precaution: `notifications.poll` can change `route` or answer `pending`/`requests` read by `speech.poll`.
     let speech_poll = b.schedule(stage::INGEST_DISPATCH, "speech.poll", |s, _, tx| {

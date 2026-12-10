@@ -43,7 +43,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::engine::{Engine, Facts};
 use super::feed;
-use super::platform::Platform;
+use super::machine::Artifact;
+use super::platform::{Platform, StageOutcome};
 
 pub const EXE: &str = "highstate-desktop.exe";
 
@@ -64,6 +65,7 @@ struct Staged {
     version: String,
     sha256: String,
     dir: PathBuf,
+    supports_session_tools_lock: bool,
 }
 
 /// Whose builds an update may carry.
@@ -188,21 +190,28 @@ impl Platform for Windows {
             return Ok(Some(installed));
         }
         let target = feed::target_name();
-        let download = (!self.owned || check_replaceable(&self.root).is_err()).then(|| format!("{target}-setup"));
-        self.engine.check_offer(target, download.as_deref())
+        let setup = format!("{target}-setup");
+        let can_replace = self.owned && check_replaceable(&self.root).is_ok();
+        self.engine.check_selected_offer(target, |found| {
+            let incompatible = self.staged.lock().is_ok_and(|staged| {
+                staged.as_ref().is_some_and(|staged| staged.sha256 == found.target.sha256 && !staged.supports_session_tools_lock)
+            });
+            (!can_replace || incompatible).then_some(setup.as_str())
+        })
     }
 
     fn stage(&self, progress: &dyn Fn(u64, u64)) -> Result<(), String> {
         let found = self.engine.found().ok_or_else(|| "No update to download".to_owned())?;
         if let Some(staged_dir) = receipt::staged_dir_if_matches(&self.root, &found.version, &found.target.sha256) {
             self.verify_quick(&staged_dir)?;
-            first_start(&staged_dir.join(EXE));
-            *self.staged.lock().unwrap_or_else(|e| e.into_inner()) = Some(Staged { version: found.version, sha256: found.target.sha256, dir: staged_dir });
+            let supports_session_tools_lock = first_start(&staged_dir.join(EXE));
+            *self.staged.lock().unwrap_or_else(|e| e.into_inner()) = Some(Staged { version: found.version, sha256: found.target.sha256, dir: staged_dir, supports_session_tools_lock });
             return Ok(());
         }
         if let Ok(staged) = self.staged.lock()
             && let Some(st) = staged.as_ref()
             && st.sha256 == found.target.sha256
+            && st.version == found.version
             && st.dir.join(EXE).is_file()
         {
             return Ok(());
@@ -232,8 +241,8 @@ impl Platform for Windows {
             std::fs::rename(&app, &dest).map_err(|e| format!("could not stage the update: {e}"))?;
             receipt::stage(&dest, &found.version, &found.target.sha256)?;
             flush(&dest);
-            first_start(&dest.join(EXE));
-            Ok(Staged { version: found.version, sha256: found.target.sha256, dir: dest })
+            let supports_session_tools_lock = first_start(&dest.join(EXE));
+            Ok(Staged { version: found.version, sha256: found.target.sha256, dir: dest, supports_session_tools_lock })
         })();
         std::fs::remove_dir_all(&download).ok();
         std::fs::remove_dir_all(&unpack).ok();
@@ -243,6 +252,22 @@ impl Platform for Windows {
             *slot = Some(staged);
         }
         Ok(())
+    }
+
+    fn stage_standalone(&self, progress: &dyn Fn(u64, u64)) -> Result<StageOutcome, String> {
+        self.stage(progress)?;
+        let found = self.engine.found().ok_or_else(|| "No update manifest checked".to_owned())?;
+        let staged = self.staged.lock().unwrap_or_else(|e| e.into_inner());
+        let staged = staged.as_ref().filter(|staged| staged.sha256 == found.target.sha256)
+            .ok_or_else(|| "No verified update was staged".to_owned())?;
+        if staged.supports_session_tools_lock {
+            return Ok(StageOutcome::Ready);
+        }
+        let setup = self.engine.last_checked_download(&format!("{}-setup", feed::target_name()))?;
+        Ok(StageOutcome::ManualDownload {
+            artifact: Artifact { version: found.version, sha256: setup.sha256 },
+            url: setup.url,
+        })
     }
 
     fn install(&self) -> Result<(), String> {
@@ -325,8 +350,13 @@ impl Windows {
     fn hand_off(&self, relaunch: bool) -> Result<(), String> {
         // Record verification and process startup separately in the launch trace.
         rune::marks::mark("update.handoff.start");
-        let staged = self.staged.lock().ok().and_then(|s| s.as_ref().map(|s| (s.version.clone(), s.sha256.clone(), s.dir.clone()))).ok_or_else(|| "No staged update ready to install.".to_owned())?;
-        let (version, sha256, dir) = staged;
+        let staged = self.staged.lock().ok().and_then(|s| s.as_ref().map(|s| {
+            (s.version.clone(), s.sha256.clone(), s.dir.clone(), s.supports_session_tools_lock)
+        })).ok_or_else(|| "No staged update ready to install.".to_owned())?;
+        let (version, sha256, dir, supports_session_tools_lock) = staged;
+        if !supports_session_tools_lock {
+            return Err("This update requires the manual installer.".to_owned());
+        }
         if receipt::at(&self.root).is_some_and(|r| r.version == version && r.sha256 == sha256) {
             return Ok(());
         }
@@ -342,9 +372,17 @@ impl Windows {
         rune::marks::mark("update.handoff.receipt");
         let updates = &self.engine.facts.updates;
         let helper = updates.join(format!("opencode-update-helper-{}.exe", std::process::id()));
+        // The thin launcher loads a same-named DLL first. A reused PID must
+        // never pick up an old helper DLL instead of the probed staged one.
+        for path in [&helper, &helper.with_extension("dll")] {
+            if let Err(e) = std::fs::remove_file(path)
+                && e.kind() != std::io::ErrorKind::NotFound
+            {
+                return Err(format!("could not clear the previous update helper: {e}"));
+            }
+        }
         // Link the helper to the staged executable so both names refer to the same file.
         // Fall back to copying when a hard link is unavailable, e.g. across volumes.
-        std::fs::remove_file(&helper).ok();
         std::fs::hard_link(dir.join(EXE), &helper)
             .or_else(|_| std::fs::copy(dir.join(EXE), &helper).map(drop))
             .map_err(|e| format!("could not prepare the update: {e}"))?;
@@ -407,25 +445,32 @@ fn flush(dir: &Path) {
 /// Windows scan the executable and load the adjacent app library. A suspended process
 /// would not load the library. Version reporting exits before storage or window setup;
 /// terminate the process if it does not exit within ten seconds.
-fn first_start(exe: &Path) {
+/// Warm up the staged image and verify it will acquire the lock before a swap.
+fn first_start(exe: &Path) -> bool {
     let started = rune::time::Instant::now();
-    let child = Command::new(exe).arg("--version").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).creation_flags(CREATE_NO_WINDOW).spawn();
+    let child = Command::new(exe).args(["--version", super::apply::LOCK_PROBE])
+        .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).creation_flags(CREATE_NO_WINDOW).spawn();
     match child {
         Ok(mut child) => {
-            let exited = (0..1_000).any(|_| {
-                let done = matches!(child.try_wait(), Ok(Some(_)));
-                if !done {
+            let status = (0..1_000).find_map(|_| match child.try_wait() {
+                Ok(Some(status)) => Some(status),
+                _ => {
                     std::thread::sleep(std::time::Duration::from_millis(10));
+                    None
                 }
-                done
             });
-            if !exited {
+            if status.is_none() {
                 child.kill().ok();
                 child.wait().ok();
             }
-            log(&format!("updater: the staged {EXE} ran once ({}) in {} us", if exited { "its library loaded" } else { "ended after 10 s" }, started.elapsed().as_micros()));
+            let supported = status.and_then(|status| status.code()) == Some(super::apply::LOCK_SUPPORTED);
+            log(&format!("updater: staged helper supports the SessionTools lock: {supported} (probe took {} us)", started.elapsed().as_micros()));
+            supported
         }
-        Err(e) => log(&format!("updater: the staged {EXE} could not be run ahead: {e}")),
+        Err(e) => {
+            log(&format!("updater: the staged {EXE} could not be run ahead: {e}"));
+            false
+        }
     }
 }
 /// `<root's parent>\.<root's name>.<what>`: beside the install, on its volume.

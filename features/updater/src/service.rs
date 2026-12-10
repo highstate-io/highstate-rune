@@ -29,7 +29,7 @@ use rune::time::Instant;
 
 use super::feed;
 use super::machine::{self, Attempt, CheckResult, Effect, Event, Plan, State, View};
-use super::platform::Platform;
+use super::platform::{Platform, StageOutcome};
 
 /// A caller's check or install, answered by [`UpdaterService::take_answer`].
 pub type Ticket = u64;
@@ -381,8 +381,15 @@ impl Worker {
                     self.send(Message::Event(event));
                 }
                 Ok(Job::Stage(a)) => {
-                    let event = match platform.stage(&|done, total| self.downloaded(done, total)) {
-                        Ok(()) => Event::StageSucceeded(a),
+                    let progress = |done, total| self.downloaded(done, total);
+                    let staged = match mode {
+                        UpdateMode::Legacy => platform.stage(&progress).map(|()| StageOutcome::Ready),
+                        UpdateMode::Standalone => platform.stage_standalone(&progress),
+                    };
+                    let event = match staged {
+                        Ok(StageOutcome::Ready) => Event::StageSucceeded(a),
+                        #[cfg(windows)]
+                        Ok(StageOutcome::ManualDownload { artifact, url }) => Event::StageManualDownload(a, artifact, url),
                         Err(e) => match platform.fallback_download_url() {
                             Some(url) => Event::StageFallback(a, url, e),
                             None => Event::StageFailed(a, e),

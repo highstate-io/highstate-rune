@@ -138,26 +138,34 @@ impl Engine {
 
     /// [`Engine::check`] for release target `target_name`.
     pub fn check_target(&self, target_name: &str) -> Result<Option<Found>, String> {
-        self.check_targets(target_name, None).map(|(found, _)| found)
+        self.check_targets(target_name, |_| None).map(|(found, _)| found)
     }
 
     /// Standalone binds the prompt to artifacts from the same manifest snapshot.
     /// A separate manual installer, when advertised, has its own digest and URL.
     pub(crate) fn check_offer(&self, target_name: &str, download_target: Option<&str>) -> Result<Option<super::machine::Target>, String> {
-        use super::machine::{Artifact, Offer, Target};
+        self.check_selected_offer(target_name, |_| download_target)
+    }
 
-        let (found, download) = self.check_targets(target_name, download_target)?;
+    pub(crate) fn check_selected_offer<'a>(
+        &self, target_name: &str, manual_target: impl FnOnce(&Found) -> Option<&'a str>,
+    ) -> Result<Option<super::machine::Target>, String> {
+        use super::machine::{Artifact, Offer, Target};
+        let (found, download) = self.check_targets(target_name, manual_target)?;
         Ok(found.map(|found| {
-            let target = download.unwrap_or(found.target);
-            let artifact = Artifact { version: found.version, sha256: target.sha256 };
-            Target::Artifact(match download_target {
-                Some(_) => Offer::Download { artifact, url: target.url },
-                None => Offer::Restart(artifact),
+            Target::Artifact(match download {
+                Some(target) => Offer::Download {
+                    artifact: Artifact { version: found.version, sha256: target.sha256 },
+                    url: target.url,
+                },
+                None => Offer::Restart(Artifact { version: found.version, sha256: found.target.sha256 }),
             })
         }))
     }
 
-    fn check_targets(&self, target_name: &str, download_target: Option<&str>) -> Result<(Option<Found>, Option<Target>), String> {
+    fn check_targets<'a>(
+        &self, target_name: &str, manual_target: impl FnOnce(&Found) -> Option<&'a str>,
+    ) -> Result<(Option<Found>, Option<Target>), String> {
         let url = protocol::manifest_url(&self.facts.service, &self.facts.channel);
         let fail = |why: &str| -> String {
             eprintln!("updater: check failed ({url}): {why}");
@@ -180,15 +188,20 @@ impl Engine {
         }
         // Decide rollout and compare the installed digest using the normal
         // update target, not a different container from the same release.
-        let download = match (found.as_ref(), download_target) {
-            (Some(_), Some(target)) if target != target_name => {
-                let installer = protocol::parse_manifest(&text, &url, target).map_err(|e| fail(&e))?.release.target
-                    .ok_or_else(|| fail(&format!("manifest does not advertise an installer for {target}")))?;
-                Some(installer)
-            }
-            _ => None,
+        let download = match found.as_ref().and_then(manual_target) {
+            Some(target) if target == target_name => manifest.release.target,
+            Some(target) => Some(checked_download(&text, &url, target).map_err(|e| fail(&e))?),
+            None => None,
         };
         Ok((found, download))
+    }
+
+    /// The installer from the same manifest as the artifact just staged by the worker.
+    #[cfg(windows)]
+    pub(super) fn last_checked_download(&self, target: &str) -> Result<Target, String> {
+        let cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
+        let text = cache.body.as_deref().ok_or_else(|| "No update manifest checked".to_owned())?;
+        checked_download(text, &cache.url, target)
     }
 
     pub fn found(&self) -> Option<Found> {
@@ -245,6 +258,11 @@ impl Engine {
         }
         Ok(())
     }
+}
+
+fn checked_download(manifest: &str, url: &str, target: &str) -> Result<Target, String> {
+    protocol::parse_manifest(manifest, url, target)?.release.target
+        .ok_or_else(|| format!("The update does not advertise an installer for {target}."))
 }
 
 /// Updater storage namespace. `ready` holds the staged version, `rune.rolloutBucket` holds this

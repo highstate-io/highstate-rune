@@ -404,14 +404,11 @@ pub fn mcp_call(app: &mut App, call: McpCall, session: &str, directory: &str, tx
 
 /// App menu items Luau app halves add, as `(key, menu, label, order, enabled)`.
 pub fn menubar_items() -> Vec<(&'static str, String, String, i64, bool)> {
-    let updater_on = crate::updater::shared_enabled();
     let rows = |c: &plugin::Contribs| {
         c.menubar_items
             .iter()
-            .map(|c| {
-                let enabled = if c.key == "updater.check" { updater_on } else { c.spec.enabled.unwrap_or(true) };
-                (c.key, c.spec.menu.as_str().to_owned(), c.spec.label.clone(), c.spec.order.unwrap_or(0), enabled)
-            })
+            .filter(|c| c.key != "updater.check")
+            .map(|c| (c.key, c.spec.menu.as_str().to_owned(), c.spec.label.clone(), c.spec.order.unwrap_or(0), c.spec.enabled.unwrap_or(true)))
             .collect::<Vec<_>>()
     };
     let running = app_half::each(|a| Some(rows(&a.half.contribs.borrow()))).into_iter().flatten();
@@ -419,10 +416,6 @@ pub fn menubar_items() -> Vec<(&'static str, String, String, i64, bool)> {
 }
 
 pub fn run_menubar(app: &mut App, key: &str, tx: &mut Tx) -> bool {
-    if key == "updater.check" && services::app::channel() != highstate_plugin_spec::Channel::Beta {
-        crate::updater::check_with_dialog(app);
-        return true;
-    }
     dormant::wake_owners(app, |c| c.menubar_items.iter().any(|c| c.key == key));
     let found = app_half::each(|a| a.half.contribs.borrow().menubar_items.iter().find(|c| c.key == key).and_then(|c| c.f("run").cloned())).into_iter().next();
     let Some(f) = found else { return false };

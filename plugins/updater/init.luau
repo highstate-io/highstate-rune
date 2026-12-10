@@ -79,7 +79,7 @@ return plugin.defineWindow(function(ctx)
         local state = Updater:CheckAsync()
         checking:Dismiss()
         if state.phase == "disabled" then
-            Toast:Show({ title = I18n:T("action.unavailable"), description = I18n:T(if state.error == "isolated" then "check.isolated" else "check.unavailable") })
+            Toast:Show({ title = I18n:T("action.unavailable"), description = I18n:T(action(state, nil).description or "check.unavailable") })
         elseif state.phase == "installed" then
             installed(state.version or "", true)
         elseif state.phase == "up-to-date" then
@@ -148,8 +148,10 @@ return plugin.defineWindow(function(ctx)
     })
 
     local isDesktop = App.Platform ~= "web"
+    local initialUpdaterState = Updater:State()
+    local showInstallOnQuit = isDesktop and (initialUpdaterState == nil or initialUpdaterState.error ~= "standalone-only")
     local settingsEntries: { { id: string, title: string } } = {}
-    if isDesktop then
+    if showInstallOnQuit then
         table.insert(settingsEntries, { id = "settings-install-on-quit", title = I18n:T("installOnQuit.title") })
     end
     table.insert(settingsEntries, { id = "settings-check-updates", title = I18n:T("check.title") })
@@ -169,7 +171,7 @@ return plugin.defineWindow(function(ctx)
                 `{current.label}:{current.description or ""}:{current.run or ""}:{updaterDisabled}:{quitOn}:{changed:Version()}:{I18n:Locale().id}`,
                 function()
                     return view.section(I18n, v, {
-                        showInstallOnQuit = isDesktop,
+                        showInstallOnQuit = showInstallOnQuit,
                         installOnQuit = quitOn,
                         installOnQuitDisabled = updaterDisabled,
                         label = current.label,

@@ -255,7 +255,7 @@ fn window(mut w: Window, frame: Option<Frame>, diagnostics: &crate::diagnostics:
             s.geometry_changed(geometry);
             false
         }).on_placement(|s, placement, _| {
-            if let Some(frame) = s.sample_frame(placement) {
+            if let Some(frame) = s.sample_frame(Some(placement).into()) {
                 s.record_frame(frame);
             }
             false

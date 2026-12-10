@@ -31,14 +31,32 @@ pub enum Mode {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Placement {
     /// Opened as `mode` at `normal` (what it was saved with; none for a new window), not read yet.
-    Opening { mode: Mode, normal: Option<Normal> },
+    Opening { mode: Mode, normal: Option<Normal>, display: Option<[i32; 4]> },
     /// Read: shown as `mode` on `display`, restoring to `normal`.
     Placed { mode: Mode, normal: Normal, display: Option<[i32; 4]> },
 }
 
 impl Default for Placement {
     fn default() -> Self {
-        Placement::Opening { mode: Mode::Restored, normal: None }
+        Placement::Opening { mode: Mode::Restored, normal: None, display: None }
+    }
+}
+
+pub(super) enum Observation {
+    Full(WindowPlacement),
+    #[cfg(not(target_arch = "wasm32"))]
+    Geometry(rune::WindowGeometry),
+    IgnoreMinimized,
+    Unavailable,
+}
+
+impl From<Option<WindowPlacement>> for Observation {
+    fn from(placement: Option<WindowPlacement>) -> Self {
+        match placement {
+            Some(p) if p.minimized => Self::IgnoreMinimized,
+            Some(p) => Self::Full(p),
+            None => Self::Unavailable,
+        }
     }
 }
 
@@ -54,22 +72,35 @@ impl Placement {
             (false, true) => Mode::Maximized,
             (false, false) => Mode::Restored,
         };
-        Placement::Opening { mode, normal }
+        Placement::Opening { mode, normal, display: f.display }
     }
 
     /// The window was read at `p`. A minimized window changes nothing: it opens again as it
     /// was shown before. Returns the frame to save, unless it's minimized.
-    pub fn step(self, p: WindowPlacement) -> (Placement, Option<Frame>) {
-        if p.minimized {
-            return (self, None);
-        }
-        let (was, before) = match self {
-            Placement::Opening { mode, normal } => (mode, normal),
-            Placement::Placed { mode, normal, .. } => (mode, Some(normal)),
+    pub(super) fn step(self, sample: Observation) -> (Placement, Option<Frame>) {
+        let (was, before, _previous_display) = match self {
+            Placement::Opening { mode, normal, display } => (mode, normal, display),
+            Placement::Placed { mode, normal, display } => (mode, Some(normal), display),
         };
-        let current = Normal { position: Some(p.position), size: p.content_size };
-        let restore = p.restore.map(|(position, size)| Normal { position: Some(position), size });
-        let (mode, normal) = match (p.full_screen, p.maximized) {
+        let (current, restore, display, maximized, full_screen) = match sample {
+            Observation::Full(p) => (
+                Normal { position: Some(p.position), size: p.content_size },
+                p.restore.map(|(position, size)| Normal { position: Some(position), size }),
+                p.display.map(|((x, y), (w, h))| [x, y, w as i32, h as i32]),
+                p.maximized,
+                p.full_screen,
+            ),
+            #[cfg(not(target_arch = "wasm32"))]
+            Observation::Geometry(p) if p.physical_size.0 > 0 && p.physical_size.1 > 0 => (
+                Normal { position: before.and_then(|normal| normal.position), size: p.physical_size },
+                None,
+                _previous_display,
+                p.maximized,
+                p.full_screen,
+            ),
+            _ => return (self, None),
+        };
+        let (mode, normal) = match (full_screen, maximized) {
             // Full screen hides the frame it came from: keep the one from before it.
             (true, _) => (Mode::FullScreen { maximized: was_maximized(was) }, before.or(restore).unwrap_or(current)),
             // The system's record follows the window across displays; ours only as a fallback.
@@ -77,7 +108,6 @@ impl Placement {
             // For restored and snapped windows, save the current bounds.
             (false, false) => (Mode::Restored, current),
         };
-        let display = p.display.map(|((x, y), (w, h))| [x, y, w as i32, h as i32]);
         let next = Placement::Placed { mode, normal, display };
         (next, Some(next.frame()))
     }

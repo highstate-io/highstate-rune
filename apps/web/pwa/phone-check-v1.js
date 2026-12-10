@@ -7,7 +7,8 @@ const STEPS = ['loaded', 'signin', 'compiled', 'firstframe', 'handover', 'browse
 
 export function start({ say, ready, watchStartup = watchSignIn }) {
   const controlledAtLoad = !!navigator.serviceWorker?.controller;
-  const steps = watchStartup === watchSignIn ? STEPS : STEPS.filter(id => id !== 'signin');
+  const sessionPage = watchStartup === watchSignIn;
+  const steps = sessionPage ? STEPS : STEPS.filter(id => id !== 'signin' && id !== 'frames');
   const results = new Map(steps.map(id => [id, { state: 'none', value: '' }]));
   const code = Array.from(crypto.getRandomValues(new Uint8Array(4)), b => 'ACDEFHJKMNPRTVWXY347'[b % 20]).join('');
   let sent = false;
@@ -209,7 +210,7 @@ export function start({ say, ready, watchStartup = watchSignIn }) {
   async function afterFirstFrame() {
     memory();
     worker();
-    await frames();
+    if (sessionPage) await frames();
     // No WebGPU, or not handed over yet: what the marks say (a later hand-over still posts itself).
     handover();
     if (!handed) set('handover', mark('web.gpu.asked') === undefined ? 'none' : 'fail', `${navigator.gpu ? 'not handed over yet' : 'no WebGPU: stays on the CPU'} · ${marks() || 'no marks'}`);

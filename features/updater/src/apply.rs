@@ -37,10 +37,19 @@ const RENAME_TRIES: u32 = 128;
 /// 20 s more, as before).
 const QUICK_TRIES: u32 = 50;
 
+/// Run as an extra argument to `--version` so older binaries exit without opening a window.
+pub(super) const LOCK_PROBE: &str = "--check-session-tools-lock-v1";
+pub(super) const LOCK_SUPPORTED: i32 = 73;
+
 /// Applies the update and exits, when this run is the update helper. `product` supplies the
 /// build's Windows install identity for refreshing the Apps & features uninstall entry.
 pub fn run_if_asked(product: impl FnOnce() -> win_install::Product) {
-    if std::env::args().nth(1).as_deref() == Some("--apply-update") {
+    let mut args = std::env::args_os().skip(1);
+    let first = args.next();
+    if first.as_deref() == Some("--version".as_ref()) && args.next().is_some_and(|arg| arg == LOCK_PROBE) {
+        std::process::exit(LOCK_SUPPORTED);
+    }
+    if first.as_deref() == Some("--apply-update".as_ref()) {
         std::process::exit(run(&product()));
     }
 }

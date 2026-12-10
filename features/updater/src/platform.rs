@@ -3,7 +3,15 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+#[cfg(windows)]
+use super::machine::Artifact;
 use super::machine::Target;
+
+pub enum StageOutcome {
+    Ready,
+    #[cfg(windows)]
+    ManualDownload { artifact: Artifact, url: String },
+}
 
 pub trait Platform: Send + Sync + 'static {
     /// The running build's version, as the feed names releases.
@@ -21,6 +29,10 @@ pub trait Platform: Send + Sync + 'static {
     /// Downloads, verifies and stages the release the last check found; `progress` hears the
     /// download's bytes so far and its total.
     fn stage(&self, progress: &dyn Fn(u64, u64)) -> Result<(), String>;
+
+    fn stage_standalone(&self, progress: &dyn Fn(u64, u64)) -> Result<StageOutcome, String> {
+        self.stage(progress).map(|()| StageOutcome::Ready)
+    }
 
     /// Hands off to the staged update; once this returns `Ok` the app must quit.
     fn install(&self) -> Result<(), String>;

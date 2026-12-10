@@ -311,6 +311,7 @@
   "rune.updater.applyFailed": "Couldn't install update {{version}} ({{why}}).",
   "rune.updater.check": "Check for Updates…",
   "rune.updater.checkFailed": "Couldn't check for updates. Try again later.",
+  "rune.updater.standaloneOnly": "Open Highstate without SessionTools to check for updates.",
   "rune.updater.dialog.available.message": "Highstate {{version}} is available to download.",
   "rune.updater.dialog.available.title": "Update Available",
   "rune.updater.dialog.download": "Download Highstate",

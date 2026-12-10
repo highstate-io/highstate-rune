@@ -164,6 +164,8 @@ pub enum Event {
     CheckSucceeded(Attempt, Option<Target>),
     CheckFailed(Attempt, String),
     StageSucceeded(Attempt),
+    #[cfg(windows)]
+    StageManualDownload(Attempt, Artifact, String),
     StageFailed(Attempt, String),
     /// In-app staging failed on a platform with a manual download link (Linux): fall back to `DownloadRequired`.
     StageFallback(Attempt, String, String),
@@ -465,6 +467,9 @@ fn settle(state: &State, event: Event) -> Transition {
         },
         State::Downloading { meta, version, waiters, .. } => match event {
             Event::StageSucceeded(_) => with_checks(State::Ready { meta: meta.clone(), version: version.clone(), refresh: None }, waiters.clone(), vec![Effect::PersistSet(version.label().to_owned())]),
+            #[cfg(windows)]
+            Event::StageManualDownload(_, artifact, url) =>
+                discovered(state, Some(Target::Artifact(Offer::Download { artifact, url })), waiters.clone()),
             Event::StageFallback(_, url, message) => with_checks(
                 State::DownloadRequired { meta: meta.clone(), version: Release::Legacy(version.label().to_owned()), url, refresh: None },
                 waiters.clone(),
@@ -508,6 +513,9 @@ fn refresh_settled(meta: &Meta, version: &Release, refresh: &Refresh, state: &St
         (Refresh::Staging { next, waiters, .. }, Event::StageSucceeded(_)) => {
             with_checks(State::Ready { meta: meta.clone(), version: next.clone(), refresh: None }, waiters.clone(), vec![Effect::PersistSet(next.label().to_owned())])
         }
+        #[cfg(windows)]
+        (Refresh::Staging { waiters, .. }, Event::StageManualDownload(_, artifact, url)) =>
+            discovered(state, Some(Target::Artifact(Offer::Download { artifact, url })), waiters.clone()),
         (Refresh::Checking { waiters, .. } | Refresh::Staging { waiters, .. }, Event::CheckFailed(_, message) | Event::StageFailed(_, message))
             if matches!(version, Release::Verified(_)) => {
             with_checks(State::Error { meta: meta.clone(), message }, waiters.clone(), Vec::new())
@@ -633,6 +641,8 @@ fn keeps_staged(staged: &Release, target: Option<&Target>) -> bool {
 
 fn attempt_of(event: &Event) -> Option<Attempt> {
     match event {
+        #[cfg(windows)]
+        Event::StageManualDownload(a, ..) => Some(*a),
         Event::CheckSucceeded(a, _)
         | Event::CheckFailed(a, _)
         | Event::StageSucceeded(a)
