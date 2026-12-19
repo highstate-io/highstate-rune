@@ -55,8 +55,17 @@ fn splash<S>(_: &S, cx: &mut Cx<S>) -> El {
         )
 }
 
+#[cfg(any(test, not(target_arch = "wasm32")))]
+fn init_rune() {
+    // This Rune revision puts the MinGW paint initializer in .init_array.
+    // The Windows CRT does not run it, so register the hooks before any Runtime.
+    #[cfg(all(windows, not(target_env = "msvc")))]
+    rune::ensure_el_hooks();
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 pub fn start() {
+    init_rune();
     desktop::run();
 }
 
@@ -73,6 +82,7 @@ mod tests {
 
     #[test]
     fn image_is_centered_and_fits_the_content_area() {
+        init_rune();
         assert_eq!(logo(3.0).size(), (2169, 725));
         assert_eq!(logo(1.0).size().0, 720);
         assert_eq!(logo(2.0).size().0, 1440);
@@ -81,6 +91,12 @@ mod tests {
                 let env = Env { system_dark, scale };
                 let mut rt = Runtime::new((), splash, (width, height), env);
                 rt.frame(0.0);
+                assert!(
+                    rt.instances()
+                        .iter()
+                        .any(|i| i.kind() == Some(rune::render::Kind::Image)),
+                    "Rune emitted no image for the splash"
+                );
                 let [x, y, w, h] = rt.presented("logo").unwrap().0;
                 let expected = 720.0_f32
                     .min(width - 48.0)
