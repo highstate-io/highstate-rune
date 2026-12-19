@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa">
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#080808">
+    <title>Highstate</title>
+    <link rel="icon" href="./icon-192.png">
+    <link rel="apple-touch-icon" href="./icon-192.png">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <style>
+      body { margin: 0; background: #fafafa; }
+      @media (prefers-color-scheme: dark) {
+        body { background: #080808; }
+      }
+      [data-rune-static] {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+        padding: calc(24px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right))
+                 calc(24px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left));
+      }
+      [data-rune-static] img {
+        width: min(100%, 720px);
+        height: 100%;
+        object-fit: contain;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Rune retires this frame after it presents the live canvas. -->
+    <main data-rune-static>
+      <img src="./highstate-splash.png" alt="Highstate" fetchpriority="high">
+    </main>
+    <script type="module">
+      import init from "./__BUNDLE__/highstate.js";
+      await init();
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js").catch(error => {
+          console.warn("Offline launch unavailable:", error);
+        });
+      }
+    </script>
+  </body>
+</html>
