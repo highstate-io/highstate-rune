@@ -131,7 +131,7 @@ fn layout(k: &Kit, width: f32) -> El {
                 .w(48.0)
                 .items_center()
                 .gap(space::SM)
-                .child(el().w(size).h(32.0).radius(2.0).fill(k.c.bg_accent))
+                .child(el().w(size).h(32.0).radius(2.0).fill(k.c.icon_accent))
                 .child(text(format!("{size}")).font(CODE).color(k.c.text_muted)),
         );
     }
@@ -146,8 +146,8 @@ fn layout(k: &Kit, width: f32) -> El {
                 .child(
                     el().size(48.0, 40.0)
                         .radius(radius)
-                        .fill(k.c.bg_accent.alpha(0.10))
-                        .border(1.0, k.c.bg_accent),
+                        .fill(k.alpha(k.c.icon_accent, 0.10))
+                        .border(1.0, k.c.icon_accent),
                 )
                 .child(text(format!("{radius}")).font(CODE).color(k.c.text_muted)),
         );

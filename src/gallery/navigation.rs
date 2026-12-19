@@ -73,7 +73,7 @@ impl Gallery {
                 );
             if current {
                 item = item
-                    .fill(k.c.bg_accent.alpha(0.10))
+                    .fill(k.alpha(k.c.text_accent, 0.10))
                     .current(rune::Current::Page);
             }
             list = list.child(
@@ -103,7 +103,7 @@ impl Gallery {
             )
             .child(
                 row().w_full().padding(space::MD).child(
-                    ui::button("Launch screen", ButtonVariant::GhostMuted)
+                    ui::button(k, "Launch screen", ButtonVariant::GhostMuted)
                         .icon(&ic::CHEVRON_LEFT)
                         .on_press(Window::toggle_gallery)
                         .build(k)
@@ -154,7 +154,7 @@ impl Gallery {
         };
         let reset = |s: &mut Window| s.gallery.confirm = Some((Confirm::Reset, "reset"));
         let reset_button = if width >= 480.0 {
-            ui::button("Reset", ButtonVariant::GhostMuted)
+            ui::button(k, "Reset", ButtonVariant::GhostMuted)
                 .icon(&ic::RESET)
                 .help("Reset all examples")
                 .on_press(reset)

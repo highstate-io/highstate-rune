@@ -1,5 +1,4 @@
-//! Shared design tokens. Rune Kit derives hover, pressed and disabled surfaces
-//! from the same three seeds as the rest of the window.
+//! Shared design tokens for Highstate controls and surfaces.
 
 use std::rc::Rc;
 
@@ -75,9 +74,12 @@ fn palette(dark: bool) -> Kit {
     let seed = PaletteSeed {
         bg: pair(0xffffff, 0x141414),
         fg: pair(0x20201f, 0xeeeeec),
-        accent: pair(0x00766b, 0x57d5bc),
+        accent: Color::BLACK,
     };
-    let mut k = Kit::from_palette_focus(seed, PaletteFocus::Accent).with_fill_fields(true);
+    // Keep solid fills black in both themes. Ink and focus sit on the page
+    // instead, so they need to reverse on dark surfaces.
+    let ink = if dark { Color::WHITE } else { seed.accent };
+    let mut k = Kit::from_palette_focus(seed, PaletteFocus::Custom(ink)).with_fill_fields(true);
     k.radius = Radius {
         xs: 3.0,
         sm: 5.0,
@@ -103,11 +105,16 @@ fn palette(dark: bool) -> Kit {
     c.text_faint = c.text_muted;
     c.border_weak = pair(0xe5e5e2, 0x313131);
     c.border_base = pair(0xd7d7d4, 0x414141);
-    c.bg_icon_button_contrast = seed.accent;
-    c.submit_fg = pair(0xffffff, 0x082722);
+    c.text_accent = ink;
+    c.icon_accent = ink;
+    c.border_active = pair(0x000000, 0x888888);
+    c.bg_icon_button_contrast = c.bg_accent;
+    c.submit_fg = Color::WHITE;
     c.submit_icon = c.submit_fg;
-    c.submit_highlight = Color::WHITE.alpha(0.06);
-    c.submit_hover = Color::BLACK.alpha(0.08);
+    c.submit_highlight = Color::TRANSPARENT;
+    c.submit_hover = Color::WHITE.alpha(0.14);
+    c.contrast_hover = c.submit_hover;
+    c.contrast_pressed = Color::WHITE.alpha(0.24);
     c.knob = c.text_muted;
     c.knob_on = c.submit_fg;
     c.scrim = Color::BLACK.alpha(if dark { 0.62 } else { 0.28 });
@@ -152,11 +159,12 @@ fn palette(dark: bool) -> Kit {
     k.metrics.switch_look = Some(SwitchLook {
         track_border: 1.0,
         track_border_off: edge,
+        track_border_on: k.c.border_active,
         ..SwitchLook::flat(&k)
     });
     k.metrics.checkbox = Some(CheckboxColors {
-        fill: seed.accent,
-        border: seed.accent,
+        fill: k.c.bg_accent,
+        border: k.c.border_active,
         mark: k.c.submit_fg,
         unchecked_border: Some(edge),
         radius: 4.0,

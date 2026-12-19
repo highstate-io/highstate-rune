@@ -51,14 +51,14 @@ impl Gallery {
         let d = &self.demo;
         let actions = ui::flow()
             .child(
-                ui::button("Add", Variant::Submit)
+                ui::button(k, "Add", Variant::Submit)
                     .icon(&ic::PLUS)
                     .on_press(increment)
                     .build(k)
                     .key("add"),
             )
             .child(
-                ui::button("Duplicate", Variant::Neutral)
+                ui::button(k, "Duplicate", Variant::Neutral)
                     .icon(&ic::COPY)
                     .disabled(d.items == 0)
                     .on_press(increment)
@@ -66,7 +66,7 @@ impl Gallery {
                     .key("duplicate"),
             )
             .child(
-                ui::button("Delete", Variant::Danger)
+                ui::button(k, "Delete", Variant::Danger)
                     .disabled(d.items == 0)
                     .on_press(|s: &mut Window| {
                         s.gallery.confirm = Some((Confirm::Delete, "delete"))
@@ -207,7 +207,7 @@ impl Gallery {
     }
 
     pub(super) fn overlays(&self, k: &Kit, layers: &mut Vec<El>) -> El {
-        let trigger = ui::button("Menu", Variant::Neutral)
+        let trigger = ui::button(k, "Menu", Variant::Neutral)
             .icon(&ic::MORE)
             .expanded(self.actions.is_open())
             .build(k)
@@ -255,14 +255,14 @@ impl Gallery {
         let actions = ui::flow()
             .child(menu.build(k, layers))
             .child(
-                ui::button("Dialog", Variant::Neutral)
+                ui::button(k, "Dialog", Variant::Neutral)
                     .icon(&ic::DIALOG)
                     .on_press(|s: &mut Window| s.gallery.confirm = Some((Confirm::Reset, "dialog")))
                     .build(k)
                     .key("dialog"),
             )
             .child(
-                ui::button("Notify", Variant::Neutral)
+                ui::button(k, "Notify", Variant::Neutral)
                     .icon(&ic::BELL)
                     .on_press(notify)
                     .build(k)
@@ -289,7 +289,7 @@ impl Gallery {
                     ("Extra large", ControlSize::ExtraLarge),
                 ] {
                     sizes = sizes.child(
-                        ui::button(title, Variant::Neutral)
+                        ui::button(k, title, Variant::Neutral)
                             .control_size(size)
                             .on_press(move |s: &mut Window, tx: &mut Tx| {
                                 s.gallery.notice.show(
@@ -335,7 +335,7 @@ impl Gallery {
                 let mut line = ui::flow();
                 for (tone, label) in TONES {
                     line = line.child(
-                        ui::button(label, Variant::Neutral)
+                        ui::button(k, label, Variant::Neutral)
                             .on_press(move |s: &mut Window, tx: &mut Tx| {
                                 s.gallery
                                     .notice
@@ -388,7 +388,7 @@ fn state_table(k: &Kit, page: Page, width: f32) -> El {
                 (Variant::Ghost, "Ghost"),
                 (Variant::Danger, "Danger"),
             ] {
-                samples = samples.child(ui::button(name, variant).state(state).build(k));
+                samples = samples.child(ui::button(k, name, variant).state(state).build(k));
             }
         } else {
             samples = samples.gap(space::LG);
@@ -435,14 +435,14 @@ pub(super) fn confirmation(
         .center_y()
         .gap(space::SM)
         .child(
-            ui::button("Cancel", Variant::Ghost)
+            ui::button(k, "Cancel", Variant::Ghost)
                 .on_press(close)
                 .build(k)
                 .key("cancel")
                 .autofocus(),
         )
         .child(
-            ui::button(action, variant)
+            ui::button(k, action, variant)
                 .on_press(move |s: &mut Window, tx: &mut Tx| {
                     let g = &mut s.gallery;
                     g.confirm = None;

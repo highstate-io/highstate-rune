@@ -7,8 +7,9 @@ mod theme;
 
 use rune::{Cx, El, Icon, TextEdit, col, icon, row, text};
 use rune_kit::{
-    Button, ButtonVariant, ControlSize, Dialog, IconButton, IconButtonVariant, Kit, Menu,
-    SegmentedControl, Select, SelectAppearance, Switch, TextInput, TooltipAppearance, TooltipStyle,
+    Button, ButtonSkin, ButtonVariant, ControlSize, Dialog, IconButton, IconButtonVariant, Kit,
+    Menu, SegmentedControl, Select, SelectAppearance, Switch, TextInput, TooltipAppearance,
+    TooltipStyle,
 };
 
 pub use theme::*;
@@ -42,10 +43,15 @@ pub fn interactive(k: &Kit, el: El, name: impl Into<String>) -> El {
         .focus_ring(2.0, 1.0, k.c.border_focus)
 }
 
-pub fn button(label: impl Into<String>, variant: ButtonVariant) -> Button {
-    Button::new(label)
+pub fn button(k: &Kit, label: impl Into<String>, variant: ButtonVariant) -> Button {
+    let button = Button::new(label)
         .variant(variant)
-        .control_size(ControlSize::Large)
+        .control_size(ControlSize::Large);
+    if k.dark && variant == ButtonVariant::Submit {
+        button.skin(ButtonSkin::for_variant(k, variant).ring(Some((1.0, k.c.border_active))))
+    } else {
+        button
+    }
 }
 
 pub fn tool(glyph: &'static Icon, label: &'static str) -> IconButton {

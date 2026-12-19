@@ -64,8 +64,7 @@ def click(page, name, role="button", *, button="left", touch=False):
 
 def check_gallery(page, theme, name, compact=False):
     control(page, "Component gallery", "heading").wait_for()
-    accent = "#57D5BC" if theme == "dark" else "#00766B"
-    control(page, f"Accent {accent}, copy color").wait_for(state="attached")
+    control(page, "Accent #000000, copy color").wait_for(state="attached")
     if compact:
         control(page, "Gallery sections").wait_for()
     else:
@@ -73,12 +72,14 @@ def check_gallery(page, theme, name, compact=False):
     expected = (20, 20, 20) if theme == "dark" else (255, 255, 255)
     frame = capture(page, name, lambda im: im.getpixel((im.width - 6, 6)) == expected)
     assert len(frame.getcolors(frame.width * frame.height)) > 250, name
-    # The primary button is visible even on narrow screens. Match a patch of
-    # the fill, tolerating the button's highlight and color-space rounding.
+    # Check the resting fill and the label inside the button, away from its
+    # rounded edges. A dark panel alone must not pass as a black button.
     box = control(page, "Add").bounding_box()
-    patch = frame.crop((box["x"], box["y"], box["x"] + box["width"], box["y"] + box["height"]))
-    diff = ImageChops.difference(patch, Image.new("RGB", patch.size, accent))
-    assert sum(max(pixel) < 22 for pixel in diff.get_flattened_data()) > 300, name
+    patch = frame.crop((box["x"] + 6, box["y"] + 4,
+                        box["x"] + box["width"] - 6, box["y"] + box["height"] - 4))
+    pixels = patch.get_flattened_data()
+    assert sum(pixel == (0, 0, 0) for pixel in pixels) > len(pixels) // 2, name
+    assert sum(min(pixel) > 200 for pixel in pixels) > 10, name
 
 
 def edit_name(page, *, touch=False):
@@ -128,9 +129,9 @@ def exercise_gallery(page):
     expect(control(page, "Light", "radio")).to_be_checked()
     click(page, "Colors")
     control(page, "Surfaces and borders", "heading").wait_for()
-    swatch = control(page, "Accent #00766B, copy color").bounding_box()
+    swatch = control(page, "Accent #000000, copy color").bounding_box()
     pixel = (round(swatch["x"] + swatch["width"] / 2), round(swatch["y"] + 16))
-    capture(page, "gallery-colors", lambda im: im.getpixel(pixel) == (0, 118, 107))
+    capture(page, "gallery-colors", lambda im: im.getpixel(pixel) == (0, 0, 0))
     click(page, "Launch screen")
     control(page, "Open component gallery").wait_for()
 

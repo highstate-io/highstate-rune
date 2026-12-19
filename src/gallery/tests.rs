@@ -239,7 +239,7 @@ fn clipboard_and_notification_deadlines_follow_the_latest_action() {
     rt.frame(0.0);
     assert_eq!(
         clipboard.text().as_deref().map(String::as_str),
-        Some("#00766B")
+        Some("#000000")
     );
     assert!(rt.presented("notice").is_some());
     rt.frame(3.0);
@@ -302,23 +302,57 @@ fn theme_previews_follow_the_system_until_overridden() {
     }
 }
 
+fn ratio(a: rune::Color, b: rune::Color) -> f32 {
+    let (a, b) = (a.luminance(), b.luminance());
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+#[test]
+fn accent_stays_black_with_visible_controls_in_both_themes() {
+    use rune::Color;
+    use rune_kit::{ButtonSkin, ButtonVariant, KitEnv, over};
+
+    for dark in [false, true] {
+        for contrast in [false, true] {
+            let k = ui::theme(&KitEnv::new(dark).increased_contrast(contrast));
+            let c = &k.c;
+            let button = ButtonSkin::for_variant(&k, ButtonVariant::Submit);
+            let checkbox = k.metrics.checkbox.unwrap();
+            let switch = k.metrics.switch_look.unwrap();
+            assert_eq!(c.bg_accent, Color::BLACK);
+            assert_eq!(button.fill, c.bg_accent);
+            assert_eq!(checkbox.fill, c.bg_accent);
+            assert_eq!(c.submit_highlight.a, 0.0);
+            let hover = over(button.hover, button.fill);
+            let pressed = over(button.pressed, button.fill);
+            assert!(button.fill.luminance() < hover.luminance());
+            assert!(hover.luminance() < pressed.luminance());
+            for fill in [button.fill, hover, pressed] {
+                assert!(ratio(button.ink, fill) >= 4.5);
+            }
+            assert!(ratio(checkbox.mark, checkbox.fill) >= 4.5);
+            assert!(ratio(c.knob_on, c.bg_accent) >= 4.5);
+            for edge in [c.border_active, checkbox.border, switch.track_border_on] {
+                assert!(ratio(edge, c.bg_base) >= 3.0);
+            }
+            let focus = if dark { Color::WHITE } else { Color::BLACK };
+            assert_eq!(c.border_focus, focus);
+        }
+    }
+}
+
 #[test]
 fn text_and_status_tokens_meet_contrast_thresholds() {
-    fn ratio(a: rune::Color, b: rune::Color) -> f32 {
-        let (a, b) = (a.luminance(), b.luminance());
-        (a.max(b) + 0.05) / (a.min(b) + 0.05)
-    }
     for dark in [false, true] {
         for contrast in [false, true] {
             let k = ui::theme(&rune_kit::KitEnv::new(dark).increased_contrast(contrast));
             let c = &k.c;
-            for fg in [c.text_base, c.text_muted, c.text_accent, c.danger.fg] {
-                for bg in [c.page, c.bg_base, c.bg_deep] {
+            for bg in [c.page, c.bg_base, c.bg_deep] {
+                for fg in [c.text_base, c.text_muted, c.text_accent, c.danger.fg] {
                     assert!(ratio(fg, bg) >= 4.5, "{} on {}", fg.hex(), bg.hex());
                 }
+                assert!(ratio(c.border_focus, bg) >= 3.0);
             }
-            assert!(ratio(c.submit_fg, c.bg_accent) >= 4.5);
-            assert!(ratio(c.border_focus, c.bg_base) >= 3.0);
             for tone in [c.info, c.success, c.warning, c.danger] {
                 assert!(ratio(tone.fg, tone.bg) >= 4.5);
             }
