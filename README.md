@@ -13,9 +13,10 @@ fits the artwork inside the window with 24 logical pixels of padding, up to 720 
 
 Install Rust with [rustup](https://rustup.rs/). The repository pins the toolchain.
 Use Xcode Command Line Tools on macOS, or the MSVC C++ build tools and Windows SDK on
-Windows. On Debian/Ubuntu install `build-essential`, `libxkbcommon-dev`,
-`libwayland-dev` and `libvulkan1`. Use a Vulkan driver such as `mesa-vulkan-drivers`
-for GPU rendering on Linux. Both Wayland and X11 are supported.
+Windows. On Debian/Ubuntu install `build-essential` and `git` to build. Rune loads
+the display libraries at runtime. For X11 install `libxkbcommon-x11-0`; for Wayland
+install `libwayland-client0` and `libxkbcommon0`. GPU rendering also needs
+`libvulkan1` and a Vulkan driver such as `mesa-vulkan-drivers`.
 
 ```sh
 cargo run --locked
