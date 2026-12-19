@@ -50,7 +50,13 @@ def launch(chrome, profile, url, offline):
         page.wait_for_function("window.presented === true")
         page.wait_for_function("navigator.serviceWorker.controller?.state === 'activated'")
         check_frame(page, scheme, "offline" if offline else "light")
-        if not offline:
+        if offline:
+            bookmark = url + "?source=bookmark#splash"
+            response = page.goto(bookmark)
+            assert response.ok and response.from_service_worker and page.url == bookmark
+            page.wait_for_function("window.presented === true")
+            check_frame(page, scheme, "offline-bookmark")
+        else:
             cached = page.evaluate("""async () => {
                 const keys = await caches.keys();
                 if (keys.length !== 1) throw Error("Unexpected cache count");

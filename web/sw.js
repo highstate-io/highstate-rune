@@ -28,6 +28,8 @@ self.addEventListener("fetch", event => {
   const { request } = event;
   if (request.method !== "GET") return;
   const url = new URL(request.url);
+  // A bookmark's fragment can reach the worker, but never names a different file.
+  url.hash = "";
   if (request.mode === "navigate") url.search = "";
   const key = url.href === scope ? index : url.href;
   if (!urls.has(key)) return;
