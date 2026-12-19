@@ -4,7 +4,7 @@ use rune::{
     AppSpec, Chord, Chrome, KeyEvent, MenuItem, Tx, WindowGeometry, WindowSpec, prefs::Prefs,
 };
 
-use crate::{DEFAULT_SIZE, TITLE, splash};
+use crate::{DEFAULT_SIZE, TITLE, Window};
 
 const APP_ID: &str = "io.highstate.Designer";
 const SIZES: &str = "windowSizes";
@@ -17,7 +17,7 @@ struct Desktop {
     sizes: BTreeMap<usize, Size>,
 }
 
-struct Window {
+pub(super) struct Native {
     id: usize,
     desktop: Rc<RefCell<Desktop>>,
 }
@@ -46,6 +46,7 @@ pub fn run() {
             (w as f32 / scale, h as f32 / scale - chrome)
         });
         let prefs = Prefs::open(APP_ID);
+        let gallery = std::env::args_os().any(|arg| arg == "--gallery");
         let sizes = initial_sizes(&prefs, available);
         let desktop = Rc::new(RefCell::new(Desktop {
             prefs,
@@ -53,7 +54,7 @@ pub fn run() {
         }));
         sizes
             .into_iter()
-            .map(|size| window(&desktop, size))
+            .map(|size| window(&desktop, size, gallery))
             .collect::<Vec<_>>()
     });
 }
@@ -118,16 +119,21 @@ impl Desktop {
     }
 }
 
-fn window(desktop: &Rc<RefCell<Desktop>>, size: Size) -> WindowSpec<Window> {
+fn window(desktop: &Rc<RefCell<Desktop>>, size: Size, show_gallery: bool) -> WindowSpec<Window> {
     let id = desktop.borrow_mut().add(size);
     let state = Window {
-        id,
-        desktop: Rc::clone(desktop),
+        native: Native {
+            id,
+            desktop: Rc::clone(desktop),
+        },
+        show_gallery,
+        gallery: Default::default(),
     };
     let spec = AppSpec {
         min_size: Some(MIN_SIZE),
         on_key: Some(on_key),
-        ..AppSpec::without_init(TITLE, size, splash)
+        poll: Some(Window::poll),
+        ..AppSpec::without_init(TITLE, size, Window::view)
     };
     let mut app = spec
         .with_state(state)
@@ -136,16 +142,23 @@ fn window(desktop: &Rc<RefCell<Desktop>>, size: Size) -> WindowSpec<Window> {
             ..Chrome::default()
         })
         .on_window_geometry(|s, geometry, _| {
-            s.desktop.borrow_mut().resize(s.id, geometry);
+            s.native.desktop.borrow_mut().resize(s.native.id, geometry);
             false
         })
-        .on_close(|s, _| s.desktop.borrow_mut().close(s.id, rune::quitting()))
-        .on_quit(|s, _| s.desktop.borrow_mut().save());
+        .on_close(|s, _| {
+            s.native
+                .desktop
+                .borrow_mut()
+                .close(s.native.id, rune::quitting())
+        })
+        .on_quit(|s, _| s.native.desktop.borrow_mut().save());
 
     for &(label, shortcut, action) in COMMANDS {
         let mut item = MenuItem::new(label, action)
             .key_equivalent(shortcut.parse().expect("valid menu shortcut"));
-        if !cfg!(target_os = "macos") || label != "Restart" {
+        if label == "Toggle Component Gallery" {
+            item = item.menu("View");
+        } else if !cfg!(target_os = "macos") || label != "Restart" {
             item = item.menu("File");
         }
         app = app.menu_item(item);
@@ -157,6 +170,11 @@ type Command = (&'static str, &'static str, fn(&mut Window, &mut Tx));
 const COMMANDS: &[Command] = &[
     ("New Window", "mod+n", Window::new_window),
     ("Close Window", "mod+w", |_, tx| tx.close_window()),
+    (
+        "Toggle Component Gallery",
+        "mod+shift+g",
+        Window::toggle_gallery,
+    ),
     ("Restart", "mod+shift+r", |_, tx| tx.relaunch()),
 ];
 
@@ -177,8 +195,21 @@ fn on_key(state: &mut Window, event: &KeyEvent, tx: &mut Tx) -> bool {
 
 impl Window {
     fn new_window(&mut self, _: &mut Tx) {
-        let size = self.desktop.borrow().sizes[&self.id];
-        rune::open_window(window(&self.desktop, size));
+        let size = self.native.desktop.borrow().sizes[&self.native.id];
+        rune::open_window(window(&self.native.desktop, size, self.show_gallery));
+    }
+}
+
+#[cfg(test)]
+impl Native {
+    pub(super) fn test() -> Self {
+        Self {
+            id: 1,
+            desktop: Rc::new(RefCell::new(Desktop {
+                prefs: Prefs::memory(),
+                sizes: BTreeMap::from([(1, DEFAULT_SIZE)]),
+            })),
+        }
     }
 }
 

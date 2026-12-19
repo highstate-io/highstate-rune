@@ -9,6 +9,8 @@ import sys
 import tempfile
 import tomllib
 
+from dependencies import collect
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -21,6 +23,7 @@ def bundle(binary):
         contents = Path(tmp) / app.name / "Contents"
         (contents / "MacOS").mkdir(parents=True)
         (contents / "Resources").mkdir()
+        collect(contents / "Resources")
         shutil.copy(binary, contents / "MacOS" / "Highstate")
         info = {
             "CFBundleIdentifier": "io.highstate.Designer",

@@ -51,6 +51,9 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
       - run: cargo build --locked --release --bin highstate
+      - name: Collect third-party notices
+        if: runner.os != 'macOS'
+        run: python3 scripts/dependencies.py
       - name: Open a window on X11
         if: runner.os == 'Linux'
         env:
@@ -58,9 +61,10 @@ jobs:
         run: |
           install -d -m 700 "$XDG_RUNTIME_DIR"
           timeout 45s xvfb-run -a bash -eu <<'EOF'
-          target/release/highstate &
+          target/release/highstate --gallery &
           app=$!
           window=$(xdotool search --sync --onlyvisible --name '^Highstate$')
+          timeout 10s target/release/highstate
           xdotool windowfocus --sync "$window" key ctrl+w
           wait "$app"
           EOF
@@ -68,13 +72,21 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $app = Start-Process .\target\release\highstate.exe -PassThru
+          $app = Start-Process .\target\release\highstate.exe -ArgumentList '--gallery' -PassThru
           try {
             $end = (Get-Date).AddSeconds(30)
             while ($app.MainWindowTitle -ne 'Highstate') {
               if ($app.HasExited -or (Get-Date) -ge $end) { throw 'No Highstate window' }
               Start-Sleep -Milliseconds 200
               $app.Refresh()
+            }
+            $second = Start-Process .\target\release\highstate.exe -PassThru
+            try {
+              if (!$second.WaitForExit(10000) -or $second.ExitCode -ne 0 -or $app.HasExited) {
+                throw 'Second launch did not return to the original instance'
+              }
+            } finally {
+              if (!$second.HasExited) { $second.Kill() }
             }
             if (!$app.CloseMainWindow() -or !$app.WaitForExit(15000) -or $app.ExitCode -ne 0) {
               throw 'Window did not close cleanly'
@@ -89,11 +101,11 @@ jobs:
           ditto -c -k --keepParent dist/Highstate.app "${{ matrix.artifact }}"
       - name: Package Linux
         if: runner.os == 'Linux'
-        run: tar -czf "${{ matrix.artifact }}" -C target/release highstate
+        run: tar -czf "${{ matrix.artifact }}" -C target/release highstate THIRD_PARTY_NOTICES.txt
       - name: Package Windows
         if: runner.os == 'Windows'
         shell: pwsh
-        run: Compress-Archive target/release/highstate.exe "${{ matrix.artifact }}"
+        run: Compress-Archive -Path target/release/highstate.exe,target/release/THIRD_PARTY_NOTICES.txt -DestinationPath "${{ matrix.artifact }}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: ${{ matrix.artifact }}
@@ -117,9 +129,9 @@ jobs:
           echo '82d12bb940e2d4e72e0d5605387fc1b8ca179044e012b620f0ce4e7440e8320e  bindgen.tar.gz' | sha256sum --check
           tar -xzf bindgen.tar.gz "$cli/wasm-bindgen"
           echo "$PWD/$cli" >> "$GITHUB_PATH"
-      - run: cargo clippy --locked --target wasm32-unknown-unknown --lib -- -D warnings
+      - run: cargo clippy --locked --target wasm32-unknown-unknown --all-targets -- -D warnings
       - run: python3 scripts/web.py
-      - name: Check both themes and cold offline startup
+      - name: Check gallery interactions, themes and cold offline startup
         run: |
           python3 -m venv "$RUNNER_TEMP/qa"
           "$RUNNER_TEMP/qa/bin/pip" install --only-binary=:all: playwright==1.66.1 Pillow==13.0.0

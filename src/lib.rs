@@ -1,13 +1,44 @@
 use std::sync::LazyLock;
 
-use rune::{Color, Cx, El, Pixels, SurfaceFit, el};
+use rune::{Color, Cx, El, Pixels, SurfaceFit, Tx, el};
 
 #[cfg(not(target_arch = "wasm32"))]
 mod desktop;
+mod gallery;
+mod ui;
 
 const TITLE: &str = "Highstate";
 const DEFAULT_SIZE: (f32, f32) = (1280.0, 800.0);
 const MAX_WIDTH: u32 = 720;
+
+struct Window {
+    #[cfg(not(target_arch = "wasm32"))]
+    native: desktop::Native,
+    show_gallery: bool,
+    gallery: gallery::Gallery,
+}
+
+impl Window {
+    fn toggle_gallery(&mut self, tx: &mut Tx) {
+        self.show_gallery = !self.show_gallery;
+        self.gallery.dismiss();
+        if !self.show_gallery {
+            tx.focus("open-gallery", tx.focus_visible());
+        }
+    }
+
+    fn view(&self, cx: &mut Cx<Self>) -> El {
+        if self.show_gallery {
+            self.gallery.view(cx)
+        } else {
+            splash(self, cx)
+        }
+    }
+
+    fn poll(&mut self, now: f64, _: &mut Tx) -> bool {
+        self.gallery.notice.poll(now)
+    }
+}
 
 fn decode(max_width: u32) -> Pixels {
     let bytes = include_bytes!("../assets/branding/highstate-splash.png");
@@ -32,7 +63,9 @@ fn logo(scale: f32) -> &'static Pixels {
     }
 }
 
-fn splash<S>(_: &S, cx: &mut Cx<S>) -> El {
+fn splash(_: &Window, cx: &mut Cx<Window>) -> El {
+    cx.web_focus();
+    cx.press_on_return();
     let image = logo(cx.env().scale);
     let (width, height) = image.size();
     let [top, right, bottom, left] = cx.safe_area();
@@ -46,12 +79,22 @@ fn splash<S>(_: &S, cx: &mut Cx<S>) -> El {
         .pl(left + 24.0)
         .center()
         .child(
-            el().key("logo")
-                .role("img")
-                .label_static(TITLE)
+            el().key("open-gallery")
+                .role("button")
+                .label("Open component gallery")
+                .focusable(true)
+                .focus_ring(2.0, 4.0, ui::Appearance::System.kit(cx).c.border_focus)
+                .on_press(Window::toggle_gallery)
                 .max_w(MAX_WIDTH as f32)
                 .aspect_fit(width as f32 / height as f32)
-                .pixels_fit(image, SurfaceFit::Fit),
+                .child(
+                    el().key("logo")
+                        .role("img")
+                        .label_static(TITLE)
+                        .w_full()
+                        .h_full()
+                        .pixels_fit(image, SurfaceFit::Fit),
+                ),
         )
 }
 
@@ -72,7 +115,32 @@ pub fn start() {
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen::prelude::wasm_bindgen(start)]
 pub fn start() {
-    rune::run(rune::AppSpec::new(TITLE, DEFAULT_SIZE, || (), splash));
+    fn init() -> Window {
+        let show_gallery = web_sys::window()
+            .and_then(|w| w.location().search().ok())
+            .and_then(|q| web_sys::UrlSearchParams::new_with_str(&q).ok())
+            .is_some_and(|q| q.has("gallery"));
+        Window {
+            show_gallery,
+            gallery: gallery::Gallery::default(),
+        }
+    }
+    rune::run(rune::AppSpec {
+        poll: Some(Window::poll),
+        ..rune::AppSpec::new(TITLE, DEFAULT_SIZE, init, Window::view)
+    });
+}
+
+#[cfg(test)]
+impl Window {
+    fn test(show_gallery: bool) -> Self {
+        Self {
+            #[cfg(not(target_arch = "wasm32"))]
+            native: desktop::Native::test(),
+            show_gallery,
+            gallery: Default::default(),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -89,7 +157,7 @@ mod tests {
         for (width, height) in [DEFAULT_SIZE, (360.0, 780.0), (850.0, 170.0)] {
             for (system_dark, scale) in [(false, 1.0), (true, 2.0), (false, 3.0)] {
                 let env = Env { system_dark, scale };
-                let mut rt = Runtime::new((), splash, (width, height), env);
+                let mut rt = Runtime::new(Window::test(false), Window::view, (width, height), env);
                 rt.frame(0.0);
                 assert!(
                     rt.instances()

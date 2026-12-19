@@ -10,6 +10,8 @@ import subprocess
 import tempfile
 import tomllib
 
+from dependencies import collect
+
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
 TARGET = "wasm32-unknown-unknown"
@@ -30,7 +32,8 @@ def package(wasm, output):
         "wasm-bindgen", "--target", "web", "--no-typescript", "--remove-name-section",
         "--out-dir", bundle, "--out-name", "highstate", wasm,
     ], check=True)
-    # Give the JS, all its relative imports and the wasm a single cache-safe URL prefix.
+    collect(output, web_bundle=bundle)
+    # Give the JS, its imports, the fonts and the wasm one cache-safe URL prefix.
     name = "pkg-" + hashlib.sha256(inventory(bundle).encode()).hexdigest()[:16]
     bundle.rename(output / name)
     html = (WEB / "index.html").read_text().replace("__BUNDLE__", name)
